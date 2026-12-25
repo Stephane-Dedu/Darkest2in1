@@ -17,6 +17,47 @@ raise. Offensive skills share the thrust in this prototype. Death and the lower 
 still use the donor's native animation. This is an early mesh and animation pass, with
 proportions, cloth, materials and individual skill animations still to refine.
 
+## v2 (current): native DD2 costume pieces
+
+v2 keeps the Hellion's anatomy and rig but dresses her in DD2's own painted surfaces, moved onto her
+skeleton: the Occultist's turban and sash (green), the Crusader's scarf (cream veil), the Man-at-Arms'
+trousers (ochre), the Leper's foot wraps and left knee cop, the Duelist's pauldron (mirrored to her left)
+and the Jester's spear shaft. Authored parts are painted from DD2 swatches packed beside those pieces:
+a domed round shield with DD1's serpent paint, a steel rim, crescents and boss; a leaf blade; a gold mask
+shaped from her own face; a steel cap; green ties; a belt and buckle. Her leather vest is repainted as gold
+wraps and her forearms as cream bandages.
+
+```powershell
+$sbV2 = 'C:/Users/Piral/.universal-modder/inspection/shieldbreaker-v2-20261011/clean-build'
+$sbBlender = 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe'
+uv run --with UnityPy --with numpy --with pillow python tools/shieldbreaker/build_v2.py --game 'C:/Users/Piral/darkestwithdlc/game' --output $sbV2 --blender $sbBlender
+dotnet run --project tools/shieldbreaker/ModelAudit -- $sbV2 "$sbV2/donor.json"
+& $sbBlender -b "$sbV2/shieldbreaker.blend" --python tools/shieldbreaker/review_v2.py -- $sbV2 review
+```
+
+- `kitbash_extract.py` dumps the source meshes and their `_col`/`_ink` textures (matched by name; the
+  materials live in a shared bundle).
+- `kitbash_spec.py` lists each piece: its source mesh, a selection rule over paint hue/saturation/value,
+  dominant bone and position, how it is fitted (`limb`, `torso`, `rigid`, `raw`) and its repaint. It also
+  lists the paint swatches for authored parts.
+- `kitbash.py` moves the pieces onto the Hellion's rig. Limb vertices keep their fraction along the limb
+  and their offset in the bone frame. Torso vertices map between knee, hip, shoulder, neck and head
+  landmarks. It packs one paint crop per UV island into the right atlas page. The bottom 512 rows are left
+  for the shield tile.
+- `hellion_paint.py` repaints the Hellion page. `atlas_v2.py` assembles the 4096x2048 atlas.
+- `design_v2.py` runs inside `model_blender.py` (`SB_DESIGN=design_v2.py`). It builds the kept anatomy,
+  the pieces and the authored parts, and orients authored faces outward because DD2 culls back faces.
+- `review_v2.py` renders the exported package with base x ink and a key light calibrated to in-game
+  brightness. DD2's hero shader roughly doubles texture brightness, so judge colours there, not in the
+  dark `preview_*.png` renders.
+
+- `dd1_poses.py` renders her DD1 attack poses (one per skill) with the production Spine reader; the
+  per-skill clips in `model_blender.py` follow them. The runtime picks a skill's clip by its DD1 id
+  (`ShieldbreakerModelData.ClipFor`) and holds the spear in the model's frame (`spearSpace: body`), so
+  DD2's crouched combat idle cannot tip it.
+
+The round206 path below (`build_model.py`, `design_mesh.py`) remains for comparison.
+
 ## Build private assets
 
 Run from the mod repository in PowerShell. Requires `uv`, UnityPy/Pillow and Blender 5.2.

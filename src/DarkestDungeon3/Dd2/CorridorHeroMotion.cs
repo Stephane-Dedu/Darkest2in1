@@ -109,7 +109,7 @@ internal sealed partial class CorridorHeroMotion
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         var result = new CorridorHeroMotion(slot, pelvis, Find("Spine_01SHJnt"), Find("Spine_TopSHJnt"), Find("Head_TopSHJnt"),
-            Find("Sword_AuxSHJnt"), Find("r_Arm_WristSHJnt"), animator, left, right,
+            Find("Sword_AuxSHJnt") ?? Find("sword_SHJnt"), Find("r_Arm_WristSHJnt"), animator, left, right,
             currentForward, currentSide, rank);
         result._unturned = unturned;
         result._modelForward = currentForward;
@@ -122,8 +122,8 @@ internal sealed partial class CorridorHeroMotion
         Leg left, Leg right, Vector3 forward, Vector3 side, int rank)
     {
         _slot = slot; _pelvis = pelvis; _spine = spine; _chest = chest; _head = head; _animator = animator;
-        // Leper's sword is a separate pelvis child, not a child of either hand. Preserve the native
-        // grip through the procedural chest motion without reparenting or changing his combat rig.
+        // Leper and Crusader keep their swords under the pelvis, outside either hand's chain.
+        // Carry the native grip through torso motion without reparenting or changing combat rigs.
         _sword = sword != null && swordHand != null && !sword.IsChildOf(swordHand) ? sword : null;
         _swordHand = swordHand;
         _left = left; _right = right; _forward = forward; _side = side;

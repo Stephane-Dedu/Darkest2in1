@@ -239,6 +239,7 @@ public sealed class Crawl
         if (State.Ended) return Blocked();
         if (State.Started) return Resume();
         State.Started = true;
+        State.DepartureEstate = null;
         State.RoomId = Map.EntranceRoomId;
         EnterRoom(Map.Room(State.RoomId), enteringDungeon: true);
         return Flush();

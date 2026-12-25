@@ -25,6 +25,16 @@ public class DebugKeys : MonoBehaviour
         if (kb == null) return;
         try
         {
+            // Open only the test estate, avoiding the picker that reads every slot.
+            if (kb.f2Key.wasPressedThisFrame && kb.ctrlKey.isPressed
+                && Runtime.Driver.Instance?.Phase == Runtime.Phase.Off
+                && Runtime.Session.Current?.HasSave(2) == true
+                && GameModeMgr.CurrentMode == GameModeType.MAIN_MENU
+                && !Dd2.Dd2Api.Modes.IsChangingState())
+            {
+                Plugin.Log.LogInfo("[F2] opening test estate 2 directly");
+                Runtime.Driver.Instance.EnterHamlet(2);
+            }
             if (kb.f8Key.wasPressedThisFrame) DumpState();
             if (kb.f9Key.wasPressedThisFrame) StartTestCombat();
             if (kb.f10Key.wasPressedThisFrame && kb.ctrlKey.isPressed) KillFront();

@@ -20,6 +20,15 @@ public static class Dd1SkillToDd2
     /// <summary>The generated skill's id: "dd3__&lt;base DD2 skill&gt;__&lt;DD1 monster&gt;_&lt;DD1 skill&gt;".</summary>
     public static string GeneratedId(string baseSkill, string dd1Monster, string dd1Skill) => $"{Prefix}{baseSkill}__{dd1Monster}_{dd1Skill}";
 
+    /// <summary>The DD1 skill a generated id was made from for this DD1 monster or class, or null for any other id.</summary>
+    public static string Dd1SkillOf(string id, string dd1Monster)
+    {
+        if (BaseOf(id) == null || string.IsNullOrEmpty(dd1Monster)) return null;
+        string marker = "__" + dd1Monster + "_";
+        int at = id.IndexOf(marker, Prefix.Length, StringComparison.Ordinal);
+        return at < 0 || at + marker.Length >= id.Length ? null : id.Substring(at + marker.Length);
+    }
+
     /// <summary>The DD2 skill a generated id stands on (for its presentation), or null for any other id.</summary>
     public static string BaseOf(string id)
     {

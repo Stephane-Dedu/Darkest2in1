@@ -40,6 +40,8 @@ independent. Do not move contracts into a separate strip below the map.
 2. `PARITY.md`: the checklist against real DD1 (`[x]` verified in game, `[ ]` missing/wrong, `[?]` built but not seen in
    game, `[user]` needs the owner's decision, `[blocked]`). Update it with every change.
 3. Anything not written in these two files is lost at the next context compaction.
+4. `GLOSSARY.md` holds the project's words (use them, add to it when a term is settled); `docs/adr/` holds
+   hard-to-reverse decisions and why they were made.
 
 ## Working branch and the parity loop
 - For "run/try the tests", "what is my next step", or a playtest result, follow `PLAYTEST_RUNBOOK.md` and run `python tools/qa/run.py status`. It owns the repeatable test cycle and local acceptance ledger. Respect the latest user launch restriction; offline test success is not native acceptance.

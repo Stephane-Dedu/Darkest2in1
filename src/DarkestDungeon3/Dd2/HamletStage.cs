@@ -93,10 +93,7 @@ internal sealed partial class HamletStage : MonoBehaviour
     private AsyncOperationHandle<Shader> _surfaceShaderAsset;
     private Transform _root;
     private Camera _camera;
-    private Camera _nativeView;
-    private RenderPipelineAsset _nativePipeline;
-    private GraphicsFormat _nativeFormat;
-    private bool _nativeHdr;
+    private NativeCameraTarget _nativeTarget = new();
     private RenderTexture _texture;
     private Mesh _groundMesh;
     private Material _groundMaterial;
@@ -183,7 +180,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         DontDestroyOnLoad(_root.gameObject);
         _root.position = Origin;
         _texture = new RenderTexture(Screen.width, Screen.height, 24)
-        { name = "DD3 perspective Hamlet", graphicsFormat = NativeTargetFormat(NativeViewCamera()) };
+        { name = "DD3 perspective Hamlet", graphicsFormat = _nativeTarget.Format(_nativeTarget.View(_camera)) };
         _texture.Create();
         var cameraObject = new GameObject("DD3 Hamlet perspective camera");
         cameraObject.transform.SetParent(_root, false);
@@ -195,7 +192,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         _camera.nearClipPlane = .3f;
         _camera.farClipPlane = 400;
         _camera.targetTexture = _texture;
-        var nativeView = NativeViewCamera();
+        var nativeView = _nativeTarget.View(_camera);
         _camera.allowHDR = nativeView != null && nativeView.allowHDR;
         _camera.allowMSAA = false;
         _camera.depth = -20;
@@ -280,38 +277,9 @@ internal sealed partial class HamletStage : MonoBehaviour
         }
         catch (Exception e) { Fail(e.Message); }
     }
-    private Camera NativeViewCamera()
-    {
-        if (_nativeView!=null && _nativeView.isActiveAndEnabled && _nativeView.targetTexture==null) return _nativeView;
-        return _nativeView=Camera.main ?? Camera.allCameras.FirstOrDefault(c=>c!=_camera && c.targetTexture==null);
-    }
-
-    private GraphicsFormat NativeTargetFormat(Camera native)
-    {
-        var pipeline=GraphicsSettings.currentRenderPipeline;
-        bool cameraHdr=native!=null && native.allowHDR;
-        if (_nativeFormat!=GraphicsFormat.None && pipeline==_nativePipeline && cameraHdr==_nativeHdr) return _nativeFormat;
-        _nativePipeline=pipeline; _nativeHdr=cameraHdr;
-        var type=pipeline?.GetType();
-        bool hdr=cameraHdr && (bool?)(type?.GetProperty("supportsHDR")?.GetValue(pipeline))==true;
-        var precision=type?.GetProperty("hdrColorBufferPrecision")?.GetValue(pipeline);
-        var urp=Type.GetType("UnityEngine.Rendering.Universal.UniversalRenderPipeline, Unity.RenderPipelines.Universal.Runtime");
-        var choose=urp?.GetMethod("MakeRenderTextureGraphicsFormat",BindingFlags.Static|BindingFlags.NonPublic);
-        return _nativeFormat=choose!=null && precision!=null
-            ? (GraphicsFormat)choose.Invoke(null,new[] { (object)hdr,precision,Graphics.preserveFramebufferAlpha })
-            : SystemInfo.GetGraphicsFormat(hdr?DefaultFormat.HDR:DefaultFormat.LDR);
-    }
-
     private void MatchNativeTarget()
     {
-        var native=NativeViewCamera();
-        if (native!=null) _camera.allowHDR=native.allowHDR;
-        var format=NativeTargetFormat(native);
-        if (_texture.width==Screen.width && _texture.height==Screen.height && _texture.graphicsFormat==format) return;
-        _camera.targetTexture=null; _texture.Release();
-        _texture.width=Mathf.Max(1,Screen.width); _texture.height=Mathf.Max(1,Screen.height); _texture.graphicsFormat=format; _texture.Create();
-        _camera.targetTexture=_texture;
-        _rendered=false; // Never present an empty render target after a hidden-window resize.
+        if (_nativeTarget.Match(_camera, _texture)) _rendered = false;
     }
     private static Mesh SourceMesh(Renderer renderer) => renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
     private static bool Visual(Renderer renderer, string include)
@@ -569,7 +537,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         ClearModels();
         ClearGroundPaint();
         _root = null; _camera = null; _texture = null; _groundMesh = null; _groundMaterial = null;
-        _nativeView = null; _nativePipeline = null; _nativeFormat = GraphicsFormat.None;
+        _nativeTarget = new NativeCameraTarget();
         _piece = 0; _rendered = false; _built = false; _parked = false; _focus = null; _hover = null;
         _lease.Reset();
     }

@@ -5439,6 +5439,45 @@ camera, scenery placement and picking remain [?] until the unsaved Hamlet fixtur
 any game before17:47:37 UTC /19:47:37 Paris; no launch is scheduled. Private v04 evidence, sources and
 packed scene are ready for review. Remaining art/RTHandle/saved-campaign acceptance is unchanged.
 
+## Round222 (2026-10-11): Shieldbreaker v2 dressed in native DD2 costume pieces
+
+Owner (via /blender): "improve the 3D model of the shieldbreaker, goal is a dd2 comparable quality with the shieldbreaker
+design"; then "don't launch the game"; then "can you update the model ingame so i can see how it is going".
+
+The round206 costume was authored panels and tubes painted from DD1 sprite tiles: crude next to DD2 heroes. v2 takes
+DD2's own painted surfaces instead. Survey of hero bundles (base, dlc_dul_cru Crusader/Duelist, origin skins whose
+textures live elsewhere): every hero has msh_<class> plus weapon meshes; textures are tex_<mesh>_col (2048) and
+tex_<mesh>_ink (4096, same UVs); materials sit in a shared bundle, so textures are matched by name. All heroes share the
+SHJnt core skeleton names (Man-at-Arms prefixes MAA_, names its neck Neck_01SHJnt; Hellion has no Spine_TopSHJnt).
+
+Pieces are chosen per triangle by rules over paint hue/saturation/value, dominant bone and position (kitbash_spec.py);
+welding by position merges whole bodies, so UV/paint is the useful separator. Moving pieces onto the Hellion: limb
+vertices keep their fraction along the limb segment and their bone-frame offset (bone frames align with segments
+except at the ankle); end bones (wrist, ball) map rigidly; torso vertices map between anatomical landmarks (knee, hips,
+shoulders, neck, head) with widths scaled by hip and shoulder spans. ROOT/Spine_01 alone fail: the Man-at-Arms has them
+1.1 units apart (6.2 on the Hellion), which stretched his pelvis into spikes. Head pieces move rigidly with Head_Top.
+Paint: one crop per UV island, shelf-packed into the right atlas page (top 1536 rows, texel scale ~0.74); swatches for
+authored parts; the bottom band holds DD1's shield paint. Recolour sets hue and an absolute mean saturation; paint
+hidden under other garments (near black) is filled from the crop's lit cloth.
+
+Calibration: an in-game round-1 shot showed DD2's hero shader roughly doubling texture brightness and saturation (the
+old pack's dull gold trousers read bright orange), so review renders use base x ink x a key-light ramp 1.05-2.3 and
+recolours target DD2's value range, not DD1's. A line-up beside the native Crusader and Hellion at the combat camera
+angle was the acceptance check: upper body on par; the trousers needed their fold ink back (ink_soft 0.12).
+
+Gotchas: the Jester spear is a MeshRenderer (no bones); Duelist pauldron has weights None (single bone). A flat blade
+built in X/Y is edge-on to the side-on combat camera: blades face X. Swatch borders are dark: map caps/blades to the
+middle 40%. Authored faces are oriented outward explicitly (DD2 culls back faces); thin ties get back faces.
+
+Build: tools/shieldbreaker/build_v2.py (README). Private outputs: C:\Users\Piral\.universal-modder\inspection\
+shieldbreaker-v2-20261011 (parts/, work/, model/ review renders, clean-build/ = installed pack). ModelAudit verified:
+34,380 vertices, 11,460 triangles, 42 parts, exact native binds, 15 imperfect triangles, weapons rigid on
+l_Arm_Wrist / r_Arm_Elbow (MIRROR keeps the owner's swapped arms). BodyHeight 197.7 (steel cap finial): the DD1 stage
+fit scales her about 3% smaller than the round206 pack. Installed while DD2 was stopped; hashes 035E8D7D (json),
+5D89B393 (base), 4522A436 (ink). Previous pack (round206: 878DBB18/21339E6F/4B873D0D) backed up to
+C:\Users\Piral\.universal-modder\backups\shieldbreaker-v2-install-20261011-214133. Plugin not rebuilt: the
+deployed Core already reads spearSide. Not seen in game; no saves accessed. Nothing committed: v2 builds on the
+earlier agent's uncommitted model_blender/runtime changes (MIRROR, spearSide), left for the owner's decision.
 ## Round223 (2026-10-11): native Hamlet paint, coherent routes, atmosphere and stable HDR buffers
 
 Owner asked to keep iterating towards cleaner visuals and an immersive, coherent in-game Hamlet. The timed
@@ -5495,6 +5534,49 @@ Continue from tools/hamlet_3d.md and the private v05 evidence. The owner's timed
 Native service/camera/resource/resize checks and repeated-buffer stability are established. Preserve protected
 estates, the feature flag/painted fallback and other agents' dirty files. Saved-campaign acceptance and remaining
 art work are listed separately; the QA process is closed.
+
+## Round224 (2026-10-12): Shieldbreaker face, arms and spear; one clip per DD1 skill; combat icons
+
+Owner (/loop): "keep iterating on the shieldbreaker untill it is perfect, face and arm and spear are off for now, then the
+spells and their matching to 1:1 dd1 and spells animations". Launches authorised for this loop (estate 2 via Ctrl+F2,
+backed up before and restored after each test; both restores were byte-identical). The owner closed DD2 twice during
+tests while at the PC: launch only after several idle minutes.
+
+In game (round222 pack): combat idle crouches the Hellion's chest forward, and the runtime set the spear in the chest's
+frame, so "up" became a long diagonal into the enemy line; offline previews posed the spear in the model's frame, which
+is why they looked right. ShieldbreakerModelData.SpearSpace ("chest" default for old packs, "body" for v2) chooses the
+frame (Core test). The Jester shaft was 230 long: cut to 0.76 and gripped 55 above the butt (about her height).
+Face: DD1 frames it with a veil; the Vestal's hood (repainted cream, worn under turban and cap) does that once the hood
+triangles that land inside the Hellion's wider, more forward face are dropped after fitting (kitbash spec "drop").
+The white shards seen first were that hood rim, not her paint. Arms: forearm leather split by side before the mirror,
+cream bandage on the shield arm, green cloth wrap on the spear arm (DD1's green ties).
+
+Skills: DD1 gives each skill one held attack pose. tools/shieldbreaker/dd1_poses.py renders them with the production
+Spine reader (ModelAudit --reference <root> <out> <anim>); clips follow them: pierce level thrust; break_guard leaping
+downward thrust then pull; adders_kiss spear raised blade-up; spearing cocked over the shoulder then hurled forward
+(the spear stays in hand: the format cannot release it); expose shield bash with the spear trailing low; single_out
+both hands together; serpents_sway arms raised. Idle and defend now hold the spear low, blade down behind her, as DD1.
+ShieldbreakerModelData.ClipFor(skillId) picks the DD1 skill's clip from the generated id (Dd1SkillToDd2.Dd1SkillOf),
+falling back to attack/defend for older packs (Core test). The body still plays the Hellion base skill's animation
+(wicked_hack, iron_swan, adrenaline_rush); base skills are part of the saved skill ids, so changing them needs a loadout
+migration first.
+
+Icons: DD2's combat skill bar (SkillSelectionBhv -> ResourceDatabaseSkills.GetResource) and SkillInfoBhv tooltips
+resolve skills by id; generated ids fall back to the stand-in's skill, so they showed the Hellion's icons. Harmony
+postfixes on SkillButtonBhv.Populate and SkillInfoBhv.Init set "skill_icon" to her DD1 icon.
+
+Effects audit (DD1 info file): launch/target ranks, all-ranks Impale, damage, crit, ignore protection/guard/stealth,
+performer moves (forward 1 after pierce, break_guard, sway; back 1 after adders_kiss, spearing, expose), per-battle
+limit and the mapped effects are already in Dd1SkillToDd2; DD2 has no accuracy roll. Unmapped: Block Guard (DD2 has no
+"cannot be guarded" status) and SB Dmg Marked (DD2 has no mark); owner decision.
+
+Verified: 1038 Core tests; Release build deployed while DD2 was stopped; ModelAudit verified (35,109 vertices, ten
+clips); pack installed with matching hashes (json 634C3C02, base 5550A6EC, ink CB9C8CB0). Seen in game: spear, face,
+arms in corridor and combat idle (pack before the per-skill clips). Not yet seen: per-skill clips, new idle, combat icons.
+Owner: "there is a hole in the lower upper body / stomach area, right before legs". The Hellion's torso stops above
+her own (removed) belt, so a band between belt (top y 103.5) and sash (bottom ~109) was open right through her. Added a
+green waist wrap from the belt into the sash, sized from her torso at each height, weighted ROOT -> Spine_01 so it bends
+with the combat crouch; close-ups from four sides are closed. Installed: json E1359CB3 (textures unchanged).
 
 ## Round225 (2026-10-12): Hamlet paint, wooded surroundings, stronger stone and clean stair junctions
 
@@ -5558,6 +5640,26 @@ DD1's reverse grip (blade low behind) reads as backwards in 3D, and clip keys bl
 blade-behind to blade-forward the blend passes through almost no direction, so the wrist flipped. Every spear key now
 points forward or up (z >= 0; checked at export): idle upright and slightly forward at the hip, defend upright, expose
 low but blade forward. Installed after the owner closed DD2: json 2B8245D4 (textures unchanged).
+In-game check 07:15 (estate 2, backup restored identical): her DD1 icons show on DD2's combat skill bar; the new idle
+holds the spear upright at her hip; Pierce played with a level thrust. The banner showed the raw key
+"skill_name_dd3__hel_wicked_hack__shieldbreaker_pierce": DD2 names skills by "skill_name_<id>" and generated hero ids
+had no text. Dd1HeroSkillNames patches Localization.GetString/TryGetString with DD1's names (combat_skill_name_
+<class>_<skill>); Dd1Text now also reads DLC string tables (dlc/<id>/localization/<table>.string_table.xml). Built,
+deployed once DD2 closed. Driving notes: a hero's turn passes with a skill then a click on the target's body (Pass
+plus a click on the hero did not take); a skill on cooldown ignores the click. The owner relaunched DD2 at 07:33.
+In-game check 07:40 (owner idle; estate 2 backed up, restored identical; my PID closed): banner names now DD1's
+(Puncture, Expose, Captivate). Seen with their own clips: Pierce level thrust, Puncture downward thrust (and forward
+1, so Adder's Kiss then showed "Out of Position": launch rank 1 only, as DD1), Expose shield bash with the spear low
+and forward (back 1), Captivate both hands forward, blight applied. Not seen: Adder's Kiss and Impale (rank 1 only),
+Serpent's Sway (not in her equipped set). Remaining mismatch: the body and VFX are the Hellion base skill's (wicked_hack's
+slash shows on Puncture and Captivate); a better base per skill (e.g. a shout for Captivate) changes the generated ids
+saved in loadouts, so it needs a loadout migration: owner decision. Driving: a hero's turn passes with a usable skill
+then a click on a target body; turn detection from the gold name plate plus her yellow slot-1 icon.
+In-game check 08:17 (owner idle 31 min; estate 2 backed up, restored identical; my PID closed): Adder's Kiss from
+rank 1 with the spear raised blade-up, then back 1; Impale from rank 1 cast level from the shoulder, hitting several
+ranks at once (5 and 3). Six of seven skills now seen in game; Serpent's Sway is not in Hachet's equipped set (offline
+preview only). Open, owner decisions: better DD2 base skills per DD1 skill (body motion and VFX; needs a loadout id
+migration), and Block Guard / marked-target bonus without DD2 counterparts.
 
 ## Round226 (2026-10-12): native grass on unused Hamlet ground
 
@@ -12547,8 +12649,110 @@ Changes:
 
 Working tree: Core 1403/1405 (the two duelist/runaway data cases), UI 315/315, plugin Release Deploy=false 0 errors. No game launch, deploy or save access. findingsfable.txt section C/D has the details and the open items (refund at current price, locked activity second week, purge locks).
 
+
+## Offline bug fixes, 2026-11-16
+
+Owner request: find and fix bugs without launching the game. Tracked HEAD 48440982 plus only eight reviewed bug-fix files was tested in D:/CodexArtifacts/DarkestDungeon3/offline-bugfix-20261116T183223Z/source. All 54 pre-existing working files, including ten curio files and the foreign runtime changes, stayed byte-exact. The shared dirty tree was not built. No game process, installed file or real save was touched; no deployment or private Core installation.
+
+Town payments now retain a nullable per-hero ActivityPayment receipt. Cancelling an Abbey/Tavern/Sanitarium booking returns the original payment, including zero, across upgrades, event changes and JSON reload. A delivered week's payment is no longer refundable when a side effect retains the activity. Older saves without a receipt keep the prior cancellation fallback. WhyCantDo now rejects every unavailable hero, including one already booked in that same activity; an extra free slot cannot cause a second charge.
+
+The initial regression command was dotnet test tests/DarkestDungeon3.Core.Tests -c Release -p:Deploy=false --filter FullyQualifiedName~TownPaymentTests in the isolated snapshot with DD3_TEST_DD1 set to the active C: data. It failed 3/3: 50000 expected versus 49800 after discount/reload, 50000 versus 51250 after a free stay's event changed, and a repeated booking returned true. The fixes passed those cases plus three additional payment/old-save/completed-stay regressions. The focused surrounding run passed55/55; the expanded town/art/scenery run passed42/42.
+
+Two existing test assumptions were corrected: missing Duelist/Runaway art is tested against a controlled DD1 fixture with unrelated campaign art and matching arena lookup files, since the active DLC data contains those classes; native scenery addressable lookup uses DD3_TEST_DD2 or MSBuild GameDir metadata instead of the old checkout's sibling game path. A test verifies explicit DD2 selection, build fallback and invalid-override rejection. The first full snapshot run also exposed three omitted-asset failures; nine exact tracked HEAD data files, 16,243,290 bytes, were added to that snapshot before validation, without generating or changing artwork. All initial failures remain in retained TRX/logs.
+
+Final exact-source validation: Core1386/1386 and UI302/302, zero skipped/failed. Plugin Release Deploy=false build:0errors/3existing warnings. This tests committed HEAD plus these bug fixes, not the other sessions' uncommitted runtime work or the pending Hooded preview fixture. New Core/host outputs are private build evidence only. Installed Core367/host439, curio coverage87/97 and scenery v23 are unchanged; native rendering/input/gameplay are untested. Evidence: D:/CodexArtifacts/DarkestDungeon3/offline-bugfix-20261116T183223Z/results and plugin-build.log.
+
+
+## Offline save-error visibility fix, 2026-11-16
+
+Owner's no-launch bug iteration continued on isolated HEAD48440982 plus the8 prior owned bug deltas and4 new deltas. CampaignSaveSlot.Persist now owns the write boundary and retains the last Exception from a failed party-state capture or atomic save. Session.Persist delegates to it and still logs the complete exception; Session.SaveFailed exposes persistent state. The estate UI draws an unsaved-progress warning across phases, including cinematics, until a successful save or estate selection clears the failure. The warning is noninteractive and does not change save locations, atomic replacement or backup recovery.
+
+Reproduction used unique synthetic temporary files only: an existing .bak directory makes File.Replace fail; a callback throws to model failed party-state capture. Both tests initially failed on missing retained error state. They now verify the last save and backup remain valid, failed writes leave no .tmp, repeated failures stay visible in state, a successful retry clears it, selection/clear resets state, and party capture occurs once before serialization. Focused97/97; full Core1389/1389 and UI302/302, zero failures/skips. Plugin Release Deploy=false0errors/3existing warnings. Evidence: D:/CodexArtifacts/DarkestDungeon3/offline-save-warning-20261116T185518Z.
+
+Scope: fixes findingsfable B7's silent-error state and adds a native warning; its actual rendering/input/readability is NOT observed. B1/B2/B3 departure rollback and the ignored Persist result at embark remain pending. No claim that a failed departure is prevented or rolled back. No DD2 launch/input/close/deploy/install/restore/real-save access. All original63working bytes remain exact before these owned MODLOG/PARITY/findings appends, and the index stays empty. InstalledCore367/host439/art/scenery stay unchanged; new private Core/host outputs are evidence only and never installed. Curio coverage remains87/97.
+
+
+## OFFLINE469 — saved main-feature E2E and failed-departure recovery (2026-11-16)
+
+- Owner requested end-to-end code/logic tests without launching the game. A fresh isolated HEAD snapshot includes all 12 prior offline bug deltas and excludes foreign runtime/curio work. No installation, native execution or real campaign/save access.
+- Moved the actual preparation/payment/town-week/journal/save sequence into Core Embark.PrepareDeparture, called by Driver before any scene start. It snapshots the town before Create consumes buffs. An unsuccessful write restores the town and returns an error; an exception restores it before propagation.
+- ExpeditionRecovery.CancelDeparture restores that saved pre-entry estate after reload, including week, offers, town activities/payments, buffs, RNG, journal, wallet and pending opening. Older unstarted saves without the snapshot retain their provision-only refund. Crawl.Begin releases the snapshot on entry; a started/ended run cannot be refunded.
+- Failed opening preparation/persistence now keeps OpeningRaidPending and enters recovery rather than skipping the Old Road. Native cancellation/retry UI remains unverified; the existing menu/re-open route remains.
+- Null, empty-ID, repeated and unowned party entries are rejected before spending or saving an unresumable expedition.
+- Added 14 regression/E2E cases: normal/opening cancellation through actual synthetic disk saves, write failure/retry, callback exception, invalid groups and legacy refund; plus all four regions through town activity, provision purchase, map generation, trap, obstacle, keyed curio, simulated fight, camp meal/skill, quest return and repeated saved-town reload. Resumes reconstruct party HP/stress from saved condition and do not repeat item use, RNG, week, effects or payouts. Fixed action placements are test fixtures, not encounter/curio coverage.
+- Six initial red cases and one further ownership case are retained. A stronger party reconstruction check exposed negative stress allowed by the generic FakeParty: the local E2E double now matches native healing's zero floor. That four-case test-double failure and correction are retained, not claimed as a production bug. Final Core1403/1403, UI302/302, zero skipped/failed; plugin Release Deploy=false0errors/3existing warnings.
+- Evidence/source/TRX: D:/CodexArtifacts/DarkestDungeon3/offline-e2e-20261116T192325Z. Finished snapshot is immutable. No shared dirty build, staging, commit or push; foreign work preserved. Actual DD2 combat, rendering, controls and native recovery remain pending. Curio accepted87/97 is unchanged.
+
+
+## Status 2026-11-21, Claude loop round C1 (3D generated curio fixture)
+- Owner asked Claude to take over the improvement loop from Astra (Codex), starting with Astra's open 3D items. The live game was deployed from the shared tree and launched on owner request before this round (backup: save-backups/before-astra-deploy-20261121T095612).
+- New `src/DarkestDungeon3/Ui/CrawlSceneryCheck.Curio.cs`: flag `-dd3-expedition-curio-check`, same transient party/pack as the battle check, generated map seed 73232 (no SetMap). Route BFS stops at the nearest hall curio before any unresolved hall fight and avoids uncleared fight rooms.
+- `UiRoot.OnGUI` now splits into `DrawPass()`. When the fixture queues an event, UiRoot runs one extra full pass with that event before the real repaint pass, the way Unity delivers a separate mouse event. Drag.Begin/Overlay, GUI.Button control IDs and hotControl all behave as for real input. No effect without the fixture flag.
+- `ExpeditionViewStage.ProbeCurio` samples a 39x39 grid inside the projected relief bounds, using the same ray/alpha test as player hover. It returns the opaque hit nearest the centroid and the first transparent point. `ProjectedArea` was extracted from CurioAt, with unchanged behavior.
+- Gotcha: the curio panel starts an inspection camera move, so the relief's screen position changes. The fixture probes again after the panel opens, before dragging.
+- Gotcha: a Python rewrite with universal newlines turned CrawlSceneryCheck.cs from CRLF into LF. Restored with a byte replace; check `tr -cd '\r' | wc -c` before and after scripted edits.
+- Commit held: the fixture depends on Astra's uncommitted 3D view (ExpeditionViewStage*.cs untracked), so a path-limited commit of these hunks would not compile at HEAD. Waiting for the owner on committing Astra's tree as the base.
+- Native: not run; the owner's live DD2 was open. v20 launch.ps1/close.ps1/candidate-01 are ready on D:.
+- C1 native runs on the D: QA player, 2026-11-21. Run 1: the fixture never started. The `ViewChecking` initializer in CrawlSceneryCheck.cs ran before the static field in CrawlSceneryCheck.Curio.cs, because partial-class static initializers follow file order (Battle < CrawlSceneryCheck.cs < Curio). Fixed with a nested holder class. Run 2: the route worked (room 0 -> 2, hall 1, stack_of_books on tile 1, torch), but the relief click opened nothing. Cause: the QA player runs at 1280x720 (Unity fell back from "resolution 0x0"), so the GUI scale is 0.667. DrawPass called Gui.Begin again after the fixture swapped Event.current, and setting GUI.matrix recomputes mousePosition from the real cursor. UiRoot now sets the matrix once, before the swap. The fixture now asserts that the padding press misses and the painted press hits the relief (`LastHitFrame`), so a coordinate error cannot pass as "padding ignored". Run 3 (candidate-03) was stopped during loading by Claude Code's low-memory reaper; per its rule, native runs wait for the owner's go-ahead.
+- Gotcha: in Windows PowerShell 5.1, ConvertFrom-Json turns Astra's `\/Date(ms)\/` CreationDate into a UTC DateTime, while WMI returns local time, so v19-style close scripts report a 1-hour "Owned QA process mismatch". v20 close.ps1 compares in UTC.
+
+## Status 2026-11-21, Claude loop round C2 (hall fight snapshot camera)
+- Rule (Core): `ExpeditionViewFrames.ShowsSettledView(exp, scene, tileCount, reverse, settledSlide)`. A room passes when presentable; a hall needs finished Focus == 0 and X == scene.ViewX(tile, count, reverse, settledSlide). Bridge: `Driver.SettledSlide` = CorridorSceneMotion.Slide(float.MaxValue, LastStepDir, WalkProgress) gives a value bit-identical to StepSlide once the step ends, so float equality against the requested X is exact. `ExpeditionViewStage.WaitingForBattleScene` uses it while a frame is presentable.
+- Why the carry stays: with held walking, the WalkProgress carry (about -0.5 + overshoot) survives into the fight, and nothing resets it on return. The camera after the fight therefore sits at slide -carry*720, not at the square centre. Waiting for slide 0 would always fall through to the 1.5 s fallback with the wrong frame.
+- Native: not run (low-memory reaper earlier; relaunch waits for the owner). The battle fixture covers only room fights, so a hall-fight variant is still needed for native evidence.
+
 ## Status 2026-11-21, Claude loop round C3 (Abomination form after in-place fights)
 - Native fact (DD2 decomp): `ActorInstance.OnBattleEnd` -> `SetActorModeToDefault()` -> `SetActorMode` changes only data (m_ActorDataMode, stats). `ActorBhv` switches art roots only in Update when `m_IsModeDirty`, which only `EventActorChangeMode` for its guid sets. Native DD2 rebuilds actors on the road after a battle; our in-place fights keep HeroStage's own ActorBhv per hero, which also hears the transform event in the fight.
 - Fix: Core `StageHeroForm.Resync`, plus `HeroStage.ResyncForm` (FieldRef `m_ActorArtModeIndex`, `GetIdForMode`, `SetMode`, then clearing `_fitted`/`_campPoses`/`_motion` so the rig binds to the new root's bones). A per-actor failure set keeps an exception from breaking the stage loop.
 - Gotcha: the Edit tool rewrote HeroStage.cs's 57 LF-only lines (Astra's) as CRLF. I restored them from the pre-edit snapshot with a byte-level difflib patch; the diff now holds only my 39 lines. Check `tr -cd '\r' | wc -c` after any Edit on a mixed-ending file.
 - Native: pending (no relaunch go-ahead). The Abomination needs a transform fight followed by corridor travel; neither the battle nor the paths visual fixture covers that path today.
+
+## Status 2026-11-21, Claude loop round C4 (warmup release warnings at exit; Shroud review)
+- Owner's live log: 14 `[combat warmup] release: Object reference not set` warnings came right after DD2's shutdown `GameInstaller.OnUninstallFinished`. DD2's `AddressableReferencesManager.RemovePreload` calls `Addressables.Release` when a key's preload count reaches 0, and Addressables is already torn down by then. Fix: `CombatAssetPrewarm` notes `Application.quitting`; at exit `Clear()` calls `AssetPrewarmLeases.Abandon()`, skips the dependency releases and logs `[combat warmup] application exit: N asset holds left to the process`. UI test ApplicationExitAbandonsHoldsWithoutCallingTheTornDownManager; Core 1472/1472, UI 317/317, plugin 0 errors.
+- Commit: held. CombatAssetPrewarm.cs, AssetPrewarmLeases.cs and AssetPrewarmLeaseTests.cs are all Astra's untracked WIP (like C1 and C2's base).
+- Shroud cohesion: reviewed Astra's v17 strips. A hard pale-floor/teal-sky line, no mid-distance shoreline, tall entrance gateposts. Only the private pack can fix it, and the live game reads that pack through the junction, so it waits for native QA runs (owner go-ahead pending since the low-memory stop).
+
+## Status 2026-11-21, Claude loop round C5 (hall-fight fixture for C2/C3 evidence)
+- Core `GeneratedRoutes.ToHallBattle(map, start, out rooms, out corridor)` and `FirstFightTile(map, corridor, fromRoom)` (tile index counts from RoomA, as Crawl sets it). The test embarks the fixture quest exactly and reports: rooms none, hall 0 from room 0, fight on tile 1.
+- Fixture `-dd3-expedition-hall-battle-check`, steps 390-396. It polls each frame after the fight step: the snapshot is taken in OnGUI (UiRoot), and the fixture runs in the `Driver.Update` postfix of the next frame, before the stage's LateUpdate renders again, so `ExpeditionViewStage.HallCamera` still returns the captured frame's camera. The encounter pin for dd2_city (RollBattle postfix) is skipped for this fixture, as for the room battle fixture.
+- `abm_transform` data: free action, always equipped, cooldown 5, `m_ProfileUnlockId herostory_ABM_04`. The fixture falls back to `EventActorChangeMode` (DEBUG source) if the skill is invalid, and logs which route it took.
+- New accessors: `ExpeditionViewStage.HallCamera`, `HeroStage.DrawnForm`. D: candidate-04 (all rounds C1-C5) is frozen with hashes; candidate-03 was deleted (superseded, never completed a run). v20 launch.ps1 accepts `-Flag -dd3-expedition-hall-battle-check`; close.ps1 accepts `[expedition hall battle] PASS`.
+- Committed the Core part alone as b453e9d (GeneratedRoutes + GeneratedRoutesTests, path-limited on c1278b1). QA runner on it: Core 1380/1383 with only the three known failures, UI 302/302, python 18/18. The fixture and accessors stay local with the 3D view WIP.
+
+
+## 2026-12-12 · 3D expedition lighting and passages
+The regional landscape and lantern meshes load from data/expedition/dd2_* over the existing Expedition3D scenes. The signed floor footprint distinguishes the exported deck from the batched pilings and dunes. The corridor and room cameras converge on a common lens and gate position, with a scenery-only dissolve while the first destination frame settles. See local-art/3d-expedition-runtime/art-direction-v26 for the original art sources, isolated release build and four Blender previews. No native run or deployment this round.
+
+- [x] 2026-12-12 Expedition HD v26 candidate 11. Isolated four-region exit and return PASS, 20 HD captures reviewed. Fixed Tangle branch and Sprawl lamp overlap. 126 private scenery sheets compiled, 4x arch and 2x others. [?] Remaining layouts, performance and live deployment unverified.
+
+## 2026-12-12 · Expedition v27 regional thresholds and wall detail
+
+Added 113 detail textures over the existing HD layer and paired, swinging 3D gates for Sprawl, Foetor, Tangle and Shroud. The passage camera follows the chosen map edge through a lit vault on room and hall transitions. Existing travel rules and the prior art fallback remain. Built the release against the merged production Core and installed only the host, symbols and optional detail layer into the shortcut's darkestwithdlc/game while closed. Verified all 132 release files and 127 previous HD files. Offline loading passed for 16 scenes and four gates. Native review pending. Preserve both data/expedition-detail and data/expedition-hd links and their targets. Evidence and backups are in D:/CodexArtifacts/DarkestDungeon3/expedition-3d-runtime-v27.
+
+## 2026-12-12 · Outdoor passages v28
+
+The four outdoor biomes now use low regional trail landmarks and a matched camera blend. This removes the freestanding doors and vaulted interior on outdoor travel. Existing map connections and navigation preserved. Installed in the shortcut game, retaining both prior texture layers, Core, settings and a host rollback. Verified 14 release files and offline loading of four landmarks and 16 scene layouts. Protect the new data/expedition-trails junction and D target. See expedition-3d-runtime-v28/CONTINUE.md.
+
+## 2026-12-12 — Native regional road sets and sky meshes, v29
+
+Expedition transitions now run a moving 3D camera through the Sprawl underpass, Foetor bridge, Tangle brambles and Shroud junction with short blends between the existing map views. The native sets bypass generated landscape and HD or detail overrides. Tools reuse the original regional models and texture files with 91 distinct new-layer PNGs matching the source bytes. The existing Shroud water effect still combines the game's foam and cloud masks. No changes to encounters, map topology, production Core or settings.
+
+Installed the host and linked the crossing data to the real shortcut install. Verified 132 deployed files and all 28 loader cases. Isolated DD3QAv3 run 2 passed four exits and returns with 28 reviewed frames after correcting the external QA Core location for the preloader. This covers a transient fixture. Fork navigation, longer play and final lighting acceptance remain open. The Sprawl underpass is dark and the Foetor bridge needs more depth at its far edge. Preserve the live v29 release and earlier data links. Evidence is under local-art/3d-expedition-runtime/art-direction-v29 outside the repository.
+
+## 2026-12-13 — Two-way expedition roads and Shroud landing, v30
+
+The travel camera now takes its direction from the selected corridor endpoint and keeps it through the handover. The same geometry is viewed from the opposite end on a return. Original game assets extend both approaches, place eight lamp sources inside the Sprawl underpass, connect the Foetor bridge shoulders and carry the Shroud boardwalk under the party. Textures and UV mapping stay intact. The sand bank uses cooler light. No gameplay, encounter, save, Core or settings edits.
+
+Installed the verified host and expedition-approaches link at the real shortcut game. Isolated final player passed 36 fork and 28 immediate-return captures across four regions. Reviewed all 64 on scenery sheets. These are transient routes. A combat warmup asset warning remains. Preserve all live links including both scenery packs inside D:/CodexArtifacts. See local-art/3d-expedition-runtime/art-direction-v30/CONTINUE.md and D-drive-dependencies.md outside the repository. No new curio acceptance.
+
+## 2026-12-13 — Blender specialist workflows for DD3
+
+The local Codex skill dd3-blender routes scene work to a pinned copy of arjun988/blender-skills. See tools/expedition_3d.md and tools/expedition_blender.py. The project keeps its native game kit, glTF writer and isolated Unity review. The added Blender audit runs offline and does not change the game.
+
+Verified all 270 Markdown files including nine shared guides, all seven project routes and the 13 v29/v30 passage models in Blender 5.2.2. All 138 image references matched the source files. The Tangle travel model contains 175 repeated triangle index sets. Blender removes 175 faces on import. The audit checks the raw geometry separately and preserves the source. Keep local-art/3d-expedition-runtime/blender-skills-integration for the library and import-2.json receipt. No new gameplay or curio acceptance.
+
+## 2026-12-17 — Expedition junctions and hall camera, v31
+
+The old west lamp disappeared behind the last hero at a fork. The room and handover views now raise that native post and light together. Projecting the bulb through the same camera keeps its hit area connected to the existing door. Multi-exit tips show map bearings and move clear of the party and quest announcement. A hall battle snapshot now takes the settled tile offset immediately and clears inspection focus. In the Sprawl library the two piers stand on the cobbles. The closest Tangle drape clears the hats. Original texture files and UVs are unchanged.
+
+Isolated DD3QAv3 checks covered two and four exits, missed clicks, lamp selection, both tooltip sizes and a temporary banner. A separate clean build passed 28 immediate-return and 36 fork captures across all four regions. Reviewed all 124 instrumented and 64 clean frames. The earlier Sprawl victory check covered the hall offset with a debug Beast event and human resync. One known combat asset prewarm warning persists. No campaign, save, Core, encounter or curio changes. See local-art/3d-expedition-runtime/art-direction-v31/CONTINUE.md outside the repository.

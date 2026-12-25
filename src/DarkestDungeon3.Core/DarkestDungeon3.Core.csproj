@@ -11,5 +11,6 @@
   <ItemGroup>
     <!-- Same version the game ships (13.0.2); the game's copy is used at runtime. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
+    <EmbeddedResource Include="..\..\data\native_curios.json" LogicalName="DarkestDungeon3.NativeCurios.json" />
   </ItemGroup>
 </Project>

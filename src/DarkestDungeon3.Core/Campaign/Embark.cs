@@ -5,6 +5,7 @@ using System.Linq;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Campaign.Town;
 using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Campaign;
@@ -61,6 +62,53 @@ public sealed class Provisioner
 /// <summary>Turning a quest, four heroes and a pack into an expedition.</summary>
 public static class Embark
 {
+    /// <summary>Prepare and save a departure before the host opens its dungeon scene.</summary>
+    public static string PrepareDeparture(SaveFile save, Hamlet hamlet, QuestOffer quest,
+        IReadOnlyList<HeroRecord> party, Inventory bought, Provisioner provisioner, ItemCatalog items,
+        Func<bool> persist, bool opening = false)
+    {
+        if (save.Expedition != null) return "The saved expedition must be resumed before setting out again.";
+        var why = WhyCantEmbark(save.Estate, quest, party, hamlet.AnyResolveCanEmbark);
+        if (why != null) return why;
+        if (!PackFits(hamlet.Dd1, quest, party, bought, opening ? null : provisioner, items))
+            return "Make room for the quest items and starting supplies before embarking.";
+        int cost = opening ? 0 : bought?.Items.Sum(kv => hamlet.ProvisionPrice(provisioner, items, kv.Key) * kv.Value) ?? 0;
+        if (save.Estate.Get(Currency.Gold) < cost) return "Not enough gold for these provisions.";
+        // Create consumes one-raid hero buffs; EndWeek also changes activities, offers and estate RNG.
+        // Retain the complete pre-departure town until Crawl.Begin confirms entry into the dungeon.
+        var before = SaveFile.FromJson(new SaveFile { Estate = save.Estate }.ToJson()).Estate;
+        try
+        {
+            var exp = Create(hamlet.Dd1, quest, party, bought, opening ? null : provisioner);
+            exp.DepartureEstate = before;
+            save.Estate.Add(Currency.Gold, -cost);
+            exp.ProvisionCost = cost;
+            if (!opening)
+                foreach (var buff in hamlet.EmbarkPartyBuffs(quest))
+                    foreach (var hero in exp.Party)
+                    {
+                        if (!exp.PendingBuffs.TryGetValue(hero, out var list)) exp.PendingBuffs[hero] = list = new List<string>();
+                        if (!list.Contains(buff)) list.Add(buff);
+                    }
+            save.Expedition = exp;
+            if (opening) save.Estate.OpeningRaidPending = false;
+            else hamlet.EndWeek(exp.Party);
+            CampaignJournal.Embark(save.Estate, quest, party);
+            if (!persist())
+            {
+                ExpeditionRecovery.CancelDeparture(save);
+                return "The expedition could not be saved. Nothing was spent; check disk space or folder permissions and try again.";
+            }
+        }
+        catch
+        {
+            save.Estate = before;
+            save.Expedition = null;
+            throw;
+        }
+        return null;
+    }
+
     /// <summary>The actual pack, including the quest's required items and free class/length supplies.
     /// The paid cart is never mutated, so previews and failed departures are safe.</summary>
     public static Inventory StartingPack(Dd1Campaign dd1, QuestOffer quest, IReadOnlyList<HeroRecord> party,
@@ -101,10 +149,13 @@ public static class Embark
     public static string WhyCantEmbark(Estate estate, QuestOffer quest, IReadOnlyList<HeroRecord> party, bool anyResolve = false)
     {
         if (quest == null) return "Choose a quest.";
-        if (party.Count == 0) return "Choose your party.";
+        if (party == null || party.Count == 0) return "Choose your party.";
         if (party.Count > 4) return "At most four heroes.";
+        if (party.Any(h => h == null || string.IsNullOrEmpty(h.Id))) return "Choose valid heroes for your party.";
+        if (party.Select(h => h.Id).Distinct().Count() != party.Count) return "Each hero can join the party only once.";
         foreach (var h in party)
         {
+            if (estate?.Hero(h.Id) == null) return $"{h.Name} is not in this estate's roster.";
             if (!h.IsAvailable) return $"{h.Name} is not available.";
             if (anyResolve) continue;
             if (h.ResolveLevel > Homecoming.MaxResolveFor(quest.Difficulty)) return $"{h.Name} refuses: too experienced for this quest.";

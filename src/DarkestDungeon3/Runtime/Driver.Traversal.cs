@@ -1,18 +1,23 @@
+using DarkestDungeon3.Dd2;
 using UnityEngine;
 
 namespace DarkestDungeon3.Runtime;
 
 internal sealed partial class Driver
 {
+    private float PassageDuration => ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true
+        ? ExpeditionViewStage.Instance.ApproachTime : FadeSeconds;
+
     private int _doorTo=-1;
     private float _doorFrom;
     private Core.Expedition.Crawl _doorCrawl;
     internal bool DoorTransitioning => _doorTo>=0 && ReferenceEquals(_doorCrawl,Crawl);
-    internal float DoorFade => !DoorTransitioning ? 0 : Mathf.Clamp01((Time.unscaledTime-_doorFrom)/.3f);
+    internal float DoorFade => !DoorTransitioning ? 0 : Mathf.Clamp01((Time.unscaledTime-_doorFrom)/PassageDuration);
 
     public bool EnterDoor(int roomId)
     {
-        if (DoorTransitioning || Crawl?.CanEnterDoor(roomId)!=true) return false;
+        if (DoorTransitioning || ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true || Crawl?.CanEnterDoor(roomId)!=true) return false;
+        ExpeditionViewStage.Instance?.BeginPassage(Expedition, Expedition.CorridorId, roomId);
         StopWalking();_doorTo=roomId;_doorFrom=Time.unscaledTime;_doorCrawl=Crawl;
         return true;
     }
@@ -20,9 +25,10 @@ internal sealed partial class Driver
     private bool UpdateDoorTransition()
     {
         if (!DoorTransitioning) { _doorTo=-1;_doorCrawl=null;return false; }
-        if (!Crawl.CanEnterDoor(_doorTo)) { _doorTo=-1;return true; }
+        if (!Crawl.CanEnterDoor(_doorTo)) { _doorTo=-1; ExpeditionViewStage.Instance?.CancelPassage(); return true; }
         if (DoorFade<1) return true;
         int target=_doorTo;_doorTo=-1;
+        ExpeditionViewStage.Instance?.CrossThreshold(Expedition);
         var events=Crawl.EnterDoor(target);
         LastStepTime=-10;LastStepDir=0;WalkProgress=0;
         _wasInRoom=Expedition.InRoom;_fadeInFrom=Time.unscaledTime;

@@ -45,6 +45,32 @@ internal static class Dd1HeroClasses
     /// <summary>A DD1 skill's icon, or null.</summary>
     public static Sprite SkillIcon(string classId, string dd1Skill) => Picture(Kit(classId)?.IconFile(dd1Skill));
 
+    /// <summary>The DD1 icon for one of her generated skill ids (combat bar, tooltips), or null for any other skill.</summary>
+    public static Sprite SkillIconForId(string skillId)
+    {
+        foreach (string classId in RecruitClasses.Dd1Only)
+        {
+            string dd1Skill = Dd1SkillToDd2.Dd1SkillOf(skillId, classId);
+            if (dd1Skill != null) return SkillIcon(classId, dd1Skill);
+        }
+        return null;
+    }
+
+    /// <summary>DD1's name for one of her generated skill ids ("Pierce"), or null for any other key.</summary>
+    public static string SkillName(string skillId)
+    {
+        foreach (string classId in RecruitClasses.Dd1Only)
+        {
+            string dd1Skill = Dd1SkillToDd2.Dd1SkillOf(skillId, classId);
+            if (dd1Skill == null) continue;
+            string name = Dd1Text.Get(classId, $"combat_skill_name_{classId}_{dd1Skill}") ?? Dd1Text.Get("heroes", $"combat_skill_name_{classId}_{dd1Skill}");
+            if (string.IsNullOrWhiteSpace(name)) name = dd1Skill.Replace('_', ' ');
+            return name == name.ToUpperInvariant()
+                ? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant()) : name;
+        }
+        return null;
+    }
+
     private static Sprite Picture(string file)
     {
         if (file == null) return null;
@@ -197,5 +223,64 @@ internal static class Dd1HeroClasses
             if (art != null) result[guid] = art;
         }
         return result;
+    }
+}
+
+/// <summary>
+/// DD2's combat skill bar and skill tooltips look skills up by id in the skills database, which falls back to the
+/// stand-in's skill for a generated id (<see cref="Dd1SkillPresentation"/>): give her skills their DD1 icon there.
+/// </summary>
+[HarmonyPatch(typeof(Assets.Code.UI.SkillButtonBhv), nameof(Assets.Code.UI.SkillButtonBhv.Populate))]
+internal static class Dd1HeroSkillButtonIcon
+{
+    private static readonly AccessTools.FieldRef<Assets.Code.UI.SkillButtonBhv, Assets.Code.Data.DataContextBhv> Context =
+        AccessTools.FieldRefAccess<Assets.Code.UI.SkillButtonBhv, Assets.Code.Data.DataContextBhv>("m_DataContextBhv");
+
+    private static void Postfix(Assets.Code.UI.SkillButtonBhv __instance, string skillId)
+    {
+        var icon = Dd1HeroClasses.SkillIconForId(skillId);
+        if (icon != null) Context(__instance)?.SetSpriteValue("skill_icon", icon);
+    }
+}
+
+[HarmonyPatch(typeof(Assets.Code.UI.SkillInfoBhv), nameof(Assets.Code.UI.SkillInfoBhv.Init))]
+internal static class Dd1HeroSkillInfoIcon
+{
+    private static readonly AccessTools.FieldRef<Assets.Code.UI.SkillInfoBhv, Assets.Code.Data.DataContextBhv> Context =
+        AccessTools.FieldRefAccess<Assets.Code.UI.SkillInfoBhv, Assets.Code.Data.DataContextBhv>("m_dataContextBhv");
+
+    private static void Postfix(Assets.Code.UI.SkillInfoBhv __instance, string skillId)
+    {
+        var icon = Dd1HeroClasses.SkillIconForId(skillId);
+        if (icon != null) Context(__instance)?.SetSpriteValue("skill_icon", icon);
+    }
+}
+
+/// <summary>DD2 names her skills by "skill_name_&lt;id&gt;" (combat banner, skill bar, tooltips): DD1's names for her generated ids.</summary>
+[HarmonyPatch(typeof(Assets.Code.Locale.Localization), nameof(Assets.Code.Locale.Localization.GetString))]
+internal static class Dd1HeroSkillNames
+{
+    internal static bool Name(string key, out string name)
+    {
+        name = key != null && key.StartsWith("skill_name_", StringComparison.Ordinal) ? Dd1HeroClasses.SkillName(key.Substring(11)) : null;
+        return name != null;
+    }
+
+    private static bool Prefix(string key, ref string __result)
+    {
+        if (!Name(key, out var name)) return true;
+        __result = name;
+        return false;
+    }
+}
+
+[HarmonyPatch(typeof(Assets.Code.Locale.Localization), nameof(Assets.Code.Locale.Localization.TryGetString))]
+internal static class Dd1HeroSkillNamesTry
+{
+    private static bool Prefix(string key, ref string __result)
+    {
+        if (!Dd1HeroSkillNames.Name(key, out var name)) return true;
+        __result = name;
+        return false;
     }
 }

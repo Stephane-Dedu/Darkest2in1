@@ -51,9 +51,27 @@ internal sealed partial class CrawlUi
             return;
         }
 
-        DrawScene(crawl, exp, zone,doorInput:_curioPanel==null && _sheetHeroId==null);
+        if (Event.current.type == EventType.Repaint && _curioPanel != null && _curioPanel == CrawlInventoryInput.CurioPanelKey(crawl))
+            ExpeditionViewStage.Instance?.Inspect();
+        var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
+        var partyScene = view?.PartyTextureFor(exp);
+        DrawScene(crawl, exp, zone, doorInput: _curioPanel == null && _sheetHeroId == null, partyScene: partyScene);
         if (exp.Camp != null) DrawCampfire();
-        DrawHeroes(exp);
+        float partyAlpha = view?.PartyVisibility(exp) ?? 1;
+        if (partyAlpha > 0)
+        {
+            var original = GUI.color;
+            GUI.color = new Color(original.r, original.g, original.b, original.a * partyAlpha);
+            DrawHeroes(exp, partyInScene: partyScene != null);
+            GUI.color = original;
+        }
+        if (view != null && view.Outgoing(exp, out float opacity) is { } outgoing && opacity > 0)
+        {
+            var tint = GUI.color;
+            GUI.color = new Color(tint.r, tint.g, tint.b, tint.a * opacity);
+            GUI.DrawTexture(new Rect(0, 0, Gui.W, 720), outgoing);
+            GUI.color = tint;
+        }
         float fade = D.FadeAlpha;
         if (fade > 0.001f) Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, fade));
         if (exp.Camp != null) DrawRespite(exp.Camp); else DrawTorch(exp.Light);
@@ -95,7 +113,7 @@ internal sealed partial class CrawlUi
             if (top > 0f) Gui.Fill(new Rect(0, 0, Gui.W, top), new Color(0, 0, 0, alpha));
             Gui.Fill(new Rect(0, top + 720, Gui.W, Gui.H - top - 720), new Color(0, 0, 0, alpha));
             GUI.DrawTextureWithTexCoords(new Rect(0, top, Gui.W, 720), snapshot, FightBackdropLayout.SceneStrip(snapshot.width, snapshot.height));
-            DungeonAtmosphereUi.DrawCurrent(alpha: 1);
+            DungeonAtmosphereUi.DrawFrozen(yOffset: top);
         }
         else
         {
@@ -131,7 +149,9 @@ internal sealed partial class CrawlUi
             GUI.matrix = canvas;
             GL.Clear(true, true, Color.black);
             GUI.color = Color.white;
-            DrawScene(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false);
+            bool uses3D = DrawScene(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false);
+            if (uses3D) rt.name = "DD3Expedition3DSnapshot";
+            DungeonAtmosphereUi.Freeze(uses3D);
             return rt;
         }
         catch (Exception e)
@@ -153,12 +173,55 @@ internal sealed partial class CrawlUi
 
     // ---------------- scene ----------------
 
-    private static void DrawScene(Crawl crawl, ExpeditionState exp, string zone, bool atmosphere = true,bool doorInput=false)
+    private static bool DrawScene(Crawl crawl, ExpeditionState exp, string zone, bool atmosphere = true,
+        bool doorInput = false, Texture partyScene = null)
     {
         Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, GUI.color.a));
         float slide = D.SceneSlide;
 
         var regional = RegionalScenery.For(exp.Quest.Dungeon);
+        var scenery = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
+        Texture stage = scenery?.TextureFor(exp);
+        ExpeditionViewPack.FloorFrame? floor = null;
+        if (stage != null)
+        {
+            var frame = new Rect(0, 0, Gui.W, 720);
+            float visibility = scenery.PartyVisibility(exp);
+            if (partyScene == null || visibility < 1) GUI.DrawTexture(frame, stage);
+            if (partyScene != null && visibility > 0)
+            {
+                var tint = GUI.color;
+                GUI.color = new Color(tint.r, tint.g, tint.b, tint.a * visibility);
+                GUI.DrawTexture(frame, partyScene);
+                GUI.color = tint;
+            }
+            floor = scenery.FloorFrameFor(exp, exp.InRoom ? null : crawl.CurrentCorridor);
+        }
+        else DrawPaintedScene(crawl, exp, zone, slide, regional);
+        if (atmosphere && regional != null) DungeonAtmosphereUi.DrawCurrent(stage != null);
+        bool gates = scenery?.HasGates(exp) == true;
+        if (scenery?.IsCrossing(exp) != true)
+        {
+            DrawProps(crawl, exp, slide, floor, partyScene != null ? scenery : null);
+            if (!exp.InRoom) DrawDoors(crawl, exp, zone, slide, regional != null && !gates, doorInput, floor);
+            else if (gates && doorInput && !crawl.IsBlocked && crawl.CanNavigate && !UiRoot.ModalOpen)
+                DrawRoomPassages(crawl, exp);
+        }
+
+        // DD1's darkness: the dimmer the torch, the heavier the shadow, strongest at the edges.
+        float dark = Mathf.Clamp01((75f - exp.Light) / 110f);
+        if (dark > 0)
+        {
+            float opacity = GUI.color.a;
+            Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, dark * 0.55f * opacity));
+            Gui.Fill(new Rect(0, 0, 260, 720), new Color(0, 0, 0, dark * 0.35f * opacity));
+            Gui.Fill(new Rect(1660, 0, 260, 720), new Color(0, 0, 0, dark * 0.35f * opacity));
+        }
+        return stage != null;
+    }
+
+    private static void DrawPaintedScene(Crawl crawl, ExpeditionState exp, string zone, float slide, RegionalScenery regional)
+    {
         float nativeAlpha = regional == null ? 0 : RegionSceneryArt.Alpha(exp.Quest.Dungeon);
         var panoramaChoice = regional == null ? null : exp.InRoom
             ? RegionSceneryArt.RoomChoice(regional, exp.Seed, crawl.CurrentRoom)
@@ -181,19 +244,6 @@ internal sealed partial class CrawlUi
             float panoramaAlpha = RegionSceneryArt.RoomAlpha(choice?.FileName);
             CorridorPanoramaUi.Draw(RegionSceneryArt.RoomTextureFor(choice?.FileName),
                 CorridorPanoramaLayout.ViewProgress(exp.TileIndex, corridor.Tiles.Count, reverse, slide), panoramaAlpha,tileCount:corridor.Tiles.Count);
-        }
-        if (atmosphere && regional != null) DungeonAtmosphereUi.DrawCurrent();
-        DrawProps(crawl, exp, slide);
-        if (!exp.InRoom) DrawDoors(crawl,exp,zone,slide,regional!=null,doorInput);
-
-        // DD1's darkness: the dimmer the torch, the heavier the shadow, strongest at the edges.
-        float dark = Mathf.Clamp01((75f - exp.Light) / 110f);
-        if (dark > 0)
-        {
-            float opacity = GUI.color.a;
-            Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, dark * 0.55f * opacity));
-            Gui.Fill(new Rect(0, 0, 260, 720), new Color(0, 0, 0, dark * 0.35f * opacity));
-            Gui.Fill(new Rect(1660, 0, 260, 720), new Color(0, 0, 0, dark * 0.35f * opacity));
         }
     }
 
@@ -317,22 +367,27 @@ internal sealed partial class CrawlUi
 
     /// <summary>The props along the hallway (the party's square and the seen squares next to it), scrolling with
     /// it; in a room, the room's curio.</summary>
-    private static void DrawProps(Crawl crawl, ExpeditionState exp, float slide)
+    private static void DrawProps(Crawl crawl, ExpeditionState exp, float slide, ExpeditionViewPack.FloorFrame? floor = null,
+        ExpeditionViewStage partyView = null)
     {
         if (PreviewCurio != null) { DrawProp("curios", PreviewCurio, false, PropX, hoverable: true); return; }
         if (exp.InRoom)
         {
             var room = crawl.CurrentRoom;
             bool memory = FadedMemory.Here(exp);
-            if (room?.CurioId != null) DrawProp("curios", room.CurioId, room.CurioTaken, PropX + slide + (memory ? 260 : 0), hoverable: !memory);
+            if (room?.CurioId != null)
+            {
+                var roomPlacement = floor?.Project(PropX);
+                DrawPlacedProp("curios", room.CurioId, room.CurioTaken,
+                    roomPlacement?.X ?? (PropX + slide + (memory ? 260 : 0)),
+                    hoverable: !memory, floorOffset: roomPlacement?.FloorOffset ?? 0, partyView: partyView);
+            }
             if (memory) DrawProp("curios", FadedMemory.CurioId, false, PropX + slide, hoverable: true);
             return;
         }
         var c = crawl.CurrentCorridor;
         int dir = exp.HeadingRoomId == c.RoomB ? 1 : -1;
-        var plan = RegionalScenery.For(exp.Quest.Dungeon);
-        var choice = plan != null ? RegionSceneryArt.CorridorChoice(plan, exp.Seed, c.Id) : null;
-        var panorama = RegionSceneryArt.RoomAlpha(choice?.FileName) >= .999f ? RegionSceneryArt.RoomTextureFor(choice?.FileName) : null;
+        var panorama = floor == null ? CorridorPlate(exp, c) : null;
         for (int i = 0; i < c.Tiles.Count; i++)
         {
             int k = (i - exp.TileIndex) * dir;
@@ -345,12 +400,28 @@ internal sealed partial class CrawlUi
                 HallContent.Trap when tile.Scouted && !tile.Resolved => "traps",
                 _ => null,
             };
-            if (kind != null) DrawProp(kind, tile.ContentId, kind == "curios" && tile.Resolved,
-                PropX + CorridorSceneMotion.PropOffset(panorama?.width ?? 0, panorama?.height ?? 0, c.Tiles.Count, k, slide), hoverable: k == 0);
+            if (kind == null) continue;
+            var placement = floor?.Project(PropX, i);
+            float x = placement?.X ??
+                (PropX + CorridorSceneMotion.PropOffset(panorama?.width ?? 0, panorama?.height ?? 0, c.Tiles.Count, k, slide));
+            DrawPlacedProp(kind, tile.ContentId, kind == "curios" && tile.Resolved, x,
+                hoverable: k == 0, floorOffset: placement?.FloorOffset ?? 0, partyView: partyView, tile: i);
         }
     }
 
-    private static void DrawProp(string kind, string id, bool used, float x, bool hoverable)
+    private static Texture2D CorridorPlate(ExpeditionState expedition, Corridor corridor)
+    {
+        var plan = RegionalScenery.For(expedition.Quest.Dungeon);
+        var choice = plan != null ? RegionSceneryArt.CorridorChoice(plan, expedition.Seed, corridor.Id) : null;
+        return RegionSceneryArt.RoomAlpha(choice?.FileName) >= .999f ? RegionSceneryArt.RoomTextureFor(choice?.FileName) : null;
+    }
+
+    // The unsaved curio preview calls this five-argument entry point by name.
+    private static void DrawProp(string kind, string id, bool used, float x, bool hoverable) =>
+        DrawPlacedProp(kind, id, used, x, hoverable, 0);
+
+    private static void DrawPlacedProp(string kind, string id, bool used, float x, bool hoverable, float floorOffset,
+        ExpeditionViewStage partyView = null, int tile = -1)
     {
         if (x < -400 || x > 2320) return;
         if (id == FadedMemory.CurioId)
@@ -366,17 +437,20 @@ internal sealed partial class CrawlUi
             }
             return;
         }
-        var feet = new Vector2(x, Feet + 10);
+        float floor = Feet + floorOffset;
+        var feet = new Vector2(x, floor + 10);
+        if (kind == "curios" && partyView != null &&
+            partyView.CurioAt(tile, id, used, hoverable, Event.current.mousePosition, out var worldHit, out var worldArea))
+        {
+            if (worldHit) InteractWithPainting(worldArea);
+            return;
+        }
         if (kind == "curios" && NativeCurioArt.TryGet(id, used, out var nativeTexture, out var painting))
         {
             var placement = painting.At(feet.x, feet.y);
             var area = new Rect(placement.Left, placement.Top, placement.Width, placement.Height);
             bool hover = hoverable && !used && placement.Hit(Event.current.mousePosition.x, Event.current.mousePosition.y);
-            if (hover)
-            {
-                if (Gui.Hotspot(area)) CurioClicked = true;
-                if (Drag.Drop<PackStack>(area, out var dropped)) CurioDrop = dropped.Key;
-            }
+            if (hover) InteractWithPainting(area);
             var colour = GUI.color;
             if (hover) GUI.color = colour * new Color(1.15f, 1.11f, 1.03f, 1f);
             GUI.DrawTexture(area, nativeTexture, ScaleMode.StretchToFill);
@@ -428,12 +502,18 @@ internal sealed partial class CrawlUi
         string icon = kind switch { "curios" => "marker_curio", "obstacles" => "marker_obstacle", _ => "marker_trap" };
         var tex = Art.MapIcon(icon);
         if (tex == null) return;
-        var ir = new Rect(x - 75, Feet - 150, 150, 150);
+        var ir = new Rect(x - 75, floor - 150, 150, 150);
         Gui.Fill(new Rect(ir.x - 10, ir.yMax + 2, ir.width + 20, 14), new Color(0, 0, 0, 0.4f));
         GUI.DrawTexture(ir, tex, ScaleMode.ScaleToFit);
     }
 
     private const float PropX = 1040;
+
+    private static void InteractWithPainting(Rect area)
+    {
+        if (Gui.Hotspot(area)) CurioClicked = true;
+        if (Drag.Drop<PackStack>(area, out var dropped)) CurioDrop = dropped.Key;
+    }
 
     // The party's curio was clicked / had an inventory item dropped on it this frame (DD1's ways to interact).
     private static bool CurioClicked, TrapClicked;
@@ -444,14 +524,14 @@ internal sealed partial class CrawlUi
 
     /// <param name="overlays">Shadows, bars and pips at the DD1 rank positions: off while a fight in place moves the
     /// stage heroes to their battle places.</param>
-    private void DrawHeroes(ExpeditionState exp, bool overlays = true)
+    private void DrawHeroes(ExpeditionState exp, bool overlays = true, bool partyInScene = false)
     {
         var shadow = Art.Overlay("charactershadow_med.png");
         var selected = Art.Overlay("selected_1.png");
         // DD2's animated hero models, rendered off-screen at DD1's rank positions (see HeroStage).
         // DD2's hero models once the stage has found a way to light them; DD2's hero art until then.
         var models = Plugin.HeroModels.Value && Dd2.HeroStage.Lit ? Dd2.HeroStage.Instance?.Texture : null;
-        if (models != null) GUI.DrawTexture(new Rect(0, 0, 1920, 720), Dd2.HeroStage.Instance.Brightened ?? models);
+        if (models != null && !partyInScene) GUI.DrawTexture(new Rect(0, 0, 1920, 720), Dd2.HeroStage.Instance.Brightened ?? models);
         if (models != null && !overlays) return;
         for (int rank = 0; rank < exp.Party.Count && rank < 4; rank++)
         {
@@ -462,9 +542,12 @@ internal sealed partial class CrawlUi
             bool dead = actor == null || Dd2Api.IsDead(guid);
             bool camping = exp.Camp != null;
             float x = Core.Presentation.HeroFormation.X(rank, camping);
+            var contact = partyInScene ? ExpeditionViewStage.Instance?.PartyContact(x) : null;
+            x = contact?.x ?? x;
+            float feet = contact?.y ?? Feet;
 
-            if (shadow != null) GUI.DrawTexture(new Rect(x - 85, Feet - 30, 170, 50), shadow);
-            if (!dead && id == D.SelectedHeroId && selected != null) GUI.DrawTexture(new Rect(x - 87, Feet - 196, 175, 206), selected);
+            if (shadow != null) GUI.DrawTexture(new Rect(x - 85, feet - 30, 170, 50), shadow);
+            if (!dead && id == D.SelectedHeroId && selected != null) GUI.DrawTexture(new Rect(x - 87, feet - 196, 175, 206), selected);
 
             var old = GUI.color;
             if (dead) GUI.color = new Color(0.3f, 0.3f, 0.3f, 0.6f);
@@ -476,32 +559,32 @@ internal sealed partial class CrawlUi
             // DD1's walk: each hero bobs a little, out of step with the others.
             float bob = Mathf.Abs(HeroStage.WalkSpeed) > .01f && !camping
                 ? Mathf.Abs(Mathf.Sin((float)D.SceneTravel / 50 + rank * 1.3f)) * -9f : 0;
-            if (sprite != null) Art.DrawSprite(large ? new Rect(x - 120, Feet - 420 + bob, 240, 430) : new Rect(x - 80, Feet - 230 + bob, 160, 220), sprite, flipX: facingLeft);
-            else if (models == null) Gui.Text(new Rect(x - 80, Feet - 150, 160, 60), hero?.Name, 26, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+            if (sprite != null) Art.DrawSprite(large ? new Rect(x - 120, feet - 420 + bob, 240, 430) : new Rect(x - 80, feet - 230 + bob, 160, 220), sprite, flipX: facingLeft);
+            else if (models == null) Gui.Text(new Rect(x - 80, feet - 150, 160, 60), hero?.Name, 26, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
             GUI.color = old;
 
             if (!dead)
             {
                 // DD1: a red health bar and ten stress pips at the hero's feet.
-                Gui.Bar(new Rect(x - 55, Feet + 10, 110, 9), Dd2Api.HpFraction(actor), Gui.Dd1Health);
-                DrawStressPips(x - 50, Feet + 24, actor.Stress, actor.StressMax);
-                Gui.Tip(new Rect(x-55,Feet+22,110,18).Contains(Event.current.mousePosition) ? Dd1Stress.Description(actor) : null);
+                Gui.Bar(new Rect(x - 55, feet + 10, 110, 9), Dd2Api.HpFraction(actor), Gui.Dd1Health);
+                DrawStressPips(x - 50, feet + 24, actor.Stress, actor.StressMax);
+                Gui.Tip(new Rect(x-55,feet+22,110,18).Contains(Event.current.mousePosition) ? Dd1Stress.Description(actor) : null);
                 var conditions = exp.TravelEffects.Where(e => e.HeroId == id).ToList();
                 if (conditions.Count > 0)
                 {
-                    Gui.Text(new Rect(x - 72, Feet - 20, 144, 24), string.Join(" · ", conditions.Select(e => e.Kind).Distinct()), 17, new Color(.82f, .72f, .51f), TextAnchor.MiddleCenter);
-                    Gui.Tip(new Rect(x - 72, Feet - 20, 144, 24).Contains(Event.current.mousePosition)
+                    Gui.Text(new Rect(x - 72, feet - 20, 144, 24), string.Join(" · ", conditions.Select(e => e.Kind).Distinct()), 17, new Color(.82f, .72f, .51f), TextAnchor.MiddleCenter);
+                    Gui.Tip(new Rect(x - 72, feet - 20, 144, 24).Contains(Event.current.mousePosition)
                         ? string.Join("\n", conditions.Select(e => $"{HamletUi.Pretty(e.Kind)}: {e.TurnsLeft} turns remaining. Treat before travelling.")) : null);
                 }
             }
-            else Gui.Text(new Rect(x - 80, Feet + 6, 160, 30), "Dead", 22, Gui.Blood, TextAnchor.UpperCenter, heading: true);
+            else Gui.Text(new Rect(x - 80, feet + 6, 160, 30), "Dead", 22, Gui.Blood, TextAnchor.UpperCenter, heading: true);
 
-            var hit = new Rect(x - 80, Feet - 240, 160, 290);
+            var hit = new Rect(x - 80, feet - 240, 160, 290);
             if (RightClicked(hit)) _sheetHeroId = id;   // DD1: right-click a hero for their sheet
-            if (!dead && Drag.Hovering<PackStack>(hit)) Gui.Fill(new Rect(x - 60, Feet + 40, 120, 4), Gui.Gold);
+            if (!dead && Drag.Hovering<PackStack>(hit)) Gui.Fill(new Rect(x - 60, feet + 40, 120, 4), Gui.Gold);
             if (!dead && Drag.Drop<PackStack>(hit, out var supply)) UseItemOn(id, supply.Key, D.Crawl);
             if (!dead && _campSkillPending != null && hit.Contains(Event.current.mousePosition))
-                Gui.Fill(new Rect(x - 60, Feet + 40, 120, 4), Gui.Gold);   // target under the mouse
+                Gui.Fill(new Rect(x - 60, feet + 40, 120, 4), Gui.Gold);   // target under the mouse
             if (!dead && Gui.Hotspot(hit))
             {
                 if (_campSkillPending != null)
@@ -556,7 +639,7 @@ internal sealed partial class CrawlUi
         // DD1's gauge burns down from both ends toward the flame.
         Gui.Fill(new Rect(936 - 400 * f, 115, 400 * f, 5), warm);
         Gui.Fill(new Rect(984, 115, 400 * f, 5), warm);
-        var flame = Art.Overlay("torch_flame.png");
+        var flame = Art.TorchFlame;
         if (flame != null)
         {
             float s = 26 + 22 * f;
@@ -1041,7 +1124,7 @@ internal sealed partial class CrawlUi
     {
         // Night falls on the room; the fire lights the middle.
         Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, 0.45f));
-        var glow = Art.Overlay("torch_flame.png");
+        var glow = Art.TorchFlame;
         float flicker = 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 7f) + 0.04f * Mathf.Sin(Time.unscaledTime * 13f);
         if (glow != null)
         {

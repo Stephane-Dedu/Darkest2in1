@@ -173,7 +173,7 @@ public sealed class Hamlet
     {
         if (hero == null || activity == null) return "Unknown";
         if (!Buildings.IsOpen(activity.Building, Estate)) return "The building is not open yet.";
-        if (!hero.IsAvailable && hero.Activity != activity.Key) return hero.MissingWeeks > 0 ? "Missing." : "Busy.";
+        if (!hero.IsAvailable) return hero.MissingWeeks > 0 ? "Missing." : "Busy.";
         if (UsedSlots(activity.Key) >= activity.Slots(Estate)) return "No free slot.";
         var banned = activity.ForbiddenQuirks.Select(Catalog.MapDd1Quirk).Where(q => q != null);
         if (hero.Quirks.Any(banned.Contains)) return "Refuses: a quirk forbids it.";
@@ -191,6 +191,7 @@ public sealed class Hamlet
         var cost = ActivityCost(activity);
         if (cost != null) Estate.Add(cost.Type, -cost.Amount);
         hero.Activity = activityKey;
+        hero.ActivityPayment = cost ?? new Reward(Currency.Gold, 0);
         return true;
     }
 
@@ -199,10 +200,18 @@ public sealed class Hamlet
         var hero = Estate.Hero(heroId);
         if (hero == null || hero.Activity == null || hero.ActivityLocked) return;
         // DD1 refunds a cancelled stay (what was paid this week) or treatment.
-        if (Buildings.Activity(hero.Activity) is { } a && ActivityCost(a) is { } cost) Estate.Add(cost.Type, cost.Amount);
-        else if (hero.Activity.StartsWith("sanitarium.") && TreatmentCost(hero, hero.ActivityTarget) is { } treatment) Estate.Add(treatment.Type, treatment.Amount);
+        var payment = hero.ActivityPayment;
+        // Older saves have no receipt. Keep their existing cancellation behaviour; new bookings retain even a
+        // zero payment, so discounts, town events and a reload cannot change what is returned.
+        if (payment == null)
+        {
+            if (Buildings.Activity(hero.Activity) is { } a) payment = ActivityCost(a);
+            else if (hero.Activity.StartsWith("sanitarium.")) payment = TreatmentCost(hero, hero.ActivityTarget);
+        }
+        if (payment != null) Estate.Add(payment.Type, payment.Amount);
         hero.Activity = null;
         hero.ActivityTarget = null;
+        hero.ActivityPayment = null;
     }
 
     // ---------------- Sanitarium ----------------
@@ -237,6 +246,7 @@ public sealed class Hamlet
         Estate.Add(cost.Type, -cost.Amount);
         hero.Activity = activity;
         hero.ActivityTarget = quirkId;
+        hero.ActivityPayment = cost;
         return true;
     }
 
@@ -445,6 +455,9 @@ public sealed class Hamlet
                 continue;
             }
 
+            // This week's payment has bought its service. A side effect may keep the hero in the building,
+            // but cancelling that later stay must not refund a week of treatment already received.
+            hero.ActivityPayment = new Reward(Currency.Gold, 0);
             if (hero.Activity.StartsWith("sanitarium."))
                 FinishTreatment(hero, rng, log);
             else if (Buildings.Activity(hero.Activity) is { } activity)
@@ -456,6 +469,7 @@ public sealed class Hamlet
             {
                 hero.Activity = null;
                 hero.ActivityTarget = null;
+                hero.ActivityPayment = null;
             }
             else hero.ActivityLocked = false; // locked for one more week only
         }

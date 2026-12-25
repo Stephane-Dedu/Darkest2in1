@@ -9,6 +9,16 @@ public enum ExpeditionLoadRoute { Town, Refund, Resume, Results, Invalid }
 /// <summary>Inspect a loaded save without abandoning it or running a second embark/week.</summary>
 public static class ExpeditionRecovery
 {
+    /// <summary>Cancel only a departure whose party never entered the dungeon.</summary>
+    public static bool CancelDeparture(SaveFile save)
+    {
+        if (Inspect(save) != ExpeditionLoadRoute.Refund) return false;
+        if (save.Expedition.DepartureEstate != null) save.Estate = save.Expedition.DepartureEstate;
+        else save.Estate.Add(Currency.Gold, save.Expedition.ProvisionCost); // older saves retained only the provision payment
+        save.Expedition = null;
+        return true;
+    }
+
     public static ExpeditionLoadRoute Inspect(SaveFile save)
     {
         var state = save?.Expedition;

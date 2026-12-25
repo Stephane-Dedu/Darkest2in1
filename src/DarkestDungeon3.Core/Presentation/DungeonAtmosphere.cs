@@ -7,6 +7,30 @@ namespace DarkestDungeon3.Core.Presentation;
 /// <summary>Decorative motion in panorama space. Never consumes expedition RNG or follows party heading.</summary>
 public static class DungeonAtmosphere
 {
+    public readonly struct Scene
+    {
+        public readonly string Region, PaintedFile;
+        public readonly int Seed;
+        public readonly float Light, Alpha;
+        public readonly PanoramaCrop Crop;
+
+        public Scene(string region, int seed, float light, PanoramaCrop crop, float alpha, string paintedFile)
+        {
+            Region = region;
+            Seed = seed;
+            Light = light;
+            Crop = crop;
+            Alpha = alpha;
+            PaintedFile = paintedFile;
+        }
+
+        public static Scene For3D(string region, int seed, float light) =>
+            new(region, seed, light, new PanoramaCrop(0, 0, 1, 1), 1, null);
+
+        public void Fill(List<Particle> output, float seconds, IReadOnlyList<ExpeditionMap3D.MapRect> fires) =>
+            DungeonAtmosphere.Fill(output, Region, Seed, seconds, Light, PaintedFile == null ? null : fires);
+    }
+
     public readonly struct Particle
     {
         public readonly string Effect;

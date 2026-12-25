@@ -38,13 +38,15 @@ public static class PrivateRoomScenery
     public static string SceneRole(string fileName, string region) => Roles.FirstOrDefault(role =>
         ValidName(fileName, region + "-arena-" + role + "-"));
 
+    internal static string Role(Room room) => room.IsSecret ? "treasure" : room.Content == RoomContent.Boss ? "boss"
+        : room.Content == RoomContent.Entrance ? "entrance" : room.HasBattle ? "battle"
+        : room.Content == RoomContent.Treasure ? "treasure" : "quiet";
+
     /// <summary>Keep the room's original purpose after clearing, revisiting and reloading; never consume gameplay RNG.</summary>
     public static RoomSceneryChoice Choose(RegionalScenery plan, int seed, Room room, IReadOnlyList<string> files)
     {
         if (room == null || room.Id < 0) return null;
-        string role = room.IsSecret ? "treasure" : room.Content == RoomContent.Boss ? "boss"
-            : room.Content == RoomContent.Entrance ? "entrance" : room.HasBattle ? "battle"
-            : room.Content == RoomContent.Treasure ? "treasure" : "quiet";
+        string role = Role(room);
         var available = files ?? Array.Empty<string>();
         var matching = available.Where(file => SceneRole(file, plan.Region) == role).ToArray();
         if (matching.Length == 0 && role == "boss")

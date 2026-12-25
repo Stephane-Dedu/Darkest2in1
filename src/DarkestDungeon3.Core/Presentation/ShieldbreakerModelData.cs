@@ -12,6 +12,13 @@ public sealed class ShieldbreakerModelData
     public const int MaxBytes = 32 * 1024 * 1024;
     public int Version;
     public string Donor;
+    public string SpearSide = "right";
+    [JsonIgnore] public string SpearWristBone => SpearSide == "left" ? "l_Arm_WristSHJnt" : "r_Arm_WristSHJnt";
+    [JsonIgnore] public string ShieldElbowBone => SpearSide == "left" ? "r_Arm_ElbowSHJnt" : "l_Arm_ElbowSHJnt";
+    /// <summary>"chest": clip spear directions turn with the chest (earlier packs). "body": they are in the model's
+    /// own space, so the spear keeps its angle when DD2's animation leans the chest (a crouched combat idle).</summary>
+    public string SpearSpace = "chest";
+    [JsonIgnore] public bool SpearFollowsBody => SpearSpace == "body";
     public string[] Bones;
     public float[][] Bindposes, Vertices, Normals, Uv, Weights;
     public float[][] Tangents, Colors;
@@ -50,6 +57,8 @@ public sealed class ShieldbreakerModelData
         if (Tangents != null && !Rows(Tangents, n, 4)
             || Colors != null && (!Rows(Colors, n, 4) || Colors.Any(row => row.Any(c => c < 0 || c > 1))))
             throw new FormatException("Invalid Shieldbreaker tangent or colour channels");
+        if (SpearSide != "right" && SpearSide != "left") throw new FormatException("Invalid Shieldbreaker weapon side");
+        if (SpearSpace != "chest" && SpearSpace != "body") throw new FormatException("Invalid Shieldbreaker spear space");
         if (Clips == null || Clips.Count > 16 || new[] { "idle", "attack", "defend" }.Any(k => !Clips.ContainsKey(k)))
             throw new FormatException("Shieldbreaker idle, attack and defend clips are required");
         foreach (var clip in Clips.Values) clip?.Validate();
@@ -67,6 +76,15 @@ public sealed class ShieldbreakerModelData
         }
         if (end != n || body.Count == 0) throw new FormatException("Incomplete Shieldbreaker mesh parts");
         BodyHeight = body.Max() - body.Min();
+    }
+
+    /// <summary>The clip for one of her skills: its DD1 skill's own clip when the pack has one (pierce, expose...),
+    /// else the shared attack, or defend for Serpent's Sway (earlier packs).</summary>
+    public string ClipFor(string skillId)
+    {
+        string dd1Skill = Dd1.Dd1SkillToDd2.Dd1SkillOf(skillId, "shieldbreaker");
+        if (dd1Skill != null && Clips != null && Clips.ContainsKey(dd1Skill)) return dd1Skill;
+        return (skillId ?? "").Contains("serpents_sway") ? "defend" : "attack";
     }
 
     internal static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);

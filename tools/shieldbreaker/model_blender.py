@@ -91,47 +91,87 @@ def ellipsoid(name, centre, scale, group, colour, rings=8, sides=16):
 
 
 # Keep the costume authoring separate from native export and preview logic.
-exec((Path(__file__).with_name('design_mesh.py')).read_text(), globals())
+import os
+exec((Path(__file__).with_name(os.environ.get('SB_DESIGN', 'design_mesh.py'))).read_text(), globals())
 
 # Export split vertices at UV/normal seams. All weights reference the untouched
 # native bone order and bind poses; the runtime validates that order by name.
 V, N, UV, IX, W, TRI, SEGMENTS, TANGENTS, COLORS = [], [], [], [], [], [], [], [], []
+MIRROR = True  # Owner requested trying the shield on the other arm.
+def opposite(index):
+    name=BONES[index]
+    other=('r_'+name[2:] if name.startswith('l_') else 'l_'+name[2:] if name.startswith('r_') else name)
+    return BONES.index(other) if other in BONES else index
+def mirrored(vector):
+    return [-vector[0],*vector[1:]] if MIRROR else list(vector)
 for o in PARTS:
     start = len(V)
     m = o.data; m.calc_loop_triangles()
     for tri in m.loop_triangles:
-        for li in tri.loops:
+        for li in reversed(tri.loops) if MIRROR else tri.loops:
             vi = m.loops[li].vertex_index
-            V.append(list(m.vertices[vi].co)); N.append(list(m.corner_normals[li].vector if m.polygons[tri.polygon_index].use_smooth else tri.normal))
+            V.append(mirrored(m.vertices[vi].co)); N.append(mirrored(m.corner_normals[li].vector if m.polygons[tri.polygon_index].use_smooth else tri.normal))
             UV.append(list(m.uv_layers.active.data[li].uv))
             tangents,colors=NATIVE_CHANNELS.get(o.name,(None,None))
-            TANGENTS.append(list(tangents[vi]) if tangents else N[-1]+[0])
+            TANGENTS.append(mirrored(tangents[vi]) if tangents else N[-1]+[0])
             COLORS.append(list(colors[vi]) if colors else [1,0,0,1])
             weights = sorted([(g.group, g.weight) for g in m.vertices[vi].groups if g.weight > .00001], key=lambda x: -x[1])[:4]
             total = sum(w for _, w in weights)
-            IX.append([b for b, _ in weights] + [0] * (4 - len(weights)))
+            IX.append([opposite(b) if MIRROR else b for b, _ in weights] + [0] * (4 - len(weights)))
             W.append([w / total for _, w in weights] + [0] * (4 - len(weights)))
             TRI.append(len(V) - 1)
     SEGMENTS.append(dict(name=o.name, start=start, count=len(V) - start))
+# Arm targets are in the chest's bind frame (Hellion mesh units, before the mirror: right = spear hand,
+# +z forward); spear directions in the model's own frame (spearSpace "body"). Poses follow her DD1 sprites
+# (tools/shieldbreaker/dd1_poses.py), except DD1's reverse grip: in 3D a blade trailing behind her reads as held
+# backwards, and blending it toward a forward thrust passes through no direction at all, spinning the wrist. Every
+# spear direction stays forward or up (z >= 0), so blends between any two poses stay smooth.
+IDLE = {'right': [22, 108, 18], 'left': [-18, 128, 30], 'spear': [.05, .94, .34]}
+
+
+def pose(t, right, left, spear):
+    return {'t': t, 'right': right, 'left': left, 'spear': spear}
+
+
+def skill(windup, strike, settle=None, duration=1.6):
+    """Idle -> wind-up (.25 s) -> strike (.45 s) held to .85 s (or a settle pose) -> idle."""
+    keys = [dict(IDLE, t=0), pose(.25, *windup), pose(.45, *strike), pose(.85, *(settle or strike)), dict(IDLE, t=duration)]
+    return {'duration': duration, 'loop': False, 'keys': keys}
+
+
 clips = {
     'idle': {'duration': 2.4, 'loop': True, 'keys': [
-        {'t': 0, 'right': [30, 117, 32], 'left': [-24, 125, 30], 'spear': [.16, .98, .10]},
-        {'t': 1.2, 'right': [30, 118, 32], 'left': [-24, 126, 30], 'spear': [.18, .98, .10]},
-        {'t': 2.4, 'right': [30, 117, 32], 'left': [-24, 125, 30], 'spear': [.16, .98, .10]}]},
-    'attack': {'duration': 1.6, 'loop': False, 'keys': [
-        {'t': 0, 'right': [30, 117, 32], 'left': [-24, 125, 30], 'spear': [.16, .98, .10]},
-        {'t': .30, 'right': [24, 130, 7], 'left': [-22, 133, 29], 'spear': [0, .10, 1]},
-        {'t': .48, 'right': [23, 130, 54], 'left': [-20, 132, 26], 'spear': [0, .02, 1]},
-        {'t': .85, 'right': [23, 130, 54], 'left': [-20, 132, 26], 'spear': [0, .02, 1]},
-        {'t': 1.6, 'right': [30, 117, 32], 'left': [-24, 125, 30], 'spear': [.16, .98, .10]}]},
+        dict(IDLE, t=0), pose(1.2, [22, 109, 18], [-18, 129.2, 30], [.05, .95, .32]), dict(IDLE, t=2.4)]},
+    # Struck: shield up and forward, spear drawn upright beside her.
     'defend': {'duration': 1.1, 'loop': False, 'keys': [
-        {'t': 0, 'right': [30, 117, 32], 'left': [-24, 125, 30], 'spear': [.16, .98, .10]},
-        {'t': .16, 'right': [26, 125, 23], 'left': [-10, 140, 33], 'spear': [.1, .96, .25]},
-        {'t': .65, 'right': [26, 125, 23], 'left': [-10, 140, 33], 'spear': [.1, .96, .25]},
-        {'t': 1.1, 'right': [30, 117, 32], 'left': [-24, 125, 30], 'spear': [.16, .98, .10]}]}}
+        dict(IDLE, t=0), pose(.16, [24, 106, 10], [-10, 140, 36], [.05, .97, .22]),
+        pose(.65, [24, 106, 10], [-10, 140, 36], [.05, .97, .22]), dict(IDLE, t=1.1)]},
+    # Pierce: a level thrust at full reach, shield drawn back.
+    'pierce': skill(([26, 124, -6], [-24, 134, 8], [0, .05, 1]), ([16, 128, 46], [-24, 136, 2], [0, .02, 1])),
+    # Puncture: a leaping thrust downward, then the pull back.
+    'break_guard': skill(([24, 136, -4], [-22, 138, 14], [0, -.15, 1]), ([16, 120, 44], [-22, 134, 10], [0, -.42, .91]),
+                         settle=([24, 116, 6], [-20, 130, 20], [0, -.22, .98])),
+    # Adder's Kiss: spear raised blade-up for the leaping strike, shield guarding low.
+    'adders_kiss': skill(([22, 146, 18], [-20, 124, 26], [0, .96, .27]), ([20, 160, 30], [-18, 122, 30], [0, .99, .14])),
+    # Impale: the spear cocked over the shoulder, then hurled through every rank.
+    'spearing': skill(([26, 146, -16], [-22, 128, 30], [0, .25, .97]), ([18, 140, 46], [-24, 126, 16], [0, .08, 1])),
+    # Expose: a shield bash forward, the spear held low with its blade forward.
+    'expose': skill(([24, 112, 4], [-16, 132, 24], [0, .2, .98]), ([24, 104, 14], [-12, 132, 46], [0, -.28, .96])),
+    # Captivate: both hands brought together before her, a serpent's charm.
+    'single_out': skill(([14, 130, 26], [-14, 130, 26], [0, .9, .44]), ([6, 134, 32], [-6, 134, 32], [0, .95, .31])),
+    # Serpent's Sway: arms raised above her head as she sways.
+    'serpents_sway': skill(([14, 150, 12], [-14, 150, 12], [0, 1, .05]), ([8, 166, 8], [-8, 166, 8], [0, 1, 0])),
+}
+# The generic thrust for skills without a clip of their own (and earlier runtimes).
+clips['attack'] = json.loads(json.dumps(clips['pierce']))
+if MIRROR:
+    for clip in clips.values():
+        for key in clip['keys']:
+            key['right'],key['left']=mirrored(key['left']),mirrored(key['right'])
+            key['spear']=mirrored(key['spear'])
 model = dict(version=1, donor='hellion', bones=BONES, bindposes=D['bindposes'], vertices=V, normals=N, uv=UV,
              indices=IX, weights=W, triangles=TRI, clips=clips, parts=SEGMENTS,
-             tangents=TANGENTS, colors=COLORS)
+             tangents=TANGENTS, colors=COLORS, spearSide='left' if MIRROR else 'right', spearSpace='body')
 (OUT / 'shieldbreaker.json').write_text(json.dumps(model, separators=(',', ':')), encoding='utf-8')
 print('Shieldbreaker exported:', len(V), 'vertices,', len(TRI) // 3, 'triangles,', len(BONES), 'bones')
 
@@ -195,12 +235,18 @@ bpy.ops.object.camera_add(location=(310, 150, 480)); cam = bpy.context.object; p
 for location, energy, size in [((-220, 300, 400), 1100000, 220), ((200, 180, -200), 500000, 180)]:
     bpy.ops.object.light_add(type='AREA', location=location); light = bpy.context.object; light.data.energy = energy; light.data.shape = 'DISK'; light.data.size = size; point(light, (0, 100, 0))
 scene.render.film_transparent = False
-for label, key in [('idle', clips['idle']['keys'][0]), ('attack', clips['attack']['keys'][2]), ('defend', clips['defend']['keys'][1])]:
+for label, key in [('idle', clips['idle']['keys'][0]), ('attack', clips['attack']['keys'][2]), ('defend', clips['defend']['keys'][1]),
+                   ('corridor', clips['idle']['keys'][0]), ('combat', clips['idle']['keys'][0])]:
+    if label in ('corridor','combat'):
+        yaw=math.radians(64.4 if label=='corridor' else 79.8)
+        cam.location=(math.sin(yaw)*570,150,25+math.cos(yaw)*570)
+        point(cam,(0,130,25))
     for pb in arm.pose.bones: pb.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
     solve('r', key['right']); solve('l', key['left'])
-    pb = arm.pose.bones['r_Arm_WristSHJnt']
-    pb.matrix = Matrix.Translation(pb.matrix.translation) @ Vector((0, 1, 0)).rotation_difference(Vector(key['spear']).normalized()).to_matrix().to_4x4() @ arm.data.bones['r_Arm_WristSHJnt'].matrix_local.to_3x3().to_4x4()
+    wrist_name=('l' if MIRROR else 'r')+'_Arm_WristSHJnt'
+    pb = arm.pose.bones[wrist_name]
+    pb.matrix = Matrix.Translation(pb.matrix.translation) @ Vector((0, 1, 0)).rotation_difference(Vector(key['spear']).normalized()).to_matrix().to_4x4() @ arm.data.bones[wrist_name].matrix_local.to_3x3().to_4x4()
     bpy.context.view_layer.update()
     scene.render.filepath = str(OUT / ('preview_' + label + '.png')); bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT / 'shieldbreaker.blend'))

@@ -13,6 +13,7 @@ PALETTE[:] = [(.045,.035,.027,1), (.16,.105,.065,1), (.32,.235,.11,1),
 PALETTE[:]=[tuple(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c[:3])+(1,) for c in PALETTE]
 TILES = ['shield','mask','face','helmet','chest','belt',
          'left_pauldron','left_knee_guard','sash','pants','turban','left_tassets02']
+TILE_FILL = [7,3,12,9,3,9,9,9,7,3,6,9]
 PAINT_ALPHA = {}
 
 
@@ -88,6 +89,19 @@ def inkline(name, points, group, width=.35, colour=11):
 namespace={'__name__':'native_body'}
 exec(Path(__file__).with_name('native_body.py').read_text(),namespace)
 categories=namespace['select'](D)
+def anatomy_weights(i, kind):
+    if kind == 'hand': return rigid('r_Arm_WristSHJnt')
+    merged={}
+    for b,w in zip(D['indices'][i],D['weights'][i]):
+        if w <= .00001: continue
+        name=BONES[b]
+        # The new arm clips drive the main joints. Do not retain donor-animation
+        # twist/curve offsets on a remodeled arm after changing its grip.
+        if '_Shoulder_Twist' in name: b=bone(name[0]+'_Arm_ShoulderSHJnt')
+        if '_Arm_Lower_Curve' in name: b=bone(name[0]+'_Arm_ElbowSHJnt')
+        merged[b]=merged.get(b,0)+w
+    return list(merged.items())
+
 for kind in ('skin','hand','pants','boots'):
     ids=[i for i in range(len(D['vertices'])) if categories.get(i)==kind]
     remap={old:new for new,old in enumerate(ids)}
@@ -99,21 +113,28 @@ for kind in ('skin','hand','pants','boots'):
             upper=p.y>=knee.y; a,b=(hip,knee) if upper else (knee,ankle)
             centre=a.lerp(b,max(0,min(1,(a.y-p.y)/(a.y-b.y))))
             # Broaden the native cloth silhouette, keeping its original folds/topology.
-            factor=1+.85*max(0,min(1,(108-p.y)/20)) if upper else 1.25+.6*max(0,min(1,(p.y-ankle.y)/(knee.y-ankle.y)))
-            p.x=centre.x+(p.x-centre.x)*factor; p.z=centre.z+(p.z-centre.z)*1.35
+            factor=1+.25*max(0,min(1,(108-p.y)/20)) if upper else 1.05+.2*max(0,min(1,(p.y-ankle.y)/(knee.y-ankle.y)))
+            p.x=centre.x+(p.x-centre.x)*factor; p.z=centre.z+(p.z-centre.z)*1.12
+    if kind=='hand':
+        for p in points:
+            if p.z > 31:
+                curl=min(math.pi,(p.z-31)/10*math.pi)
+                p.z=31+3*math.sin(curl); p.y+=2.8*(1-math.cos(curl))
     faces=[tuple(remap[i] for i in D['triangles'][j:j+3]) for j in range(0,len(D['triangles']),3)
            if all(i in remap for i in D['triangles'][j:j+3])]
     o=part('native_'+kind,points,faces,
-           [[(b,w) for b,w in zip(D['indices'][i],D['weights'][i]) if w>.00001] for i in ids],
-           uv=[D['uv'][i] for i in ids],normals=[D['normals'][i] for i in ids],
-           tangents=[D['tangents'][i] for i in ids],colors=[D['colors'][i] for i in ids])
+           [anatomy_weights(i,kind) for i in ids],
+           uv=[D['uv'][i] for i in ids],normals=None if kind=='hand' else [D['normals'][i] for i in ids],
+           tangents=None if kind=='hand' else [D['tangents'][i] for i in ids],colors=[D['colors'][i] for i in ids])
+    if kind=='hand':
+        for p in o.data.polygons: p.use_smooth=True
 
 pelvis=namespace['clip_surface'](D,{i for i,k in categories.items() if k=='pelvis'},94)
 part('native_pelvis',pelvis['vertices'],pelvis['faces'],pelvis['weights'],uv=pelvis['uv'],
      normals=pelvis['normals'],tangents=pelvis['tangents'],colors=pelvis['colors'])
 # A gathered waistband closes the donor's open-front skirt behind the belt.
 loft('gold_waist_underwrap',[(0,90,0),(0,95,0),(0,100,0),(0,104,0)],
-     [(20,12.5),(20.5,12.5),(19.5,12),(18.5,11.5)],
+     [(18,11.5),(18.5,11.5),(18.5,11.5),(18.5,11.5)],
      [rigid('ROOTSHJnt')]*4,3,folds=.035)
 
 # Gold wraps follow the donor's sculpted torso rather than hiding it in a tube.
@@ -149,16 +170,16 @@ for side in ('l','r'):
         painted(o,'left_tassets02',[(0,1),(1,1),(1,0),(0,0)])
 
 # Head, painted eye shadow and the folded yellow mask.
-head=POS['Head_TopSHJnt']+Vector((0,-2,6))
-front('yellow_mask',[(0,head.y+1.8,head.z+8.7,10.4,3.8),(0,head.y-3,head.z+9.5,10,4),
-                     (1,head.y-8,head.z+8.5,8.2,3.2),(2,head.y-13,head.z+7,5.4,1.5)],
+head=POS['Head_TopSHJnt']+Vector((0,-2,0))
+front('yellow_mask',[(0,head.y-.2,head.z+8.7,8.4,3.8),(0,head.y-3,head.z+9.5,8,4),
+                     (1,head.y-8,head.z+8.5,7.2,3.2),(2,head.y-13,head.z+7,4.4,1.5)],
       rigid('Head_TopSHJnt'),4,'mask')
 # Dark, angular cap above the broad cream wrapping, as in her base combat art.
-ellipsoid('helmet_core',head+Vector((0,15,-1)),(14,12,12),rigid('Head_TopSHJnt'),9,7,16)
+ellipsoid('helmet_core',head+Vector((0,21,-1)),(12,12,12),rigid('Head_TopSHJnt'),9,7,16)
 front('helmet_painted',[(0,head.y+27,head.z+4,3,1),(0,head.y+23,head.z+7,10,3),
-                        (0,head.y+16,head.z+9,14.5,3.7),(0,head.y+8,head.z+8.4,13.4,3.4)],
+                        (0,head.y+16,head.z+9,12.5,3.7),(0,head.y+11,head.z+8.4,11.4,3.4)],
       rigid('Head_TopSHJnt'),6,'helmet')
-loft('turban_back',[(0,head.y+7,head.z-1),(0,head.y+13,head.z-1)],[(13.1,11.7),(14.2,12)],
+loft('turban_back',[(0,head.y+10,head.z-1),(0,head.y+15,head.z-1)],[(12.1,11.7),(12.2,12)],
      [rigid('Head_TopSHJnt')]*2,6,folds=.045)
 # Broad cloth strips frame the face, then drape asymmetrically across the chest.
 ribbon('headcloth_left',[(-10,head.y+10,head.z),(-14,head.y+2,head.z+4),(-14,head.y-11,head.z+5),
@@ -235,11 +256,19 @@ painted(part('shield_painted_face',verts,faces,[shield_group]*len(verts),7),'shi
 # Thin projecting steel rim catches the light without burying the painted crescents.
 points=[shield_c+Vector((math.cos(k*math.pi*2/64)*24.2,math.sin(k*math.pi*2/64)*24.2,3)) for k in range(65)]
 inkline('shield_rim_edge',points,shield_group,.48,9)
+# Mount on the outside of the forearm. A front-facing disc in the donor bind pose
+# turns edge-on when that elbow bends into the new guard pose.
+mount=Vector((0,0,1)).rotation_difference(Vector((-.87,-.43,.23)).normalized())
+pivot=shield_c-Vector((0,0,10))
+for o in PARTS:
+    if o.name.startswith('shield_'):
+        for v in o.data.vertices: v.co=pivot+mount @ (v.co-pivot)
+        o.data.update()
 
 # Build the private atlas: remodeled donor body page on the left, painted tiles below
 # sixteen hand-painted material swatches on the right. All UVs have gutter space.
 for filename,is_ink in [('shieldbreaker_base.png',False),('shieldbreaker_ink.png',True)]:
-    source=bpy.data.images.load(str(OUT/('tex_hellion_ink.png' if is_ink else 'tex_hellion_remodel_col.png')))
+    source=bpy.data.images.load(str(OUT/('tex_hellion_remodel_ink.png' if is_ink else 'tex_hellion_remodel_col.png')))
     source.scale(2048,2048)
     old=np.array(source.pixels[:],dtype=np.float32).reshape(2048,2048,4)
     result=np.ones((2048,4096,4),dtype=np.float32)
@@ -258,6 +287,7 @@ for filename,is_ink in [('shieldbreaker_base.png',False),('shieldbreaker_ink.png
         if is_ink:
             # Native _Ink carries the black painted shading, not an all-white page.
             value=np.clip((pixels[:,:,:3].max(2)-.015)/.085,0,1)
+            value=value*pixels[:,:,3]+(1-pixels[:,:,3])
             pixels[:,:,:3]=value[:,:,None]; pixels[:,:,3]=1
             x=2048+(i%4)*512; y=(i//4)*512
             result[y:y+512,x:x+512]=pixels
@@ -276,7 +306,7 @@ for filename,is_ink in [('shieldbreaker_base.png',False),('shieldbreaker_ink.png
             pixels[:,:,:3]=np.where((gold|ink)[:,:,None],pixels[:,:,:3],wash)
             pixels[:,:,3]=1
         alpha=pixels[:,:,3:4]
-        pixels[:,:,:3]=pixels[:,:,:3]*alpha+np.array([.025,.022,.017])*(1-alpha)
+        pixels[:,:,:3]=pixels[:,:,:3]*alpha+np.array(PALETTE[TILE_FILL[i]][:3])*(1-alpha)
         pixels[:,:,3]=1
         x=2048+(i%4)*512; y=(i//4)*512
         result[y:y+512,x:x+512]=pixels
@@ -286,9 +316,12 @@ for filename,is_ink in [('shieldbreaker_base.png',False),('shieldbreaker_ink.png
 
 mat=bpy.data.materials.new('Shieldbreaker DD1 painted'); mat.use_nodes=True
 nodes=mat.node_tree.nodes; tex=nodes.new('ShaderNodeTexImage'); tex.image=ATLAS
+ink_tex=nodes.new('ShaderNodeTexImage'); ink_tex.image=bpy.data.images.load(str(OUT/'shieldbreaker_ink.png'))
+mix=nodes.new('ShaderNodeMixRGB'); mix.blend_type='MULTIPLY'; mix.inputs[0].default_value=1
+mat.node_tree.links.new(tex.outputs['Color'],mix.inputs[1]); mat.node_tree.links.new(ink_tex.outputs['Color'],mix.inputs[2])
 shader=nodes.get('Principled BSDF')
-mat.node_tree.links.new(tex.outputs['Color'],shader.inputs['Base Color'])
-mat.node_tree.links.new(tex.outputs['Color'],shader.inputs['Emission Color'])
+mat.node_tree.links.new(mix.outputs[0],shader.inputs['Base Color'])
+mat.node_tree.links.new(mix.outputs[0],shader.inputs['Emission Color'])
 shader.inputs['Emission Strength'].default_value=.12
 shader.inputs['Roughness'].default_value=1
 for o in PARTS: o.data.materials.append(mat)

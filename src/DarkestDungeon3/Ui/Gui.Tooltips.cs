@@ -55,6 +55,21 @@ internal static partial class Gui
         }).ToList();
     }
 
+    // Keep the left fork label between the quest controls and the party's heads.
+    internal static void PassageTip(string text, float exitX)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        Tip(text);
+        // The middle of this band belongs to the torch and quest banner.
+        // Leave the raised lamp visible. Wrapped labels need the taller right side.
+        bool banner = _announce != null && Time.unscaledTime <= _announceUntil;
+        bool left = exitX < W / 2f && !banner &&
+            MeasureLines(_tip, TooltipLayout.DefaultWidth - 2 * TooltipLayout.Padding) <= 52f;
+        float anchor = left ? Mathf.Clamp(exitX, 310f, 380f)
+                            : Mathf.Clamp(exitX - TooltipLayout.DefaultWidth / 2f, 1270f, 1410f);
+        _tipAnchor = new Rect(anchor, left ? 171f : 150f, 0, 0);
+    }
+
     private static void AddTipLines(string text, float size, Color colour)
     {
         if (string.IsNullOrEmpty(text)) return;

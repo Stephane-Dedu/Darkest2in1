@@ -56,6 +56,36 @@ public sealed class ZoneEncounters
         return us > 0 && dd1MonsterClass.Length - us == 2 ? dd1MonsterClass.Substring(0, us) : dd1MonsterClass;
     }
 
+    /// <summary>All possible regular encounters for this quest's tier, without selecting a fight or consuming
+    /// randomness. Asset preparation uses the alternatives, never a future encounter's rolled configuration.</summary>
+    public IEnumerable<FightPlan> PrewarmPlans(string zone, int difficulty, string dd1Boss = null)
+    {
+        var z = _root["zones"]?[zone] as JObject;
+        if (z == null) yield break;
+        var tier = Tier(z, difficulty);
+        foreach (var kind in new[] { FightKind.Hall, FightKind.Room })
+        {
+            string slot = kind == FightKind.Hall ? "hall" : "room";
+            var options = (tier?[slot] as JArray)?.Values<string>() ?? Enumerable.Empty<string>();
+            foreach (string battle in options.Where(b => !string.IsNullOrEmpty(b)).Distinct())
+                yield return Finish(new FightPlan
+                {
+                    Battle = battle, Kind = kind, NativePresentation = Dungeon.ZoneBase.IsExtra(zone),
+                    Arenas = Arenas(z, slot).ToList(),
+                });
+        }
+        if (dd1Boss != null && z["bosses"]?[BossKey(dd1Boss)] is JObject boss)
+        {
+            var arenas = Arenas(z, "room").ToList();
+            if (boss["arena"] != null) arenas.Insert(0, (string)boss["arena"]);
+            yield return Finish(new FightPlan
+            {
+                Battle = (string)boss["battle"], Kind = FightKind.Boss,
+                NativePresentation = Dungeon.ZoneBase.IsExtra(zone), Arenas = arenas,
+            });
+        }
+    }
+
     public FightPlan Plan(string zone, int difficulty, FightKind kind, Rng rng, string dd1Boss = null)
     {
         var z = _root["zones"]?[zone] as JObject;
@@ -77,12 +107,7 @@ public sealed class ZoneEncounters
         }
 
         // Nearest defined difficulty at or below the quest's (a veteran zone without its own table uses apprentice).
-        var battles = z?["battles"] as JObject;
-        var tier = battles?.Properties()
-            .Select(p => (Level: int.TryParse(p.Name, out var l) ? l : 0, p.Value))
-            .OrderByDescending(t => t.Level)
-            .FirstOrDefault(t => t.Level <= difficulty).Value
-            ?? battles?.Properties().FirstOrDefault()?.Value;
+        var tier = Tier(z, difficulty);
 
         string slot = kind == FightKind.Hall ? "hall" : "room";
         var options = (tier?[slot] as JArray)?.Select(o => (string)o).ToList() ?? new List<string>();
@@ -102,4 +127,14 @@ public sealed class ZoneEncounters
 
     private static IEnumerable<string> Arenas(JObject zone, string slot) =>
         (zone?["arenas"]?[slot] as JArray)?.Select(a => (string)a) ?? Enumerable.Empty<string>();
+
+    private static JToken Tier(JObject zone, int difficulty)
+    {
+        var battles = zone?["battles"] as JObject;
+        return battles?.Properties()
+            .Select(p => (Level: int.TryParse(p.Name, out var l) ? l : 0, p.Value))
+            .OrderByDescending(t => t.Level)
+            .FirstOrDefault(t => t.Level <= difficulty).Value
+            ?? battles?.Properties().FirstOrDefault()?.Value;
+    }
 }

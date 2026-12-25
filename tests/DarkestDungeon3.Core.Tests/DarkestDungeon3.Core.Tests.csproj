@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <AssemblyMetadata Include="TestGameDir" Value="$(GameDir)" />
   </ItemGroup>
 
   <ItemGroup>

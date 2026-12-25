@@ -154,8 +154,7 @@ internal sealed partial class Driver : MonoBehaviour
         {
             var stillborn = Expedition;
             // The party never reached the dungeon (the game closed or failed during embark): call it off.
-            S.Save.Estate.Add(Currency.Gold, stillborn.ProvisionCost);
-            S.Save.Expedition = null;
+            ExpeditionRecovery.CancelDeparture(S.Save);
             Say($"The expedition never left. {stillborn.ProvisionCost} gold of provisions refunded.");
             S.Persist();
         }
@@ -215,44 +214,22 @@ internal sealed partial class Driver : MonoBehaviour
 
     public string Embark(QuestOffer quest, List<HeroRecord> party, Inventory bought, bool opening = false)
     {
-        if (Expedition != null) return "The saved expedition must be resumed before setting out again.";
-        // This week's town event sets prices and who will go; it changes when the week ends below.
-        var hamlet = S.Hamlet;
-        var why = Core.Campaign.Embark.WhyCantEmbark(S.Save.Estate, quest, party, hamlet.AnyResolveCanEmbark);
-        if (why != null) return why;
-        if (!Core.Campaign.Embark.PackFits(S.Campaign, quest, party, bought, opening ? null : S.Provisioner, S.Content.Items))
-            return "Make room for the quest items and starting supplies before embarking.";
-        int cost = opening ? 0 : bought.Items.Sum(kv => hamlet.ProvisionPrice(S.Provisioner, S.Content.Items, kv.Key) * kv.Value);   // the opening's pack is DD1's, free
-        if (S.Save.Estate.Get(Currency.Gold) < cost) return "Not enough gold for these provisions.";
-
-        // DD1's opening raid comes before the first week: no free supplies, no town event buffs, no week passing.
-        ExpeditionState exp;
-        try { exp = Core.Campaign.Embark.Create(S.Campaign, quest, party, bought, opening ? null : S.Provisioner); }
+        string why;
+        try
+        {
+            why = Core.Campaign.Embark.PrepareDeparture(S.Save, S.Hamlet, quest, party, bought,
+                S.Provisioner, S.Content.Items, () => S.Persist(), opening);
+        }
         catch (System.Exception e)
         {
-            // Nothing has been paid or saved yet: the player stays in town with their gold and can try another quest.
             Plugin.Log.LogError("[embark] the expedition could not be prepared: " + e);
             return "This expedition could not be prepared. Nothing was spent; choose another quest.";
         }
-        S.Save.Estate.Add(Currency.Gold, -cost);
-        exp.ProvisionCost = cost;
-        if (!opening)
-            foreach (var buff in hamlet.EmbarkPartyBuffs(quest))
-                foreach (var hero in exp.Party)
-                {
-                    if (!exp.PendingBuffs.TryGetValue(hero, out var list)) exp.PendingBuffs[hero] = list = new List<string>();
-                    if (!list.Contains(buff)) list.Add(buff);
-                }
-        S.Save.Expedition = exp;
-        if (opening) S.Save.Estate.OpeningRaidPending = false;
-        // DD1 resolves town activities while the party is away; the party itself is not resting in town.
-        else S.Hamlet.EndWeek(exp.Party);
-        CampaignJournal.Embark(S.Save.Estate, quest, party);
-        S.Persist();
+        if (why != null) return why;
 
         Phase = Phase.Embarking;
         RegionSceneryArt.Prepare(quest.Dungeon);
-        NativeCurioArt.Prepare(exp);
+        NativeCurioArt.Prepare(Expedition);
         Say($"The party sets out: {quest}.");
         if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.")))
             RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.");
@@ -274,7 +251,11 @@ internal sealed partial class Driver : MonoBehaviour
         if (opening is not { } o) { S.Save.Estate.OpeningRaidPending = false; S.Persist(); return; }
         Plugin.Log.LogInfo($"[opening] {string.Join(" and ", o.Party.Select(h => h.Name))} set out on DD1's opening raid ({o.Quest.Dungeon}, {o.Quest.GoalId})");
         string why = Embark(o.Quest, o.Party, o.Pack, opening: true);
-        if (why != null) { Plugin.Log.LogWarning("[opening] " + why); S.Save.Estate.OpeningRaidPending = false; S.Persist(); }
+        if (why != null)
+        {
+            Plugin.Log.LogWarning("[opening] " + why);
+            RecoveryFailed(why); // Keep the opening pending; a failed save/preparation must not skip it.
+        }
     }
 
     private int _roadArtCallback;
@@ -385,10 +366,11 @@ internal sealed partial class Driver : MonoBehaviour
     private void Walk(UnityEngine.InputSystem.Keyboard kb)
     {
         _walkVelocity = 0;
-        if (UpdateDoorTransition()) { _mouseWalk=0;return; }
+        if (ExpeditionViewStage.Instance?.Arriving(Expedition) == true || UpdateDoorTransition()) { _mouseWalk=0;return; }
         if (!Crawl.CanNavigate || Ui.UiRoot.ModalOpen)
         {
             _mouseWalk = 0;
+            if (_travelTo >= 0) ExpeditionViewStage.Instance?.CancelPassage();
             _travelTo = -1;
             StopWalking();
             return;
@@ -397,9 +379,10 @@ internal sealed partial class Driver : MonoBehaviour
         if (_travelTo >= 0)
         {
             WalkProgress = 0;
-            if (Time.unscaledTime - _travelFrom < FadeSeconds) return;   // fading out of the room
+            if (Time.unscaledTime - _travelFrom < PassageDuration) return;
             int to = _travelTo;
             _travelTo = -1;
+            ExpeditionViewStage.Instance?.CrossThreshold(Expedition);
             Travel(to);
             WalkProgress = Expedition.InRoom ? 0 : -0.45f;   // just in through the door
             _wasInRoom = Expedition.InRoom;
@@ -486,6 +469,9 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void BeginTravel(int roomId)
     {
+        if (ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true) return;
+        var edge = Expedition.Map.FindCorridor(Expedition.RoomId, roomId);
+        if (edge != null) ExpeditionViewStage.Instance?.BeginPassage(Expedition, edge.Id, Expedition.RoomId);
         Dd1Audio.Play("/general/map/room_transition");
         _travelTo = roomId;
         _travelFrom = Time.unscaledTime;
@@ -497,6 +483,7 @@ internal sealed partial class Driver : MonoBehaviour
         get
         {
             float now = Time.unscaledTime;
+            if (ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true) return 0;
             if (_travelTo >= 0) return Mathf.Clamp01((now - _travelFrom) / FadeSeconds);
             float fadeIn = 1f - Mathf.Clamp01((now - _fadeInFrom) / (FadeSeconds * 1.4f));
             return Mathf.Clamp01(Mathf.Max(fadeIn, DoorFade));

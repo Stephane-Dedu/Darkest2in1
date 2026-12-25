@@ -57,6 +57,8 @@ public sealed class ExpeditionState
     public int CampsMade;
     /// <summary>Gold paid at the provisioner, refunded if the expedition is cancelled before it starts.</summary>
     public int ProvisionCost;
+    /// <summary>Town before a staged departure; restored on cancellation, released on actual dungeon entry.</summary>
+    public Estate DepartureEstate;
     /// <summary>True once the party stood in the dungeon (Crawl.Begin ran).</summary>
     public bool Started;
 

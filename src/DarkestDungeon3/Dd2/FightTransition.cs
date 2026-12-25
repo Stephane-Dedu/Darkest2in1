@@ -13,6 +13,10 @@ internal static class FightTransition
     public const float ReturnFade = 0.15f;  // after the fight: the party's scene comes back over it
     public const float ReturnMove = 0.3f;   // and heroes and scene glide back to the corridor layout
 
+    /// <summary>Ordinary lower frame rates retain the intended duration. A long loading frame advances at most
+    /// 100 ms, so a single stall cannot skip the whole turn/glide/fade.</summary>
+    public static float FrameAdvance(float delta) => float.IsNaN(delta) || delta <= 0f ? 0f : delta > 0.1f ? 0.1f : delta;
+
     public static float Smooth(float t)
     {
         t = Clamp01(t);

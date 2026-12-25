@@ -35,6 +35,8 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
     private readonly Dictionary<Renderer, bool> _hidden = new();
     private readonly Dictionary<Transform, Quaternion> _saved = new();
     private Transform _chest, _rs, _re, _rw, _ls, _le, _lw;
+    private Transform _spearWrist;
+    private readonly Dictionary<Transform, Quaternion> _armRest = new();
     private Matrix4x4 _chestBind, _wristRest;
     private string _clip = "idle";
     private float _since, _nextTry, _nextWeaponScan;
@@ -110,7 +112,10 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
                 if (Math.Abs(nativeBinds[i][r, c] - binds[i][r, c]) > .01f)
                     throw new InvalidOperationException("Native bind matrices changed; rebuild the private model");
         _chestBind = binds[Array.IndexOf(d.Bones, "Spine_02SHJnt")];
-        _wristRest = binds[Array.IndexOf(d.Bones, "r_Arm_WristSHJnt")].inverse;
+        _spearWrist = d.SpearSide == "left" ? _lw : _rw;
+        _wristRest = binds[Array.IndexOf(d.Bones, d.SpearWristBone)].inverse;
+        foreach (var t in new[] { _rs, _re, _rw, _ls, _le, _lw })
+            _armRest[t] = binds[Array.IndexOf(d.Bones, t.name)].inverse.rotation;
         _mesh = new Mesh { name = "DD3 Shieldbreaker", indexFormat = IndexFormat.UInt32 };
         _mesh.vertices = d.Vertices.Select(V).ToArray();
         _mesh.normals = d.Normals.Select(V).ToArray();
@@ -179,7 +184,7 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
     {
         var data = e.m_SkillPresentationData;
         if (!_ready || _actor == null || data == null || data.PerformerGuid != _actor.GetActorGuid()) return;
-        _clip = (data.SkillId ?? "").Contains("serpents_sway") ? "defend" : "attack";
+        _clip = _modelData.ClipFor(data.SkillId);
         _since = Time.unscaledTime;
     }
 
@@ -205,11 +210,16 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
         if (!clip.Loop && Time.unscaledTime - _since >= clip.Duration) { _clip = "idle"; _since = Time.unscaledTime; clip = _modelData.Clips[_clip]; }
         var pose = clip.Sample(Time.unscaledTime - _since);
         foreach (var t in new[] { _rs, _re, _rw, _ls, _le, _lw }) _saved[t] = t.localRotation;
-        var side = _body.transform.TransformDirection(Vector3.right).normalized;
-        Solve(_rs, _re, _rw, _chest.TransformPoint(_chestBind.MultiplyPoint3x4(V(pose.Right))), side - Vector3.up);
-        Solve(_ls, _le, _lw, _chest.TransformPoint(_chestBind.MultiplyPoint3x4(V(pose.Left))), -side - Vector3.up);
         var chestToWorld = _chest.localToWorldMatrix * _chestBind;
-        _rw.rotation = chestToWorld.rotation * Quaternion.FromToRotation(Vector3.up, V(pose.Spear).normalized) * _wristRest.rotation;
+        // Begin from the authored anatomical roll, rather than Hellion's weapon grip.
+        // Targets and elbow poles both follow the chest through corridor/combat turns.
+        foreach (var t in new[] { _rs, _re, _rw, _ls, _le, _lw }) t.rotation = chestToWorld.rotation * _armRest[t];
+        Solve(_rs, _re, _rw, chestToWorld.MultiplyPoint3x4(V(pose.Right)), chestToWorld.MultiplyVector(new Vector3(1, -1, 0)));
+        Solve(_ls, _le, _lw, chestToWorld.MultiplyPoint3x4(V(pose.Left)), chestToWorld.MultiplyVector(new Vector3(-1, -1, 0)));
+        // The spear's angle is authored in the chest's frame (earlier packs) or the model's own (body) frame,
+        // which keeps it steady while DD2's combat idle leans the chest forward.
+        var spearFrame = _modelData.SpearFollowsBody ? _body.transform.rotation : chestToWorld.rotation;
+        _spearWrist.rotation = spearFrame * Quaternion.FromToRotation(Vector3.up, V(pose.Spear).normalized) * _wristRest.rotation;
     }
 
     private void HideWeapons()

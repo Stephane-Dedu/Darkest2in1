@@ -5,6 +5,30 @@ namespace DarkestDungeon3.Ui.Tests;
 
 public class FightTransitionTests
 {
+    [Theory]
+    [InlineData(15)]
+    [InlineData(20)]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void AnOrdinaryLowFrameRateDoesNotDoubleTheReadyTransition(int fps)
+    {
+        float clock = 0f;
+        for (int frame = 0; frame < fps; frame++) clock += FightTransition.FrameAdvance(1f / fps);
+        Assert.InRange(clock, 0.999f, 1.001f);
+        Assert.Equal(0f, FightTransition.CoverAtStart(clock));
+    }
+
+    [Theory]
+    [InlineData(0.25f, 0.1f)]
+    [InlineData(1f, 0.1f)]
+    [InlineData(float.PositiveInfinity, 0.1f)]
+    [InlineData(-1f, 0f)]
+    [InlineData(float.NaN, 0f)]
+    public void ALoadingHitchCannotSkipTheWholeMove(float delta, float expected)
+    {
+        Assert.Equal(expected, FightTransition.FrameAdvance(delta));
+    }
+
     [Fact]
     public void TheSceneStaysWholeUntilHeroesHaveSettled()
     {

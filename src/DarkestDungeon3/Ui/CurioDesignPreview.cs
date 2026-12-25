@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using Assets.Code.Game;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Core.Presentation;
@@ -23,6 +24,7 @@ internal static class CurioDesignPreview
     internal static readonly string Root = Argument("-dd3-curio-design-root=");
     private static readonly string Shots = Argument("-dd3-curio-design-shots=");
     private static readonly string Id = Argument("-dd3-curio-design-id=") ?? "cc_wine_crate";
+    private static bool HoodedShrew => Id == "cc_shrew_hooded";
     private static bool ProvisionDesign => Id == "com_provisionbox_1" || Id == "com_provisionbox_2";
     private static bool FarmsteadDesign => Id == "com_fireplace" || Id == "com_hero_health_heal" || Id == "com_party_health_heal" || Id == "com_hero_stress_heal" || Id == "com_party_stress_heal" || Id == "com_treasure" || Id == "com_millerwife_curio" || ProvisionDesign;
     private static string Region => FarmsteadDesign ? "farm" : Id == "cc_food_cart" ? "dd2_farm" : "courtyard";
@@ -31,6 +33,7 @@ internal static class CurioDesignPreview
     private static bool NoItemDesign => KeyRewardChest || Id == "com_fireplace" || Id == "com_hero_health_heal" || Id == "com_party_health_heal" || Id == "com_hero_stress_heal" || Id == "com_party_stress_heal" || Id == "com_treasure" || Id == "com_millerwife_curio";
     private static string Title => Id switch
     {
+        "cc_shrew_hooded" => "Hooded Shrew",
         "com_millerwife_curio" => "Mildred's wandering spirit",
         "com_treasure" => "Crystalline split barrel",
         "com_party_stress_heal" => "Spade-marked glimmering mound",
@@ -54,6 +57,7 @@ internal static class CurioDesignPreview
     };
     private static string PreviewSupply => NoItemDesign ? null : Id switch
     {
+        "cc_shrew_hooded" => "the_blood",
         "com_provisionbox_1" => Supply.Key,
         "com_provisionbox_2" => Supply.Key,
         "cc_food_cart" => Supply.Herbs,
@@ -69,7 +73,7 @@ internal static class CurioDesignPreview
     private static int _step, _inputFrame = -1, _captureFrame = -1, _counter;
     private static float _started, _next;
     private static string _pack, _party;
-    private static Texture2D _background;
+    private static Texture2D _background, _bloodIcon;
     private static NativeCurioPainting _painting;
     private static readonly MethodInfo Prop = AccessTools.Method(typeof(CrawlUi), "DrawProp");
     private static readonly FieldInfo Click = AccessTools.Field(typeof(CrawlUi), "CurioClicked");
@@ -94,11 +98,12 @@ internal static class CurioDesignPreview
                 Require(Path.IsPathRooted(Root ?? "") && Path.IsPathRooted(Shots ?? "") && Directory.Exists(Root), "Absolute private design pack and output paths required");
                 Require(Path.GetFullPath(Root).StartsWith(@"D:\CodexArtifacts\DarkestDungeon3\", StringComparison.OrdinalIgnoreCase) && Path.GetFullPath(Shots).StartsWith(@"D:\CodexArtifacts\DarkestDungeon3\", StringComparison.OrdinalIgnoreCase) && !Directory.Exists(Shots), "Use new private task outputs only");
                 Require(!Environment.GetCommandLineArgs().Any(a => a == "-dd3-curio-check" || a == "-dd3-curio-actors-check"), "Run design QA in an isolated process");
-                Require(Id == "cc_wine_crate" || Id == "cc_hive" || Id == "cc_bloodflower" || Id == "cc_bone_pile" || Id == "trinket_chest" || Id == "cc_treasure_chest" || Id == "cc_food_cart" || Id == "com_fireplace" || Id == "com_hero_health_heal" || Id == "com_party_health_heal" || Id == "com_hero_stress_heal" || Id == "com_party_stress_heal" || Id == "com_treasure" || Id == "com_millerwife_curio" || ProvisionDesign || KeyRewardChest, "Only reviewed canonical DLC design cases are supported");
+                Require(Id == "cc_wine_crate" || Id == "cc_hive" || Id == "cc_bloodflower" || Id == "cc_bone_pile" || Id == "trinket_chest" || Id == "cc_treasure_chest" || Id == "cc_food_cart" || Id == "com_fireplace" || Id == "com_hero_health_heal" || Id == "com_party_health_heal" || Id == "com_hero_stress_heal" || Id == "com_party_stress_heal" || Id == "com_treasure" || Id == "com_millerwife_curio" || ProvisionDesign || KeyRewardChest || HoodedShrew, "Only reviewed canonical DLC design cases are supported");
                 string csv = FarmsteadDesign
                     ? s.Dd1.PathOf("dlc", "735730_color_of_madness", "curios", "com_curio_type_library.csv")
                     : s.Dd1.PathOf("dlc", "580100_crimson_court", "curios", "cc_curio_type_library.csv");
                 Require(File.ReadAllText(csv).Contains("," + Id + ","), "Canonical DLC identity missing");
+                if (HoodedShrew) PrepareEstateBlood(csv);
                 var estate = new Estate { Name = "Unsaved DLC design preview", Seed = 73232, Week = 12, OpeningRaidPending = false };
                 foreach (string cls in new[] { "highwayman", "grave_robber", "plague_doctor", "man_at_arms" })
                     estate.Roster.Add(new HeroRecord { Id = "design-" + cls, Name = cls, ClassId = cls, ResolveLevel = 1 });
@@ -152,7 +157,14 @@ internal static class CurioDesignPreview
                     && _inputFrame != Time.frameCount && _captureFrame != Time.frameCount ? Input() : null;
                 if (injected != null) { Event.current = injected; _inputFrame = Time.frameCount; }
                 Click.SetValue(null, false); Drop.SetValue(null, null); Drag.Begin();
-                if (injected != null && (_step == 6 || _step == 8))
+                if (HoodedShrew)
+                {
+                    var slot = new Rect(650, 910, 100, 100);
+                    GUI.DrawTexture(slot, _bloodIcon, ScaleMode.ScaleToFit);
+                    ExpeditionSkin.Text(new Rect(765, 935, 650, 40), "The Blood / estate inventory / design input", 20, ExpeditionSkin.Ivory);
+                    Drag.Source(slot, new PackStack(exp.Pack, 0, PreviewSupply), at => GUI.DrawTexture(at, _bloodIcon, ScaleMode.ScaleToFit));
+                }
+                else if (injected != null && (_step == 6 || _step == 8))
                     Drag.Source(new Rect(650, 810, 100, 100), new PackStack(exp.Pack, 0, PreviewSupply), _ => { });
                 Prop.Invoke(null, new object[] { "curios", Id, _used, 1040f, true });
                 Drag.Overlay();
@@ -175,11 +187,39 @@ internal static class CurioDesignPreview
             }
             ExpeditionSkin.Text(new Rect(45, 25, 1800, 55), Title + " / " + ContextName + " / DESIGN visual and input check", 28, ExpeditionSkin.Ivory);
             ExpeditionSkin.Text(new Rect(45, 775, 1800, 55), "Unsaved native actors. Closed/used art states only. No supply consumption, loot or canonical outcome.", 22, ExpeditionSkin.Muted);
-            ExpeditionSkin.Text(new Rect(45, 840, 1800, 55), _failed ? "FAILED. See retained log." : _done ? "Design check complete. Canonical DLC mechanics remain pending." : Id == "com_millerwife_curio" ? "Checking figure departure, picking and used-state reload." : "Checking fixed body, picking, drop dispatch and used-state reload.", 22, ExpeditionSkin.Muted);
+            ExpeditionSkin.Text(new Rect(45, 840, 1800, 55), _failed ? "FAILED. See retained log." : _done ? "Design check complete. Canonical DLC mechanics remain pending." : (Id == "com_millerwife_curio" || HoodedShrew) ? "Checking figure departure, picking and used-state reload." : "Checking fixed body, picking, drop dispatch and used-state reload.", 22, ExpeditionSkin.Muted);
         }
         catch (Exception e) { Fail(e); }
         finally { Event.current = original; }
         return false;
+    }
+
+    // Validate this exact raw CSV token and estate definition without changing production catalogs or namespaces.
+    private static void PrepareEstateBlood(string csv)
+    {
+        var definition = CurioLibrary.Parse(File.ReadAllLines(csv)).Get(Id);
+        Require(definition != null && definition.Region == "ALL" && definition.Items.Count == 1, "Hooded Shrew canonical input contract changed");
+        var item = definition.Items.Single();
+        Require(item.Item == "the_blood#estate" && item.Outcome.Type == "Loot" && item.Outcome.Results.Count == 1
+            && item.Outcome.Results[0].Name == "T" && item.Outcome.Results[0].Weight == 2
+            && item.Outcome.Text == "From a hidden fold, the shrew offers up a rare treasure!", "Preserve the raw estate-blood route and T2 loot data");
+        string root = Session.Current.Dd1.PathOf("dlc", "580100_crimson_court", "features", "crimson_court");
+        string file = Path.Combine(root, "inventory", "crimson_court.estate.inventory.items.darkest");
+        string icon = Path.Combine(root, "panels", "icons_equip", "estate", "inv_estate+the_blood.png");
+        RequireSourceHash(file, "efa693a523a5f6cfdc418d5a3db76724ac4859111f6deb38761625a205e6ac8c");
+        RequireSourceHash(icon, "9322ed3f7c9c7a22c76436d979e7f7d798741d19e145971e567577de88091b11");
+        var blood = DarkestFile.Load(file).Single(r => r.Type == "inventory_item" && r.Str("type") == "estate" && r.Str("id") == "the_blood");
+        Require(blood.Int("base_stack_limit") == 6 && blood.Str("estate_can_be_provision") == "true"
+            && ItemCatalog.KeyOf(blood.Str("type"), blood.Str("id")) == PreviewSupply, "Estate item and inventory dispatch key differ");
+        _bloodIcon = Art.Png(icon);
+        Require(_bloodIcon != null, "Real estate-blood icon did not load");
+        Plugin.Log.LogInfo("[curio design] validated raw the_blood#estate -> inventory the_blood; real estate icon; T2 loot data retained but NOT resolved");
+    }
+    private static void RequireSourceHash(string path, string expected)
+    {
+        using var hash = System.Security.Cryptography.SHA256.Create();
+        string actual = string.Concat(hash.ComputeHash(File.ReadAllBytes(path)).Select(b => b.ToString("x2")));
+        Require(actual == expected, "Retained canonical estate-blood source changed");
     }
 
     private static Event Input()
@@ -188,7 +228,7 @@ internal static class CurioDesignPreview
         var at = _painting.At(1040, 690); var point = Opaque(at);
         if (_step == 2 || _step == 3 || _step == 7) point = new Vector2(at.Left + 1, at.Top + 1);
         bool source = _step == 6 || _step == 8;
-        if (source) point = new Vector2(700, 860);
+        if (source) point = new Vector2(700, HoodedShrew ? 960 : 860);
         bool down = _step == 2 || _step == 4 || source || _step == 10;
         return new Event { type = down ? EventType.MouseDown : EventType.MouseUp, button = 0, mousePosition = point };
     }

@@ -24,7 +24,15 @@ internal static class Dd1Text
     private static Dictionary<string, string> Load(string table)
     {
         var strings = new Dictionary<string, string>();
-        var path = Session.Current?.Dd1.PathOf("localization", table + ".string_table.xml");
+        var dd1 = Session.Current?.Dd1;
+        var path = dd1?.PathOf("localization", table + ".string_table.xml");
+        // DLC classes keep their strings in their own folder (dlc/<id>/localization/shieldbreaker.string_table.xml).
+        if (path != null && !File.Exists(path))
+            foreach (string dlc in dd1.DlcFolders())
+            {
+                string candidate = Path.Combine(dlc, "localization", table + ".string_table.xml");
+                if (File.Exists(candidate)) { path = candidate; break; }
+            }
         if (path == null || !File.Exists(path)) return strings;
         string xml = File.ReadAllText(path);
         int start = xml.IndexOf("<language id=\"english\"", System.StringComparison.Ordinal);

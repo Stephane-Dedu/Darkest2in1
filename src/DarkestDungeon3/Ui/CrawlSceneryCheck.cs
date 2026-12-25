@@ -14,10 +14,30 @@ namespace DarkestDungeon3.Ui;
 
 /// <summary>Opt-in native travel/battle acceptance using a transient campaign and the ordinary Driver APIs.</summary>
 [HarmonyPatch(typeof(Driver), "Update")]
-internal static class CrawlSceneryCheck
+internal static partial class CrawlSceneryCheck
 {
     private static readonly bool MotionChecking = Environment.GetCommandLineArgs().Contains("-dd3-crawl-motion-check");
     private static readonly bool VilhelmChecking = Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check");
+    private static readonly bool ForkChecking = Environment.GetCommandLineArgs().Contains("-dd3-passage-fork-check");
+    private static readonly bool PassageChecking = ForkChecking || Environment.GetCommandLineArgs().Contains("-dd3-passage-check");
+    private static readonly bool CampChecking = Environment.GetCommandLineArgs().Contains("-dd3-expedition-camp-check");
+    private static uint[] _campActors;
+    private static int _campRoom, _campHall, _campRespite;
+    private const string PartyOption = "-dd3-expedition-party=";
+    private static readonly string PartyPreset = Environment.GetCommandLineArgs()
+        .FirstOrDefault(a => a.StartsWith(PartyOption, StringComparison.Ordinal))?.Substring(PartyOption.Length);
+    private static readonly string[] TestParty = PartyPreset switch
+    {
+        "veterans" => new[] { "bounty_hunter", "leper", "jester", "vestal" },
+        "wanderers" => new[] { "flagellant", "hellion", "runaway", "occultist" },
+        "specialists" => new[] { "crusader", "duelist", "abomination", "shieldbreaker" },
+        _ => null
+    };
+    private static Vector3[] _startAnkles;
+    private static float[] _stride;
+    private static int _walkSamples;
+    private static bool _walkCaptured;
+    private static readonly bool ViewChecking = BattleChecking || CurioRouteChecking || HallBattleChecking || CampChecking || PartyPreset != null || Environment.GetCommandLineArgs().Contains("-dd3-expedition-3d-check");
     private static readonly bool CurioChecking = Environment.GetCommandLineArgs().Contains("-dd3-curio-actors-check");
     private static readonly bool QuestCurioChecking = Environment.GetCommandLineArgs().Contains("-dd3-curio-quest-check");
     private static readonly bool QuestActivationChecking = Environment.GetCommandLineArgs().Contains("-dd3-curio-quest-activate-check");
@@ -26,8 +46,9 @@ internal static class CrawlSceneryCheck
         .Select(a=>a.Substring("-dd3-curio-actor-case=".Length).Split('@')).ToArray();
     private static readonly string CurioShots = Environment.GetCommandLineArgs()
         .FirstOrDefault(a=>a.StartsWith("-dd3-curio-shots=",StringComparison.Ordinal))?.Substring("-dd3-curio-shots=".Length);
-    private static readonly bool Requested = CurioChecking || MotionChecking || VilhelmChecking || Environment.GetCommandLineArgs().Contains("-dd3-crawl-scenery-check");
+    private static readonly bool Requested = CurioChecking || MotionChecking || VilhelmChecking || ViewChecking || PassageChecking || Environment.GetCommandLineArgs().Contains("-dd3-crawl-scenery-check");
     private static readonly string[] Regions = CurioChecking ? CurioCases.Select(c=>c.Length>1?c[1]:"").ToArray()
+        : PartyPreset != null ? new[] { PartyPreset == "veterans" ? "dd2_farm" : PartyPreset == "wanderers" ? "dd2_forest" : "dd2_coast" }
         : new[]{ "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" };
     private static SaveFile _save;
     private static int _step, _region;
@@ -59,6 +80,14 @@ internal static class CrawlSceneryCheck
             {
                 if (d.Phase != Phase.Off || GameModeMgr.CurrentMode != GameModeType.MAIN_MENU || Dd2Api.Modes.IsChangingState()) return;
                 if (s.Save != null || s.SavePath != null) { _done = true; return; }
+                if (BattleChecking) Require(!CampChecking && PartyPreset == null, "Battle check requires its own expedition");
+                if (CurioRouteChecking) Require(!BattleChecking && !CampChecking && PartyPreset == null, "Curio route check requires its own expedition");
+                if (HallBattleChecking) Require(!BattleChecking && !CurioRouteChecking && !CampChecking && PartyPreset == null, "Hall battle check requires its own expedition");
+                if (CampChecking) Require(PartyPreset == null, "Camp check needs the Highwayman party");
+                if (PartyPreset != null) Require(TestParty != null, "Unknown expedition party preset");
+                if (ViewChecking || PassageChecking) Require(!(PassageChecking && ViewChecking) && !CurioChecking && !MotionChecking && !VilhelmChecking &&
+                    !string.IsNullOrWhiteSpace(CurioShots) && System.IO.Path.IsPathRooted(CurioShots) &&
+                    !System.IO.Directory.Exists(CurioShots), "3D check requires a new absolute frame directory and its own fixture");
                 if(CurioChecking)Require(CurioCases.Length>0 && CurioCases.Length<=32 && CurioCases.All(c=>c.Length==3 &&
                     new[]{"dd2_city","dd2_forest","dd2_farm","dd2_coast"}.Contains(c[1]) &&
                     c[0].All(ch=>char.IsLower(ch)||char.IsDigit(ch)||ch=='_') &&
@@ -71,7 +100,9 @@ internal static class CrawlSceneryCheck
                 var estate = new Estate { Name = "Unsaved crawl scenery check", Seed = 73232, Week = 12,
                     OpeningRaidPending = false, RegionLayoutVersion = CampaignRegions.LayoutVersion };
                 estate.Add(Currency.Gold,50000);
-                string[] classes = { "highwayman", "grave_robber", "plague_doctor", "man_at_arms" };
+                string[] classes = TestParty ?? new[] { "highwayman", "grave_robber", "plague_doctor", "man_at_arms" };
+                if (BattleChecking || CurioRouteChecking) classes = new[] { "man_at_arms", "highwayman", "grave_robber", "plague_doctor" };
+                if (HallBattleChecking) classes = new[] { "man_at_arms", "highwayman", "abomination", "plague_doctor" };
                 if (VilhelmChecking) classes[2] = Core.Campaign.Town.ExperimentalHeroes.Vilhelm;
                 for (int i = 0; i < classes.Length; i++) estate.Roster.Add(new HeroRecord
                     { Id = "scenery-check-"+i, Name = classes[i], ClassId = classes[i], ResolveLevel = 1 });
@@ -80,6 +111,7 @@ internal static class CrawlSceneryCheck
                     var visitor = estate.Roster[2]; visitor.Name = Core.Campaign.Town.ExperimentalHeroes.VilhelmName;
                     visitor.EquippedSkills.AddRange(Core.Campaign.Town.VilhelmKit.Loadout);
                 }
+                if (CampChecking) estate.Roster[0].CampingSkills.Add("bandits_sense");
                 _save = new SaveFile { Estate = estate };
                 s.Save = _save;
                 if (VilhelmChecking)
@@ -92,25 +124,67 @@ internal static class CrawlSceneryCheck
                     Plugin.Log.LogInfo("[vilhelm check] coach invitation and ordinary recruitment PASS; transient campaign only");
                 }
                 Application.runInBackground = true;
-                var quest = new QuestOffer { Id = "scenery-check", Dungeon = Regions[0], Type = "cleanse", Length = 1,
+                var quest = new QuestOffer { Id = "scenery-check", Dungeon = Regions[0], Type = "cleanse", Length = CampChecking ? 2 : 1,
                     Difficulty = 1, MapSeed = 73232, SurpriseEnabled = false, ScoutingEnabled = false };
                 var pack = new Inventory();
                 pack.Add(Supply.Food,12); pack.Add(Supply.Torch,8); pack.Add(Supply.Shovel,4);
                 string why = d.Embark(quest,estate.Roster,pack);
                 Require(why == null,why ?? "embark rejected");
-                SetMap(d,s);
+                if (!CampChecking && !BattleChecking && !CurioRouteChecking && !HallBattleChecking) SetMap(d,s);
                 Advance("host-start",d,1);
                 _wait = Time.unscaledTime;
                 return;
             }
             Require(OwnsSession,"Transient session ownership lost");
             if (d.Phase == Phase.Recovery) throw new InvalidOperationException(d.RecoveryMessage);
-            if (Time.unscaledTime-_wait > (_step == 1 ? 200 : VilhelmChecking && _step==17 ? 300 : 90)) throw new TimeoutException("step "+_step+" phase "+d.Phase);
+            if (Time.unscaledTime-_wait > (_step == 1 ? 200 : VilhelmChecking && _step==17 ? 300 : BattleChecking && _step == 355 ? 480 : HallBattleChecking && _step == 394 ? 480 : 90)) throw new TimeoutException("step "+_step+" phase "+d.Phase);
             var exp = d.Expedition;
+            if (BattleChecking)
+            {
+                CheckGeneratedBattle(d);
+                return;
+            }
+            if (HallBattleChecking)
+            {
+                CheckGeneratedHallBattle(d);
+                return;
+            }
+            if (CurioRouteChecking)
+            {
+                CheckGeneratedCurio(d);
+                return;
+            }
+            if (CampChecking)
+            {
+                CheckCamp(d, s);
+                return;
+            }
+            if (ForkChecking)
+            {
+                CheckFork(d, s);
+                return;
+            }
             switch (_step)
             {
                 case 1:
+                    if (PassageChecking)
+                    {
+                        var view = ExpeditionViewStage.Instance;
+                        if (!ViewReady(d) || view?.HasGates(exp) != true) return;
+                        Require(view.TwoWayRoad, "Native two-way passage missing");
+                        Require(exp.InRoom && exp.RoomId == 0, "Expected the connected entrance");
+                        CurioCapture("room");
+                        Advance("passage-room", d, 310, .5f);
+                        break;
+                    }
                     if (d.Phase != Phase.Crawling || !HeroStage.Lit || RegionSceneryArt.RoomSceneFiles(Regions[_region]).Count < 8) return;
+                    if (ViewChecking)
+                    {
+                        if (!ViewReady(d)) return;
+                        CurioCapture("entrance");
+                        Advance("3d-entrance", d, 300, .6f);
+                        break;
+                    }
                     if (VilhelmChecking && !UnityEngine.Object.FindObjectsOfType<ExportedHeroModel>().Any(m => m.Ready && HeroStage.Owns(m.Actor))) return;
                     if (VilhelmChecking) VilhelmCombatCheck.CheckRegistration();
                     if (VilhelmChecking && MotionChecking) Require(UnityEngine.Object.FindObjectsOfType<ExportedHeroModel>().Any(m => m.Ready && HeroStage.Owns(m.Actor) && m.NativeWalkReady),"Original Vilhelm walk calibration missing");
@@ -129,6 +203,123 @@ internal static class CrawlSceneryCheck
                         _step = 98; _next = Time.unscaledTime+CorridorSceneMotion.StepSeconds+.1f; _wait = Time.unscaledTime; break;
                     }
                     Advance("entrance-native-actors",d,2,VilhelmChecking ? 15 : 1.5f); break;
+                case 310:
+                    d.SelectMapRoom(1);
+                    Require(ExpeditionViewStage.Instance.IsCrossing(exp), "Map did not select the physical exit");
+                    Advance("leave-room", d, 311, .45f);
+                    break;
+                case 311:
+                    Require(exp.InRoom && ExpeditionViewStage.Instance.IsCrossing(exp), "Room exit committed before the gate opened");
+                    CurioCapture("room-opening");
+                    if (ExpeditionViewStage.Instance.ApproachTime > ExpeditionPassage.ApproachSeconds)
+                        Advance("room-opening", d, 317, .46f);
+                    else Advance("room-opening", d, 312, 1);
+                    break;
+                case 317:
+                    Require(ExpeditionViewStage.Instance.Outgoing(exp, out float roomOpacity) != null &&
+                        roomOpacity > .98f && exp.InRoom == true, "Missing 3D road before the map handover");
+                    Require(ExpeditionViewStage.Instance.RoadForward > .8f, "Room departure camera faces the wrong endpoint");
+                    CurioCapture("room-road");
+                    Advance("room-road", d, 312, .54f);
+                    break;
+                case 312:
+                    if (exp.InRoom || ExpeditionViewStage.Instance.IsCrossing(exp) || !ExpeditionViewStage.Instance.HasGates(exp)) return;
+                    Require(exp.CorridorId == 0 && exp.TileIndex == 0 && exp.HeadingRoomId == 1, "Incorrect corridor endpoint on map departure");
+                    CurioCapture("hall");
+                    Advance("passage-hall", d, 313, .5f);
+                    break;
+                case 313:
+                    Require(d.EnterDoor(0), "Could not return to the connected entrance");
+                    Advance("return-room", d, 314, .45f);
+                    break;
+                case 314:
+                    Require(!exp.InRoom && ExpeditionViewStage.Instance.IsCrossing(exp), "Hall exit committed before the gate opened");
+                    CurioCapture("hall-opening");
+                    if (ExpeditionViewStage.Instance.ApproachTime > ExpeditionPassage.ApproachSeconds)
+                        Advance("hall-opening", d, 318, .46f);
+                    else Advance("hall-opening", d, 315, 1);
+                    break;
+                case 318:
+                    Require(ExpeditionViewStage.Instance.Outgoing(exp, out float hallOpacity) != null &&
+                        hallOpacity > .98f && exp.InRoom == false, "Missing 3D road before the map handover");
+                    Require(ExpeditionViewStage.Instance.RoadForward < -.8f, "Immediate return camera still faces the far room");
+                    CurioCapture("hall-road");
+                    Advance("hall-road", d, 315, .54f);
+                    break;
+                case 315:
+                    if (!exp.InRoom || ExpeditionViewStage.Instance.IsCrossing(exp) || !ExpeditionViewStage.Instance.HasGates(exp)) return;
+                    Require(exp.RoomId == 0 && exp.CameFromCorridorId == 0 && exp.CameFromTileIndex == 0, "Incorrect room or return endpoint");
+                    CurioCapture("revisit");
+                    Advance("passage-revisit", d, 316, .6f);
+                    break;
+                case 316:
+                    if (++_region < Regions.Length) { SetMap(d, s); Advance("next-region", d, 1, 1); }
+                    else { _done = true; Plugin.Log.LogInfo("[expedition passage] PASS four regional map exits and returns; transient fixture"); }
+                    break;
+                case 300:
+                    if (!NativeCurioArt.Ready) return;
+                    // Choose a registered painting from this region's actual hall table for the transient visual fixture.
+                    var regionalCurio = s.Campaign.Props(exp.Quest.Dungeon).Table(ZoneProps.HallCurios)
+                        .Where(entry => entry.Weight > 0 && entry.Id != FadedMemory.CurioId)
+                        .Select(entry => entry.Id).FirstOrDefault(id => NativeCurioArt.TryGet(id, false, out _, out _));
+                    Require(regionalCurio != null, "The region has no registered corridor curio for this check");
+                    exp.Map.Corridors[0].Tiles[1].ContentId = regionalCurio;
+                    d.Travel(1);
+                    Advance("3d-hall-entry", d, 301, 1);
+                    break;
+                case 301:
+                    if (exp.InRoom || !ViewReady(d)) return;
+                    if (TestParty != null)
+                    {
+                        if (d.DoorTransitioning || !TryReadPartyPose(d, out _startAnkles)) return;
+                        _stride = new float[TestParty.Length];
+                        int origin = exp.TileIndex;
+                        d.Step(true);
+                        Require(exp.TileIndex == origin + 1, "Ordinary forward step did not advance one tile");
+                        Advance("party-step", d, 304, 0);
+                        break;
+                    }
+                    d.Step(true);
+                    Advance("3d-approach", d, 302, d.StepAnimationSeconds + 1);
+                    break;
+                case 302:
+                    if (!ViewReady(d) || !NativeCurioArt.Ready) return;
+                    Require(d.Crawl.CurioHere != null, "Curio missing from the presentation fixture");
+                    if (!ExpeditionViewStage.Instance.CurioAt(exp.TileIndex, d.Crawl.CurioHere, false, false,
+                        Vector2.zero, out _, out _)) return;
+                    CurioCapture("corridor");
+                    Advance("3d-curio", d, 303, .6f);
+                    break;
+                case 303:
+                    if (++_region < Regions.Length)
+                    {
+                        SetMap(d, s);
+                        Advance("3d-region-change", d, 1, 1);
+                    }
+                    else
+                    {
+                        _done = true;
+                        if (TestParty != null)
+                            Plugin.Log.LogInfo($"[expedition party] PASS {PartyPreset} {string.Join(",", TestParty)}; {_walkSamples} walking frames; ankle excursions={string.Join(",", _stride.Select(v => v.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)))}");
+                        else Plugin.Log.LogInfo("[expedition3d check] PASS four rendered entrances and corridors, four native party models, transient fixture");
+                    }
+                    break;
+                case 304:
+                    Require(TryReadPartyPose(d, out var ankles), "A bound party rig disappeared during travel");
+                    for (int i = 0; i < ankles.Length; i++)
+                        _stride[i] = Mathf.Max(_stride[i], Vector3.Distance(ankles[i], _startAnkles[i]));
+                    _walkSamples++;
+                    float progress = (Time.unscaledTime - d.LastStepTime) / d.StepAnimationSeconds;
+                    if (!_walkCaptured && progress >= .4f && progress < 1f)
+                    {
+                        CurioCapture("walking");
+                        _walkCaptured = true;
+                    }
+                    if (progress < 1f) break;
+                    Require(_walkCaptured && _walkSamples >= 3 && _stride.All(delta => delta > .005f),
+                        $"Missing visible stride in {PartyPreset}; frames={_walkSamples}; excursion={string.Join(",", _stride)}");
+                    Advance("party-arrival", d, 302, .6f);
+                    break;
                 case 210:
                     d.Step(true);Require(d.Crawl.CurioHere==CurioCases[_region][0],"Native QA curio tile missing");
                     Advance("curio-actors-closed",d,211,Mathf.Max(3,d.StepAnimationSeconds+.3f));break;
@@ -434,6 +625,27 @@ internal static class CrawlSceneryCheck
         }
         map.Corridors.Add(corridor);
         exp.Map = map; exp.RoomId = 0; exp.CorridorId = -1; exp.TileIndex = -1;
+        if (ForkChecking)
+        {
+            // Embark through the normal entrance, traverse B to A into a two-exit quiet
+            // room, then take its other gate to a previously cleared battle room.
+            var junction = map.Rooms[1];
+            junction.Content = RoomContent.Empty;
+            junction.X = -3;
+            junction.CorridorIds.Add(1);
+            map.Rooms.Add(new Room { Id = 2, X = -6, Content = RoomContent.Battle, Cleared = true, Scouted = true, CorridorIds = { 1 } });
+            corridor.RoomA = 1;
+            corridor.RoomB = 0;
+            var west = new Corridor { Id = 1, RoomA = 1, RoomB = 2 };
+            map.Corridors.Add(west);
+            corridor.Tiles.Clear();
+            for (int i = 0; i < 2; i++)
+            {
+                corridor.Tiles.Add(new HallTile { Index = i, X = i - 2, Scouted = true });
+                west.Tiles.Add(new HallTile { Index = i, X = -i - 4, Scouted = true });
+            }
+            exp.CameFromCorridorId = exp.CameFromTileIndex = -1;
+        }
         exp.HeadingRoomId = -1; exp.PendingEncounter = null; exp.FightCheckpoint = null;
         exp.PendingCurio = null; exp.PendingSpoils = null; exp.QuestComplete = false; exp.Light = 100;
         exp.Pack.Items.Clear();
@@ -489,8 +701,173 @@ internal static class CrawlSceneryCheck
         System.IO.Directory.CreateDirectory(CurioShots);
         var type=Type.GetType("UnityEngine.ScreenCapture, UnityEngine.ScreenCaptureModule",throwOnError:true);
         AccessTools.Method(type,"CaptureScreenshot",new[]{typeof(string),typeof(int)}).Invoke(null,new object[]{
-            System.IO.Path.Combine(CurioShots,CurioCases[_region][0]+"-"+Regions[_region]+"-actors-"+state+".png"),1});
+            System.IO.Path.Combine(CurioShots, (PassageChecking ? "passage" : ViewChecking ? "3d" : CurioCases[_region][0])+"-"+Regions[_region]+"-actors-"+state+".png"),1});
     }
+
+    private static void CheckCamp(Driver d, Session s)
+    {
+        var exp = d.Expedition;
+        var view = ExpeditionViewStage.Instance;
+        if (!ViewReady(d) || !view.HasGates(exp) || view.IsCrossing(exp)) return;
+        var actors = exp.Party.Select(id => d.Party.Guid(id)).ToArray();
+        if (_campActors != null) Require(actors.SequenceEqual(_campActors), "Party changed while camping");
+        switch (_step)
+        {
+            case 1:
+                Require(exp.InRoom && d.Crawl.CanCamp && exp.Pack.Count(Supply.Firewood) == 1,
+                    "Medium expedition did not supply one firewood in a safe entrance");
+                _campActors = actors;
+                _campRoom = exp.RoomId;
+                CurioCapture("before-camp");
+                Advance("camp-entrance", d, 340, .8f);
+                break;
+            case 340:
+                d.MakeCamp();
+                Require(exp.Camp != null && exp.Pack.Count(Supply.Firewood) == 0 &&
+                    exp.CampsMade == 1 && !d.Crawl.CanNavigate, "Firewood or camp state is wrong");
+                Advance("camp-made", d, 341, 1.5f);
+                break;
+            case 341:
+                CurioCapture("camp-meal");
+                Advance("camp-meal-presented", d, 342, .7f);
+                break;
+            case 342:
+                int food = exp.Pack.Count(Supply.Food);
+                int cost = d.Crawl.MealCost(Meal.Full);
+                Require(cost > 0 && d.EatMeal(Meal.Full) && exp.Camp.Ate &&
+                    exp.Pack.Count(Supply.Food) == food - cost && !d.EatMeal(Meal.Full) &&
+                    exp.Pack.Count(Supply.Food) == food - cost, "Meal was lost or charged more than once");
+                _campRespite = exp.Camp.RespiteLeft;
+                Advance("camp-full-meal", d, 343, 1);
+                break;
+            case 343:
+                var skill = s.Content.Camping.Get("bandits_sense");
+                string hero = exp.Party[0];
+                Require(skill != null && skill.Classes.Contains("highwayman") &&
+                    d.UseCampSkill(hero, skill.Id, null) && exp.Camp.RespiteLeft == _campRespite - skill.Cost &&
+                    exp.Camp.AmbushReduction >= 1 && !d.UseCampSkill(hero, skill.Id, null) &&
+                    exp.Camp.RespiteLeft == _campRespite - skill.Cost, "Night watch or respite debit failed");
+                Advance("bandits-sense", d, 344, .8f);
+                break;
+            case 344:
+                CurioCapture("camp-respite");
+                Advance("camp-respite-presented", d, 345, .6f);
+                break;
+            case 345:
+                d.BreakCamp();
+                Require(exp.Camp == null && exp.InRoom && exp.RoomId == _campRoom && exp.PendingEncounter == null &&
+                    d.Crawl.CanNavigate, "Protected camp did not return to its room");
+                Advance("camp-ended", d, 346, 1.3f);
+                break;
+            case 346:
+                CurioCapture("after-camp");
+                Advance("camp-room-restored", d, 347, .6f);
+                break;
+            case 347:
+                _campHall = d.Crawl.CurrentRoom.CorridorIds.First();
+                d.SelectMapRoom(exp.Map.Corridor(_campHall).Other(_campRoom));
+                Require(view.IsCrossing(exp), "The exit selected after camp did not open");
+                Advance("camp-departure", d, 348, .6f);
+                break;
+            case 348:
+                Require(!exp.InRoom && exp.CorridorId == _campHall, "Party entered the wrong hall after camp");
+                CurioCapture("post-camp-hall");
+                Advance("camp-hall-restored", d, 349, .6f);
+                break;
+            case 349:
+                _done = true;
+                Plugin.Log.LogInfo("[expedition camp] PASS medium quest firewood, four original actors, full meal, Bandit's Sense, respite, return and exit through selected gate");
+                break;
+        }
+    }
+
+    private static void CheckFork(Driver d, Session s)
+    {
+        var exp = d.Expedition;
+        var view = ExpeditionViewStage.Instance;
+        // The side camera and party are deliberately hidden during the road shot.
+        if (_step is 330 or 332 or 334 or 336)
+        {
+            bool outgoing = _step is 330 or 334;
+            bool towardA = _step is 330 or 332;
+            int edge = towardA ? 0 : 1;
+            Require(view.TwoWayRoad && view.IsCrossing(exp) && !view.Arriving(exp) &&
+                exp.InRoom == outgoing && (outgoing ? exp.RoomId : exp.CorridorId) == edge &&
+                view.Outgoing(exp, out float opacity) != null && opacity > .98f &&
+                (towardA ? -1 : 1) * view.RoadForward > .8f, "Wrong camera or premature fork handover");
+            string shot = (towardA ? "reverse-" : "forward-") + (outgoing ? "departure" : "arrival");
+            CurioCapture(shot);
+            Advance(shot, d, _step - 9, .54f);
+            return;
+        }
+        if (!ViewReady(d) || !view.HasGates(exp) || view.IsCrossing(exp)) return;
+        switch (_step)
+        {
+            case 1:
+                Require(view.TwoWayRoad, "Native fork road missing");
+                Require(exp.InRoom && exp.RoomId == 0, "Expedition entrance missing");
+                CurioCapture("entrance");
+                Advance("fork-entrance", d, 320, .5f);
+                break;
+            case 320:
+            case 324:
+                int next = _step == 320 ? 1 : 2;
+                d.SelectMapRoom(next);
+                Require(view.IsCrossing(exp), "The selected map edge has no gate");
+                Advance("selected-edge", d, _step + 10, .89f);
+                break;
+            case 321:
+            case 325:
+                bool reverse = _step == 321;
+                Require(!exp.InRoom && exp.CorridorId == (reverse ? 0 : 1) &&
+                    exp.HeadingRoomId == (reverse ? 1 : 2) && exp.TileIndex == (reverse ? 1 : 0),
+                    "Wrong hall, heading or entry square");
+                Require(!d.Crawl.CanEnterDoor(exp.HeadingRoomId), "Distant exit was usable");
+                CurioCapture(reverse ? "reverse-hall" : "forward-hall");
+                d.Step(true);
+                Advance("walk-to-door", d, _step + 1, d.StepAnimationSeconds + .3f);
+                break;
+            case 322:
+            case 326:
+                int destination = _step == 322 ? 1 : 2;
+                Require(exp.TileIndex == (_step == 322 ? 0 : 1) && d.EnterDoor(destination) && view.IsCrossing(exp),
+                    "The destination gate did not open at its endpoint");
+                Advance("entered-edge", d, _step + 10, .89f);
+                break;
+            case 323:
+                Require(exp.InRoom && exp.RoomId == 1 && exp.CameFromCorridorId == 0 && exp.CameFromTileIndex == 0 &&
+                    d.Crawl.CurrentRoom.CorridorIds.Count == 2, "Wrong junction or incoming endpoint");
+                CurioCapture("junction");
+                Advance("two-exit-junction", d, 324, .5f);
+                break;
+            case 327:
+                Require(exp.InRoom && exp.RoomId == 2 && exp.CameFromCorridorId == 1 && exp.CameFromTileIndex == 1 &&
+                    d.Crawl.CurrentRoom.Cleared, "Wrong battle wing or return endpoint");
+                CurioCapture("cleared-battle");
+                Advance("cleared-wing", d, 328, .5f);
+                break;
+            case 328:
+                if (++_region < Regions.Length) { SetMap(d, s); Advance("next-region", d, 1, 1); }
+                else { _done = true; Plugin.Log.LogInfo("[expedition fork] PASS four regions, both headings and both room wings; transient fixture"); }
+                break;
+        }
+    }
+
+    private static bool TryReadPartyPose(Driver driver, out Vector3[] ankles)
+    {
+        ankles = new Vector3[TestParty.Length];
+        for (int i = 0; i < TestParty.Length; i++)
+        {
+            uint guid = driver.Party.Guid("scenery-check-" + i);
+            if (Dd2Api.Actor(guid)?.ActorDataId != TestParty[i] ||
+                !HeroStage.Instance.TryMeasureStride(guid, out ankles[i])) return false;
+        }
+        return true;
+    }
+
+    private static bool ViewReady(Driver driver) => OwnsSession && driver.Phase == Phase.Crawling &&
+        ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null && HeroStage.Lit &&
+        driver.Expedition.Party.Count == 4 && driver.Expedition.Party.All(id => HeroStage.Instance.HasHeroModel(driver.Party.Guid(id)));
 
     private static void Advance(string label, Driver d, int next, float hold = 1.5f)
     {
@@ -516,7 +893,7 @@ internal static class CrawlSceneryCheckBattle
     private static void Postfix(ref string __result)
     {
         // Pin the first encounter to cover the zero-HP survivor that previously stalled QA.
-        if (CrawlSceneryCheck.OwnsSession && Driver.Instance?.Expedition?.Quest.Dungeon == "dd2_city")
+        if (CrawlSceneryCheck.OwnsSession && !CrawlSceneryCheck.BattleChecking && !CrawlSceneryCheck.HallBattleChecking && Driver.Instance?.Expedition?.Quest.Dungeon == "dd2_city")
             __result = "fanatic_mash_211";
     }
 }

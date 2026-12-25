@@ -75,11 +75,14 @@ internal static class Art
     }
 
     /// <summary>A PNG by full path (cached).</summary>
-    public static Texture2D Png(string path)
+    public static Texture2D Png(string path) => Png(path, flameMask: false);
+
+    private static Texture2D Png(string path, bool flameMask)
     {
         if (string.IsNullOrEmpty(path)) return null;
-        if (Cache.TryGetValue(path, out var tex)) return tex;
-        if (TownImages.TryGet(path, out tex, out bool finished))
+        string key = flameMask ? path + "|flame-mask" : path;
+        if (Cache.TryGetValue(key, out var tex)) return tex;
+        if (!flameMask && TownImages.TryGet(path, out tex, out bool finished))
         {
             if (finished) Cache[path] = tex;
             return tex;
@@ -88,10 +91,31 @@ internal static class Art
         if (System.IO.File.Exists(path))
         {
             tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            if (!tex.LoadImage(System.IO.File.ReadAllBytes(path), markNonReadable: true)) { Object.Destroy(tex); tex = null; }
+            if (!tex.LoadImage(System.IO.File.ReadAllBytes(path), markNonReadable: !flameMask)) { Object.Destroy(tex); tex = null; }
+            else if (flameMask) tex = FlameMask(tex);
         }
-        Cache[path] = tex;
+        Cache[key] = tex;
         return tex;
+    }
+
+    // DD1 draws the grayscale flame additively. IMGUI uses alpha blending, so
+    // black texels must contribute zero coverage rather than cover the scene.
+    private static Texture2D FlameMask(Texture2D source)
+    {
+        var pixels = source.GetPixels32();
+        if (pixels.Any(p => p.a != 255))
+        {
+            source.Apply(false, true);
+            return source;
+        }
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = new Color32(255, 255, 255, pixels[i].r);
+        var mask = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false)
+            { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        mask.SetPixels32(pixels);
+        mask.Apply(false, true);
+        Object.Destroy(source);
+        return mask;
     }
 
     public static Texture2D CorridorBackground(string zone) => Png(ZoneArtOf(zone)?.Background);
@@ -110,6 +134,7 @@ internal static class Art
     // ---- HUD ----
     public static Texture2D Panel(string file) => Dd1("panels", file);
     public static Texture2D Overlay(string file) => Dd1("overlays", file);
+    public static Texture2D TorchFlame => Png(Session.Current?.Dd1.PathOf("overlays", "torch_flame.png"), flameMask: true);
     public static Texture2D MapIcon(string name) => Dd1("panels", "icons_map", name + ".png");
 
     /// <summary>DD1 inventory art for one of our item keys (food, gold, torch, bust, ruby...).</summary>

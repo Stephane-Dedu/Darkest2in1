@@ -23,6 +23,7 @@ public class Plugin : BaseUnityPlugin
     internal static GamePathSetting ExpeditionArtPath;
     internal static GamePathSetting HamletArtPath;
     internal static ConfigEntry<bool> HamletCameraMotion;
+    internal static ConfigEntry<bool> Expedition3D;
     internal static ConfigEntry<bool> DebugKeysEnabled;
     internal static GamePathSetting ExportedBossModel;
     internal static ConfigEntry<Runtime.Art.LargeArt> HeroArt;
@@ -54,6 +55,8 @@ public class Plugin : BaseUnityPlugin
             "Private expedition selector artwork. The standard3D view uses map3d.png, map3d.json and optional vfx/. Missing or invalid3D inputs use the painted recovery map."));
         HamletArtPath = new GamePathSetting(Config.Bind("Paths", "HamletArtFolder", "PrivateHamletArt",
             "Optional painted recovery scene and building masks, prepared with tools/prepare_hamlet_art.py. The standard Hamlet uses installed DD2 scenery and NativeRoomSceneryFolder/HamletModels."));
+        Expedition3D = Config.Bind("Look", "Expedition3D", true,
+            "Use 3D expedition scenery and the animated party. Regions can use private geometry or their registered full-floor painting.");
         HamletCameraMotion = Config.Bind("Look", "HamletCameraMotion", true,
             "Allow gentle camera focus after selecting a Hamlet service and chimney smoke. Off keeps a still overview; explicit pan/zoom/reset remain available. Change with the town's Camera motion control.");
         HeroModelPath = new GamePathSetting(Config.Bind("Paths", "HeroModelFolder", "PrivateHeroModels",
@@ -106,6 +109,7 @@ public class Plugin : BaseUnityPlugin
         host.hideFlags = HideFlags.HideAndDontSave;
         host.AddComponent<Driver>();
         host.AddComponent<Dd2.HeroStage>();
+        host.AddComponent<Dd2.ExpeditionViewStage>();
         host.AddComponent<Dd2.ExportedHeroes>();
         host.AddComponent<Dd2.HamletStage>();
         host.AddComponent<UiRoot>();

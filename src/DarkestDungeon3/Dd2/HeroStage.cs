@@ -61,6 +61,7 @@ internal sealed class HeroStage : MonoBehaviour
     private readonly List<(uint guid, Transform slot, ActorBhv actor)> _heroes = new();
     private string _partyKey;
     private bool _camping;
+    private bool _waitingForCreator;
     private readonly Dictionary<ActorBhv, bool> _campPoses = new();
     private HeroCombatPalette _palette;
     private Vector3 _roadEnvironment, _roadShadow;
@@ -85,15 +86,58 @@ internal sealed class HeroStage : MonoBehaviour
     private readonly Dictionary<ActorBhv, CorridorHeroMotion> _motion = new();
     private readonly HashSet<ActorBhv> _motionUnavailable = new();
     private readonly Dictionary<Renderer, bool> _fallbackVisibility = new();
-    internal bool HasHeroModel(uint guid) => _heroes.Any(h => h.guid == guid && h.actor != null
-        && (!SoulsHeroClasses.IsVilhelm(h.actor) || h.actor.GetComponent<ExportedHeroModel>() is { Ready: true })
-        && (!ShieldbreakerModel.IsShieldbreaker(h.actor) || ShieldbreakerModel.IsReady(h.actor)));
+    internal bool HasHeroModel(uint guid) => _heroes.Any(h => h.guid == guid && PresentationReady(h.actor));
+    /// <summary>QA fixtures: the art mode a hero's stage model shows now, or null.</summary>
+    internal string DrawnForm(uint guid)
+    {
+        var actor = _heroes.FirstOrDefault(h => h.guid == guid).actor;
+        if (actor == null || actor.IsLoading) return null;
+        int index = ArtModeIndex(actor);
+        return index >= 0 && index < actor.GetNumModes() ? actor.GetIdForMode(index) : null;
+    }
+    // Sample the two ankles relative to the slot so that camera and actor translation cancel out.
+    internal bool TryMeasureStride(uint guid, out Vector3 ankles)
+    {
+        ankles = Vector3.zero;
+        var hero = _heroes.Find(h => h.guid == guid);
+        if (!PresentationReady(hero.actor) || !_motion.ContainsKey(hero.actor)) return false;
+        var bones = HeroBones.Find(hero.actor.GetComponentsInChildren<Transform>());
+        if (!bones.HasValue) return false;
+        var rig = bones.Value;
+        ankles = hero.slot.InverseTransformPoint(rig.LeftAnkle.position)
+            - hero.slot.InverseTransformPoint(rig.RightAnkle.position);
+        return true;
+    }
+
+    private bool PresentationReady(ActorBhv actor) => actor != null && !actor.IsLoading && _shown.Contains(actor)
+        && (!SoulsHeroClasses.IsVilhelm(actor) || actor.GetComponent<ExportedHeroModel>() is { Ready: true })
+        && (!ShieldbreakerModel.IsShieldbreaker(actor) || ShieldbreakerModel.IsReady(actor));
     internal static bool Owns(ActorBhv actor) => Instance != null && Instance._heroes.Any(h => h.actor == actor);
     private float _nextMotionBind;
     public static float FeetY = 680f;
 
+    internal Vector3 WorldFloor(float virtualX) =>
+        _root.TransformPoint(new Vector3(virtualX / PixelsPerUnit, (720 - FeetY) / PixelsPerUnit, 0));
+
+    internal Camera CreateExpeditionCamera(GameObject owner)
+    {
+        var camera = owner.AddComponent<Camera>();
+        camera.CopyFrom(_camera);
+        camera.enabled = false;
+        if (_urpData != null)
+        {
+            var type = _urpData.GetType();
+            var data = owner.GetComponent(type) ?? owner.AddComponent(type);
+            int renderer = _best?.Renderer ?? _mainRenderer;
+            if (renderer >= 0) _setRenderer?.Invoke(data, new object[] { renderer });
+            type.GetProperty("renderPostProcessing")?.SetValue(data, _best?.Post ?? false);
+            type.GetProperty("renderShadows")?.SetValue(data, false);
+        }
+        return camera;
+    }
+
     /// <summary>The rendered party, or null while nothing has loaded.</summary>
-    public Texture Texture => _heroes.Any(h => h.actor != null && !h.actor.IsLoading) ? _texture : null;
+    public Texture Texture => _heroes.Any(h => PresentationReady(h.actor)) ? _texture : null;
 
     private static readonly int FogEnabled = Shader.PropertyToID("_global_fog_enabled");
     // DD2 lights characters with its own tiled lights (computed for the main camera only) plus a global ambient.
@@ -123,20 +167,35 @@ internal sealed class HeroStage : MonoBehaviour
 
     private void OnBeginCamera(UnityEngine.Rendering.ScriptableRenderContext ctx, Camera cam)
     {
-        if (cam != _camera) return;
+        bool expedition = cam == ExpeditionViewStage.Instance?.PartyCamera;
+        if (cam != _camera && !expedition) return;
         _savedFog = Shader.GetGlobalFloat(FogEnabled);
         _savedAmbient = Shader.GetGlobalColor(Ambient);
         _savedAmbientNoShadow = Shader.GetGlobalColor(AmbientNoShadow);
         _savedUnityFog = RenderSettings.fog;
         Shader.SetGlobalFloat(FogEnabled, 0f);
-        Shader.SetGlobalColor(Ambient, StageAmbient * _exposure);
-        Shader.SetGlobalColor(AmbientNoShadow, StageAmbient * _exposure);
+        float lighting = _exposure * (expedition ? Plugin.HeroModelBrightness.Value : 1f);
+        var ambient = StageAmbient;
+        if (expedition)
+        {
+            ambient *= Runtime.Driver.Instance?.Expedition?.Quest?.Dungeon switch
+            {
+                "dd2_city" => new Color(1.34f, 1.18f, 1.12f),
+                "dd2_farm" => new Color(1.27f, 1.22f, 1.12f),
+                "dd2_forest" => new Color(1.14f, 1.25f, 1.40f),
+                "dd2_coast" => new Color(1.12f, 1.24f, 1.33f),
+                _ => Color.white
+            };
+        }
+        Shader.SetGlobalColor(Ambient, ambient * lighting);
+        Shader.SetGlobalColor(AmbientNoShadow, ambient * lighting);
         RenderSettings.fog = false;
     }
 
     private void OnEndCamera(UnityEngine.Rendering.ScriptableRenderContext ctx, Camera cam)
     {
-        if (cam != _camera) return;
+        if (cam != _camera && cam != ExpeditionViewStage.Instance?.PartyCamera) return;
+        if (cam == _camera) _lastHeroFrame = Time.frameCount;
         Shader.SetGlobalFloat(FogEnabled, _savedFog);
         Shader.SetGlobalColor(Ambient, _savedAmbient);
         Shader.SetGlobalColor(AmbientNoShadow, _savedAmbientNoShadow);
@@ -238,10 +297,16 @@ internal sealed class HeroStage : MonoBehaviour
         }
         Clear();
         Ensure();
-        _partyKey = key;
         _camping = camping;
         var creator = SingletonMonoBehaviour<ActorCreateGameObjectBhv>.Instance;
-        if (creator == null) { Plugin.Log.LogWarning("[stage] no ActorCreateGameObjectBhv"); return; }
+        if (creator == null)
+        {
+            if (!_waitingForCreator) Plugin.Log.LogWarning("[stage] waiting for ActorCreateGameObjectBhv");
+            _waitingForCreator = true;
+            return;
+        }
+        _waitingForCreator = false;
+        _partyKey = key;
 
         for (int i = 0; i < guids.Count && i < rankX.Count; i++)
         {
@@ -294,6 +359,8 @@ internal sealed class HeroStage : MonoBehaviour
         WalkSpeed = 0;
         WalkDistancePixels = 0;
         _shown.Clear();
+        _showFailed.Clear();
+        _fitted.Clear();
         foreach (var (_, slot, _) in _heroes)
             if (slot != null) Destroy(slot.gameObject);
         _heroes.Clear();
@@ -304,9 +371,15 @@ internal sealed class HeroStage : MonoBehaviour
         _partyKey = null;
     }
 
+    private bool _presentingHeroes;
+
     public void SetVisible(bool visible)
     {
-        if (_camera != null && _camera.enabled != visible) _camera.enabled = visible;
+        _presentingHeroes = visible;
+        var driver = Runtime.Driver.Instance;
+        bool combined = visible && driver?.Phase == Runtime.Phase.Crawling && Ui.CrawlUi.PreviewCurio == null &&
+            ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null;
+        if (_camera != null) _camera.enabled = visible && !combined;
     }
 
     // Each hero's corridor place, measured on the first frame it glides: slot x (units) and scale, and where its pelvis,
@@ -407,6 +480,8 @@ internal sealed class HeroStage : MonoBehaviour
     // The combat pose drew nothing once: use the road pose from then on.
     private static bool _combatPoseFailed;
     private readonly HashSet<ActorBhv> _shown = new();
+    private readonly HashSet<ActorBhv> _showFailed = new();
+    private readonly HashSet<ActorBhv> _fitted = new();
 
     /// <summary>Spawned with no starting state (the combat pose), a model stays hidden until shown, as DD2 does when
     /// a fight starts: show each hero once it has loaded.</summary>
@@ -414,10 +489,18 @@ internal sealed class HeroStage : MonoBehaviour
     {
         foreach (var (_, _, actor) in _heroes)
         {
-            if (actor == null || !actor.IsInitialized || actor.IsLoading || _shown.Contains(actor)) continue;
-            try { actor.Show(); }
-            catch (System.Exception e) { Plugin.Log.LogWarning("[stage] show: " + e.Message); }
-            _shown.Add(actor);
+            if (actor == null || !actor.IsInitialized || actor.IsLoading || _shown.Contains(actor) || _showFailed.Contains(actor)) continue;
+            try
+            {
+                actor.Show();
+                _shown.Add(actor);
+            }
+            catch (System.Exception e)
+            {
+                _showFailed.Add(actor);
+                actor.gameObject.SetActive(false);
+                Plugin.Log.LogWarning("[stage] show: " + e.Message);
+            }
         }
     }
 
@@ -444,7 +527,9 @@ internal sealed class HeroStage : MonoBehaviour
         bool arenaLighting = Dd2Combat.InFight && (!_haveRoadLighting
             || (environment - _roadEnvironment).sqrMagnitude > 0.000001f
             || (shadow - _roadShadow).sqrMagnitude > 0.000001f);
-        (_palette ??= new HeroCombatPalette(this, corridor: true)).SetArenaLighting(arenaLighting);
+        bool combined = _presentingHeroes && _camera != null && !_camera.enabled && !Dd2Combat.InFight;
+        float modelGain = combined ? Mathf.Max(0f, Plugin.HeroModelBrightness.Value) : 1f;
+        (_palette ??= new HeroCombatPalette(this, corridor: true)).SetArenaLighting(arenaLighting, modelGain);
     }
 
     private void LateUpdate()
@@ -466,6 +551,7 @@ internal sealed class HeroStage : MonoBehaviour
             var actor = _heroes[i].actor;
             if (actor == null || actor.IsLoading || !_shown.Contains(actor)) continue;
             if (ResyncForm(actor)) continue;
+            if (bindMotion && _checked && !RendersBlack) FitHero(slot, actor);
             if (ShieldbreakerModel.IsShieldbreaker(actor))
             {
                 bool fallback = !ShieldbreakerModel.IsReady(actor);
@@ -491,7 +577,7 @@ internal sealed class HeroStage : MonoBehaviour
                 }
             }
             UpdateCampPose(actor, slot, motion);
-            if (!_camping) motion?.Apply(WalkDistancePixels, Time.unscaledDeltaTime, _camera != null && _camera.enabled);
+            if (!_camping) motion?.Apply(WalkDistancePixels, Time.unscaledDeltaTime, _presentingHeroes);
             if (motion != null && actor.GetComponent<ExportedHeroModel>() == null)
                 WalkContactErrorPixels = Mathf.Max(WalkContactErrorPixels,motion.ContactErrorPixels);
         }
@@ -530,6 +616,7 @@ internal sealed class HeroStage : MonoBehaviour
             if (_motion.TryGetValue(actor, out var motion)) { motion.Restore(); _motion.Remove(actor); }
             _motionUnavailable.Remove(actor);
             _campPoses.Remove(actor);
+            _fitted.Remove(actor);
             actor.SetMode(target);
             Plugin.Log.LogInfo($"[stage] hero {actor.GetActorGuid()}: form {drawn} -> {target} (data mode reset after the fight)");
             return true;
@@ -572,20 +659,24 @@ internal sealed class HeroStage : MonoBehaviour
     private void FitToDd1()
     {
         foreach (var (_, slot, actor) in _heroes)
-        {
-            if (slot == null || actor == null) continue;
-            var body = actor.GetComponentsInChildren<Renderer>().Where(r => r is SkinnedMeshRenderer)
-                            .OrderByDescending(r => r.bounds.size.x * r.bounds.size.y).FirstOrDefault();
-            if (body == null) continue;
-            var shieldbreaker = actor.GetComponent<ShieldbreakerModel>();
-            var exported = actor.GetComponent<ExportedHeroModel>();
-            float height = exported is { Ready: true } ? exported.BodyHeight
-                : shieldbreaker is { Ready: true } ? shieldbreaker.BodyHeight : body.bounds.size.y;
-            float unscaled = height / Mathf.Max(0.01f, slot.lossyScale.y);
-            float fit = Mathf.Clamp(4.0f / Mathf.Max(0.1f, unscaled), 0.5f, 6f);
-            slot.localScale = Vector3.one * HeroScale * fit;
-            Plugin.Log.LogInfo($"[stage] hero {actor.GetActorGuid()}: body {unscaled:0.00} units -> scale {fit:0.00}");
-        }
+            FitHero(slot, actor);
+    }
+
+    private void FitHero(Transform slot, ActorBhv actor)
+    {
+        if (_blending || slot == null || !PresentationReady(actor) || _fitted.Contains(actor)) return;
+        var body = actor.GetComponentsInChildren<Renderer>().Where(r => r is SkinnedMeshRenderer)
+            .OrderByDescending(r => r.bounds.size.x * r.bounds.size.y).FirstOrDefault();
+        if (body == null) return;
+        var shieldbreaker = actor.GetComponent<ShieldbreakerModel>();
+        var exported = actor.GetComponent<ExportedHeroModel>();
+        float height = exported is { Ready: true } ? exported.BodyHeight
+            : shieldbreaker is { Ready: true } ? shieldbreaker.BodyHeight : body.bounds.size.y;
+        float unscaled = height / Mathf.Max(0.01f, slot.lossyScale.y);
+        float fit = Mathf.Clamp(4.0f / Mathf.Max(0.1f, unscaled), 0.5f, 6f);
+        slot.localScale = Vector3.one * HeroScale * fit;
+        _fitted.Add(actor);
+        Plugin.Log.LogInfo($"[stage] hero {actor.GetActorGuid()}: body {unscaled:0.00} units -> scale {fit:0.00}");
     }
 
     private static int RendererCount()
@@ -632,6 +723,8 @@ internal sealed class HeroStage : MonoBehaviour
     private float _exposure = 1f;
     private int _tries;
     private float _nextCheck;
+    private int _lastHeroFrame = -1;
+    private int _firstProbeFrame = -1;
 
     /// <summary>
     /// Once the models have loaded, read the picture back now and then and raise the stage's lights and ambient until
@@ -641,8 +734,17 @@ internal sealed class HeroStage : MonoBehaviour
     private void CheckNotBlack()
     {
         if (_checked || _texture == null || _camera == null || !_camera.enabled) return;
-        if (_heroes.Count == 0 || _heroes.Any(h => h.actor == null || h.actor.IsLoading)) { _loadedAt = -1f; return; }
-        if (_loadedAt < 0) { _loadedAt = Time.unscaledTime; _nextCheck = _loadedAt + 1f; return; }
+        if (!_heroes.Any(h => PresentationReady(h.actor))) { _loadedAt = -1f; return; }
+        if (_loadedAt < 0)
+        {
+            _loadedAt = Time.unscaledTime;
+            _nextCheck = _loadedAt + 1f;
+            _firstProbeFrame = Time.frameCount;
+            return;
+        }
+        // A hidden Unity window can keep updating the crawl without rendering cameras.
+        // Wait for a fresh frame of this party before testing the target's alpha.
+        if (_lastHeroFrame <= _firstProbeFrame || Time.frameCount - _lastHeroFrame > 1) return;
         if (Time.unscaledTime < _nextCheck) return;
         _nextCheck = Time.unscaledTime + 0.6f;
         var prev = RenderTexture.active;
@@ -666,6 +768,17 @@ internal sealed class HeroStage : MonoBehaviour
         _checked = true;
         _search = null;
         RendersBlack = visible < 200;
+        if (RendersBlack && Ui.CrawlSceneryCheck.OwnsSession)
+        {
+            foreach (var (_, slot, actor) in _heroes)
+            {
+                if (actor == null || slot == null) continue;
+                var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
+                if (body == null) continue;
+                Plugin.Log.LogInfo($"[stage check] {actor.GetActorGuid()} layer={body.gameObject.layer}, active={body.gameObject.activeInHierarchy}, enabled={body.enabled}, hidden={body.forceRenderingOff}, body={body.bounds}, viewport={_camera.WorldToViewportPoint(body.bounds.center)}, shader={body.sharedMaterial?.shader?.name}, camera mask={_camera.cullingMask}");
+            }
+        }
         if (RendersBlack && !_combatPoseFailed && Plugin.HeroModelPose.Value != "neutral")
         {
             // The combat pose drew nothing: spawn the party again in the road pose before giving up on the models.

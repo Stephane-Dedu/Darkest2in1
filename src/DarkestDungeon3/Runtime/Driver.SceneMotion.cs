@@ -38,12 +38,26 @@ internal sealed partial class Driver
         if (Phase != Phase.Crawling || Expedition == null || Expedition.InRoom || Expedition.Camp != null || Crawl == null)
         { _sceneMotion.Reset(); return; }
         var corridor = Crawl.CurrentCorridor;
-        // During the complete panorama's initial fade the legacy/native road remains
-        // visible. Adopt its new camera as a fresh baseline, never as a giant footstep.
-        var (texture, art) = CorridorPainting();
-        int width = texture != null ? texture.width : 0, height = texture != null ? texture.height : 0;
-        float camera = CorridorSceneMotion.Camera(width,height,Expedition.TileIndex,corridor.Tiles.Count,
-            Expedition.HeadingRoomId != corridor.RoomB,SceneSlide);
+        var hall = Ui.CrawlUi.PreviewCurio == null ? ExpeditionViewStage.Instance?.ActiveHall(Expedition) : null;
+        bool reverse = Expedition.HeadingRoomId != corridor.RoomB;
+        int count = corridor.Tiles.Count;
+        int width = 0, height = 0;
+        string art;
+        float camera;
+        if (hall != null)
+        {
+            art = hall.File;
+            camera = hall.TravelPixels(Expedition.TileIndex, count, reverse, SceneSlide);
+        }
+        else
+        {
+            var (texture, painting) = CorridorPainting();
+            art = painting;
+            width = texture != null ? texture.width : 0;
+            height = texture != null ? texture.height : 0;
+            camera = CorridorSceneMotion.Camera(width, height, Expedition.TileIndex, count, reverse, SceneSlide);
+        }
+        // A view switch starts a fresh camera baseline for the same walk.
         float distance = _sceneMotion.Sample(Expedition.Seed,corridor.Id,Expedition.HeadingRoomId,
             art,width,height,camera);
         HeroStage.WalkDistancePixels = distance;

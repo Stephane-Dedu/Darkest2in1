@@ -25,13 +25,14 @@ internal sealed class HeroCombatPalette
     // lower the lift and retain a little more texture colour in both presentations.
     private readonly MaterialPropertyOverride[] _ungraded;
     private readonly MaterialPropertyOverride _corridorTint;
+    private readonly MaterialPropertyOverride _brightness = new("_Brightness", 1.25f);
 
     internal HeroCombatPalette(Object source, bool corridor = false)
     {
         _source = source;
         var values = new List<MaterialPropertyOverride>
         {
-            new("_Brightness", 1.25f),
+            _brightness,
             new("_ColorTintIntensity", 1f),
             new("_Saturation", 1.10f),
         };
@@ -46,11 +47,14 @@ internal sealed class HeroCombatPalette
         _ungraded = values.ToArray();
     }
 
-    internal void SetArenaLighting(bool arenaLoaded)
+    internal void SetArenaLighting(bool arenaLoaded, float modelGain)
     {
         // Stage heroes remain visible while the arena loads behind the cover. Its render environment
         // changes before the crossfade; continuing to compensate for the road then makes them yellow.
         // Mutate the registered override: AddOverride with the same source only updates its weight.
+        // The combined camera draws the actors directly into the scenery depth buffer. The
+        // legacy hero-only brightening blit cannot be applied to that whole image.
+        _brightness.Float = 1.25f * modelGain;
         if (_corridorTint != null)
             _corridorTint.Color = arenaLoaded ? new Color(0.89f, 0.89f, 0.89f, 1f) : new Color(0.96f, 0.90f, 0.74f, 1f);
     }

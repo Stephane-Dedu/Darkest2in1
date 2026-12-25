@@ -48,6 +48,7 @@ internal sealed class Session
     private readonly CampaignSaveSlot _slot = new();
     public SaveFile Save { get => _slot.Save; set => _slot.Save = value; }
     public string SavePath => _slot.Path;
+    public bool SaveFailed => _slot.SaveFailure != null;
 
     /// <summary>Start loading DD1 content in the background. Safe to call more than once.</summary>
     public static void BeginLoad(string configuredDd1Path, string pluginDir, string streamingAssetsPath, string hamletArtPath = null)
@@ -165,15 +166,14 @@ internal sealed class Session
 
     public bool Persist()
     {
-        try
+        bool saved = _slot.Persist(() =>
         {
             var driver = Driver.Instance;
             if (Save?.Expedition != null && driver?.Crawl?.State == Save.Expedition
                 && driver.Party != null && driver.Phase is Phase.Crawling or Phase.Fighting)
                 driver.CapturePartyState();
-            Save?.Save(SavePath);
-            return Save != null;
-        }
-        catch (Exception e) { Plugin.Log.LogError("Saving failed: " + e); return false; }
+        });
+        if (!saved && _slot.SaveFailure != null) Plugin.Log.LogError("Saving failed: " + _slot.SaveFailure);
+        return saved;
     }
 }

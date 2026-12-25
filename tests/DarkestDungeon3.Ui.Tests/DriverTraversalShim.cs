@@ -18,6 +18,7 @@ internal sealed partial class Driver
     private float WalkingSquarePixels => CorridorSceneMotion.PropOffset(SceneryWidth, SceneryHeight, Crawl.CurrentCorridor.Tiles.Count, 1, 0);
     public void AdvanceHeldTick(bool forward, float deltaTime) => AdvanceWalk(forward, deltaTime);
     private bool _wasInRoom;
+    private const float FadeSeconds = .3f;
     private float _fadeInFrom = -10;
     public float RoomTransitionAt => _fadeInFrom;
     public bool TickDoorTransition() => UpdateDoorTransition();

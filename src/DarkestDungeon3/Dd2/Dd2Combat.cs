@@ -134,8 +134,8 @@ internal static class Dd2Combat
     private static bool _returnPending;
     private static float Now => UnityEngine.Time.unscaledTime;
 
-    // The transition's own clock: real time, except that one frame never moves it on by more than 1/30 s. While DD2
-    // loads, the game can stall for a fifth of a second; the heroes' turn and glide then pause instead of jumping.
+    // Use wall time during ordinary frames, with a bounded catch-up for a genuine loading hitch. Capping at
+    // 1/30 s made a 0.45 s transition last 0.9 s on a 15 fps frame stream, after loading had already completed.
     private static float _clock, _readyClock = -1f, _returnClock = -1f;
     private static int _clockFrame = -1;
 
@@ -143,7 +143,7 @@ internal static class Dd2Combat
     {
         if (_clockFrame == UnityEngine.Time.frameCount) return;
         _clockFrame = UnityEngine.Time.frameCount;
-        _clock += UnityEngine.Mathf.Min(UnityEngine.Time.unscaledDeltaTime, 1f / 30f);
+        _clock += FightTransition.FrameAdvance(UnityEngine.Time.unscaledDeltaTime);
     }
 
     /// <summary>DD2's side of the fight is set up (combat entered, backdrop in place or given up; in place, the battle
@@ -232,6 +232,7 @@ internal static class Dd2Combat
         var modes = Dd2Api.Modes;
         if (modes == null || modes.IsChangingState()) { Plugin.Log.LogWarning("[combat] mode change in progress"); return false; }
         if (party == null || party.Count == 0) { Plugin.Log.LogError("[combat] no party"); return false; }
+        CombatAssetPrewarm.NoteFightRequested();
         _requestedAt = UnityEngine.Time.unscaledTime;
         var setupWatch = System.Diagnostics.Stopwatch.StartNew();
 

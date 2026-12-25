@@ -51,6 +51,33 @@ public sealed class DungeonAtmosphereTests
     }
 
     [Fact]
+    public void SprawlCanvasAtmosphereKeepsEmbersButLeavesPaintedFiresWithTheirPanorama()
+    {
+        const string region = "dd2_city";
+        var fullFrame = DungeonAtmosphere.Scene.For3D(region, 196, 70);
+        var panorama = new DungeonAtmosphere.Scene(region, 196, 70,
+            CorridorPanoramaLayout.Crop(4096, 768, .75f, 6), .8f, "sprawl.png");
+        var particles = new List<DungeonAtmosphere.Particle>();
+        var fires = new[] { new ExpeditionMap3D.MapRect(500, 570, 50, 60) };
+
+        fullFrame.Fill(particles, 12, fires);
+        Assert.Equal(24, particles.Count);
+        Assert.Contains(particles, p => p.Effect == "ember");
+        Assert.DoesNotContain(particles, p => p.Effect == "fire");
+        Assert.Equal(0, fullFrame.Crop.X);
+        Assert.Equal(1, fullFrame.Crop.Width);
+
+        panorama.Fill(particles, 12, fires);
+        Assert.Equal(26, particles.Count);
+        Assert.Single(particles, p => p.Effect == "fire");
+        Assert.True(panorama.Crop.Width < fullFrame.Crop.Width);
+
+        fullFrame.Fill(particles, 17, fires);
+        Assert.Equal(24, particles.Count);
+        Assert.DoesNotContain(particles, p => p.Effect == "fire");
+    }
+
+    [Fact]
     public void ClippingTheTopAndBottomSelectsTheCorrectPartOfTheAtlas()
     {
         var crop = new PanoramaCrop(0,0,1,1);

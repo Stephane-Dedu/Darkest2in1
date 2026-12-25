@@ -1,0 +1,385 @@
+{
+  "version": 1,
+  "regions": [
+    "dd2_city",
+    "dd2_farm",
+    "dd2_forest",
+    "dd2_coast"
+  ],
+  "source": "Locally rendered native DD2 meshes, materials and adapted geometry; never distribute extracted art.",
+  "states": [
+    "closed",
+    "used"
+  ],
+  "fallbacks": {
+    "container": "heirloom_chest",
+    "pack": "discarded_pack",
+    "crate": "crate",
+    "sack": "sack",
+    "books": "stack_of_books",
+    "bones": "pile_of_bones",
+    "altar": "eldritch_altar",
+    "stone": "sarcophagus",
+    "cabinet": "bookshelf",
+    "table": "makeshift_dining_table",
+    "water": "holy_fountain",
+    "tree": "old_tree",
+    "grave": "shallow_grave",
+    "tent": "travellers_tent",
+    "marine": "fish_idol",
+    "barrel": "moonshine_barrel",
+    "light": "sconce"
+  },
+  "entries": [
+    {
+      "id": "unlocked_strongbox",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "locked_strongbox",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "goal_strongbox",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "heirloom_chest",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "barnacle_crusted_chest",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "bandits_trapped_chest",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "secret_stash",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "thanks_chest",
+      "family": "container",
+      "width": 240
+    },
+    {
+      "id": "discarded_pack",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "lost_luggage",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "ancestors_knapsack",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "incursion_knapsack",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "chirurgeons_satchel",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "tutorial_key",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "tutorial_food",
+      "family": "pack",
+      "width": 190
+    },
+    {
+      "id": "crate",
+      "family": "crate",
+      "width": 220
+    },
+    {
+      "id": "foodstuff_crate",
+      "family": "crate",
+      "width": 220
+    },
+    {
+      "id": "shipment_crates",
+      "family": "crate",
+      "width": 220
+    },
+    {
+      "id": "sack",
+      "family": "sack",
+      "width": 155
+    },
+    {
+      "id": "tutorial_holy",
+      "family": "sack",
+      "width": 155
+    },
+    {
+      "id": "stack_of_books",
+      "family": "books",
+      "width": 220
+    },
+    {
+      "id": "pile_of_scrolls",
+      "family": "books",
+      "width": 220
+    },
+    {
+      "id": "pile_of_bones",
+      "family": "bones",
+      "width": 250
+    },
+    {
+      "id": "beast_carcass",
+      "family": "bones",
+      "width": 250
+    },
+    {
+      "id": "mummified_remains",
+      "family": "bones",
+      "width": 250
+    },
+    {
+      "id": "infected_corpse",
+      "family": "bones",
+      "width": 250
+    },
+    {
+      "id": "giant_fish_carcass",
+      "family": "bones",
+      "width": 250
+    },
+    {
+      "id": "eldritch_altar",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "altar_of_light",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "sacrificial_stone",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "skull_altar",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "shamblers_altar",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "corrupted_altar",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "animalistic_shrine",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "protective_ward",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "beacon",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "teleporter",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "reliquary",
+      "family": "altar",
+      "width": 260
+    },
+    {
+      "id": "sarcophagus",
+      "family": "stone",
+      "width": 260
+    },
+    {
+      "id": "locked_sarcophagus",
+      "family": "stone",
+      "width": 260
+    },
+    {
+      "id": "ancient_coffin",
+      "family": "stone",
+      "width": 260
+    },
+    {
+      "id": "decorative_urn",
+      "family": "stone",
+      "width": 260
+    },
+    {
+      "id": "bas_relief",
+      "family": "stone",
+      "width": 260
+    },
+    {
+      "id": "iron_maiden",
+      "family": "cabinet",
+      "width": 250
+    },
+    {
+      "id": "suit_of_armor",
+      "family": "cabinet",
+      "width": 250
+    },
+    {
+      "id": "locked_display_cabinet",
+      "family": "cabinet",
+      "width": 250
+    },
+    {
+      "id": "confession_booth",
+      "family": "cabinet",
+      "width": 250
+    },
+    {
+      "id": "bookshelf",
+      "family": "cabinet",
+      "width": 250
+    },
+    {
+      "id": "dinner_cart",
+      "family": "table",
+      "width": 290
+    },
+    {
+      "id": "alchemy_table",
+      "family": "table",
+      "width": 290
+    },
+    {
+      "id": "knife_rack",
+      "family": "table",
+      "width": 290
+    },
+    {
+      "id": "makeshift_dining_table",
+      "family": "table",
+      "width": 290
+    },
+    {
+      "id": "occult_scrawlings",
+      "family": "table",
+      "width": 290
+    },
+    {
+      "id": "holy_fountain",
+      "family": "water",
+      "width": 280
+    },
+    {
+      "id": "pristine_fountain",
+      "family": "water",
+      "width": 280
+    },
+    {
+      "id": "brackish_tidepool",
+      "family": "water",
+      "width": 280
+    },
+    {
+      "id": "old_tree",
+      "family": "tree",
+      "width": 250
+    },
+    {
+      "id": "troubling_effigy",
+      "family": "tree",
+      "width": 250
+    },
+    {
+      "id": "cosmic_spiderweb",
+      "family": "tree",
+      "width": 250
+    },
+    {
+      "id": "eerie_coral",
+      "family": "tree",
+      "width": 250
+    },
+    {
+      "id": "shallow_grave",
+      "family": "grave",
+      "width": 260
+    },
+    {
+      "id": "open_grave",
+      "family": "grave",
+      "width": 260
+    },
+    {
+      "id": "travellers_tent",
+      "family": "tent",
+      "width": 320
+    },
+    {
+      "id": "travellers_tent_tutorial",
+      "family": "tent",
+      "width": 320
+    },
+    {
+      "id": "fish_idol",
+      "family": "marine",
+      "width": 260
+    },
+    {
+      "id": "giant_oyster",
+      "family": "marine",
+      "width": 260
+    },
+    {
+      "id": "ships_figurehead",
+      "family": "marine",
+      "width": 260
+    },
+    {
+      "id": "moonshine_barrel",
+      "family": "barrel",
+      "width": 200
+    },
+    {
+      "id": "sconce",
+      "family": "light",
+      "width": 145
+    },
+    {
+      "id": "tutorial_shovel",
+      "family": "light",
+      "width": 145
+    }
+  ]
+}

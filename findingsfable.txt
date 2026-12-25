@@ -261,3 +261,32 @@ T5. RegionalSceneryTests.PrimarySceneryUsesRealNativeAddressKeysAndOneContinuous
 P6. A Hamlet invariant test like P2: after every town action (recruit, dismiss, activity, cancel,
     treatment, upgrade, embark), gold never goes negative, no hero is both in an activity and in the
     party, and every refund equals what was paid.
+
+
+E. FOLLOW-UP OFFLINE ITERATION, 2026-11-16
+----------------------------------------
+D2 is fixed for new bookings: the per-hero ActivityPayment stores the actual paid currency/amount, survives JSON reload, and is refunded once on cancel. The same receipt covers Sanitarium treatment. A zero receipt distinguishes a free or completed stay from a legacy booking with unknown payment. Older saves retain the existing price-based fallback because the historic amount cannot be reconstructed.
+
+Two further payment defects were reproduced and fixed: an already booked hero could be charged again when the activity had another slot; and cancelling an activity retained by a side effect could refund a week already delivered. The service/charge rules for the extra locked week in D3 remain unverified and unchanged.
+
+T3 now tests missing DLC hero art in a controlled install containing unrelated campaign art and matching arena lookup files, so valid art supplied by the active DLC data no longer causes false failures. T5 uses DD3_TEST_DD2, else the build's GameDir, with a clear missing-catalog error and no silent fallback from an invalid explicit override. These are test-only changes; production art discovery is unchanged.
+
+Evidence: D:/CodexArtifacts/DarkestDungeon3/offline-bugfix-20261116T183223Z. Three initial town-payment regressions failed and then passed. Final isolated HEAD48440982 + eight owned fixes: Core1386/1386, UI302/302, zero skipped; plugin Release Deploy=false 0errors/3existing warnings. Other sessions' dirty files and the unaccepted Hooded fixture are excluded. All native checks remain pending; DD2 was not launched, no deployment or real-save access. Earlier failures and all prior findings are retained.
+
+
+F. SAVE-FAILURE FOLLOW-UP, 2026-11-16
+-----------------------------------
+B7's silent-error state is fixed offline: CampaignSaveSlot.Persist retains a failed capture/write exception, Session logs it and exposes SaveFailed, and UiRoot draws a persistent unsaved-progress warning. Successful persistence or selecting/clearing an estate resets it. The previous valid save/backup remains intact in synthetic I/O-failure tests; no real campaign was read or written. Native warning display remains [?].
+
+B1/B2/B3 and the proposal to block or roll back embark when persistence fails are STILL OPEN. This change reports errors; it does not claim a transactional native departure. D3 extra locked-week service/cost rules remain unverified.
+
+Two red tests retained, then focused97/97 and full Core1389/1389, UI302/302, zero skips/failures. Plugin Release Deploy=false0errors/3existing warnings. Exact source/evidence: D:/CodexArtifacts/DarkestDungeon3/offline-save-warning-20261116T185518Z. All other working edits, curio assets and installed binaries preserved; no game launch/deploy/save access.
+
+
+OFFLINE469 — 16 NOVEMBER SAVED E2E / DEPARTURE FOLLOW-UP
+B1: fixed in source and synthetic saved/reloaded tests. PrepareDeparture retains the full estate before consuming one-raid buffs or advancing the week; CancelDeparture restores it if entry never occurred. Old saves with no snapshot can only refund the recorded provision cost.
+B2: fixed in source/tests for pre-entry rollback. The snapshot restores OpeningRaidPending; a preparation/save error no longer clears it. Driver enters Recovery to avoid an immediate automatic retry loop. Actual native failure/retry UX remains untested.
+B7: initial departure save failure now blocks scene startup and restores town; the prior unsaved-progress warning/error state remains. A throwing callback also rolls back before the error is logged.
+B3 remains a convenience proposal: the recovery screen still uses main menu/re-open to cancel, with no new in-place cancellation button. D3 locked-week service/cost rules remain unverified and unchanged.
+A further guard rejects null, repeated, empty-ID and unowned party records before an invalid run can be persisted. Six initial red cases plus one unowned-hero red case are retained. Four saved E2E regions cover town/provisions/traps/obstacles/curios/simulated fights/camp/quest return and fresh party reconstruction at reload. The generic FakeParty negative-stress mismatch was fixed only in the new local test double; its four failing cases are retained as a test-fixture correction.
+Final Core1403/1403 + UI302/302, no skips/failures. Deploy=false plugin0errors/3existing warnings. Evidence: D:/CodexArtifacts/DarkestDungeon3/offline-e2e-20261116T192325Z. Native gameplay/art acceptance is pending; no game, deployment or actual-save actions.

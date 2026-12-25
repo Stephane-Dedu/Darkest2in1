@@ -94,6 +94,7 @@ def paint_atlas(folder):
     d=json.loads((folder/'donor.json').read_text()); categories=select(d)
     image=Image.open(folder/'tex_hellion_col.png').convert('RGBA')
     pixels=np.array(image).astype(float)/255; size=image.width
+    ink=np.array(Image.open(folder/'tex_hellion_ink.png').convert('RGBA').resize(image.size,Image.Resampling.BILINEAR)).astype(float)/255
     for kind in ('skin','hand','pants','pelvis'):
         mask=Image.new('L',image.size); draw=ImageDraw.Draw(mask)
         for start in range(0,len(d['triangles']),3):
@@ -105,6 +106,9 @@ def paint_atlas(folder):
             value=rgb.max(2)
             paint=np.array([.48,.32,.095])*(.68+value[:,:,None]*1.4)
             rgb[selected]=np.clip(paint[selected],0,1)
+            # The donor's dark cloth ink becomes harsh black holes on gold fabric.
+            # Keep the folds as shading without retaining its black cloth fields.
+            ink[:,:,:3][selected]=.65+.35*ink[:,:,:3][selected]
         else:
             # Remove the donor's turquoise warpaint and warm the original skin paint.
             blue=(rgb[:,:,2]>rgb[:,:,0]*1.1)&(rgb[:,:,1]>rgb[:,:,0]*1.1)
@@ -121,7 +125,10 @@ def paint_atlas(folder):
     selected=np.array(belly)>0; value=pixels[:,:,:3].max(2)
     paint=np.array([.36,.215,.125])*(.7+value[:,:,None]*1.2)
     pixels[:,:,:3][selected]=paint[selected]
+    # Exposed skin must not retain the donor corset's opaque black ink shapes.
+    ink[:,:,:3][selected]=1
     Image.fromarray(np.uint8(np.clip(pixels,0,1)*255)).save(folder/'tex_hellion_remodel_col.png')
+    Image.fromarray(np.uint8(np.clip(ink,0,1)*255)).save(folder/'tex_hellion_remodel_ink.png')
 
 
 if __name__=='__main__':

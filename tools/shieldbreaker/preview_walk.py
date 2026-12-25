@@ -61,10 +61,11 @@ for i, frame in enumerate(frames):
     chest = arm.pose.bones['Spine_02SHJnt'].matrix @ rest['Spine_02SHJnt'].inverted()
     key = model['clips']['idle']['keys'][0]
     for side, target in [('r',key['right']),('l',key['left'])]:
-        solve(tuple(f'{side}_Arm_{n}SHJnt' for n in ('Shoulder','Elbow','Wrist')), chest @ Vector(target), Vector((-1 if side=='l' else 1,-1,0)))
-    wrist = arm.pose.bones['r_Arm_WristSHJnt']
-    direction = (chest.to_3x3() @ Vector(key['spear'])).normalized()
-    wrist.matrix = Matrix.Translation(wrist.matrix.translation) @ Vector((0,1,0)).rotation_difference(direction).to_matrix().to_4x4() @ rest['r_Arm_WristSHJnt'].to_3x3().to_4x4()
+        solve(tuple(f'{side}_Arm_{n}SHJnt' for n in ('Shoulder','Elbow','Wrist')), chest @ Vector(target), chest.to_3x3() @ Vector((-1 if side=='l' else 1,-1,0)))
+    wrist_name=('l' if model.get('spearSide','right')=='left' else 'r')+'_Arm_WristSHJnt'
+    wrist = arm.pose.bones[wrist_name]
+    spear_frame = chest.to_3x3().to_4x4() if model.get('spearSpace', 'chest') == 'chest' else Matrix.Identity(4)
+    wrist.matrix = Matrix.Translation(wrist.matrix.translation) @ spear_frame @ Vector((0,1,0)).rotation_difference(Vector(key['spear']).normalized()).to_matrix().to_4x4() @ rest[wrist_name].to_3x3().to_4x4()
     bpy.context.view_layer.update()
     scene.render.filepath = str(folder / f'{i:03}.png'); bpy.ops.render.render(write_still=True)
 print('Rendered 24 corridor gait samples from the exported package')

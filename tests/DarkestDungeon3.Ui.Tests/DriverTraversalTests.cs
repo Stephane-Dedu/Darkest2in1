@@ -10,6 +10,31 @@ namespace DarkestDungeon3.Ui.Tests;
 
 public class DriverTraversalTests
 {
+    [Fact]
+    public void HingedGateCapturesTheChosenEndpointAndCommitsTheRoomOnce()
+    {
+        var driver = Ready(HallContent.Empty);
+        var stage = new DarkestDungeon3.Dd2.ExpeditionViewStage();
+        DarkestDungeon3.Dd2.ExpeditionViewStage.Instance = stage;
+        try
+        {
+            Time.unscaledTime = 100;
+            Assert.True(driver.EnterDoor(0));
+            Assert.Equal((0, 0), stage.Endpoint);
+            Time.unscaledTime += .4f;
+            Assert.True(driver.TickDoorTransition());
+            Assert.False(driver.Expedition.InRoom);
+            Assert.False(driver.EnterDoor(0));
+            Assert.Equal(0, stage.Captures);
+            Time.unscaledTime += .5f;
+            Assert.True(driver.TickDoorTransition());
+            Assert.Equal(0, driver.Expedition.RoomId);
+            Assert.False(driver.TickDoorTransition());
+            Assert.Equal(1, stage.Captures);
+        }
+        finally { DarkestDungeon3.Dd2.ExpeditionViewStage.Instance = null; }
+    }
+
     private sealed class Party : IParty
     {
         public IReadOnlyList<string> Alive => new[] { "hero" };

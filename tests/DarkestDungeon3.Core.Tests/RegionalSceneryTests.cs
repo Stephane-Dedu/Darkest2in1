@@ -10,7 +10,7 @@ public class RegionalSceneryTests
     [Fact]
     public void PrimarySceneryUsesRealNativeAddressKeysAndOneContinuousFloor()
     {
-        var assets = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../game/Darkest Dungeon II_Data/StreamingAssets"));
+        var assets = Dd2TestInstall.StreamingAssets();
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(assets, "aa/catalog.json")));
         var internalIds = catalog.RootElement.GetProperty("m_InternalIds").EnumerateArray().Select(value => value.GetString()).ToHashSet();
         string addressKeys = Encoding.UTF8.GetString(Convert.FromBase64String(catalog.RootElement.GetProperty("m_KeyDataString").GetString()!));

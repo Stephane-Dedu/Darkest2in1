@@ -31,9 +31,24 @@ internal sealed class UiRoot : MonoBehaviour
 
     private void OnGUI()
     {
+        if (Driver.Instance == null) return;
+        Gui.Begin();
+        // An unsaved QA fixture can queue one mouse event; it gets its own full pass, like a real input event.
+        // Swap it in only after the canvas matrix is set: setting GUI.matrix recomputes Event.current.mousePosition
+        // from the real cursor, so DrawPass must not set it again.
+        if (CrawlSceneryCheck.TakeCrawlInput(Event.current) is { } fixture)
+        {
+            var real = Event.current;
+            try { Event.current = fixture; DrawPass(); }
+            finally { Event.current = real; }
+        }
+        DrawPass();
+    }
+
+    private void DrawPass()
+    {
         var d = Driver.Instance;
         if (d == null) return;
-        Gui.Begin();
         Drag.Begin();
         GUI.depth = -1000;
 
@@ -43,6 +58,7 @@ internal sealed class UiRoot : MonoBehaviour
         {
             Drag.Cancel();
             try { CinematicPlayer.Draw(); } catch (System.Exception e) { Plugin.Log.LogError(e); }
+            DrawSaveFailure(d);
             return;
         }
 
@@ -98,7 +114,7 @@ internal sealed class UiRoot : MonoBehaviour
                     // Until DD2's fight is ready the DD1 scene stays, then it fades into the fight (DD1's battle start).
                     // A fight starting in place first takes the scene the party stands in as its backdrop, and fades
                     // back into it when it ends.
-                    if (Dd2.Dd1Backdrop.WantsSnapshot && Event.current.type == EventType.Repaint)
+                    if (Event.current.type == EventType.Repaint && Dd2.Dd1Backdrop.CanCaptureSnapshot(d))
                         Dd2.Dd1Backdrop.TakeSnapshot(_crawl.CaptureScene());
                     float cover = Dd2.Dd2Combat.CoverAlpha;
                     if (cover > 0f && Event.current.type == EventType.Repaint) _crawl.DrawBackdrop(cover, Dd2.Dd2Combat.LayoutBlend);
@@ -121,6 +137,17 @@ internal sealed class UiRoot : MonoBehaviour
         }
         Drag.Overlay();
         Gui.DrawTip();
+        DrawSaveFailure(d);
+    }
+
+    private static void DrawSaveFailure(Driver driver)
+    {
+        if (driver.Phase == Phase.Off || Session.Current?.SaveFailed != true) return;
+        // Stay visible across phase changes. Only a successful save or a different estate clears the failure.
+        Gui.Fill(new Rect(340, 18, 1240, 78), Gui.Blood);
+        Gui.Text(new Rect(356, 22, 1208, 70),
+            "Saving failed. Your latest progress is not saved. Check disk space or folder permissions. The next save will retry.",
+            24, Gui.Parchment, TextAnchor.MiddleCenter);
     }
 
     /// <summary>DD1's retreat during our fights (DD2 hides its own outside Kingdoms).</summary>

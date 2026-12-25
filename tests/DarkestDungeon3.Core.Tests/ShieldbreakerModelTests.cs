@@ -57,6 +57,49 @@ public class ShieldbreakerModelTests
         Assert.Throws<FormatException>(model.Validate);
     }
 
+    [Fact]
+    public void MirroredWeaponsUseTheOppositeArmAndOldPacksKeepTheirGrip()
+    {
+        var old = JsonConvert.DeserializeObject<ShieldbreakerModelData>("{\"version\":1}")!;
+        Assert.Equal("r_Arm_WristSHJnt", old.SpearWristBone);
+        Assert.Equal("l_Arm_ElbowSHJnt", old.ShieldElbowBone);
+        var model = Model(); model.SpearSide = "left";
+        var read = JsonConvert.DeserializeObject<ShieldbreakerModelData>(JsonConvert.SerializeObject(model))!;
+        read.Validate();
+        Assert.Equal("l_Arm_WristSHJnt", read.SpearWristBone);
+        Assert.Equal("r_Arm_ElbowSHJnt", read.ShieldElbowBone);
+        read.SpearSide = "both";
+        Assert.Throws<FormatException>(read.Validate);
+    }
+
+    [Fact]
+    public void EachSkillPlaysItsDd1ClipWhenThePackHasOne()
+    {
+        string pierce = Dd1.Dd1SkillToDd2.GeneratedId("hel_iron_swan", "shieldbreaker", "pierce");
+        string sway = Dd1.Dd1SkillToDd2.GeneratedId("hel_adrenaline_rush", "shieldbreaker", "serpents_sway");
+        Assert.Equal("serpents_sway", Dd1.Dd1SkillToDd2.Dd1SkillOf(sway, "shieldbreaker"));
+        Assert.Null(Dd1.Dd1SkillToDd2.Dd1SkillOf("hel_wicked_hack", "shieldbreaker"));
+        var model = Model();
+        Assert.Equal("attack", model.ClipFor(pierce));          // earlier packs: one shared thrust
+        Assert.Equal("defend", model.ClipFor(sway));
+        model.Clips["pierce"] = Clip();
+        Assert.Equal("pierce", model.ClipFor(pierce));
+        Assert.Equal("attack", model.ClipFor("hel_wicked_hack"));
+    }
+
+    [Fact]
+    public void SpearDirectionsFollowTheChestUnlessThePackSaysBody()
+    {
+        var old = JsonConvert.DeserializeObject<ShieldbreakerModelData>("{\"version\":1}")!;
+        Assert.False(old.SpearFollowsBody);
+        var model = Model(); model.SpearSpace = "body";
+        var read = JsonConvert.DeserializeObject<ShieldbreakerModelData>(JsonConvert.SerializeObject(model))!;
+        read.Validate();
+        Assert.True(read.SpearFollowsBody);
+        read.SpearSpace = "hand";
+        Assert.Throws<FormatException>(read.Validate);
+    }
+
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]
     public void InvalidGeometryCannotReachUnity(int bad)

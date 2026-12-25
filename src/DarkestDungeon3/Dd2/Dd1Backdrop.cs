@@ -53,6 +53,10 @@ internal static class Dd1Backdrop
 
     /// <summary>The fight waits for the crawl to hand over the corridor or room it is drawing.</summary>
     public static bool WantsSnapshot { get; private set; }
+    internal static bool CanCaptureSnapshot(Driver driver) => WantsSnapshot &&
+        ((_startedAt >= 0f && Time.unscaledTime - _startedAt >= 1.5f) ||
+         ExpeditionViewStage.Instance?.WaitingForBattleScene(driver) != true);
+
     private static RenderTexture _snapshot;
 
     /// <summary>The scene the fight started in, or null (see <see cref="TakeSnapshot"/>).</summary>
@@ -113,8 +117,12 @@ internal static class Dd1Backdrop
         WantsSnapshot = false;
         Release(_snapshot);
         _snapshot = scene;
-        if (scene != null) Ui.DungeonAtmosphereUi.Freeze();
-        if (scene == null) { _failed = true; Plugin.Log.LogInfo("[backdrop] no scene snapshot: DD2's arena stays"); }
+        if (scene == null)
+        {
+            Ui.DungeonAtmosphereUi.Unfreeze();
+            _failed = true;
+            Plugin.Log.LogInfo("[backdrop] no scene snapshot: DD2's arena stays");
+        }
     }
 
     private static void Release(RenderTexture rt)
@@ -324,7 +332,7 @@ internal static class Dd1Backdrop
             Graphics.DrawTexture(new Rect(0,0,1920,720),_snapshot,
                 FightBackdropLayout.SceneStrip(_snapshot.width,_snapshot.height),0,0,0,0);
             GUI.color = Color.white;
-            Ui.DungeonAtmosphereUi.DrawCurrent(graphics: true);
+            Ui.DungeonAtmosphereUi.DrawFrozen(graphics: true);
         }
         finally
         {

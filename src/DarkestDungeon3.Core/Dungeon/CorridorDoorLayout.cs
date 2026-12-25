@@ -4,10 +4,12 @@ namespace DarkestDungeon3.Core.Dungeon;
 
 public static class CorridorDoorLayout
 {
+    internal static float EdgeAnchor(bool ahead) => ahead ? 1680 : 240;
+
     public static float X(int width,int height,int count,int tile,bool reverse,bool ahead,float slide)
     {
         int here=reverse ? count-1-tile : tile;
-        return (ahead ? 1680 : 240)+CorridorSceneMotion.PropOffset(width,height,count,ahead ? count-1-here : -here,slide);
+        return EdgeAnchor(ahead)+CorridorSceneMotion.PropOffset(width,height,count,ahead ? count-1-here : -here,slide);
     }
 
     /// <summary>Feather the installed DD1 doorway into an outdoor painting instead of overlaying its square wall tile.</summary>
