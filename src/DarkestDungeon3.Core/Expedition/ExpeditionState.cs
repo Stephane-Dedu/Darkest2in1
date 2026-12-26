@@ -22,6 +22,8 @@ public sealed class ExpeditionState
     public CurioReport PendingCurio;
     /// <summary>The already-rolled encounter at the current spot, including surprise and camp-ambush identity.</summary>
     public CrawlEvent PendingEncounter;
+    /// <summary>The party stopped for want of food and waits to hear whether it eats or goes without.</summary>
+    public bool Hungry;
     /// <summary>Resolved native fight and pre-fight party condition, retained until its outcome is known.</summary>
     public FightCheckpoint FightCheckpoint;
     /// <summary>Optional Faded Memory identity/return checkpoint; absent in existing expeditions.</summary>
@@ -100,6 +102,7 @@ public enum CrawlEventType
     QuestComplete,
     Blocked,
     Retreated,         // the party fled a fight and fell back
+    Hunger,            // the party stops: the player picks a meal or none
 }
 
 public sealed class CrawlEvent

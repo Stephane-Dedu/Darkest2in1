@@ -64,6 +64,16 @@ public sealed class HallTile
 
     // Expedition state.
     public bool Visited, Scouted, Resolved;
+
+    /// <summary>Whether something stands here for the party to see from down the hall. DD1's curios and obstacles come
+    /// into view while walking up to them, and only the map waits for scouting. A trap shows once it is spotted.</summary>
+    public bool InPlainSight() => Content switch
+    {
+        HallContent.Curio => true,
+        HallContent.Obstacle => !Resolved,
+        HallContent.Trap => Scouted && !Resolved,
+        _ => false,
+    };
 }
 
 /// <summary>A corridor between two rooms. Tiles run from RoomA to RoomB.</summary>

@@ -216,6 +216,24 @@ public class CrawlTests
     }
 
     [Fact]
+    public void AnObstacleCanBeClearedByHandToSaveTheShovel()
+    {
+        var tile = new HallTile { Content = HallContent.Obstacle, ContentId = "rubble" };
+        var state = new ExpeditionState
+        {
+            Quest = new QuestOffer { Dungeon = "crypts", Difficulty = 1 },
+            Map = new DungeonMap { Corridors = { new Corridor { Tiles = { tile } } } },
+            RoomId = -1, CorridorId = 0, TileIndex = 0, Party = { "a", "b" },
+        };
+        state.Pack.Add(Supply.Shovel, 1);
+        var party = new FakeParty("a", "b");
+        var crawl = new Crawl(state, Rules, party, CrawlContent.Load(Dd1TestInstall.Find()));
+        Assert.Contains(crawl.ClearObstacle(byHand: true), e => e.Type == CrawlEventType.ObstacleCleared);
+        Assert.Equal(1, state.Pack.Count(Supply.Shovel));
+        Assert.All(party.Hp.Values, hp => Assert.True(hp < 1f));
+    }
+
+    [Fact]
     public void SurpriseFollowsDd1ByKnowledge()
     {
         var (crawl, _) = NewCrawl("crypts", "short", "explore", 5);
@@ -261,6 +279,7 @@ public class CrawlTests
         crawl.Travel(other);
         float afterFirst = crawl.State.Light;
         Assert.Equal(94f, afterFirst);
+        if (crawl.State.Hungry) crawl.AnswerHunger(crawl.CanEat);
         if (crawl.IsBlocked) crawl.ResolveBattle();
         if (crawl.LastSpoils != null) Assert.True(crawl.DismissSpoils(crawl.LastSpoils));
         crawl.EnterDoor(map.EntranceRoomId); // explicitly return through its door
@@ -282,7 +301,15 @@ public class CrawlTests
                 var map = crawl.State.Map;
                 var c = map.Corridors.FirstOrDefault(k => k.RoomA == map.EntranceRoomId && k.Tiles[0].Content == HallContent.Hunger);
                 if (c == null) break;
-                var events = crawl.Travel(c.RoomB);
+                Assert.Contains(crawl.Travel(c.RoomB), e => e.Type == CrawlEventType.Hunger);
+                Assert.True(crawl.State.Hungry);
+                Assert.False(crawl.CanNavigate);              // DD1 stops here until the player has chosen
+                Assert.Equal(food > 0, crawl.CanEat);
+                Assert.Equal(food, crawl.State.Pack.Count(Supply.Food));
+                if (food == 0) Assert.Contains(crawl.AnswerHunger(eat: true), e => e.Type == CrawlEventType.Blocked);
+                var events = crawl.AnswerHunger(eat: food > 0);
+                Assert.False(crawl.State.Hungry);
+                Assert.True(crawl.CanNavigate);
                 if (food > 0)
                 {
                     Assert.Contains(events, e => e.Type == CrawlEventType.Ate);
@@ -297,6 +324,18 @@ public class CrawlTests
             }
         }
         Assert.Fail("no map with a hunger square next to the entrance in 500 seeds");
+    }
+
+    [Fact]
+    public void AHungryPartyMayKeepItsFood()
+    {
+        var (crawl, party) = NewCrawl("weald", "short", "explore", 3, food: 8);
+        crawl.Begin();
+        crawl.State.Hungry = true;
+        Assert.Contains(crawl.AnswerHunger(eat: false), e => e.Type == CrawlEventType.Starving);
+        Assert.Equal(8, crawl.State.Pack.Count(Supply.Food));
+        Assert.All(party.Hp.Values, hp => Assert.True(hp <= 0.8f + 1e-4));
+        Assert.Contains(crawl.AnswerHunger(eat: true), e => e.Type == CrawlEventType.Blocked);   // asked once only
     }
 
     [Theory]
@@ -316,6 +355,7 @@ public class CrawlTests
             while (!crawl.State.QuestComplete && guard++ < 5000)
             {
                 if (crawl.LastSpoils != null) { Assert.True(crawl.DismissSpoils(crawl.LastSpoils)); continue; }
+                if (crawl.State.Hungry) { crawl.AnswerHunger(crawl.CanEat); continue; }
                 if (crawl.IsBlocked)
                 {
                     if (crawl.State.InRoom || crawl.CurrentTile.Content == HallContent.Battle) { crawl.ResolveBattle(); battles++; }

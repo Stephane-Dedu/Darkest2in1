@@ -97,6 +97,7 @@ internal sealed partial class CrawlUi
         }
         if (DrawSpoils(crawl)) UiRoot.ModalOpen = true;
         else if (DrawCurioResult(exp)) UiRoot.ModalOpen = true;   // a scroll to read first
+        else if (DrawHunger(crawl, exp)) UiRoot.ModalOpen = true;
         else if (exp.Camp != null) DrawCamp(crawl, exp);
         else { DrawPrompt(crawl, exp); DrawSecretControls(crawl, exp); }
         Gui.DrawAnnouncement(exp.Camp != null ? 268f : 210f);
@@ -416,8 +417,7 @@ internal sealed partial class CrawlUi
         DrawPrompt(crawl, expedition);
     }
 
-    /// <summary>The props along the hallway (the party's square and the seen squares next to it), scrolling with
-    /// it; in a room, the room's curio.</summary>
+    /// <summary>The props along the hallway, scrolling with it; in a room, the room's curio.</summary>
     private static void DrawProps(Crawl crawl, ExpeditionState exp, float slide, ExpeditionViewPack.FloorFrame? floor = null,
         ExpeditionViewStage partyView = null)
     {
@@ -443,15 +443,13 @@ internal sealed partial class CrawlUi
         {
             int k = (i - exp.TileIndex) * dir;
             var tile = c.Tiles[i];
-            if (k != 0 && !tile.Visited && !tile.Scouted) continue;
+            if (!tile.InPlainSight()) continue;
             string kind = tile.Content switch
             {
                 HallContent.Curio => "curios",
-                HallContent.Obstacle when !tile.Resolved => "obstacles",
-                HallContent.Trap when tile.Scouted && !tile.Resolved => "traps",
-                _ => null,
+                HallContent.Obstacle => "obstacles",
+                _ => "traps",
             };
-            if (kind == null) continue;
             var placement = floor?.Project(PropX, i);
             float x = placement?.X ??
                 (PropX + CorridorSceneMotion.PropOffset(panorama?.width ?? 0, panorama?.height ?? 0, c.Tiles.Count, k, slide));
@@ -900,144 +898,8 @@ internal sealed partial class CrawlUi
             Gui.Announce("Nothing to treat now. Keep it for curios.");
     }
 
-    // ---------------- curio / obstacle / trap prompt (DD1 "sidebar scroll" at 1348,200) ----------------
-
-    // ---------------- battle spoils (DD1's loot scroll) ----------------
-
-    private BattleSpoils _spoilsDismissed;
-    private readonly LootGridUi _spoilsGrid = new(), _curioGrid = new();
-
-    private bool DrawSpoils(Crawl crawl)
-    {
-        var spoils = crawl.LastSpoils;
-        if (spoils == null || spoils == _spoilsDismissed) return false;
-        if (spoils.Taken.Count == 0 && spoils.LeftBehind.Count == 0) { _spoilsDismissed = spoils; D.DismissSpoils(spoils); return false; }
-
-        float left = 1342 - 228, top = 140;
-        var scroll = Scroll("event_scroll_loot.png");
-        if (scroll != null) GUI.DrawTexture(new Rect(left, top, 456, 475), scroll);
-        else Gui.Fill(new Rect(left, top, 456, 475), new Color(0.05f, 0.04f, 0.03f, 0.93f));
-        string title = spoils.Kind == "camp" ? Dd1Text.Get("miscellaneous", "str_overlay_loot_chest_title") ?? "Treasure!" : "Spoils";
-        Gui.Text(new Rect(left + 40, top + 26, 376, 48), title, 34, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-
-        int clicked = _spoilsGrid.DrawBattle(spoils, new Rect(left, top + 96, 456, 294), S.Content.Items);
-        if (clicked >= 0) TakeLeftBehind(crawl, spoils.LeftBehind, clicked, spoils.Taken);
-        if (spoils.LeftBehind.Count > 0) NoRoomHint(left, top + 475);
-        bool canLeave = Crawl.CanLeave(spoils.LeftBehind);
-        if (Gui.DdButton(new Rect(1342 - 110, top + 475 - 70, 220, 50), "Continue", canLeave, 24)
-            || (canLeave && Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.Space)))
-        {
-            _spoilsDismissed = spoils;
-            D.DismissSpoils(spoils);
-        }
-        return true;
-    }
-
-    // ---------------- curio result (DD1's result scroll at 1342,140) ----------------
-
-    private CurioReport _resultShown, _resultDismissed;
-
-    /// <summary>What the last investigation turned up, on DD1's loot or basic scroll, until clicked away.</summary>
-    private bool DrawCurioResult(ExpeditionState exp)
-    {
-        var report = D.LastCurio;
-        if (report == null || report == _resultDismissed) return false;
-        if (report != _resultShown) _resultShown = report;
-
-        bool loot = report.Loot.Count > 0;
-        float left = 1342 - 228, top = 140, height = loot ? 475 : 518;
-        var scroll = Scroll(loot ? "event_scroll_loot.png" : "event_scroll_basic.png");
-        if (scroll != null) GUI.DrawTexture(new Rect(left, top, 456, height), scroll);
-        else Gui.Fill(new Rect(left, top, 456, height), new Color(0.05f, 0.04f, 0.03f, 0.93f));
-
-        string who = S.Save.Estate.Hero(report.HeroId)?.Name ?? "";
-        Gui.Text(new Rect(left + 40, top + 26, 376, 48), NativeCurioArt.DisplayName(report.CurioId) ?? HamletUi.Pretty(report.CurioId), 32, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-        var lines = new System.Collections.Generic.List<string>();
-        lines.Add($"{who}: {NativeCurioArt.ResultText(report.CurioId, report.Text ?? HamletUi.Pretty(report.OutcomeType))}");
-        if (report.ItemUsed != null) lines.Add($"Used {HamletUi.Pretty(report.ItemUsed)}.");
-        lines.AddRange(report.Effects.Select(effect => NativeCurioArt.ResultText(report.CurioId, effect)));
-        if (report.QuirkGained != null) lines.Add($"Gained the quirk {HamletUi.QuirkName(report.QuirkGained)}.");
-        if (report.Purged != null) lines.Add($"Rid of {HamletUi.QuirkName(report.Purged)}.");
-        if (report.Scouted) lines.Add("The way ahead is revealed.");
-        Gui.Text(new Rect(left + 50, top + 124, 356, loot ? 110 : 160), string.Join("\n", lines), 19, Gui.Dd1Text, TextAnchor.UpperCenter);
-
-        int clicked = _curioGrid.DrawCurio(report, new Rect(left, top + 236, 456, 144), S.Content.Items);
-        if (clicked >= 0) TakeLeftBehind(D.Crawl, report.LeftBehind, clicked);
-        if (report.LeftBehind.Count > 0) NoRoomHint(left, top + height);
-        bool canLeave = Crawl.CanLeave(report.LeftBehind);
-        if (Gui.DdButton(new Rect(1342 - 110, top + height - 92, 220, 50), "Continue", canLeave, 24)
-            || (canLeave && Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.Space)))
-        {
-            _resultDismissed = report;
-            D.DismissCurio(report);
-        }
-        return true;
-    }
-
-    /// <summary>Under a loot scroll: how to make room for what the pack couldn't take.</summary>
-    private static void NoRoomHint(float left, float y)
-    {
-        Gui.Fill(new Rect(left + 20, y + 4, 416, 50), new Color(0f, 0f, 0f, 0.75f));
-        Gui.Text(new Rect(left + 20, y + 4, 416, 50), "No room: shift+click a pack item to drop it,\nthen click a greyed item to take it.", 17, Gui.Blood, TextAnchor.MiddleCenter);
-    }
-
-    /// <summary>Loot the pack had no room for is waiting on a scroll (the pack stays in view to make room).</summary>
-    private bool LootWaiting(Crawl crawl) =>
-        (crawl.LastSpoils is { } sp && sp != _spoilsDismissed && sp.LeftBehind.Count > 0)
-        || (D.LastCurio is { } cr && cr != _resultDismissed && cr.LeftBehind.Count > 0);
-
-    private static void TakeLeftBehind(Crawl crawl, System.Collections.Generic.List<LootDrop> left, int index, System.Collections.Generic.List<LootDrop> taken = null)
-    {
-        if (crawl == null) return;
-        var drop = index >= 0 && index < left.Count ? left[index] : null;
-        bool complete = crawl.State.QuestComplete;
-        if (crawl.TakeLeftBehind(left, index, taken))
-        {
-            if (!complete && crawl.State.QuestComplete) Gui.Announce("Quest complete! You may return to the Hamlet.");
-            // DD1's per-kind loot sounds (ui_dun_loot_take_*).
-            string kind = drop?.Type switch { "gold" => "gold", "heirloom" => "heirloom", "gem" => "jewelry", "provision" or "supply" => "provisions", _ => "all" };
-            Runtime.Dd1Audio.Play("/ui/dun/loot_take_" + kind);
-            S.Persist();
-        }
-        else { Gui.Announce("No room in the pack."); Runtime.Dd1Audio.Play("/ui/shared/button_invalid"); }
-    }
-
-    // DD1's scrolls (scrolls/*.png) and where screen.raid.darkest puts them.
-    private static Texture2D Scroll(string file) => Art.Dd1("scrolls", file);
-    private const float SidebarX = 1348, SidebarY = 200;   // sidebar_scroll .pos (centre x, top)
-    private string _curioItem;                            // the supply in the curio's item slot
-
     private const float CampX = 732f, RespiteY = -14f, MealY = -6f, CampNoticeY = 268f, RespiteHeight = 124f;
     private const float UnrollSeconds = 0.22f;
-
-    /// <summary>A round DD1 scroll button (byhand.png, pass.png ...) with its label underneath.</summary>
-    private static bool ScrollButton(float x, float y, string icon, string label, bool enabled = true)
-    {
-        var r = new Rect(x, y, 124, 69);
-        bool hover = enabled && r.Contains(Event.current.mousePosition);
-        var tex = Scroll(icon);
-        var old = GUI.color;
-        if (!enabled) GUI.color = new Color(0.4f, 0.4f, 0.4f, 1f);
-        if (tex != null) GUI.DrawTexture(hover ? new Rect(r.x - 4, r.y - 3, r.width + 8, r.height + 6) : r, tex);
-        else Gui.Fill(r, new Color(0.15f, 0.12f, 0.1f));
-        GUI.color = old;
-        Gui.Text(new Rect(r.x - 30, r.yMax, r.width + 60, 26), label, 19, hover ? Color.white : enabled ? Gui.Dd1Name : Gui.Dim, TextAnchor.UpperCenter, heading: true);
-        return enabled && Gui.Hotspot(r);
-    }
-
-    /// <summary>An inventory item used on the party's curio: the right one does what DD1 says; any other does nothing.</summary>
-    private void UseOnCurio(Crawl crawl, string curio, string item)
-    {
-        bool works = item == crawl.QuestItemNeededHere || S.Content.Curios.UsefulItems(curio).Contains(item);
-        if (!works)
-        {
-            Gui.Announce("Nothing happens.");
-            Runtime.Dd1Audio.Play("/ui/shared/button_invalid");
-            return;
-        }
-        _curioPanel = null;
-        D.Investigate(D.SelectedHeroId, item);
-    }
 
     private static void DrawSecretControls(Crawl crawl, ExpeditionState exp)
     {
@@ -1048,86 +910,6 @@ internal sealed partial class CrawlUi
         if (Gui.DdButton(button, returning ? "Return to Corridor" : "Enter Secret Room", size: 23))
         {
             if (returning) D.ExitSecretRoom(); else D.EnterSecretRoom();
-        }
-    }
-
-    private void DrawPrompt(Crawl crawl, ExpeditionState exp)
-    {
-        if (exp.Camp != null) return;
-        var tile = crawl.CurrentTile;
-        string curio = crawl.CurioHere;
-        bool obstacle = tile is { Content: HallContent.Obstacle, Resolved: false };
-        bool trap = tile is { Content: HallContent.Trap, Resolved: false } && tile.Scouted;
-        bool battleStuck = crawl.FightWaiting && !D.FightComing;
-        string here = CrawlInventoryInput.CurioPanelKey(crawl);
-        if (CurioDrop != null && curio != null) { string item = CurioDrop; CurioDrop = null; _curioPanel = here; UseOnCurio(crawl, curio, item); return; }
-        if (CurioClicked && curio != null) _curioPanel = here;
-        CurioClicked = false;
-        CurioDrop = null;
-        if (_curioPanel != here) curio = null;   // DD1: a curio waits until it is clicked
-        if (curio == null && !obstacle && !trap && !battleStuck) { _curioItem = null; return; }
-
-        float left = SidebarX - 228, top = SidebarY;
-        var scroll = Scroll(battleStuck ? "event_scroll_basic.png" : "event_scroll_sidebar.png");
-        float height = battleStuck ? 518 : 400;
-        if (scroll != null) GUI.DrawTexture(new Rect(left, top, 456, height), scroll);
-        else Gui.Fill(new Rect(left, top, 456, height), new Color(0.05f, 0.04f, 0.03f, 0.93f));
-        var header = new Rect(left + 40, top + 20, 376, 48);
-        var body = new Rect(SidebarX - 152, top + 118, 330, 110);
-
-        if (battleStuck)
-        {
-            Gui.Text(header, "Enemies!", 34, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            Gui.Text(new Rect(left + 60, top + 170, 336, 90), "The way is held. There is no going on without a fight.", 20, Gui.Dd1Text, TextAnchor.UpperCenter);
-            if (Gui.DdButton(new Rect(SidebarX - 120, top + 400, 240, 56), "Fight")) D.Fight();
-            return;
-        }
-
-        string who = S.Save.Estate.Hero(D.SelectedHeroId)?.Name ?? "";
-        if (curio != null)
-        {
-            Gui.Text(header, NativeCurioArt.DisplayName(curio) ?? HamletUi.Pretty(curio), 32, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            if (curio == FadedMemory.CurioId)
-            {
-                Gui.Text(body, "A remnant of another age. Its horrors have not forgotten you. Enter the memory and face the horror within.", 19, Gui.Dd1Text, TextAnchor.UpperCenter);
-                if (ScrollButton(SidebarX - 152, top + 240, "byhand.png", "Confront the past.")) { _curioPanel = null; D.Investigate(D.SelectedHeroId, null); return; }
-                if (ScrollButton(SidebarX + 75, top + 240, "pass.png", "Leave it")) _curioPanel = null;
-                return;
-            }
-            Gui.Text(body, $"{who} will investigate. Select another hero, right-click an inventory item to use it here, or drag it into the slot.", 19, Gui.Dd1Text, TextAnchor.UpperCenter);
-            if (ScrollButton(SidebarX - 152, top + 240, "byhand.png", "Investigate")) { _curioPanel = null; D.Investigate(D.SelectedHeroId, null); return; }
-            if (ScrollButton(SidebarX + 75, top + 240, "pass.png", "Leave it")) { _curioPanel = null; return; }
-
-            // DD1's item slot: drag any item from the inventory into it (or onto the curio). The right item does
-            // something (a key on a locked chest); any other has no effect and stays in the pack.
-            var slot = new Rect(SidebarX - 34, top + 230, 80, 160);
-            var slotTex = Scroll("use_inventory.png");
-            if (slotTex != null) GUI.DrawTexture(new Rect(slot.x + 4, slot.y + 8, 72, 144), slotTex);
-            if (Drag.Hovering<PackStack>(slot)) Gui.Fill(new Rect(slot.x, slot.yMax + 2, slot.width, 4), Gui.Gold);
-            if (Drag.Drop<PackStack>(slot, out var put)) { UseOnCurio(crawl, curio, put.Key); return; }
-            if (slot.Contains(Event.current.mousePosition)) Gui.Text(new Rect(left + 20, top + 400, 416, 30), "Drag an item here to use it", 19, Color.white, TextAnchor.MiddleCenter);
-        }
-        else if (obstacle)
-        {
-            Gui.Text(header, HamletUi.Pretty(tile.ContentId), 32, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            bool shovel = exp.Pack.Count(Supply.Shovel) > 0;
-            Gui.Text(body, shovel ? "A shovel will clear the way." : "Without a shovel the party must force its way through: hurt and stressed.", 19, Gui.Dd1Text, TextAnchor.UpperCenter);
-            if (shovel)
-            {
-                var icon = Art.InventoryIcon(Supply.Shovel, 1, 1);
-                var slot = new Rect(SidebarX - 34, top + 230, 80, 160);
-                if (icon != null) GUI.DrawTexture(new Rect(slot.x + 4, slot.y + 8, 72, 144), icon);
-                if (Gui.Hotspot(slot)) { D.ClearObstacle(); return; }
-            }
-            if (ScrollButton(SidebarX - 152, top + 240, "byhand.png", shovel ? "Dig through" : "Clear by hand")) { D.ClearObstacle(); return; }
-        }
-        else if (trap)
-        {
-            Gui.Text(header, HamletUi.Pretty(tile.ContentId), 32, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            // DD1: the selected hero tries, on their class's trap skill plus the bonus for having spotted it.
-            int pct = Mathf.RoundToInt(crawl.TrapDisarmChance(D.SelectedHeroId, scouted: true) * 100f);
-            Gui.Text(body, $"{who} has {pct}% to disarm it (select another hero to send them). Failing springs it on them.", 19, Gui.Dd1Text, TextAnchor.UpperCenter);
-            if (ScrollButton(SidebarX - 152, top + 240, "byhand.png", "Disarm") || TrapClicked) { TrapClicked = false; D.DisarmTrap(); return; }
         }
     }
 

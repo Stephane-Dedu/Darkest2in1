@@ -58,6 +58,7 @@ public class LoopTests
         while (!exp.QuestComplete && guard++ < 3000)
         {
             if (crawl.LastSpoils != null) { Assert.True(crawl.DismissSpoils(crawl.LastSpoils)); continue; }
+            if (exp.Hungry) { crawl.AnswerHunger(crawl.CanEat); continue; }
             if (crawl.IsBlocked)
             {
                 if (exp.InRoom || crawl.CurrentTile.Content == HallContent.Battle) crawl.ResolveBattle();

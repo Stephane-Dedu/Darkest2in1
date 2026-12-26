@@ -335,6 +335,7 @@ public class QuestGoalTests
         while (!state.QuestComplete && guard++ < 4000)
         {
             if (crawl.LastSpoils != null) { Assert.True(crawl.DismissSpoils(crawl.LastSpoils)); continue; }
+            if (state.Hungry) { crawl.AnswerHunger(crawl.CanEat); continue; }
             if (crawl.IsBlocked)
             {
                 if (state.InRoom || crawl.CurrentTile.Content == HallContent.Battle) crawl.ResolveBattle();

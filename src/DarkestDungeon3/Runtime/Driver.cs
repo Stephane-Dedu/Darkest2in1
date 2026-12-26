@@ -729,7 +729,9 @@ internal sealed partial class Driver : MonoBehaviour
         S.Persist();
     }
 
-    public void ClearObstacle() => Handle(Crawl.ClearObstacle());
+    public void ClearObstacle(bool byHand = false) => Handle(Crawl.ClearObstacle(byHand));
+    /// <summary>The player's answer to a hungry party: a meal for everyone, or none.</summary>
+    public void AnswerHunger(bool eat) => Handle(Crawl.AnswerHunger(eat));
     /// <summary>DD1: the selected hero tries to disarm the spotted trap.</summary>
     public void DisarmTrap() => Handle(Crawl.DisarmTrap(SelectedHeroId));
 
@@ -873,12 +875,14 @@ internal sealed partial class Driver : MonoBehaviour
                     Dd1Audio.Play(Dd1Audio.Has("prop_trap_disarm_" + zone) ? "prop_trap_disarm_" + zone : "prop_trap_disarm");
                     Announce($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "The party"} disarms the trap.");
                     break;
-                case CrawlEventType.Trap: Announce("A trap lies ahead."); break;
-                case CrawlEventType.Obstacle: Announce("The way is blocked."); break;
+                // These open a scroll of their own, which says it all.
+                case CrawlEventType.Trap: Interrupt("A trap lies ahead."); break;
+                case CrawlEventType.Obstacle: Interrupt("The way is blocked."); break;
+                case CrawlEventType.Hunger: Interrupt("The party is hungry."); break;
                 case CrawlEventType.ObstacleCleared: Say("The way is clear."); break;
                 case CrawlEventType.Curio: _interrupts++; Say($"There is something here: {e.ContentId}."); break;
-                case CrawlEventType.Ate: Announce("The party eats."); break;
-                case CrawlEventType.Starving: Announce("There is no food. The party starves!"); break;
+                case CrawlEventType.Ate: Say("The party eats."); break;
+                case CrawlEventType.Starving: Say("The party goes without food."); break;
                 case CrawlEventType.Scouted: Announce("Scouting reveals the way ahead."); break;
                 case CrawlEventType.QuestComplete: Announce("Quest complete! You may return to the Hamlet."); break;
                 case CrawlEventType.Stress: break;
@@ -940,10 +944,16 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void Announce(string text)
     {
+        Interrupt(text);
+        Ui.Gui.Announce(text);
+    }
+
+    /// <summary>Stops the party for something that shows itself, with no banner over it.</summary>
+    private void Interrupt(string text)
+    {
         _interrupts++;
         _interruptsThisStep = true;
         Say(text);
-        Ui.Gui.Announce(text);
     }
 
     // ---------------- Homecoming ----------------

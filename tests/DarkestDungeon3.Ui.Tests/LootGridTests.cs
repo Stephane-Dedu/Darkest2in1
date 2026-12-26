@@ -21,30 +21,34 @@ public class LootGridTests : IDisposable
 
     public void Dispose() { ItemArt.Cards.Clear(); Gui.Tips.Clear(); Gui.Texts.Clear(); GUI.enabled = true; }
 
+    private const float Middle = 1342, Top = 335;
+
+    private static void Click(Rect at) => Send(EventType.MouseUp, at.center.x, at.center.y);
+    private static void NextPage() => Click(LootGridUi.Arrow(Middle, Top, previous: false));
+    private static void ClickTile(int index, int shown) => Click(LootGridUi.Tile(Middle, Top, index, shown));
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void QuestLootBeyondTheOriginalCardCapCanBeReachedAndCollected(bool curio)
+    public void QuestLootBeyondOneRowCanBeReachedAndCollected(bool curio)
     {
         var questDrop = new LootDrop { Type = "quest_item", Id = "holy_relic", Amount = 1 };
         var spoils = new BattleSpoils { LeftBehind = { questDrop } };
         var report = new CurioReport { LeftBehind = { questDrop } };
-        int cap = curio ? 5 : 10;
-        for (int i = 0; i < cap; i++)
+        for (int i = 0; i < LootGridUi.MostTiles; i++)
         {
             var collected = new LootDrop { Type = "gold", Amount = 1 };
             spoils.Taken.Add(collected);
             report.Loot.Add(collected);
         }
         report.Loot.Add(questDrop);
-        var area = new Rect(0, 0, 456, curio ? 144 : 294);
-        int Draw() => curio ? _grid.DrawCurio(report, area, Content.Items) : _grid.DrawBattle(spoils, area, Content.Items);
+        int Draw() => curio ? _grid.DrawCurio(report, Middle, Top, Content.Items) : _grid.DrawBattle(spoils, Middle, Top, Content.Items);
         Send(EventType.Repaint); Draw();
         Assert.False(Crawl.CanLeave(curio ? report.LeftBehind : spoils.LeftBehind));
-        Send(EventType.MouseUp, 442, area.height / 2); Draw(); // next page, at the right edge of the card area
+        NextPage(); Draw();
         Send(EventType.Repaint); Draw();
         Assert.Contains(ItemArt.Cards, c => c.Key == questDrop.Key && c.Dim);
-        Send(EventType.MouseUp, 228, 70);
+        ClickTile(0, 1);
         int waiting = Draw();
         Assert.Equal(0, waiting);
         var state = new ExpeditionState();
@@ -68,17 +72,16 @@ public class LootGridTests : IDisposable
         state.Pack.Add(gold.Key, limit - 50);
         for (int i = 0; i < Inventory.Slots - 1; i++) state.Pack.Add("filler" + i, 1);
         var crawl = new Crawl(state, new CrawlRules(), null, Content);
-        var area = new Rect(0, 0, 456, 294);
-        int Draw() => _grid.DrawBattle(spoils, area, Content.Items);
+        int Draw() => _grid.DrawBattle(spoils, Middle, Top, Content.Items);
         Send(EventType.Repaint); Draw();
-        Send(EventType.MouseUp, 442, 147); Assert.Equal(-1, Draw());
+        NextPage(); Assert.Equal(-1, Draw());
         Assert.Equal(EventType.Used, Event.current.type);
-        Send(EventType.MouseUp, 188, 70);
+        ClickTile(1, 3);                                  // the tenth taken, then the gold, then the relic
         Assert.True(crawl.TakeLeftBehind(spoils.LeftBehind, Draw(), spoils.Taken));
         Assert.Equal(150, gold.Amount);
         Send(EventType.Repaint); Draw();
         Assert.Contains(ItemArt.Cards, c => c.Amount == 150 && c.Dim);
-        Send(EventType.MouseUp, 228, 70);
+        ClickTile(2, 4);
         int waiting = Draw();
         Assert.Equal(0, waiting);
         Assert.False(crawl.TakeLeftBehind(spoils.LeftBehind, waiting, spoils.Taken));
@@ -87,7 +90,7 @@ public class LootGridTests : IDisposable
         Assert.Same(quest, Assert.Single(spoils.LeftBehind));
         Assert.False(Crawl.CanLeave(spoils.LeftBehind));
         Assert.True(crawl.Discard("filler1"));
-        Send(EventType.MouseUp, 308, 70);
+        ClickTile(3, 4);
         Assert.True(crawl.TakeLeftBehind(spoils.LeftBehind, Draw(), spoils.Taken));
         Assert.True(Crawl.CanLeave(spoils.LeftBehind));
         Assert.Equal(limit + 150, state.Pack.Count(gold.Key));
@@ -110,16 +113,14 @@ public class LootGridTests : IDisposable
             var crawl = new Crawl(state, new CrawlRules(), null, Content);
             report = crawl.LastCurio;
         }
-        var area = new Rect(0, 0, 456, 144);
-        int Draw() => _grid.DrawCurio(report, area, Content.Items);
+        int Draw() => _grid.DrawCurio(report, Middle, Top, Content.Items);
         Send(EventType.Repaint); Draw();
-        Send(EventType.MouseUp, 442, 72); Draw();
-        Send(EventType.MouseUp, 308, 70); // display index 8 is waiting index 0
+        ClickTile(8, 9);                                  // display index 8 is waiting index 0
         Assert.Equal(0, Draw());
-        Send(EventType.MouseUp, 442, 72); Draw();
-        Send(EventType.MouseUp, 268, 70); // display index 11 is waiting index 1
+        NextPage(); Draw();
+        ClickTile(2, 3);                                  // display index 11 is waiting index 1
         Assert.Equal(1, Draw());
-        Send(EventType.MouseUp, 188, 70); // collected display index 10
+        ClickTile(1, 3);                                  // collected display index 10
         Assert.Equal(-1, Draw());
     }
 
@@ -127,23 +128,22 @@ public class LootGridTests : IDisposable
     public void PagesClampAfterRemovalAndResetForANewReportWithoutChangingReportData()
     {
         var spoils = new BattleSpoils();
-        for (int i = 0; i < 21; i++) spoils.LeftBehind.Add(new LootDrop { Type = "gold", Amount = i + 1 });
-        var area = new Rect(0, 0, 456, 294);
-        int Draw(BattleSpoils report) => _grid.DrawBattle(report, area, Content.Items);
+        for (int i = 0; i < 19; i++) spoils.LeftBehind.Add(new LootDrop { Type = "gold", Amount = i + 1 });
+        int Draw(BattleSpoils report) => _grid.DrawBattle(report, Middle, Top, Content.Items);
         string before = new SaveFile { Expedition = new ExpeditionState { PendingSpoils = spoils } }.ToJson();
         Send(EventType.Repaint); Draw(spoils);
-        Send(EventType.MouseUp, 442, 147); Draw(spoils);
-        Send(EventType.MouseUp, 442, 147); Draw(spoils);
+        NextPage(); Draw(spoils);
+        NextPage(); Draw(spoils);
         Send(EventType.Repaint); Draw(spoils);
-        Assert.Equal(21, Assert.Single(ItemArt.Cards).Amount);
+        Assert.Equal(19, Assert.Single(ItemArt.Cards).Amount);
         Assert.Equal(before, new SaveFile { Expedition = new ExpeditionState { PendingSpoils = spoils } }.ToJson());
-        spoils.LeftBehind.RemoveAt(20);
+        spoils.LeftBehind.RemoveAt(18);
         Send(EventType.Repaint); Draw(spoils);
-        Assert.Equal(11, ItemArt.Cards[0].Amount); // former page 3 clamps to page 2
-        Send(EventType.MouseUp, 14, 147); Draw(spoils);
+        Assert.Equal(10, ItemArt.Cards[0].Amount); // former page 3 clamps to page 2
+        Click(LootGridUi.Arrow(Middle, Top, previous: true)); Draw(spoils);
         Send(EventType.Repaint); Draw(spoils);
         Assert.Equal(1, ItemArt.Cards[0].Amount);
-        Send(EventType.MouseUp, 442, 147); Draw(spoils);
+        NextPage(); Draw(spoils);
         var next = new BattleSpoils();
         next.LeftBehind.AddRange(spoils.LeftBehind);
         Send(EventType.Repaint); Draw(next);
@@ -151,21 +151,29 @@ public class LootGridTests : IDisposable
     }
 
     [Fact]
-    public void DisabledPageCannotNavigateOrPickUpAndSmallLootKeepsItsOriginalPosition()
+    public void DisabledPageCannotNavigateOrPickUpAndASingleTileLiesInTheMiddle()
     {
         var spoils = new BattleSpoils();
         for (int i = 0; i < 11; i++) spoils.LeftBehind.Add(new LootDrop { Type = "gold", Amount = i + 1 });
-        var area = new Rect(0, 0, 456, 294);
-        Send(EventType.Repaint); _grid.DrawBattle(spoils, area, Content.Items);
-        Send(EventType.MouseUp, 442, 147); GUI.enabled = false;
-        Assert.Equal(-1, _grid.DrawBattle(spoils, area, Content.Items));
-        Send(EventType.Repaint); _grid.DrawBattle(spoils, area, Content.Items);
+        Send(EventType.Repaint); _grid.DrawBattle(spoils, Middle, Top, Content.Items);
+        NextPage(); GUI.enabled = false;
+        Assert.Equal(-1, _grid.DrawBattle(spoils, Middle, Top, Content.Items));
+        Send(EventType.Repaint); _grid.DrawBattle(spoils, Middle, Top, Content.Items);
         Assert.Equal(1, ItemArt.Cards[0].Amount);
         var small = new BattleSpoils { LeftBehind = { new LootDrop { Type = "gold", Amount = 25 } } };
-        Send(EventType.Repaint); _grid.DrawBattle(small, area, Content.Items);
+        Send(EventType.Repaint); _grid.DrawBattle(small, Middle, Top, Content.Items);
         var card = Assert.Single(ItemArt.Cards);
-        Assert.Equal(192, card.Rect.x); Assert.Equal(0, card.Rect.y);
-        Send(EventType.MouseUp, 228, 70); GUI.enabled = false;
-        Assert.Equal(-1, _grid.DrawBattle(small, area, Content.Items));
+        Assert.Equal(Middle, card.Rect.center.x); Assert.Equal(Top, card.Rect.y);
+        ClickTile(0, 1); GUI.enabled = false;
+        Assert.Equal(-1, _grid.DrawBattle(small, Middle, Top, Content.Items));
+    }
+
+    [Fact]
+    public void NineTilesStayOnTheScreenBesideTheParty()
+    {
+        Assert.True(LootGridUi.Tile(Middle, Top, 0, LootGridUi.MostTiles).x > 900);
+        Assert.True(LootGridUi.Arrow(Middle, Top, previous: false).xMax < 1920);
+        for (int i = 1; i < LootGridUi.MostTiles; i++)
+            Assert.True(LootGridUi.Tile(Middle, Top, i, 9).x >= LootGridUi.Tile(Middle, Top, i - 1, 9).xMax);
     }
 }

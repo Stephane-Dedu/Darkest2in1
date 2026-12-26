@@ -144,7 +144,7 @@ internal sealed partial class ExpeditionViewStage
             for (int i = Mathf.Max(0, exp.TileIndex - 3); i <= Mathf.Min(corridor.Tiles.Count - 1, exp.TileIndex + 3); i++)
             {
                 var tile = corridor.Tiles[i];
-                if (tile.Content == HallContent.Curio && (i == exp.TileIndex || tile.Visited || tile.Scouted))
+                if (tile.Content == HallContent.Curio && tile.InPlainSight())
                     Submit(tile.ContentId, tile.Resolved, i);
             }
         }

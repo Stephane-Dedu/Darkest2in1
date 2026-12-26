@@ -191,7 +191,7 @@ public sealed class Crawl
     public Corridor CurrentCorridor => State.CorridorId >= 0 ? Map.Corridor(State.CorridorId) : null;
     public HallTile CurrentTile => !State.InRoom && CurrentCorridor != null ? CurrentCorridor.Tiles[State.TileIndex] : null;
 
-    private bool HasPendingEvent => State.PendingCurio != null || State.PendingSpoils != null || State.PendingEncounter != null;
+    private bool HasPendingEvent => State.Hungry || State.PendingCurio != null || State.PendingSpoils != null || State.PendingEncounter != null;
 
     /// <summary>Traversal waits for the current event, loot, camp or encounter to finish.
     /// Destination obstacles are separate: the party may still back away from an unopened obstacle or trap.</summary>
@@ -608,8 +608,9 @@ public sealed class Crawl
         return spoils;
     }
 
-    /// <summary>Clear the obstacle ahead: with a shovel, or by force (damage and stress, as in DD1).</summary>
-    public List<CrawlEvent> ClearObstacle()
+    /// <summary>Clear the obstacle ahead: with a shovel, or by hand (damage and stress, as in DD1). A party that would
+    /// rather keep its shovel can choose to do it by hand.</summary>
+    public List<CrawlEvent> ClearObstacle(bool byHand = false)
     {
         _events.Clear();
         if (!CanNavigate) return Blocked();
@@ -617,7 +618,7 @@ public sealed class Crawl
         if (tile == null || tile.Content != HallContent.Obstacle || tile.Resolved) return Blocked();
 
         var obstacle = _content?.Obstacles?.Get(tile.ContentId);
-        if (obstacle?.AncestorTalk != true && !State.Pack.TryUse(Supply.Shovel))
+        if (obstacle?.AncestorTalk != true && (byHand || !State.Pack.TryUse(Supply.Shovel)))
         {
             var rng = NextRng();
             ChangeLight(obstacle?.TorchChange ?? -20f);
@@ -959,16 +960,34 @@ public sealed class Crawl
         Emit(CrawlEventType.Stress, heroId: hero, amount: points, contentId: cause);
     }
 
+    /// <summary>Hunger stops the party, and the player decides: a meal for everyone, or none at all.</summary>
     private void HungerCheck()
     {
+        if (_party.Alive.Count == 0) return;
+        State.Hungry = true;
+        Emit(CrawlEventType.Hunger, amount: _party.Alive.Count);
+    }
+
+    /// <summary>Food for one meal: a ration for every hero still alive.</summary>
+    public int MealForAll => _party.Alive.Count;
+    public bool CanEat => State.Hungry && State.Pack.Count(Supply.Food) >= MealForAll;
+    public float MealHeals => _rules.HungerHealFraction;
+    public float StarvingHurts => _rules.StarveHpFraction;
+
+    /// <summary>The player's answer to a hungry party. DD1 knows no half meal: everybody eats, or everybody starves.</summary>
+    public List<CrawlEvent> AnswerHunger(bool eat)
+    {
+        _events.Clear();
+        if (State.Ended || !State.Hungry || (eat && !CanEat)) return Blocked();
+        State.Hungry = false;
         var alive = _party.Alive;
-        if (State.Pack.TryUse(Supply.Food, alive.Count))
+        if (eat)
         {
+            State.Pack.TryUse(Supply.Food, alive.Count);
             foreach (var hero in alive) _party.Heal(hero, _rules.HungerHealFraction);
             Emit(CrawlEventType.Ate, amount: alive.Count);
-            return;
+            return Flush();
         }
-        // Not enough for everyone: DD1 skips the meal entirely and everybody starves.
         var rng = NextRng();
         foreach (var hero in alive)
         {
@@ -976,6 +995,7 @@ public sealed class Crawl
             StressDd1(hero, _rules.StarveStressDd1, rng, "starvation");
         }
         Emit(CrawlEventType.Starving, amount: alive.Count);
+        return Flush();
     }
 
     private void TickTravelEffects()
