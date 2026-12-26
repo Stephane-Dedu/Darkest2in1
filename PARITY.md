@@ -477,7 +477,8 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 
 ## Audio
 - [x] DD1 music/ambience/SFX play from the FSB5 banks (user commented on volumes; lowered).
-- [?] Footsteps by ground (dirt, mud, grass, wet sand, planks), curio/trap/door/loot/UI sounds, building hums and noises.
+- [?] Footsteps by ground (dirt, mud, grass, wet sand, planks), building hums and noises.
+- [?] DD1's sound events, layer by layer at the loudness DD1 mixed them: curios by hand, item and outcome, obstacles, traps, camp skills (DLC heroes too), meals, torch, doors, loot, stress and healing, quirks, resolve, Hamlet services, every button (2026-12-26 night). `SoundCoverageTests` proves none is missing; not heard in the game yet.
 - [?] DD1's music as it was cut (opening once, parts in turn, camp ending), one exploring piece that goes on where it broke off, fiercer room battles in the dark or against a boss (2026-12-26).
 - [?] DD2's own ambience for its four regions, streamed from the player's DD2: three beds by torchlight, scattered noises, braziers that grow louder on approach (2026-12-26).
 - [?] The Ancestor speaks on every page DD1 has him speak, by DD1's narration tables, with DD2's recordings for its regions, subtitles in both games' styles (2026-12-26).
@@ -1321,5 +1322,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] Camp: heroes on DD2's camp seats facing the fire, meals, night noises, music and its ending.
 - [?] Hamlet: windows grow out of the clicked building, pages turn through black, party places keep the hero put there.
 - [?] Speed: DD2's hidden cameras are left out while a page covers the window, a place is drawn once instead of twice while walking. The gain must be read from the owner's next log.
-- [ ] The Sluice (the swine's sewer) and the Shambler's Altar: begun on 25 December, lost, to be built again.
+- [ ] The Sluice (the swine's sewer): begun on 25 December, lost, to be built again.
+- [?] The Shambler's Altar and the visitors of a hall (Shambler in the dark, Collector to a full pack), with their own loot and DD2's stars behind the fight. Tests; drawn in the stand-in with the way back.
+- [?] Trophies of the champion boss quests (they were never given).
+- [?] DD1's party names on the quest map; scouted squares light up one after the other under DD1's banner.
+- [ ] DD1's moments: the camera goes in on the hero for a tested resolve, a curio, a trap, rubble (`scripts/timescript`). In a fight DD2 has its own stage for a tested resolve; the mod still shows a line of text.
 - [ ] The Sprawl gate's vault is painted black above the arch.

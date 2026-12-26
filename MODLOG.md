@@ -512,7 +512,7 @@ Feasibility notes (decomp):
 - Round 19, full pack on loot (DD1 port ScrollEventLoot.cs + InventoryItem.OnPointerClick: shift+click a raid-inventory item when peaceful = drop one, not quest_item; loot slots click to take; Close refuses while a quest_item remains).
   Core: `CurioReport.LeftBehind`, `Crawl.TakeLeftBehind(list, index, taken)`, `Crawl.Discard(key)`, `Crawl.CanLeave(leftBehind)`.
   UI: greyed spoils/curio items are clickable, the pack shows instead of the map while loot waits (`CrawlUi.LootWaiting`), the hint sits under the scroll (it hid behind Continue inside it).
-- DD1 sound samples (dd1_audio_samples.txt): `gen_item_discard` (drop), `ui_dun_loot_take_{gold,heirloom,jewelry,provisions,all,...}` (take). `Dd1Audio.Play("/a/b/c")` maps to sample `a_b_c` by default.
+- DD1's sounds are played by the names of its events (`Dd1Audio.Play("/ui/dungeon/loot_take_gold")`). What an event plays, when and how loud comes from DD1's banks: see 2026-12-26 (night).
 - Debug: Shift+F11 fills the pack with torches, then fights here (full-pack loot test).
 - Gotcha again: Git Bash heredocs eat `\\n` in Python strings; write patch scripts with the Write tool.
 - WinDrive: "key 0x10 down" + "click" + "key 0x10 up" reaches Unity IMGUI as Event.shift.
@@ -12900,6 +12900,7 @@ mist, and what of the interface is there.
   about .8–.98). To repaint when the art kit exists again.
 - Black foreground shapes and carts hide heroes at rest in some halls.
 - DD1's `hunger_room_buffer` (2 in the starting raid) is missing.
+- `plot_darkest_dungeon_1` gives 3 `dd_trinket` of type `trinket_unlock` (Talisman of the Flame): the mod knows no such reward.
 - `NativeAssets.Load<Texture2D>` builds an index over DD2's whole catalogue the first time.
 - The owner's session of 26 Dec ended twice about 15 s after opening estate 2 with a saved Foetor expedition. Unknown whether
   the owner closed it. Look for a crash there in the next log.
@@ -12941,3 +12942,45 @@ bits of outline. `scenery-check/dd2_farm-hall-shambles.jpg` shows the same.
 - The stand-in had turned culling for both, so it had hidden this. It now does what the game does (`Shaders.ByHand`), and
   gives the owner's picture exactly with the old code.
 - The owner closed the game himself on 26 Dec at 08:35 and 08:37: there was no crash.
+
+## 2026-12-26 (night): DD1's own sound events
+Read by `FmodEvents` (Core) from the banks' headers; the names are in `master_bank.strings.bank`, for the DLCs as well (their
+banks lie in `dlc/*/audio/secondary_banks`, two of them deeper). `FmodEvents.Banks` is the list the mod plays from.
+- Records (FMOD Studio 1.x): `WAV ` recording, `WAIB` instrument that plays one, `MUIB`+`PLST` instrument that picks one of
+  several, `EVIB` instrument that plays another event, `PRMB`/`PMLB` parameter and its sheet, `TLNB` timeline, `EVTB` event,
+  `MBSB/GBSB/IBSB/RBSB`+`BUS ` mixer. Timelines count in 48 kHz samples whatever the recording's rate is.
+- **`INST`** follows every instrument: decibels (float at 16), semitones (float at 20), loop count (int at 24, −1 on nearly every
+  sound: it says nothing), **what goes round is the byte at 28**, bus id at 83. Reading the count as "goes round" silenced
+  nearly every new sound: `Dd1Audio.Play` leaves out what goes round, because that belongs to a place and is one of its beds.
+- Loudness of an event = its instrument's decibels and those of the buses up to the master. DD1's mixer is nearly flat, so the
+  levels are the instruments'. Town music −13, exploring and camp −8, room battles −8, hall battles −4 to −7.
+- Curios `/props/curios/<Audio Event Name>`: that name is the fifth column of `curio_props.csv` (the first quest's chests
+  borrow another's), the fourth is whose words it has. `item_index` 0 is the bare hand, n the n-th item of the curio's table;
+  `result_category` 0 bad, 1 neither, 2 good. `/general/combat/start` and `/ambush` ask `start_condition`: 1 monsters
+  surprised, 2 heroes surprised. Camp skills `/camp/skill/<id>`, in the banks of the heroes who have them.
+- `SoundCoverageTests` goes through every name written in the plugin and every curio, obstacle, trap, camp skill, supply and
+  Hamlet service, and asks that DD1 has it and that it is heard. Run it after adding a sound.
+- Every button: `ButtonSounds` notes the buttons of a pass and plays mouse-over (after .07 s of rest, `PointerTrail`) and click;
+  a press is clicked only when nothing better was played in the same event (`Dd1Audio.Played`).
+
+## 2026-12-26 (night): the Shambler's Altar, the Collector, trophies
+- `shamblers_altar`: nothing by hand, a torch calls the Shambler. In halls he comes by himself at light 0 (.01/.08/.12 by
+  level), the Collector to a pack at least .79 full (.03/.04/.05), once each: `ZoneEncounters` `visitors` in `data/zones.json`.
+- Their loot is their own: a trinket of rarity `ancestral_shambler`; the Collector's gem or a trinket of rarity `collector`.
+- `ExpeditionViewStage.Stars.cs`: every light out, DD2's own star pictures behind the monsters, the place comes back after.
+- Champion boss quests now give their trophy.
+
+## 2026-12-26 (night): party names, scouting, and DD1's choreography
+- Party names: `shared/party_name/party_name_library.json` and `dlc/*/**/*.party_name_library.json`, four classes from back to
+  front; words `party_name_<id>` in `party_names`. DD1 fades the name in over a second with `/ui/town/party_comp`.
+- Scouting: `MapReveal` lights the squares one after the other from the party outward (.11 s a step, 2.4 s at the most) under
+  DD1's banner `panels/icons_map/scoutingbanner.png`.
+- **`scripts/timescript/*.times` is DD1's own choreography**, in plain text: `investigate_*`, `trap`, `disarm_*`,
+  `overstressed_*`, `melee`... The camera goes in within .1 s (`camera.zoom` 1.5, so the 720 rows of the picture fill the
+  screen), the place behind loses light and colour and blurs (`layers.A_*`), the HUD goes (`layers.HUD_alpha`), and it all
+  comes back in .3 s. A tested resolve: words for 2 s, then the hero alone, `camera.shudder` 3 dying in 2.25 s.
+- DD2 has the same moment in its combat scene (`OverstressCombatPresentationBhv`, timelines
+  `Affinity_Presentation_Overstress_{Negative,Positive,Shared,Toxic}`): "<name>'s resolve is tested" until 1.85 s, black to
+  2.05, the hero under his own camera with the label and `meltdown_slam` until 4.2, a bark until 5.33. It asks only
+  `StressManager.GetFirstOverstressedActorGuid`/`ProcessOverstressedActor` and `ActorInstance.ApplyPendingOverstress`.
+- Stand-in: `scout=n` scouts n squares from the party; a trace takes `PICK=x,y`; its FMOD log has the pitch.

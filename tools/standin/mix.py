@@ -71,11 +71,14 @@ def mix(log,a=0,z=None):
             elif w[1]=='vol': v['vol'].append((t,float(w[3])))
             elif w[1]=='pan': v['pan'].append((t,float(w[3])))
             elif w[1]=='clear': v['clear']=float(w[3])
+            elif w[1]=='pitch': v['speed']=float(w[3])
             elif w[1]=='stop' and v['stop'] is None: v['stop']=t
     z=z or last+1; n=int((z-a)*RATE); out=collections.defaultdict(lambda: np.zeros((n,2),np.float32)); fetch({v['name'] for v in V.values()})
     for v in V.values():
         s=load(v['name'])
         if s is None or v['go'] is None or len(s)==0: continue
+        if v.get('speed',1)!=1:
+            q=np.arange(0,len(s)-1,v['speed']); k=q.astype(int); s=s[k]+(s[k+1]-s[k])*(q-k)[:,None].astype(np.float32)
         end=v['stop'] if v['stop'] is not None else (z if v['round'] else v['go']+len(s)/RATE-v['frm']); end=min(end,z); beg=max(v['go'],a)
         if end<=beg: continue
         m=int((end-beg)*RATE); at=int((beg-v['go']+v['frm'])*RATE)

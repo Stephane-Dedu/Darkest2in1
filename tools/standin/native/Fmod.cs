@@ -60,7 +60,7 @@ namespace N
         public static RESULT setVolume(ref Channel c, float v) => Do(c, x => { if (Math.Abs(x.Vol - v) > .0005f) { x.Vol = v; Snd.Log($"vol\t{x.Id}\t{v:0.0000}"); } });
         public static RESULT setPan(ref Channel c, float v) => Do(c, x => { x.Pan = v; Snd.Log($"pan\t{x.Id}\t{v:0.00}"); });
         public static RESULT setLowPassGain(ref Channel c, float v) => Do(c, x => { x.Clear = v; Snd.Log($"clear\t{x.Id}\t{v:0.00}"); });
-        public static RESULT setPitch(ref Channel c, float v) => RESULT.OK;
+        public static RESULT setPitch(ref Channel c, float v) => Do(c, x => Snd.Log($"pitch\t{x.Id}\t{v:0.0000}"));
         public static RESULT setDelay(ref Channel c, ulong a, ulong b, bool stop) => Do(c, x => x.Start = a / 48000.0);
         public static RESULT setPosition(ref Channel c, uint p, TIMEUNIT u) => Do(c, x => x.From = p / 1000.0);
         public static RESULT getPosition(ref Channel c, out uint p, TIMEUNIT u) { p = 0; var x = Snd.C(c.handle); if (x == null || !x.On) return RESULT.ERR_INVALID_HANDLE; double t = Math.Max(0, Clock.Unscaled - x.Start) + x.From, l = x.Of.S.N / (double)x.Of.S.Rate; p = (uint)((x.Round ? t % l : t) * 1000); return RESULT.OK; }

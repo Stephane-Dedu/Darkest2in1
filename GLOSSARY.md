@@ -39,6 +39,10 @@ _Avoid_: Random pick, assignment
 The place where a region's boss waits; it is never used for another room.
 _Avoid_: Boss room
 
+**Visitor**:
+A monster that comes to a hall by itself instead of the pack that waits there: the Shambler in the dark, the Collector to a full pack.
+_Avoid_: Roaming boss, random boss
+
 ## Working without the game
 
 **Stand-in**:
