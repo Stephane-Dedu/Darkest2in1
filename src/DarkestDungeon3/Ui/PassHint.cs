@@ -1,10 +1,10 @@
-using System.Reflection; // woven
-using Assets.Code.Combat; // woven
-using Assets.Code.UI; // woven
-using Assets.Code.Utils; // woven
-using DarkestDungeon3.Dd2; // woven
-using HarmonyLib; // woven
-using UnityEngine; // woven
+using System.Reflection;
+using Assets.Code.Combat;
+using Assets.Code.UI;
+using Assets.Code.Utils;
+using DarkestDungeon3.Dd2;
+using HarmonyLib;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 

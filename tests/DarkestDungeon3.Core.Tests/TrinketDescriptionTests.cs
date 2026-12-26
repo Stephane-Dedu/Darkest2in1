@@ -7,7 +7,7 @@ namespace DarkestDungeon3.Core.Tests;
 
 public class TrinketDescriptionTests
 {
-    private static readonly TrinketDescriptions Data = TrinketDescriptions.Load(@"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets");
+    private static readonly TrinketDescriptions Data = TrinketDescriptions.Load(Dd2TestInstall.StreamingAssets());
     [Theory]
     [InlineData("trinket_general_gnarly_knuckles", "Melee Skills: +20% DMG")]
     [InlineData("trinket_general_ravens_reach", "Ranged Skills: +20% DMG")]

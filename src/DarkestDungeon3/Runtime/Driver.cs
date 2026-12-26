@@ -1,24 +1,17 @@
-using Assets.Code.Inputs; // woven
-using Assets.Code.Item; // woven
-using Assets.Code.Library; // woven
-using Assets.Code.Quirk; // woven
-using Assets.Code.Utils; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Ui; // woven
-using System.IO; // woven
-using System; // woven
-using UnityEngine.InputSystem; // woven
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Game;
+using Assets.Code.Utils;
 using DarkestDungeon3.Core;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Ui;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace DarkestDungeon3.Runtime;
 
@@ -122,33 +115,20 @@ internal sealed partial class Driver : MonoBehaviour
         if (fighting) HeroStage.WalkSpeed = 0f;
         stage?.SetVisible((Phase == Phase.Crawling || fightCover) && Plugin.HeroModels.Value && !HeroStage.RendersBlack);
         stage?.SetBattleBlend(Dd1Backdrop.HeroTargets, fighting ? Dd2Combat.LayoutBlend : 0f, fighting ? Dd2Combat.TurnBlend : 0f);
-        if (Phase != Phase.Crawling || Crawl == null) { _sceneMotion.Reset(); return; }
+        if (Phase != Phase.Crawling || Crawl == null) { _sceneMotion.Reset(); _comingFight = null; _pace = 0f; return; }
         if (FinishExplorationDefeat()) return;
         LockRoadInput();
-        if (Phase != Phase.Crawling || Crawl == null)
+        if (stage != null && Plugin.HeroModels.Value)
         {
-            _sceneMotion.Reset();
-            _comingFight = null;
-            _pace = 0f;
+            HeroStage.HeroScale = Plugin.HeroModelScale.Value;
+            PlaceParty(stage, ExpeditionViewStage.Seated(Expedition));
         }
-        else
-        {
-            if (FinishExplorationDefeat()) return;
-            LockRoadInput();
-            if (stage != null && Plugin.HeroModels.Value)
-            {
-                HeroStage.HeroScale = Plugin.HeroModelScale.Value;
-                PlaceParty(stage, ExpeditionViewStage.Seated(Expedition));
-            }
-            StartComingFight();
-            if (Phase == Phase.Crawling)
-            {
-                var kb = Keyboard.current;
-                Walk(kb);
-                UpdateSceneMotion();
-                if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
-            }
-        }
+        StartComingFight();
+        if (Phase != Phase.Crawling) return;
+        var kb = Keyboard.current;
+        Walk(kb);
+        UpdateSceneMotion();
+        if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
     }
 
     private void PlaceParty(HeroStage stage, bool camping)
@@ -162,9 +142,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void LeftForMainMenu()
     {
-        Phase phase = Phase;
-        bool flag = (uint)(phase - 4) <= 1u;
-        if (flag && GameModeMgr.CurrentMode == GameModeType.MAIN_MENU)
+        if (Phase is Phase.Crawling or Phase.Fighting && GameModeMgr.CurrentMode == GameModeType.MAIN_MENU)
         {
             var modes = Dd2Api.Modes;
             if (modes != null && !modes.IsChangingState())
@@ -429,13 +407,13 @@ internal sealed partial class Driver : MonoBehaviour
     {
         _walkVelocity = 0f;
         var view = ExpeditionViewStage.Instance;
-        if ((object)view != null && view.Arriving(Expedition) && !view.MayWalk(Expedition))
+        if (view is not null && view.Arriving(Expedition) && !view.MayWalk(Expedition))
         {
             _pace = 0f;
             MouseWalk();
             return;
         }
-        if ((object)view != null && view.CampChanging || UpdateDoorTransition())
+        if (view is not null && view.CampChanging || UpdateDoorTransition())
         {
             _mouseWalk = 0;
             _pace = 0f;
@@ -460,7 +438,7 @@ internal sealed partial class Driver : MonoBehaviour
                 _travelTo = -1;
                 view?.CrossThreshold(Expedition);
                 Travel(to);
-                WalkProgress = Expedition.InRoom ? 0f : (-0.45f);
+                WalkProgress = Expedition.InRoom ? 0f : -0.45f;
                 _wasInRoom = Expedition.InRoom;
                 _fadeInFrom = Time.unscaledTime;
                 if (_interruptsThisStep)
@@ -514,7 +492,7 @@ internal sealed partial class Driver : MonoBehaviour
         }
         else if (!(Time.unscaledTime - LastStepTime < SecondsPerSquare))
         {
-            int intent = !_comingFight.HasValue ? (right ^ left ? (right ? 1 : (-1)) : 0) : 0;
+            int intent = !_comingFight.HasValue ? (right ^ left ? (right ? 1 : -1) : 0) : 0;
             if (intent != 0 || _comingFight.HasValue) StopWalking();
             else if (IsWalking) intent = RouteIntent();
             AdvanceWalk(intent, Time.unscaledDeltaTime, view?.RunningIn ?? 0f);
@@ -826,7 +804,7 @@ internal sealed partial class Driver : MonoBehaviour
         {
             ExpeditionViewStage.Instance?.Rouse();
             var stage = HeroStage.Instance;
-            if ((object)stage != null && Plugin.HeroModels.Value) PlaceParty(stage, camping: false);
+            if (stage is not null && Plugin.HeroModels.Value) PlaceParty(stage, camping: false);
         }
         Handle(events);
     }
@@ -892,11 +870,7 @@ internal sealed partial class Driver : MonoBehaviour
         }
         if (FinishExplorationDefeat()) return;
         S.Persist();
-        if (!FinishExplorationDefeat())
-        {
-            S.Persist();
-            if (fight.HasValue) StartWhenReady(fight.Value, surprised, monstersSurprised);
-        }
+        if (fight is { } kind) StartWhenReady(kind, surprised, monstersSurprised);
     }
 
     public bool FightComing => _comingFight.HasValue;
@@ -908,7 +882,7 @@ internal sealed partial class Driver : MonoBehaviour
             if (_pace == 0f)
             {
                 var instance = ExpeditionViewStage.Instance;
-                if ((object)instance == null) return true;
+                if (instance is null) return true;
                 return !instance.Moves(Expedition);
             }
             return false;
@@ -928,10 +902,8 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void StartComingFight()
     {
-        var comingFight = _comingFight;
-        if (comingFight.HasValue)
+        if (_comingFight is { } coming)
         {
-            var coming = comingFight.GetValueOrDefault();
             float waited = Time.unscaledTime - coming.Item4;
             if (!PartyStands && waited < 3f)
             {

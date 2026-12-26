@@ -1,8 +1,3 @@
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Collections.Concurrent; // woven
-using System.Diagnostics; // woven
-using System.Security.Cryptography; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -241,34 +236,11 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         var driver = Driver.Instance;
         var exp = driver?.Expedition;
         DrawFight(driver, exp);
-        var phase = driver?.Phase;
-        bool flag;
-        if (phase.HasValue)
-        {
-            var valueOrDefault = phase.GetValueOrDefault();
-            if ((uint)(valueOrDefault - 4) <= 1u)
-            {
-                flag = true;
-                goto IL_0092;
-            }
-        }
-        flag = false;
-        goto IL_0092;
-    IL_0092:
-        Shade = !flag ? 0f : (SceneComing(driver) ? 1f
-            : Mathf.MoveTowards(Shade, _nightfall ? 1f
-            : 0f, Mathf.Min(0.1f, Time.unscaledDeltaTime) / (_nightfall ? NightfallSeconds : 0.4f)));
+        Shade = driver?.Phase is not (Phase.Crawling or Phase.Fighting) ? 0f : SceneComing(driver) ? 1f
+            : Mathf.MoveTowards(Shade, _nightfall ? 1f : 0f,
+                Mathf.Min(0.1f, Time.unscaledDeltaTime) / (_nightfall ? NightfallSeconds : 0.4f));
         string folder = Plugin.NativeRoomSceneryPath?.Value;
         string region = exp?.Quest?.Dungeon;
-        var expedition3D = Plugin.Expedition3D;
-        flag = expedition3D == null || !expedition3D.Value || string.IsNullOrWhiteSpace(folder)
-            || RegionalScenery.For(region) == null;
-        if (!flag)
-        {
-            var valueOrDefault = driver.Phase;
-            bool flag2 = valueOrDefault == Phase.Embarking || (uint)(valueOrDefault - 4) <= 1u ? true : false;
-            flag = !flag2;
-        }
         if (Plugin.Expedition3D?.Value != true || string.IsNullOrWhiteSpace(folder) || RegionalScenery.For(region) == null ||
             driver.Phase is not (Phase.Embarking or Phase.Crawling or Phase.Fighting))
         {

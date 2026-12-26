@@ -93,16 +93,10 @@ public static class DungeonAtmosphere
         }
     }
 
-    private static float Past(float x, float? travel, float depth, float margin)
-    {
-        if (travel.HasValue)
-        {
-            float way = travel.GetValueOrDefault();
-            if (!float.IsNaN(way) && !float.IsInfinity(way))
-                return Fraction((x - way * depth + margin) / (1920f + 2f * margin)) * (1920f + 2f * margin) - margin;
-        }
-        return x;
-    }
+    // Air drifts past the party while it walks: nearer particles faster, each coming back in on the far side.
+    private static float Past(float x, float? travel, float depth, float margin) =>
+        travel is not { } way || float.IsNaN(way) || float.IsInfinity(way) ? x
+        : Fraction((x - way * depth + margin) / (1920f + 2f * margin)) * (1920f + 2f * margin) - margin;
 
     /// <summary>Apply exactly the same crop as the background, then clip without reversing atlas UVs.</summary>
     public static bool Project(Particle particle, PanoramaCrop crop, ExpeditionMap3D.MapRect atlas,

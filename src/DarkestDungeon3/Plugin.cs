@@ -1,11 +1,9 @@
-using DarkestDungeon3.Dd2; // woven
-using System.Collections.Generic; // woven
-using System.Reflection; // woven
 using System;
 using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using DarkestDungeon3.Ui;
 using HarmonyLib;

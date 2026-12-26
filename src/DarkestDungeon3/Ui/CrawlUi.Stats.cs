@@ -1,16 +1,10 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using Assets.Code.Actor; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using DarkestDungeon3.Runtime; // woven
-using UnityEngine; // woven
+using System.Collections.Generic;
+using System.Linq;
+using Assets.Code.Actor;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
@@ -75,7 +69,7 @@ internal sealed partial class CrawlUi
         {
             var r = new Rect(x + ((float)i - (float)tray.Count / 2f) * 26f, feet - 28f + 2f, 28f, 28f);
             var icon = Art.Overlay(tray[i].Item1);
-            if ((object)icon != null) GUI.DrawTexture(r, icon);
+            if (icon is not null) GUI.DrawTexture(r, icon);
             if (r.Contains(Event.current.mousePosition)) Gui.Tip(tray[i].Item2);
         }
     }

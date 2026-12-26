@@ -1,11 +1,5 @@
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using System.IO; // woven
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using Assets.Code.Actor;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Dd2;
@@ -67,7 +61,7 @@ internal sealed partial class CrawlUi
             _campPanelAt = -1f;
             _campSkillPending = null;
         }
-        else if ((object)view == null || !view.PaintsCamp(exp)) DrawFlatCampfire();
+        else if (view is null || !view.PaintsCamp(exp)) DrawFlatCampfire();
         WatchHeroes(exp);
         float partyAlpha = view != null ? (view.PartyVisibility(exp) * view.Marks(exp)) : 1f;
         if (partyAlpha > 0)
@@ -211,7 +205,7 @@ internal sealed partial class CrawlUi
         else if (view.FightPicture != _fightPicture)
         {
             var live = view.FightTexture;
-            if ((object)live != null && (_fightPicture != 0 || view.CheckFightPicture()))
+            if (live is not null && (_fightPicture != 0 || view.CheckFightPicture()))
             {
                 _fightPicture = view.FightPicture;
                 CaptureScene(Dd1Backdrop.Snapshot, live);
@@ -227,7 +221,7 @@ internal sealed partial class CrawlUi
         var regional = RegionalScenery.For(exp.Quest.Dungeon);
         var scenery = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         var stage = live != null ? live : scenery?.TextureFor(exp);
-        if (stage == null && waitFor3D && (object)scenery != null && scenery.SceneComing(D)) return false;
+        if (stage == null && waitFor3D && scenery is not null && scenery.SceneComing(D)) return false;
         ExpeditionViewPack.FloorFrame? floor = null;
         if (stage != null)
         {
@@ -247,7 +241,7 @@ internal sealed partial class CrawlUi
         if (atmosphere && regional != null) DungeonAtmosphereUi.DrawCurrent(stage != null);
         bool gates = scenery?.HasGates(exp) ?? false;
         bool camp = stage != null && (scenery?.ShowsCamp(exp) ?? false);
-        if (((object)scenery == null || !scenery.IsCrossing(exp)) && !camp)
+        if ((scenery is null || !scenery.IsCrossing(exp)) && !camp)
         {
             DrawProps(crawl, exp, slide, floor, partyScene != null ? scenery : null);
             var painted = gates && scenery.GatesStand ? scenery : null;

@@ -1,8 +1,8 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using Newtonsoft.Json.Linq; // woven
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -43,14 +43,14 @@ public sealed class PaintedTown
         {
             double own = (double)index * 2.399963;
             double round = (double)Radius * (0.72 + 0.28 * Math.Sin(own * 3.1));
-            double way = index % 3 != 2 ? 1 : (-1);
+            double way = index % 3 != 2 ? 1 : -1;
             double num = way * clock / ((double)Seconds * (0.86 + 0.09 * (double)(index % 4))) * Math.PI * 2.0 + own;
             double sway = Math.Sin(clock * 0.23 + own) * (double)Radius * 0.12;
             double x = Math.Cos(num) * (round + sway);
             double z = Math.Sin(num) * (round + sway) * 0.62;
             double y = Math.Sin(clock * 0.31 + own * 1.7) * (double)Radius * 0.1 + ((double)(index % 4) - 1.5)
                 * (double)Radius * 0.07;
-            double dx = (0.0 - Math.Sin(num)) * way;
+            double dx = (-Math.Sin(num)) * way;
             double dz = Math.Cos(num) * 0.62 * way;
             double beat = clock * (8.5 + (double)(index % 3)) + own;
             double glide = Math.Max(0.0, Math.Min(1.0, 0.5 + 1.6 * Math.Sin(clock * 0.57 + own * 2.3)));
@@ -142,14 +142,8 @@ public sealed class PaintedTown
 
     internal static float Number(JToken token, float least, float most)
     {
-        bool flag = token == null;
-        if (!flag)
-        {
-            var type = token.Type;
-            bool flag2 = (uint)(type - 6) <= 1u;
-            flag = !flag2;
-        }
-        if (flag) throw new InvalidDataException("The painted town needs a number");
+        if (token?.Type is not (JTokenType.Integer or JTokenType.Float))
+            throw new InvalidDataException("The painted town needs a number");
         float value = (float)token;
         if (!(value >= least) || !(value <= most))
             throw new InvalidDataException("A number of the painted town is out of range");

@@ -16,9 +16,7 @@ public class SkillMatchTests
     public SkillMatchTests(ITestOutputHelper output) => _out = output;
 
     private static readonly Dd1Install Install = Dd1TestInstall.Find();
-    private static readonly string Excel = File.Exists(@"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets\Excel\quirk_data_export.Group.csv")
-        ? @"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets\Excel"
-        : @"C:\Users\Piral\dd2-decomp\data\Excel";
+    private static readonly string Excel = Path.Combine(Dd2TestInstall.StreamingAssets(), "Excel");
     private static readonly Dd2Tables Tables = Dd2Tables.Load(Excel);
     private static readonly Dd1Bestiary Bestiary = Dd1Bestiary.Load(Path.Combine(
         System.AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "monsters.json"));

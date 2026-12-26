@@ -1,5 +1,3 @@
-using BepInEx.Configuration; // woven
-using System.Reflection; // woven
 using System;
 using System.Collections;
 using System.Collections.Generic;

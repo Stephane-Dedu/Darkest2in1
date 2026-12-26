@@ -1,9 +1,3 @@
-using Assets.Code.Animation.Data; // woven
-using Assets.Code.Combat.Presentation.ScriptableObjects; // woven
-using DarkestDungeon3.Core.Campaign.Town; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using UnityEngine.AddressableAssets.ResourceLocators; // woven
-using UnityEngine.ResourceManagement.ResourceLocations; // woven
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,16 +5,18 @@ using System.Linq;
 using Assets.Code.Actor;
 using Assets.Code.Animation.Timeline;
 using Assets.Code.Combat.BattleConfiguration;
-using Assets.Code.Game;
+using Assets.Code.Combat.Presentation.ScriptableObjects;
 using Assets.Code.Library;
 using Assets.Code.Resource;
 using Assets.Code.Utils;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.Timeline;
 
 namespace DarkestDungeon3.Dd2;
@@ -153,7 +149,7 @@ internal static class CombatAssetPrewarm
         }
 
         // Never add work to the already critical battle start, or compete with a mode switch after embark.
-        if (driver.Phase == Phase.Fighting || driver.Phase == Phase.Crawling && Dd2Api.Modes?.IsChangingState() == true) return;
+        if (driver.Phase == Phase.Crawling && Dd2Api.Modes?.IsChangingState() == true) return;
         SetPriority(_reported || driver.Phase == Phase.Embarking ? ((ThreadPriority?)null)
             : new ThreadPriority? (_hurried ? ThreadPriority.Normal : ThreadPriority.Low));
         for (int i = Actors.Count - 1; i >= 0; i--)
@@ -166,7 +162,7 @@ internal static class CombatAssetPrewarm
             }
         }
         var frame = Stopwatch.StartNew();
-        for (int i2 = 0; i2 < (_hurried ? HurriedJobsPerFrame : 4); i2++)
+        for (int i = 0; i < (_hurried ? HurriedJobsPerFrame : MaximumJobsPerFrame) && Work.Count > 0; i++)
         {
             var watch = Stopwatch.StartNew();
             try { Work.Dequeue()(); }
@@ -188,18 +184,11 @@ internal static class CombatAssetPrewarm
 
     private static void SetPriority(ThreadPriority? wanted)
     {
-        if (wanted.HasValue || _priority.HasValue)
-        {
-            var valueOrDefault = _priority.GetValueOrDefault();
-            if (!_priority.HasValue)
-            {
-                valueOrDefault = Application.backgroundLoadingPriority;
-                _priority = valueOrDefault;
-            }
-            var now = wanted ?? _priority.Value;
-            if (Application.backgroundLoadingPriority != now) Application.backgroundLoadingPriority = now;
-            if (!wanted.HasValue) _priority = null;
-        }
+        if (wanted == null && _priority == null) return;
+        _priority ??= Application.backgroundLoadingPriority;
+        var now = wanted ?? _priority.Value;
+        if (Application.backgroundLoadingPriority != now) Application.backgroundLoadingPriority = now;
+        if (wanted == null) _priority = null;
     }
 
     private static bool LibrariesReady
@@ -207,7 +196,7 @@ internal static class CombatAssetPrewarm
         get
         {
             var tables = LibraryBattleConfigurationTables.LibraryBattleConfigurationTablesInstance;
-            if ((object)tables != null && tables != null && tables.IsInitializationFinished()
+            if (tables is not null && tables != null && tables.IsInitializationFinished()
                 && SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.HasInstance()
                 && SingletonMonoBehaviour<Library<string,
                 BattleConfigurationDefinition>>.Instance.IsInitializationFinished()

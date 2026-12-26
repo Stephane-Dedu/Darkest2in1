@@ -1,22 +1,13 @@
-using System; // woven
-using System.Collections.Concurrent; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Ui;
+using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -62,21 +53,8 @@ internal sealed partial class ExpeditionViewStage
 
     internal static bool Paints(string region)
     {
-        var paintedScenery = Plugin.PaintedScenery;
-        int num;
-        if (paintedScenery != null && paintedScenery.Value)
-        {
-            var expedition3D = Plugin.Expedition3D;
-            if (expedition3D != null && expedition3D.Value)
-            {
-                num = !CrawlSceneryCheck.UsesPaintings ? 1 : 0;
-                goto IL_0031;
-            }
-        }
-        num = 0;
-        goto IL_0031;
-    IL_0031:
-        bool wanted = (byte)num != 0;
+        bool wanted = Plugin.PaintedScenery?.Value == true && Plugin.Expedition3D?.Value == true
+            && !CrawlSceneryCheck.UsesPaintings;
         if (_paints.Region != region || _paints.Wanted != wanted)
             _paints = (Region: region, Wanted: wanted, Has: wanted && HasPainted(region));
         return _paints.Has;
@@ -84,8 +62,7 @@ internal sealed partial class ExpeditionViewStage
 
     private static bool HasPainted(string region)
     {
-        var paintedScenery = Plugin.PaintedScenery;
-        if (paintedScenery == null || !paintedScenery.Value || region == null
+        if (Plugin.PaintedScenery?.Value != true || region == null
             || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7))
             return false;
         try { return PackFiles.Exists(Path.Combine(PaintedRoot, region, "view.json")); }
@@ -187,16 +164,12 @@ internal sealed partial class ExpeditionViewStage
         foreach (var material in model.Materials)
         {
             if (material.BaseColor == null || pictures.ContainsKey(material.BaseColor)) continue;
-            long num = PackFiles.Length(material.BaseColor);
-            bool flag = num < 0 || num > 33554432 ? true : false;
-            if (flag || pictures.Count >= 20)
-            {
+            if (PackFiles.Length(material.BaseColor) is < 0 or > 32L << 20 || pictures.Count >= 20)
                 throw new InvalidDataException("Painted picture missing or over budget: "
                     + Path.GetFileName(material.BaseColor));
-            }
-            using var stream = new BufferedStream(PackFiles.OpenRead(material.BaseColor), 1048576);
+            using var stream = new BufferedStream(PackFiles.OpenRead(material.BaseColor), 1 << 20);
             var picture = PaintedPicture.Read(stream, Lend);
-            if ((unpacked += picture.Blocks.Length) > 419430400)
+            if ((unpacked += picture.Blocks.Length) > 400L << 20)
                 throw new InvalidDataException("Painted scene exceeds its texture budget");
             pictures.Add(material.BaseColor, picture);
         }
@@ -220,7 +193,7 @@ internal sealed partial class ExpeditionViewStage
     }
 
     internal static byte[] Lend(int length) =>
-        !Pages.TryGetValue(length, out var bag) || !bag.TryTake(out var page) ? new byte[length] : page;
+        Pages.TryGetValue(length, out var bag) && bag.TryTake(out var page) ? page : new byte[length];
 
     internal static void TakeBack(byte[] page)
     {

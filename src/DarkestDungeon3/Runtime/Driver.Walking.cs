@@ -1,23 +1,5 @@
-using Assets.Code.Game; // woven
-using Assets.Code.Inputs; // woven
-using Assets.Code.Item; // woven
-using Assets.Code.Library; // woven
-using Assets.Code.Quirk; // woven
-using Assets.Code.Utils; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Core; // woven
-using DarkestDungeon3.Dd2; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Collections.Generic; // woven
-using System.Collections; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System; // woven
-using UnityEngine.InputSystem; // woven
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
 using UnityEngine;
 
 namespace DarkestDungeon3.Runtime;
@@ -37,8 +19,8 @@ internal sealed partial class Driver
         var hall = Crawl.CurrentCorridor;
         bool atDoor = Crawl.CanEnterDoor(forward ? Expedition.HeadingRoomId : hall.Other(Expedition.HeadingRoomId));
         float square = WalkingSquarePixels;
-        float left = forward && Crawl.IsBlocked ? ((0f - WalkProgress) * square)
-            : (atDoor ? ((0.5f - (forward ? WalkProgress : (0f - WalkProgress))) * square) : float.PositiveInfinity);
+        float left = forward && Crawl.IsBlocked ? ((-WalkProgress) * square)
+            : (atDoor ? ((0.5f - (forward ? WalkProgress : -WalkProgress)) * square) : float.PositiveInfinity);
         _pace = CorridorSceneMotion.Pace(_pace, intent, WalkingPixelsPerSecond, left, deltaTime, carried);
         if (_pace == 0f)
         {
@@ -54,7 +36,7 @@ internal sealed partial class Driver
         if (Mathf.Abs(WalkProgress) < 0.5f) return;
         if (atDoor)
         {
-            WalkProgress = forward ? 0.5f : (-0.5f);
+            WalkProgress = forward ? 0.5f : -0.5f;
             _walkVelocity = (_pace = 0f);
             StopWalking();
             return;

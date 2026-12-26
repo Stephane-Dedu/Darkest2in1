@@ -1,22 +1,10 @@
-using System; // woven
-using System.Collections.Concurrent; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
+using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -132,7 +120,7 @@ internal sealed partial class ExpeditionViewStage
     {
         area = default;
         if (!GatesStand || _camera == null || TextureFor(exp) == null || !Stands(exp, ahead)) return false;
-        float x = GatePassage.X(_choice, Squares(exp), ahead) + (ahead ? (-2.15f) : 2.15f);
+        float x = GatePassage.X(_choice, Squares(exp), ahead) + (ahead ? -2.15f : 2.15f);
         area = OnScreen(new Vector3(x, 0f, -2.75f), new Vector3(x, 0f, 2.75f), new Vector3(x, 5.6f, -2.75f),
             new Vector3(x, 5.6f, 2.75f));
         area = Rect.MinMaxRect(Mathf.Clamp(area.xMin, 0f, 1920f), Mathf.Clamp(area.yMin, 0f, 720f),
@@ -143,7 +131,7 @@ internal sealed partial class ExpeditionViewStage
     internal bool BoardOnScreen(ExpeditionState exp, int index, out Rect area, out float tilt)
     {
         area = default;
-        tilt = 0f - PaintedGates.BoardTilt(index);
+        tilt = -PaintedGates.BoardTilt(index);
         if (!GatesStand || _camera == null || TextureFor(exp) == null || !SignStands(exp)) return false;
         var middle = new Vector3(GatePassage.X(_choice, 0, ahead: true) + -4.05f, PaintedGates.BoardY(index), 1.9399999f);
         area = OnScreen(middle + new Vector3(-1.025f, -0.28f, 0f), middle + new Vector3(1.025f, -0.28f, 0f),
@@ -183,7 +171,7 @@ internal sealed partial class ExpeditionViewStage
         {
             bool ahead = GatePassage.Ahead(exp, corridor, room);
             float cover = GatePassage.Cover(_choice.IsHall, ahead);
-            _way = GatePassage.X(_choice, Squares(exp), ahead) - _rest - (ahead ? cover : (0f - cover));
+            _way = GatePassage.X(_choice, Squares(exp), ahead) - _rest - (ahead ? cover : -cover);
             _wayFollow = _follow;
             _wayPace = pace * _choice.Width / 1920f;
             _follow = (_passed = 0f);
@@ -240,7 +228,7 @@ internal sealed partial class ExpeditionViewStage
 
     internal float Marks(ExpeditionState exp)
     {
-        if (IsCrossing(exp) && _throughGate) return GatePassage.Marks(LeftFor, _arriving ? ArrivedFor : (-1f));
+        if (IsCrossing(exp) && _throughGate) return GatePassage.Marks(LeftFor, _arriving ? ArrivedFor : -1f);
         return 1f;
     }
 

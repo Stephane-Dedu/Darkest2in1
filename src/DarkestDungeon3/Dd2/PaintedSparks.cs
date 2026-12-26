@@ -1,5 +1,5 @@
-using DarkestDungeon3.Core.Dungeon; // woven
-using UnityEngine; // woven
+using DarkestDungeon3.Core.Dungeon;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -47,18 +47,14 @@ internal sealed class PaintedSparks : MonoBehaviour, IPaintedMotion
         _shown = seconds;
         for (int i = 0; i < _corners.Length / 4; i++)
         {
-            var tuple = PaintedScenery.Spark(seconds, i);
-            float x = tuple.X;
-            float y = tuple.Y;
-            float size = tuple.Size;
-            float strength = tuple.Strength;
+            var (x, y, size, strength) = PaintedScenery.Spark(seconds, i);
             var at = _foot + new Vector3(x * _reach.x, y * _reach.y, 0f);
             float half = Size * size;
             _corners[i * 4] = at + Vector3.left * half;
             _corners[i * 4 + 1] = at + Vector3.down * (half * Tall);
             _corners[i * 4 + 2] = at + Vector3.right * half;
             _corners[i * 4 + 3] = at + Vector3.up * (half * Tall);
-            var colour = new Color(1f, 0.55f + 0.45f * strength, 0.35f + 0.65f * strength * strength, strength);
+            Color32 colour = new Color(1f, 0.55f + 0.45f * strength, 0.35f + 0.65f * strength * strength, strength);
             for (int c = 0; c < 4; c++) _colours[i * 4 + c] = colour;
         }
         _mesh.vertices = _corners;

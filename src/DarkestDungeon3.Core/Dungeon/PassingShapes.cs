@@ -1,5 +1,5 @@
-using System; // woven
-using System.Collections.Generic; // woven
+using System;
+using System.Collections.Generic;
 
 namespace DarkestDungeon3.Core.Dungeon;
 

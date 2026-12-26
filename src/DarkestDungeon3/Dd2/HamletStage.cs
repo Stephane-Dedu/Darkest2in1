@@ -1,13 +1,5 @@
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using Newtonsoft.Json.Linq; // woven
-using System.Collections; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using System.Threading; // woven
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -16,7 +8,6 @@ using DarkestDungeon3.Runtime;
 using DarkestDungeon3.Ui;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
-using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
@@ -305,7 +296,7 @@ internal sealed partial class HamletStage : MonoBehaviour
                     _camera.enabled = true;
                 }
                 AnimatePainted(MotionEnabled ? Time.unscaledDeltaTime : 0f);
-                MoveCamera(MotionEnabled ? (1f - Mathf.Exp((0f - Time.unscaledDeltaTime) * 7f)) : 1f);
+                MoveCamera(MotionEnabled ? (1f - Mathf.Exp((-Time.unscaledDeltaTime) * 7f)) : 1f);
                 return;
             }
             AdvancePaint();

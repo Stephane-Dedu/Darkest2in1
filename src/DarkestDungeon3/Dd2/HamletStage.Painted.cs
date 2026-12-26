@@ -1,23 +1,14 @@
-using System; // woven
-using System.Collections; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading; // woven
-using System.Threading.Tasks; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using Newtonsoft.Json.Linq; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -109,7 +100,7 @@ internal sealed partial class HamletStage
         if (pack.Pages.Count > 24 || pack.Pages.Any(p => 
         {
             long num = PackFiles.Length(p);
-            return num < 0 || num > 33554432 ? true : false;
+            return num < 0 || num > 33554432;
         }))
             throw new InvalidDataException("A page of the painted town is missing or over budget");
         foreach (var part in model.Primitives)

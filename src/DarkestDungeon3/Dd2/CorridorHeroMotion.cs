@@ -1,8 +1,8 @@
-using DarkestDungeon3.Core.Presentation; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
+using DarkestDungeon3.Core.Presentation;
 using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
@@ -184,13 +184,12 @@ internal sealed partial class CorridorHeroMotion
         bool moving = Mathf.Abs(distancePixels) > .000001f;
         if (moving && !_walking) _gait.Begin(distancePixels, deltaTime);
         _walking = moving;
-        _weight = Mathf.Lerp(moving ? 1 : 0, _weight, Mathf.Exp((0f - Mathf.Max(0f, deltaTime)) / 0.1f));
+        _weight = Mathf.Lerp(moving ? 1 : 0, _weight, Mathf.Exp((-Mathf.Max(0f, deltaTime)) / 0.1f));
         if (_weight < 0.001f)
         {
             _weight = 0f;
             return;
         }
-        var driven = _driven;
         foreach (var bone in _driven) _saved.Add(new SavedBone(bone));
         _gait.Pose(distancePixels, deltaTime, _weight);
     }

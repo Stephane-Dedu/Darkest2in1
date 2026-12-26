@@ -122,7 +122,7 @@ public sealed class GltfModel
     public static GltfModel Load(string path)
     {
         long num = PackFiles.Length(path);
-        if (num < 0 || num > 268435456 ? true : false)
+        if (num < 0 || num > 268435456)
             throw new FileNotFoundException("Missing or oversized glTF", path);
         var gltf = JObject.Parse(PackFiles.ReadAllText(path));
         string dir = Path.GetDirectoryName(Path.GetFullPath(path));

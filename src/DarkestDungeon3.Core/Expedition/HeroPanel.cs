@@ -1,8 +1,8 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.Globalization; // woven
-using System.Linq; // woven
-using DarkestDungeon3.Core.Dd1; // woven
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using DarkestDungeon3.Core.Dd1;
 
 namespace DarkestDungeon3.Core.Expedition;
 
@@ -37,7 +37,7 @@ public static class HeroPanel
             var why = waiting.Select(w => (Battles: w.Battles, Effect: Dd1TrinketEffect.Adapt(w.Buff)))
                 .Where(w => w.Effect?.Key == key && !w.Effect.Idle).Select(w => Line(w.Effect, w.Battles));
             rows.Add(new Row { Label = label, Value = show(value + extra),
-                Change = Math.Sign(lessIsBetter ? (0f - extra) : extra),
+                Change = Math.Sign(lessIsBetter ? -extra : extra),
                 Tip = string.Join("\n", new string[] { says }.Concat(why)) });
         }
     }
@@ -76,21 +76,9 @@ public static class HeroPanel
         return tray;
     }
 
-    private static bool IsGood(Dd1Buff b)
-    {
-        bool flag = b.Amount > 0f;
-        bool flag2;
-        switch (b.Stat)
-        {
-            case "stress_dmg_received_percent":
-            case "party_surprise_chance":
-            case "damage_received_percent":
-                flag2 = true;
-                break;
-            default: flag2 = false; break;
-        }
-        return flag != flag2;
-    }
+    // More is worse for these.
+    private static bool IsGood(Dd1Buff b) => b.Amount > 0f
+        != b.Stat is "stress_dmg_received_percent" or "party_surprise_chance" or "damage_received_percent";
 
     private static string Line(Dd1TrinketEffect effect, int battles) =>
         effect.Text + battles switch { 1 => " (1 Battle)", 0 => " (this expedition)", _ => $" ({battles} Battles)" };

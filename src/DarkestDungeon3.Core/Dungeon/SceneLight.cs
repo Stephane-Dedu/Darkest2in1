@@ -1,7 +1,7 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using Newtonsoft.Json.Linq; // woven
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -45,8 +45,8 @@ public sealed class SceneLight
             var n = new float[row.Count];
             for (int i = 0; i < n.Length; i++)
             {
-                var type = row[i].Type;
-                if ((uint)(type - 6) > 1u) throw new InvalidDataException("Scene light needs numbers");
+                if (row[i].Type is not (JTokenType.Integer or JTokenType.Float))
+                    throw new InvalidDataException("Scene light needs numbers");
                 n[i] = (float)row[i];
                 if (float.IsNaN(n[i]) || Math.Abs(n[i]) > 200f)
                     throw new InvalidDataException("Scene light is out of range");

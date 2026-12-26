@@ -1,24 +1,19 @@
-using Assets.Code.Combat.Events; // woven
-using Assets.Code.Events; // woven
-using Assets.Code.UI.Transitions; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using System.Diagnostics; // woven
-using UnityEngine.AddressableAssets.ResourceLocators; // woven
-using UnityEngine; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
 using Assets.Code.Combat;
 using Assets.Code.Combat.BattleConfiguration;
+using Assets.Code.Combat.Events;
+using Assets.Code.Events;
 using Assets.Code.Game;
 using Assets.Code.Library;
 using Assets.Code.UI.Screens;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Expedition;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.AddressableAssets;
-using UnityEngine.ResourceManagement.ResourceProviders;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -214,9 +209,9 @@ internal static class Dd2Combat
     {
         AdvanceClock();
         Ready();
+        StuckDeath.Tick();
         if (!_returnPending || !FightTransition.ReturnDone(_clock - _returnClock)) return;
         _returnPending = false;
-        StuckDeath.Tick();
         Dd2Api.Modes.SetMode(GameModeType.DRIVING, isLoad: false, Assets.Code.UI.Transitions.SceneTransition.SKIP, showTransitionThrobberOverride: false);
     }
 

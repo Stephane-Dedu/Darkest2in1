@@ -1,11 +1,11 @@
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Ui; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Campaign.Town;
+using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Ui;
 using UnityEngine;
 
 namespace DarkestDungeon3.Runtime;

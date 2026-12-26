@@ -1,5 +1,5 @@
-using DarkestDungeon3.Core.Dungeon; // woven
-using UnityEngine; // woven
+using DarkestDungeon3.Core.Dungeon;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 

@@ -1,13 +1,13 @@
-using System; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using Assets.Code.Actor; // woven
-using Assets.Code.Actor.Events; // woven
-using Assets.Code.Combat; // woven
-using Assets.Code.Utils; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using HarmonyLib; // woven
-using UnityEngine; // woven
+using System;
+using System.Linq;
+using System.Reflection;
+using Assets.Code.Actor;
+using Assets.Code.Actor.Events;
+using Assets.Code.Combat;
+using Assets.Code.Utils;
+using DarkestDungeon3.Core.Expedition;
+using HarmonyLib;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 

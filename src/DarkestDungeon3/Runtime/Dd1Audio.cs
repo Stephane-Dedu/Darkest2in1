@@ -1,15 +1,14 @@
-using System.Threading.Tasks; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
 using FMOD;
 using FMOD.Studio;
 using FMODUnity;
 using UnityEngine;
-using CoreSystem = FMOD.System;
 using StudioSystem = FMOD.Studio.System;
 
 namespace DarkestDungeon3.Runtime;
@@ -398,8 +397,7 @@ internal static class Dd1Audio
     {
         if (_narration != null && (phase != Phase.Hamlet || !Plugin.Dd1AudioOn.Value || !_narration.IsPlaying)) StopNarration();
         CurrentZone = zone;
-        bool flag = phase == Phase.Embarking || phase == Phase.Crawling ? true : false;
-        if (flag && zone != null && zone != _warmZone && Ready)
+        if (phase is Phase.Embarking or Phase.Crawling && zone != null && zone != _warmZone && Ready)
         {
             _warmZone = zone;
             Warm("ui_dungeon", "raid_screen", "props_shared", "props_" + zone);

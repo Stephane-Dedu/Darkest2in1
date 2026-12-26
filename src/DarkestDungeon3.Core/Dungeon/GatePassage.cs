@@ -1,7 +1,7 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.Linq; // woven
-using DarkestDungeon3.Core.Expedition; // woven
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DarkestDungeon3.Core.Expedition;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -63,7 +63,7 @@ public static class GatePassage
 
     public static float X(ExpeditionViewPack.Scene scene, int squares, bool ahead)
     {
-        if (!scene.IsHall) return scene.Start + (ahead ? RoomAhead : (-RoomBehind));
+        if (!scene.IsHall) return scene.Start + (ahead ? RoomAhead : -RoomBehind);
         if (!ahead) return scene.ViewX(0, squares, reverse: false, 360f) - 7f;
         return scene.ViewX(squares - 1, squares, reverse: false, -360f) + HallAhead;
     }
@@ -81,15 +81,15 @@ public static class GatePassage
         float from = way < 0f ? 0f : Math.Max(0f, Math.Min(Sprint, pace));
         float gain = Math.Min(run, (Sprint - from) / 26f);
         float party = from * gain + 26f * gain * gain / 2f + Sprint * (run - gain);
-        return (View: item, Party: way < 0f ? (0f - party) : party);
+        return (View: item, Party: way < 0f ? -party : party);
     }
 
     public static (float View, float Party) Arrive(float seconds, float way, bool hall)
     {
         float left = 1f - Math.Max(0f, Math.Min(1f, seconds / 1f));
         float run = 1f - Math.Max(0f, Math.Min(1f, seconds / StandSeconds));
-        return (View: (0f - (way - Cover(hall, ahead: false))) * left * left * left,
-            Party: (0f - (hall ? 5f : RoomRunIn)) * run * run);
+        return (View: (-(way - Cover(hall, ahead: false))) * left * left * left,
+            Party: (-(hall ? 5f : RoomRunIn)) * run * run);
     }
 
     public static float ArrivingPace(float seconds, bool hall)
@@ -107,7 +107,7 @@ public static class GatePassage
     public static float Follow(float lead, float step, float seconds)
     {
         if (float.IsNaN(step) || Math.Abs(step) > 2f || float.IsNaN(lead)) return 0f;
-        lead = (lead - step) * (float)Math.Exp((0f - Math.Max(0f, seconds)) / Lag);
+        lead = (lead - step) * (float)Math.Exp((-Math.Max(0f, seconds)) / Lag);
         if (!(Math.Abs(lead) < 0.01f)) return lead;
         return 0f;
     }

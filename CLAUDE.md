@@ -15,7 +15,7 @@ swap button later, once those features and progress migration are ready; retain 
 Owner priority, 2026-10-08: map the complete base-game DD1 quest lifecycle through reverse engineering, then implement
 its quest systems in DD2. This supersedes waiting for R1-R10 choices. Use `tools/quest_parity_map.md` for native
 contracts, implementation seams and acceptance scenarios. Finish the interrupted private native map with conservative
-resources while no game runs; use game launches for testing as authorized on 2026-10-09.
+resources while no game runs.
 Owner focus, 2026-10-08: first match Hamlet, quest selection, room/hallway travel, curios, battles and proper
 transitions. Reported rendering/input defects outrank numeric return-phase tuning. Later ideas recorded in
 PARITY.md: DD1 resolve levels and tiered skill damage/utility upgrades, both games' trinkets, and a DD1-style
@@ -48,10 +48,13 @@ independent. Do not move contracts into a separate strip below the map.
 - Work directly on `main` (owner instruction, 2026-10-10). The former working branch is merged; commit and push each verified round to `main`.
 - `tools/handoff_prompt.md` is the prompt to start any session or agent on this project; leave the same handoff when you stop.
 - The improvement loop prompt is in `tools/parity_loop.md`. Start it with `/loop` followed by that text, and only when the
-  owner asks. The owner resumed it on 2026-10-04; game launches for testing are authorized as of 2026-10-09.
+  owner asks. The owner resumed it on 2026-10-04.
 
 ## Owner's standing rules
-- **Owner authorized launching DD1, DD2 and the mod for tests on 2026-10-09.** Use estate 2 only; never touch protected estates. Deploy only while DD2 is stopped. Mark unobserved game-facing changes `[?]`.
+- **Do not launch DD1, DD2 or the mod** (owner, 2026-12-26: "don't launch the game from now on"; this replaces the permission of
+  2026-10-09). Test with the Core and Ui suites, the mod's own code against stand-ins, and drawn previews; judge what only the running
+  game shows from the owner's logs, screenshots and the `scenery-check` pictures. Use estate 2 only; never touch protected estates.
+  Deploy only while DD2 is stopped. Mark unobserved game-facing changes `[?]`.
 - Decide and act on the project without asking (this machine and this repo only). Commit and push to the working branch
   after each change.
 - DD1 data and the Unity port define expedition systems; DD2 data defines the default regions and native combat.

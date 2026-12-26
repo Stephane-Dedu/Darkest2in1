@@ -1,8 +1,8 @@
-using System.Collections.Generic; // woven
-using System.Linq; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using UnityEngine; // woven
-using UnityEngine.Rendering; // woven
+using System.Collections.Generic;
+using System.Linq;
+using DarkestDungeon3.Core.Presentation;
+using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -17,7 +17,7 @@ internal sealed class Crow
         var(x, y, z, heading, wings) = _flock.Bird(clock, _index);
         _body.localPosition = new Vector3(x, y, z);
         _body.localRotation = Quaternion.Euler(0f, heading, 0f);
-        _left.localRotation = Quaternion.Euler(0f, 0f, 0f - wings);
+        _left.localRotation = Quaternion.Euler(0f, 0f, -wings);
         _right.localRotation = Quaternion.Euler(0f, 0f, wings);
     }
 

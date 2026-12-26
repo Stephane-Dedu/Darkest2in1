@@ -1,8 +1,8 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using Newtonsoft.Json.Linq; // woven
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -110,10 +110,10 @@ public sealed class PaintedEstate
         fz /= length;
         double flat = Math.Sqrt(fx * fx + fz * fz);
         double sx = fz / flat;
-        double sz = (0.0 - fx) / flat;
+        double sz = (-fx) / flat;
         double ux = fy * sz;
         double uy = fz * sx - fx * sz;
-        double uz = (0.0 - fy) * sx;
+        double uz = (-fy) * sx;
         double x = point.X - view.Eye.X;
         double y = point.Y - view.Eye.Y;
         double z = point.Z - view.Eye.Z;

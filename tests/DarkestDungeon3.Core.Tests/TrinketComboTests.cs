@@ -10,7 +10,7 @@ public class TrinketComboTests
     [Fact]
     public void SnapJudgementKeepsComboRemovalAtItsActualSpeedThreshold()
     {
-        var data = TrinketDescriptions.Load(@"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets");
+        var data = TrinketDescriptions.Load(Dd2TestInstall.StreamingAssets());
         string effects = data.Effects("trinket_cultist_snap_judgement", out bool complete);
         Assert.True(complete);
         Assert.Contains("Turn Start: Remove Combo when Speed is 12 or more", effects);

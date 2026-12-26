@@ -1,16 +1,10 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using Assets.Code.Actor; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using DarkestDungeon3.Runtime; // woven
-using UnityEngine; // woven
+using System;
+using System.Collections.Generic;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
@@ -23,7 +17,7 @@ internal sealed partial class CrawlUi
         if (exp.Camp != null)
         {
             var view = ExpeditionViewStage.Instance;
-            if ((object)view != null)
+            if (view is not null)
             {
                 if (view.Shade < 0.5f)
                 {

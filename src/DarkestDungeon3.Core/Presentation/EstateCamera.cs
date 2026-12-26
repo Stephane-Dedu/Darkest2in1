@@ -1,4 +1,4 @@
-using System; // woven
+using System;
 
 namespace DarkestDungeon3.Core.Presentation;
 

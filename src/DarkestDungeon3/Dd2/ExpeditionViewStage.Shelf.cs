@@ -1,22 +1,12 @@
-using System; // woven
-using System.Collections.Concurrent; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -89,10 +79,8 @@ internal sealed partial class ExpeditionViewStage
             _shelf = new SceneShelf<Place>(ReadPlace, Make, place2 => place2.Size,
                 Drop) { Room = Math.Min(MostKept, ((long)SystemInfo.graphicsMemorySize << 20) / 8) };
         }
-        (ExpeditionState, int, int, int, bool) place = (exp, exp.RoomId, exp.CorridorId, exp.HeadingRoomId, _atCamp);
-        var(expeditionState, num, num2, num3, flag) = _aroundFor;
-        var(expeditionState2, num4, num5, num6, flag2) = place;
-        if (expeditionState != expeditionState2 || num != num4 || num2 != num5 || num3 != num6 || flag != flag2)
+        var place = (exp, exp.RoomId, exp.CorridorId, exp.HeadingRoomId, _atCamp);
+        if (_aroundFor != place)
         {
             _aroundFor = place;
             _around = ScenePlan.Around(_catalog, exp, _atCamp);
@@ -112,7 +100,7 @@ internal sealed partial class ExpeditionViewStage
         try
         {
             var instance = Driver.Instance;
-            _canMake = ((object)instance == null || instance.Phase != Phase.Embarking) && TryPaintShader();
+            _canMake = (instance is null || instance.Phase != Phase.Embarking) && TryPaintShader();
             while (_shelf.Tick() && _canMake && _slice.Elapsed.TotalMilliseconds < (double)most)
             {
             }

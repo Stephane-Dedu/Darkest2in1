@@ -1,13 +1,3 @@
-using Assets.Code.Locale; // woven
-using Assets.Code.Utils; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dd2Data; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core; // woven
-using DarkestDungeon3.Dd2; // woven
-using System.Globalization; // woven
-using System.Text.RegularExpressions; // woven
-using System; // woven
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;

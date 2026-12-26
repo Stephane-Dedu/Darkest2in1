@@ -1,17 +1,10 @@
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using HarmonyLib; // woven
-using System.IO; // woven
-using System.Reflection; // woven
-using System; // woven
-using UnityEngine.Rendering; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
 using Assets.Code.Utils;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
@@ -643,7 +636,7 @@ internal sealed class HeroStage : MonoBehaviour
         float x = slot.localPosition.x * 100f;
         var view = ExpeditionViewStage.Instance;
         var exp = Driver.Instance?.Expedition;
-        var light = _camping && ((object)view == null || !view.LightsCamp(exp))
+        var light = _camping && (view is null || !view.LightsCamp(exp))
             ? HeroLight.Campfire((960f - x) / 100f, HeroLight.Flicker(Time.unscaledTime), view?.ShowsCamp(exp) ?? false)
             .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightAt(x) : HeroLight.None);
         if (slot == _heroes[0].slot) _firstLight = light;

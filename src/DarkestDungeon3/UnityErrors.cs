@@ -1,6 +1,6 @@
-using System.Collections.Generic; // woven
-using System.Linq; // woven
-using UnityEngine; // woven
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
 
 namespace DarkestDungeon3;
 
@@ -22,21 +22,9 @@ internal static class UnityErrors
             .Where(line => line.Length > 0).Take(8));
         string kind = message + " | " + where;
         Seen.TryGetValue(kind, out var count);
-        if (count != 0 || Seen.Count < 60)
-        {
-            count = (Seen[kind] = count + 1);
-            bool flag;
-            switch (count)
-            {
-                case 1: Plugin.Log.LogError("[unity] " + kind); return;
-                case 10:
-                case 100:
-                case 1000:
-                    flag = true;
-                    break;
-                default: flag = false; break;
-            }
-            if (flag) Plugin.Log.LogError($"[unity] seen {count} times: {message}");
-        }
+        if (count == 0 && Seen.Count >= MostKinds) return;
+        Seen[kind] = ++count;
+        if (count == 1) Plugin.Log.LogError("[unity] " + kind);
+        else if (count is 10 or 100 or 1000) Plugin.Log.LogError($"[unity] seen {count} times: {message}");
     }
 }

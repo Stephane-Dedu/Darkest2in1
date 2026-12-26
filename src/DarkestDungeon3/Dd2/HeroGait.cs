@@ -1,7 +1,7 @@
-using System; // woven
-using System.Threading.Tasks; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using UnityEngine; // woven
+using System;
+using System.Threading.Tasks;
+using DarkestDungeon3.Core.Presentation;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -62,7 +62,7 @@ internal sealed class HeroGait
             if (!(Mathf.Abs(leg.x) >= least))
             {
                 if (!(leg.x < 0f)) return least;
-                return 0f - least;
+                return -least;
             }
             return leg.x;
         }
@@ -132,7 +132,7 @@ internal sealed class HeroGait
         if (moving) _pace = Mathf.MoveTowards(_pace, Speed(distancePixels, deltaTime), 24f * deltaTime);
         float distance = distancePixels / LegPixels;
         float advance = distance / _gait.StrideLength(_pace);
-        int landing = moving ? _gait.Landing(_phase, advance, _pace) : (-1);
+        int landing = moving ? _gait.Landing(_phase, advance, _pace) : -1;
         _phase = HumanoidWalk.Wrap(_phase + advance);
         var pose = _gait.Sample(_phase, _pace);
         var basis = Quaternion.LookRotation(_forward, Vector3.up);
@@ -224,7 +224,7 @@ internal sealed class HeroGait
         float advance, float apart)
     {
         var toe = Quaternion.Inverse(_slot.rotation) * rotation * leg.ToeLocal;
-        float toeOffset = (0f - _slot.TransformVector(toe).x) * 100f / LegPixels;
+        float toeOffset = (-_slot.TransformVector(toe).x) * 100f / LegPixels;
         float forward = leg.Contact.Forward(foot, toeOffset, Observed(leg), distance, advance);
         float lift = foot.Clearance * LegLength + (foot.ToePivot ? (leg.FlatToeY - toe.y) : 0f);
         var target = _slot.TransformPoint(Neutral(leg, apart) + _forward * (forward * LegLength) + Vector3.up * lift);

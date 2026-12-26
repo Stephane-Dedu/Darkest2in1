@@ -1,22 +1,6 @@
-using System; // woven
-using System.Collections.Concurrent; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Runtime;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -78,20 +62,14 @@ internal sealed partial class ExpeditionViewStage
         else
         {
             _nightfall = false;
-            var frames = _frames;
-            bool flag = (_partyFrames.AtCamp = camp);
-            bool atCamp = (frames.AtCamp = flag);
-            _atCamp = atCamp;
+            _atCamp = _frames.AtCamp = _partyFrames.AtCamp = camp;
             _roused = PaintedCamps.Attacked(exp);
         }
     }
 
     private void LeaveCamp()
     {
-        var frames = _frames;
-        bool flag = (_partyFrames.AtCamp = false);
-        bool atCamp = (frames.AtCamp = flag);
-        _nightfall = (_roused = (_atCamp = atCamp));
+        _nightfall = _roused = _atCamp = _frames.AtCamp = _partyFrames.AtCamp = false;
         _next = null;
     }
 }

@@ -1,4 +1,3 @@
-using System.Globalization; // woven
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -111,22 +110,14 @@ public sealed class CampingSkills
             float sum = 0f;
             int next = first;
             while (next < effects.Count && effects[next].Chance < 1f && sum < 0.999f) sum += effects[next++].Chance;
-            bool flag = next - first < 2;
-            if (!flag)
+            if (next - first < 2 || sum is < 0.999f or > 1.001f) continue;
+            float from = 0f;
+            for (; first < next; first++)
             {
-                bool flag2 = sum < 0.999f || sum > 1.001f ? true : false;
-                flag = flag2;
+                effects[first].From = from;
+                from += effects[first].Chance;
             }
-            if (!flag)
-            {
-                float from = 0f;
-                while (first < next)
-                {
-                    effects[first].From = from;
-                    from += effects[first++].Chance;
-                }
-                first--;
-            }
+            first--;
         }
     }
 
@@ -180,19 +171,8 @@ public sealed class CampingSkills
         return bonus;
     }
 
-    /// <summary>One effect in words: "-1.5 stress (ally)", "+20% damage (self)". DD1 stress counts in tenths here.</summary>
-    public string Describe(CampEffect e)
-    {
-        var tuple = Bonus(e);
-        object buff;
-        if (tuple.HasValue)
-        {
-            var b = tuple.GetValueOrDefault();
-            buff = Say(b.Item1, b.Item2);
-        }
-        else buff = null;
-        return Describe(e, (string)buff);
-    }
+    /// <summary>One effect in words: "-15 stress (ally)", "+20% damage (self)". Stress counts as in DD1, to 200.</summary>
+    public string Describe(CampEffect e) => Describe(e, Bonus(e) is { } b ? Say(b.Amount, b.What) : null);
 
     private static string Describe(CampEffect e, string buff)
     {
@@ -244,10 +224,8 @@ public sealed class CampingSkills
         foreach (var e in skill.Effects)
         {
             string sum = null;
-            var tuple = Bonus(e);
-            if (tuple.HasValue)
+            if (Bonus(e) is { } b)
             {
-                var b = tuple.GetValueOrDefault();
                 if (!said.Add(b.What + For(e))) continue;
                 sum = Say(bonuses.Where(o => o.Whose == For(e) && o.Bonus.What == b.What).Sum(o => o.Bonus.Amount), b.What);
             }

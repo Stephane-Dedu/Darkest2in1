@@ -1,8 +1,8 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.Linq; // woven
-using System.Threading.Tasks; // woven
-using DarkestDungeon3.Core.Expedition; // woven
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using DarkestDungeon3.Core.Expedition;
 
 namespace DarkestDungeon3.Core.Dungeon;
 

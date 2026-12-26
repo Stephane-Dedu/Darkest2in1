@@ -9,7 +9,7 @@ namespace DarkestDungeon3.Core.Tests;
 /// <summary>The Shieldbreaker comes with DD1's DLC (the owner's combined install); without it these cases have nothing to read.</summary>
 public class Dd1HeroKitTests
 {
-    private static readonly Dd1Install Install = Dd1Install.Find(@"C:\Users\Piral\darkestwithdlc\game");
+    private static readonly Dd1Install Install = Dd1TestInstall.Find();
     private static readonly Dd1HeroKit Shieldbreaker = Dd1HeroKit.Read(Install, RecruitClasses.Shieldbreaker);
 
     [Fact]

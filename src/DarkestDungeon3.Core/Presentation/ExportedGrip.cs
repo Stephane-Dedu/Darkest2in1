@@ -1,6 +1,6 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.Linq; // woven
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace DarkestDungeon3.Core.Presentation;
 

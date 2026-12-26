@@ -1,8 +1,5 @@
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Dd2; // woven
-using System; // woven
-using UnityEngine.InputSystem; // woven
 using Assets.Code.Game;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -73,12 +70,7 @@ internal sealed class UiRoot : MonoBehaviour
                 case Phase.Hamlet:
                     if (d.OpeningDue)
                     {
-                        int valueOrDefault = _openingFrame.GetValueOrDefault();
-                        if (!_openingFrame.HasValue)
-                        {
-                            valueOrDefault = Time.frameCount;
-                            _openingFrame = valueOrDefault;
-                        }
+                        _openingFrame ??= Time.frameCount;
                         DrawOldRoad();
                         if (Time.frameCount > _openingFrame.Value && Event.current.type == EventType.Repaint)
                         {

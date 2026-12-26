@@ -1,15 +1,9 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.Linq; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Campaign.Town; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using DarkestDungeon3.Runtime; // woven
-using UnityEngine; // woven
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Dd2;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
@@ -26,7 +20,7 @@ internal sealed partial class EmbarkUi
     private bool DrawValley()
     {
         EstateStage valley = Valley;
-        if ((object)valley == null || !valley.Available) return false;
+        if (valley is null || !valley.Available) return false;
         valley.Request();
         if (Event.current.type != EventType.Repaint) return true;
         if (Time.frameCount - _lastDrawn > 2)
@@ -137,7 +131,7 @@ internal sealed partial class EmbarkUi
         var body = new Rect(plate.x + 4f, plate.y + 2f, 240f, 58f);
         bool hover = body.Contains(mouse) || _pointedAt == location;
         var art = Qs(num ? "dungeon_no_progressionbar.png" : "dungeon_progressionbar.png");
-        if ((object)art != null) GUI.DrawTexture(plate, art);
+        if (art is not null) GUI.DrawTexture(plate, art);
         else Gui.Fill(body, ExpeditionSkin.Ink);
         E.ZoneXp.TryGetValue(zone, out var xp);
         int level = S.Campaign.ZoneLevel(xp);
@@ -178,7 +172,7 @@ internal sealed partial class EmbarkUi
         if (!num && !CampaignRegions.Unlocked(E, S.Campaign, zone))
         {
             var chain = Qs("locked_dungeon.png");
-            if ((object)chain != null) GUI.DrawTexture(new Rect(anchor.x - 36f, anchor.y - 72f, 72f, 72f), chain);
+            if (chain is not null) GUI.DrawTexture(new Rect(anchor.x - 36f, anchor.y - 72f, 72f, 72f), chain);
             ExpeditionSkin.OutlinedHeading(new Rect(anchor.x - 170f, anchor.y - 8f, 340f, 32f),
                 $"Opens after {CampaignRegions.UnlockAfter(S.Campaign, zone)} quests", 21f, ExpeditionSkin.Muted,
                 TextAnchor.MiddleCenter);
@@ -204,7 +198,7 @@ internal sealed partial class EmbarkUi
         bool over = area.Contains(mouse);
         if (rows > 1 && over && Event.current.type == EventType.ScrollWheel)
         {
-            row = Mathf.Clamp(row + (Event.current.delta.y > 0f ? 1 : (-1)), 0, rows - 1);
+            row = Mathf.Clamp(row + (Event.current.delta.y > 0f ? 1 : -1), 0, rows - 1);
             Event.current.Use();
         }
         for (int i = 0; i < count; i++)
@@ -242,7 +236,7 @@ internal sealed partial class EmbarkUi
         if (quest == _quest)
         {
             var blood = Qs("quest_select_selected.png");
-            if ((object)blood != null) GUI.DrawTexture(Around(at, 192f), blood);
+            if (blood is not null) GUI.DrawTexture(Around(at, 192f), blood);
         }
         float grow = hover ? 1.08f : 1f;
         var ring = Qs($"quest_select_length_{(quest.IsPlot ? "plot" : "generated")}_{Mathf.Clamp(quest.Length, 0, 4)}.png")
@@ -250,7 +244,7 @@ internal sealed partial class EmbarkUi
         if (ring != null) GUI.DrawTexture(Around(at, 96f * grow), ring);
         int tier = quest.Difficulty >= 6 ? 6 : (quest.Difficulty >= 5 ? 5 : (quest.Difficulty < 3 ? 1 : 3));
         var sign = Qs($"quest_select_{quest.Type}_{tier}.png") ?? Qs($"quest_select_explore_{tier}.png");
-        if ((object)sign != null) GUI.DrawTexture(Around(at, 48f * grow), sign);
+        if (sign is not null) GUI.DrawTexture(Around(at, 48f * grow), sign);
         ExpeditionSkin.Tip(Around(at, 72f), QuestName(quest) + "\n" + quest.DifficultyName + " · " + Cap(quest.Size)
             + (quest.IsPlot ? " · Plot quest" : ""));
         static Rect Around(Vector2 c, float size) => new Rect(c.x - size / 2f, c.y - size / 2f, size, size);

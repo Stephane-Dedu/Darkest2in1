@@ -35,6 +35,7 @@ namespace UnityEngine
 {
     public static class Application
     {
-        public static string streamingAssetsPath = @"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets";
+        public static string streamingAssetsPath = System.Environment.GetEnvironmentVariable("DD3_TEST_DD2") is { Length: > 0 } dd2
+            ? System.IO.Path.Combine(dd2, "Darkest Dungeon II_Data", "StreamingAssets") : @"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets";
     }
 }

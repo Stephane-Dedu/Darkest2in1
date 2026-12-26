@@ -8,7 +8,7 @@ namespace DarkestDungeon3.Core.Tests;
 
 public class TrinketEnemyTagTests
 {
-    private static readonly TrinketDescriptions Data = TrinketDescriptions.Load(@"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets");
+    private static readonly TrinketDescriptions Data = TrinketDescriptions.Load(Dd2TestInstall.StreamingAssets());
 
     [Fact]
     public void RatSkullKeepsItsEnemyCreaturePenaltyBesideThreeBenefits()

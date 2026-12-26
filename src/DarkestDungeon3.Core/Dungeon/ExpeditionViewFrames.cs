@@ -53,24 +53,10 @@ public sealed class ExpeditionViewFrames
     }
 
     private bool Matches((ExpeditionState Expedition, bool Room, int Id, float X, float Focus, int SurfaceFrame)? frame,
-        ExpeditionState expedition)
-    {
-        if (expedition != null && frame.HasValue)
-        {
-            var previous = frame.GetValueOrDefault();
-            if (previous.Item1 == expedition && previous.Item2 == expedition.InRoom)
-                return previous.Item3 == SceneId(expedition);
-        }
-        return false;
-    }
+        ExpeditionState expedition) =>
+        expedition != null && frame is { } shown && shown.Expedition == expedition && shown.Room == expedition.InRoom
+        && shown.Id == SceneId(expedition);
 
-    private int SceneId(ExpeditionState expedition)
-    {
-        if (!AtCamp)
-        {
-            if (!expedition.InRoom) return expedition.CorridorId;
-            return expedition.RoomId;
-        }
-        return -2;
-    }
+    private int SceneId(ExpeditionState expedition) =>
+        AtCamp ? -2 : expedition.InRoom ? expedition.RoomId : expedition.CorridorId;
 }

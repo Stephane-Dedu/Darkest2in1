@@ -1,7 +1,6 @@
-using System.Collections.Generic; // woven
-using System.Linq; // woven
-using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace DarkestDungeon3.Core.Dd1;
 

@@ -1,10 +1,8 @@
-using DarkestDungeon3.Ui; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
 using Assets.Code.Buff;
-using Assets.Code.Condition;
 using Assets.Code.Item;
 using Assets.Code.Library;
 using Assets.Code.Utils;
@@ -36,9 +34,6 @@ internal static class Dd1TrinketData
         foreach (var effect in Effects(id))
         {
             string buffId = id + "_" + index++;
-            if (effect.Stats == null) continue;
-            var stats = new ActorDataStats(buffId, effect.Stats); stats.Init(buffId);
-            SingletonMonoBehaviour<Library<string, ActorDataStats>>.Instance.AddLibraryElement(stats, overrideCSV: true);
             if (Dd1NativeBuffs.Define(buffId, effect,
                 "m_DurationType,infinite,\nm_showPopText,False,\nm_IsVisible,False,\n") != null)
                 buffIds.Add(buffId);

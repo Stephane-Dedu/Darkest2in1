@@ -151,33 +151,11 @@ internal sealed class CrawlMapUi
     internal static string RoomIcon(DungeonMap map, Room room)
     {
         if (!room.Visited && !room.Scouted) return "room_unknown";
-        string result;
-        if (room.Id == map.EntranceRoomId) result = "room_entrance";
-        else
-        {
-            string text;
-            if (room.Content == RoomContent.Boss && !room.Cleared) text = "room_boss";
-            else
-            {
-                string text2;
-                if (room.HasBattle && !room.Cleared) text2 = "room_battle";
-                else
-                {
-                    bool flag = room.CurioId != null && !room.CurioTaken;
-                    if (flag)
-                    {
-                        var content = room.Content;
-                        bool flag2 = (uint)(content - 5) <= 1u;
-                        flag = flag2;
-                    }
-                    text2 = flag ? "room_treasure" : (room.CurioId != null && !room.CurioTaken ? "room_curio"
-                        : "room_empty");
-                }
-                text = text2;
-            }
-            result = text;
-        }
-        return result;
+        if (room.Id == map.EntranceRoomId) return "room_entrance";
+        if (room.Content == RoomContent.Boss && !room.Cleared) return "room_boss";
+        if (room.HasBattle && !room.Cleared) return "room_battle";
+        if (room.CurioId == null || room.CurioTaken) return "room_empty";
+        return room.Content is RoomContent.Treasure or RoomContent.GuardedTreasure ? "room_treasure" : "room_curio";
     }
 
     private static string Label(string name, string fallback) => Dd1Text.Get("miscellaneous", "str_map_" + name + "_tooltip") ?? fallback;

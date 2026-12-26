@@ -1,13 +1,10 @@
-using DarkestDungeon3.Core.Campaign.Town; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using System; // woven
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -104,7 +101,7 @@ internal sealed partial class EmbarkUi
             else
             {
                 var bg = Qs("quest_select.background.png");
-                if ((object)bg != null) GUI.DrawTexture(new Rect(0f, 0f, 1920f, 1080f), bg);
+                if (bg is not null) GUI.DrawTexture(new Rect(0f, 0f, 1920f, 1080f), bg);
                 else Gui.Fill(new Rect(0f, 0f, 1920f, 1080f), new Color(0.05f, 0.04f, 0.05f));
             }
         }

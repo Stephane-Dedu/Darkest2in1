@@ -1,26 +1,13 @@
-using Assets.Code.Actor.ActorContainer; // woven
-using Assets.Code.Combat.Events; // woven
-using Assets.Code.Stress; // woven
-using Assets.Code.Token; // woven
-using Assets.Code.Utils.Serialization; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core; // woven
-using DarkestDungeon3.Ui; // woven
-using Newtonsoft.Json.Linq; // woven
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using Assets.Code.Actor;
 using Assets.Code.Actor.ActorController;
-using Assets.Code.Buff;
 using Assets.Code.Combat;
-using Assets.Code.Dot;
 using Assets.Code.Effect;
 using Assets.Code.Library;
-using Assets.Code.Source;
 using Assets.Code.Skill;
+using Assets.Code.Source;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Expedition;
@@ -83,20 +70,10 @@ internal static partial class Dd1Stress
         {
             var dd1=Session.Current.Content.Buffs.Get(buffId);var effect=Dd1TrinketEffect.Adapt(dd1);
             if (effect?.Stats==null) continue;
-            string id="dd3_resolve_act_"+buffId;
-            var buffs=SingletonMonoBehaviour<Library<string,BuffDefinition>>.Instance;
-            if (effect != null && effect.Stats != null)
-            {
-                int turns = dd1.Duration > 0 ? dd1.Duration : 3;
-                var buff = Dd1NativeBuffs.Define("dd3_resolve_act_" + buffId, effect,
-                    "m_DurationType,performer_turn_end,\nm_DurationAmount," + turns.ToString(CultureInfo.InvariantCulture)
-                    + ",\n");
-                if (buff != null)
-                {
-                    target.BuffContainer.TryAdd(buff, isLockedTeamPosition: false, SourceType.STATUS, "dd1_resolve_act",
-                        performer.ActorGuid);
-                }
-            }
+            int turns=dd1.Duration>0 ? dd1.Duration : 3;
+            var buff=Dd1NativeBuffs.Define("dd3_resolve_act_"+buffId,effect,
+                $"m_DurationType,performer_turn_end,\nm_DurationAmount,{turns.ToString(CultureInfo.InvariantCulture)},\n");
+            if (buff!=null) target.BuffContainer.TryAdd(buff,false,SourceType.STATUS,"dd1_resolve_act",performer.ActorGuid);
         }
         target.BuffContainer.RefreshActiveBuffs();target.RefreshStats();
         var effects=SingletonMonoBehaviour<Library<string,EffectDefinition>>.Instance;

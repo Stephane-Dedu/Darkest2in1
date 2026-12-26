@@ -1,15 +1,9 @@
-using Assets.Code.Actor; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using System.Linq; // woven
-using System; // woven
 using System.Collections.Generic;
 using System.IO;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
-using DarkestDungeon3.Runtime;
 using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
@@ -71,7 +65,7 @@ internal sealed partial class CrawlUi
                 * Matrix4x4.Translate(-board.center);
             float size = Mathf.Min(30f, board.height - 8f);
             var icon = Art.MapIcon(CrawlMapUi.RoomIcon(exp.Map, target2));
-            if ((object)icon != null)
+            if (icon is not null)
                 GUI.DrawTexture(new Rect(board.x + 14f, board.center.y - size / 2f, size, size), icon);
             string name = GatePassage.Compass(room, target2);
             if (name.Length > 0) name = char.ToUpperInvariant(name[0]) + name.Substring(1);
@@ -152,7 +146,7 @@ internal sealed partial class CrawlUi
             if (native)
             {
                 var door = DoorImage(zone);
-                if ((object)door != null)
+                if (door is not null)
                 {
                     if (hover) GUI.color = new Color(old.r * 1.2f, old.g * 1.12f, old.b * 0.96f, old.a);
                     GUI.DrawTexture(new Rect(x - 230f, 680f + floorOffset - 434.44446f, 460f, 460f), door);

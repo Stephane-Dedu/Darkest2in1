@@ -1,22 +1,7 @@
-using System; // woven
-using System.Collections.Concurrent; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -36,7 +21,7 @@ internal sealed partial class ExpeditionViewStage
     private void DrawFight(Driver driver, ExpeditionState exp)
     {
         if (_fightCamera != null) _fightCamera.enabled = false;
-        if ((object)driver == null || driver.Phase != Phase.Fighting) FightPicture = 0;
+        if (driver is null || driver.Phase != Phase.Fighting) FightPicture = 0;
         else
         {
             if (_fightFailed) return;
@@ -81,7 +66,7 @@ internal sealed partial class ExpeditionViewStage
     internal bool CheckFightPicture()
     {
         Texture live = FightTexture;
-        if ((object)live == null) return false;
+        if (live is null) return false;
         var small = RenderTexture.GetTemporary(16, 6, 0, RenderTextureFormat.ARGB32);
         var read = new Texture2D(16, 6, TextureFormat.RGBA32, mipChain: false);
         var previous = RenderTexture.active;

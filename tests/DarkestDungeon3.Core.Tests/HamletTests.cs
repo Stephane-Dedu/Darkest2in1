@@ -369,7 +369,7 @@ public class HamletTests
         var finesse = camping.DescribeAll(damageSkill);
         Assert.Contains(finesse, l => l.Contains("damage") && l.Contains("(self)"));
         Assert.Equal(finesse.Count, finesse.Distinct().Count());
-        Assert.Contains("-1.5 stress (ally)", camping.DescribeAll(camping.Get("encourage")));
+        Assert.Contains("-15 stress (ally)", camping.DescribeAll(camping.Get("encourage")));
     }
     [Fact]
     public void Guild_prices_dd2_skills_like_their_dd1_trees()

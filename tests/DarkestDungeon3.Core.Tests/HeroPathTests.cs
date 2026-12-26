@@ -12,7 +12,7 @@ namespace DarkestDungeon3.Core.Tests;
 
 public sealed class HeroPathTests
 {
-    private static readonly string Assets = @"C:\Users\Piral\darkestwithdlc\game\Darkest Dungeon II_Data\StreamingAssets";
+    private static readonly string Assets = Dd2TestInstall.StreamingAssets();
     private static readonly HeroPathCatalog Native = HeroPathCatalog.Load(Path.Combine(Assets, "Excel"));
 
     [Fact]

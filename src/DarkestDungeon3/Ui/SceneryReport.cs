@@ -1,12 +1,11 @@
-using System; // woven
-using System.Collections; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Text; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Dd2; // woven
-using DarkestDungeon3.Runtime; // woven
-using UnityEngine; // woven
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
@@ -124,13 +123,7 @@ internal sealed class SceneryReport : MonoBehaviour
             StartCoroutine(Strip("fight-start", FightStarts, ++_starts));
         if (returning && !_returning && _ends < 4) StartCoroutine(Strip("fight-end", FightEnds, ++_ends));
         bool atGate = ExpeditionViewStage.Instance?.AtGate ?? false;
-        bool flag = atGate && !_atGate;
-        if (flag)
-        {
-            bool flag2 = (uint)(++_gates - 5) <= 1u;
-            flag = flag2;
-        }
-        if (flag) StartCoroutine(Strip("gate", Gates, _gates - 4));
+        if (atGate && !_atGate && ++_gates is 5 or 6) StartCoroutine(Strip("gate", Gates, _gates - 4));
         _atGate = atGate;
         _phase = phase;
         _returning = returning;

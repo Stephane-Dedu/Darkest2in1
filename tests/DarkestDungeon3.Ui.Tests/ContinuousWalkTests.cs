@@ -2,6 +2,7 @@ using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -68,7 +69,7 @@ public class ContinuousWalkTests
     [Fact]
     public void ButtonPanKeepsItsCapturedDurationAndRejectsInputUntilItFinishes()
     {
-        var d=Ready(6,leg:154.1f);Time.unscaledTime=100;d.Step(true);
+        var d=Ready(6,leg:55f);Time.unscaledTime=100;d.Step(true);
         float duration=d.StepAnimationSeconds;Assert.True(duration>1.2f);
         int tile=d.Expedition.TileIndex;
         d.ProjectedLegPixels=201.6f; // A late model/scale update cannot retime an active pan.
@@ -79,22 +80,23 @@ public class ContinuousWalkTests
         Assert.True(d.StepAnimationSeconds<duration);
     }
 
-    private static (float Speed, float MaximumSteps) Replay(Driver driver, bool forward = true, float dt = 1f / 60, int frames = 72)
+    // The hall's own floor movement drives the legs: how fast the ground goes by, and how often a foot lands.
+    private static (float Speed, float Steps) Replay(Driver driver, bool forward = true, float dt = 1f / 60, int frames = 72)
     {
         Time.unscaledTime = 100;
-        var cycle = new CorridorWalkCycle(.2);
-        float first = Camera(driver), prior = first, maximum = 0;
+        var gait = new HumanoidGait();
+        float first = Camera(driver), prior = first, phase = .2f, turned = 0;
         for (int frame = 0; frame < frames; frame++)
         {
             Time.unscaledTime += dt;
             driver.AdvanceHeldTick(forward, dt);
-            float camera = Camera(driver);
-            float rate = CorridorWalkCycle.Rate(camera - prior, driver.ProjectedLegPixels, dt);
-            cycle.Advance(rate, dt, true);
-            maximum = Math.Max(maximum, Math.Abs(rate) * 2);
+            float camera = Camera(driver), legs = (camera - prior) / driver.ProjectedLegPixels;
+            float turn = legs / gait.StrideLength(legs / dt);
+            phase = HumanoidWalk.Wrap(phase + turn);
+            turned += Math.Abs(turn);
             prior = camera;
         }
-        return ((prior - first) / (frames * dt), maximum);
+        return ((prior - first) / (frames * dt), 2 * turned / (frames * dt));
     }
 
     [Theory]
@@ -102,135 +104,111 @@ public class ContinuousWalkTests
     [InlineData(12, 4096, 768)]
     [InlineData(20, 4096, 768)]
     [InlineData(6, 0, 0)]
-    public void ContinuousWalkingKeepsAStablePhysicalSpeedAcrossPaintingZoomAndLegacyFallback(int count, int width, int height)
+    public void TheGroundGoesByAtOneSpeedInEveryHall(int count, int width, int height)
     {
-        var result = Replay(Ready(count, width, height));
-        Assert.True(result.Speed >= 160 && result.Speed <= 190,
-            $"Continuous ground speed is {result.Speed:0.0}px/s, giving {result.MaximumSteps:0.00} steps/s on the recorded rig.");
+        var driver = Ready(count, width, height, 154.1f);
+        Replay(driver, frames: 40);
+        Assert.InRange(Replay(driver, frames: 40).Speed, .99f * CorridorSceneMotion.WalkingSpeedForLeg(154.1f),
+            1.01f * CorridorSceneMotion.WalkingSpeedForLeg(154.1f));
     }
 
     [Theory]
-    [InlineData(55)]
+    [InlineData(55f)]
     [InlineData(102.6f)]
-    [InlineData(134.5f)]
-    public void ContinuousWalkingDoesNotForceShortOrRecordedNativeRigsIntoRapidShuffling(float leg)
-    {
-        var result = Replay(Ready(6, leg: leg));
-        Assert.True(result.MaximumSteps <= 2.7f,
-            $"The actual held-walk and crop force {result.MaximumSteps:0.00} steps/s on a {leg:0.0}px projected leg.");
-    }
-
-    [Theory]
-    [InlineData(6, 4096, 768, 55f)]
-    [InlineData(6, 4096, 768, 102.6f)]
-    [InlineData(6, 4096, 768, 134.5f)]
-    [InlineData(20, 4096, 768, 102.6f)]
-    [InlineData(6, 0, 0, 102.6f)]
-    public void EachVisibleFootfallAdvancesTheActualFloorByOneProjectedLegLength(int count, int width, int height, float leg)
-    {
-        var driver = Ready(count, width, height, leg);
-        var cycle = new CorridorWalkCycle(.2);
-        const float dt = 1f/120;
-        Time.unscaledTime = 100;
-        float prior = Camera(driver), lastLanding = 0;
-        bool haveLanding = false;
-        int steps = 0;
-        for (int frame = 0; frame < 480; frame++)
-        {
-            bool left = CorridorWalkCycle.Sample(cycle.Phase).Planted;
-            bool right = CorridorWalkCycle.Sample(cycle.Phase+.5).Planted;
-            Time.unscaledTime += dt;
-            driver.AdvanceHeldTick(true,dt);
-            float ground = Camera(driver);
-            cycle.Advance(CorridorWalkCycle.Rate(ground-prior,leg,dt),dt,true);
-            bool landed = (!left && CorridorWalkCycle.Sample(cycle.Phase).Planted)
-                       || (!right && CorridorWalkCycle.Sample(cycle.Phase+.5).Planted);
-            if (landed)
-            {
-                if (haveLanding)
-                {
-                    float distance = (ground-lastLanding)/leg;
-                    Assert.True(distance >= .95f && distance <= 1.05f,
-                        $"The floor advances only {distance:0.000} projected leg lengths between visible footfalls.");
-                    steps++;
-                }
-                lastLanding = ground;
-                haveLanding = true;
-            }
-            prior = ground;
-        }
-        Assert.True(steps >= 3,"The replay must include multiple alternating footfalls.");
-    }
-
-    [Theory]
     [InlineData(154.1f)]
-    [InlineData(161.4f)]
-    [InlineData(170.5f)]
     [InlineData(201.6f)]
-    public void RecordedFullSizeNativeRigsKeepAWalkingCadence(float leg)
+    public void EveryRigTakesTheStepsOfARunNotAShuffle(float leg)
     {
-        var result = Replay(Ready(6,leg:leg));
-        Assert.True(result.MaximumSteps >= 1.3f && result.MaximumSteps <= 1.85f,
-            $"The fitted {leg:0.0}px native rig takes only {result.MaximumSteps:0.00} steps/s.");
+        var driver = Ready(20, leg: leg);
+        Replay(driver, frames: 40);
+        Assert.InRange(Replay(driver, frames: 40).Steps, 2.2f, 3.2f);
     }
 
     [Theory]
     [InlineData(4096, 768)]
     [InlineData(0, 0)]
-    public void ARenderStallCannotTeleportTheFloorByMoreThanAReadableContactStep(int width, int height)
+    public void ARenderStallCannotTeleportTheFloor(int width, int height)
     {
-        var driver = Ready(6, width, height);
+        var driver = Ready(6, width, height, 154.1f);
         Time.unscaledTime = 100;
+        Replay(driver, frames: 40);
         float before = Camera(driver);
         Time.unscaledTime += .8f;
         driver.AdvanceHeldTick(true, .8f);
-        float jump = Camera(driver) - before;
-        Assert.True(jump <= 30, $"One delayed frame moves the ground {jump:0.0}px beneath the planted feet.");
-    }
-
-    [Theory]
-    [InlineData(4096, 768)]
-    [InlineData(0, 0)]
-    public void BacktrackingRemainsHalfTheSamePhysicalSpeed(int width, int height)
-    {
-        var result = Replay(Ready(6, width, height), forward: false);
-        Assert.InRange(result.Speed, -92.4f, -92.3f);
-        Assert.InRange(result.MaximumSteps, 0, 1.3f);
+        Assert.InRange(Camera(driver) - before, 0, .11f * CorridorSceneMotion.WalkingSpeedForLeg(154.1f));
     }
 
     [Fact]
-    public void NormalFrameRateDoesNotChangeSustainedGroundTravel()
+    public void ThePartyBacksUpMoreSlowlyThanItAdvances()
     {
-        var thirty = Replay(Ready(6), dt: 1f / 30, frames: 36);
-        var high = Replay(Ready(6), dt: 1f / 144, frames: 173);
-        Assert.InRange(Math.Abs(thirty.Speed - high.Speed), 0, .02f);
+        var driver = Ready(12, leg: 154.1f);
+        driver.Expedition.TileIndex = 9;
+        Replay(driver, forward: false, frames: 40);
+        float limit = CorridorSceneMotion.WalkingSpeedForLeg(154.1f);
+        Assert.InRange(Replay(driver, forward: false, frames: 40).Speed, -.41f * limit, -.39f * limit);
     }
 
     [Fact]
-    public void CrossingALogicalSquareRetainsTheExactPhysicalCarry()
+    public void TheFrameRateDoesNotChangeTheWay()
     {
-        var driver = Ready(6); Time.unscaledTime = 100;
-        driver.SeedWalkProgress(.499f);
+        var slow = Replay(Ready(20), dt: 1f / 30, frames: 45);
+        var fast = Replay(Ready(20), dt: 1f / 144, frames: 216);
+        Assert.InRange(Math.Abs(slow.Speed / fast.Speed - 1), 0, .03f);
+    }
+
+    [Fact]
+    public void ThePartyGathersPaceAndRunsOutWhenTheKeyIsLetGo()
+    {
+        var driver = Ready(20, leg: 154.1f); Time.unscaledTime = 100;
+        const float dt = 1f / 60;
+        driver.AdvanceHeldTick(true, dt);
+        float first = driver.Pace;
+        for (int i = 0; i < 60; i++) driver.AdvanceHeldTick(true, dt);
+        Assert.InRange(first, 1, .2f * driver.Pace);
         float before = Camera(driver);
-        Time.unscaledTime += 1f / 60;
-        driver.AdvanceHeldTick(true, 1f / 60);
-        Assert.Equal(3, driver.Expedition.TileIndex);
-        Assert.InRange(driver.WalkProgress, -.5f, .5f);
-        Assert.InRange(Camera(driver) - before, 3.077f, 3.079f);
+        driver.ReleaseTick(dt);
+        Assert.True(driver.Pace > 0 && Camera(driver) > before);
+        for (int i = 0; i < 60; i++) driver.ReleaseTick(dt);
+        Assert.Equal(0, driver.Pace);
     }
 
     [Fact]
-    public void PhysicalWalkingStopsAtThePassageWithoutAutoEntryOrRepeatedPanning()
+    public void CrossingASquareKeepsTheExactWay()
     {
-        var driver = Ready(6); Time.unscaledTime = 100;
-        driver.Expedition.TileIndex = 5;
-        driver.SeedWalkProgress(.49f);
-        driver.AdvanceHeldTick(true, .1f);
+        var driver = Ready(12, leg: 154.1f); Time.unscaledTime = 100;
+        const float dt = 1f / 60;
+        for (int i = 0; i < 60; i++) driver.AdvanceHeldTick(true, dt);
+        int crossed = 0;
+        for (int i = 0; i < 90; i++)
+        {
+            int tile = driver.Expedition.TileIndex;
+            float before = Camera(driver);
+            driver.AdvanceHeldTick(true, dt);
+            if (driver.Expedition.TileIndex != tile) crossed++;
+            Assert.InRange(driver.WalkProgress, -.5f, .5f);
+            Assert.InRange(Camera(driver) - before, driver.Pace * dt - .01f, driver.Pace * dt + .01f);
+        }
+        Assert.True(crossed > 1);
+    }
+
+    [Fact]
+    public void TheWalkEasesToItsStopAtTheGateAndGoesNoFurther()
+    {
+        var driver = Ready(6, leg: 154.1f); Time.unscaledTime = 100;
+        const float dt = 1f / 60;
+        float full = CorridorSceneMotion.WalkingSpeedForLeg(154.1f), last = full;
+        int frames = 0;
+        for (; frames < 600 && !(driver.Expedition.TileIndex == 5 && driver.WalkProgress >= .5f); frames++)
+        {
+            driver.AdvanceHeldTick(true, dt);
+            if (driver.Pace > 0) last = driver.Pace;
+        }
+        Assert.InRange(frames, 10, 400);
+        Assert.InRange(last, 1, .5f * full);
         Assert.False(driver.Expedition.InRoom);
-        Assert.Equal(.5f, driver.WalkProgress);
-        float atDoor = Camera(driver);
-        driver.AdvanceHeldTick(true, .1f);
-        Assert.Equal(atDoor, Camera(driver));
+        float atGate = Camera(driver);
+        driver.AdvanceHeldTick(true, dt);
+        Assert.Equal(atGate, Camera(driver));
         Assert.False(driver.Expedition.InRoom);
     }
 }

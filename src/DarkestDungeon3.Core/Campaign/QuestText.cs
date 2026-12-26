@@ -1,6 +1,6 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
+using System;
+using System.Collections.Generic;
+using DarkestDungeon3.Core.Dungeon;
 
 namespace DarkestDungeon3.Core.Campaign;
 

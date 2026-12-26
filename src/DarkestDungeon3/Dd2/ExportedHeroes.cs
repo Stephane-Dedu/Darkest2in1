@@ -1,8 +1,6 @@
-using Assets.Code.Buff; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Diagnostics; // woven
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,9 +9,9 @@ using Assets.Code.Combat;
 using Assets.Code.Rendering.MaterialPropertyBlocks;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Presentation;
+using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Rendering;
-using Newtonsoft.Json;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -137,30 +135,21 @@ internal sealed class ExportedHeroes : MonoBehaviour
             float num = ExportedGrip.Seat(model);
             if (num > 0f)
                 Plugin.Log.LogInfo($"[vilhelm] the export mounts his sword {num:0} degrees out of his grip; it now sits in it");
-            var dictionary = new Dictionary<string, byte[]>();
-            var dictionary2 = new Dictionary<string, (PaintedPicture, PaintedPicture)>();
-            foreach (var current in model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct())
+            var own = new Dictionary<string, byte[]>();
+            var painted = new Dictionary<string, (PaintedPicture, PaintedPicture)>();
+            foreach (var picture in model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct())
             {
                 try
                 {
-                    if (paint != null)
-                    {
-                        var tuple = ReadPainted(paint, current);
-                        if (tuple.HasValue)
-                        {
-                            var valueOrDefault = tuple.GetValueOrDefault();
-                            dictionary2[current] = valueOrDefault;
-                            continue;
-                        }
-                    }
+                    if (paint != null && ReadPainted(paint, picture) is { } both) { painted[picture] = both; continue; }
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Log.LogWarning("[vilhelm] painted " + Path.GetFileName(current) + ": " + ex.Message
+                    Plugin.Log.LogWarning("[vilhelm] painted " + Path.GetFileName(picture) + ": " + ex.Message
                         + "; using the export's own");
                 }
-                if (new FileInfo(current).Length > 16777216) throw new FormatException("Oversized hero texture");
-                dictionary[current] = File.ReadAllBytes(current);
+                if (new FileInfo(picture).Length > 16777216) throw new FormatException("Oversized hero texture");
+                own[picture] = File.ReadAllBytes(picture);
             }
             WalkMotion walk = null;
             string text = Path.Combine(Path.GetDirectoryName(path), "motion.json");
@@ -181,7 +170,7 @@ internal sealed class ExportedHeroes : MonoBehaviour
                 var materialInfo = model.Materials[p.Material];
                 return !materialInfo.Mask ? Piece.From(materialInfo.DoubleSided ? p.WithBackFaces() : p) : null;
             }).ToArray();
-            return new Pack { Model = model, Images = dictionary, Painted = dictionary2, Walk = walk, Pieces = pieces };
+            return new Pack { Model = model, Images = own, Painted = painted, Walk = walk, Pieces = pieces };
         });
     }
 
@@ -360,7 +349,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     {
         if (!Ready || _animator == null) return;
         HideDonor();
-        // Native controllers only discover their prefab renderers. Apply their current
+        // Native controllers only discover their prefab renderers. Apply their picture
         // overrides to the added meshes too, preserving the export's textures.
         foreach (var block in Actor.MaterialPropertyBlocks)
             if (block != null && block.isActiveAndEnabled) foreach (var renderer in _renderers) block.Apply(renderer,false,false);
@@ -504,11 +493,11 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             {
                 var q = Quaternion.Inverse(root.rotation) * body[i].rotation;
                 if (moment == 0) first[i] = q;
-                float sign = !(Quaternion.Dot(first[i], q) < 0f) ? 1 : (-1);
+                float sign = !(Quaternion.Dot(first[i], q) < 0f) ? 1 : -1;
                 sums[i] += new Vector4(q.x, q.y, q.z, q.w) * sign;
             }
         }
-        left.Side = (0f - apart) / 2f;
+        left.Side = (-apart) / 2f;
         right.Side = apart / 2f;
         return new HeroGait(root, master, body, left, right, Vector3.forward, Vector3.right, centre, null, null,
             sums.Select(vector => Quaternion.Normalize(new Quaternion(vector.x, vector.y, vector.z, vector.w))).ToArray());

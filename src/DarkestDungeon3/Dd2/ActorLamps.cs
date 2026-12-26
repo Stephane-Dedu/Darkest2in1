@@ -1,9 +1,9 @@
-using System.Collections.Generic; // woven
-using Assets.Code.Actor; // woven
-using Assets.Code.Rendering.MaterialPropertyBlocks; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using HarmonyLib; // woven
-using UnityEngine; // woven
+using System.Collections.Generic;
+using Assets.Code.Actor;
+using Assets.Code.Rendering.MaterialPropertyBlocks;
+using DarkestDungeon3.Core.Dungeon;
+using HarmonyLib;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -43,7 +43,7 @@ internal sealed class ActorLamps
             {
                 Colour.Color = new Color(light.R / power, light.G / power, light.B / power, 1f).gamma;
                 var way = new Vector3(light.X, light.Y, light.Z).normalized * 7f;
-                From.Vector = new Vector3(flipped ? (0f - way.x) : way.x, Chest + way.y, way.z) * size;
+                From.Vector = new Vector3(flipped ? -way.x : way.x, Chest + way.y, way.z) * size;
                 Far.Float = 169f * size * size;
             }
         }
@@ -119,7 +119,7 @@ internal sealed class ActorLamps
     {
         foreach (var block in _blocks)
         {
-            if ((object)block == null) continue;
+            if (block is null) continue;
             Lit.Remove(block);
             if (!(block == null))
             {

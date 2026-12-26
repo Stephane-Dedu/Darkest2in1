@@ -1,5 +1,5 @@
-using System; // woven
-using UnityEngine; // woven
+using System;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 

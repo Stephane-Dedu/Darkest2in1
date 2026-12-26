@@ -1,16 +1,15 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.Rendering;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -76,29 +75,10 @@ internal sealed class EstateStage : MonoBehaviour
     {
         get
         {
-            if (!_refused)
-            {
-                var paintedScenery = Plugin.PaintedScenery;
-                if (paintedScenery != null && paintedScenery.Value && SystemInfo.SupportsTextureFormat(TextureFormat.BC7))
-                {
-                    try
-                    {
-                        bool valueOrDefault = _there == true;
-                        bool result;
-                        if (!_there.HasValue)
-                        {
-                            valueOrDefault = PackFiles.Exists(Path.Combine(ExpeditionViewStage.PaintedRoot, "estate",
-                                "estate.json"));
-                            _there = valueOrDefault;
-                            result = valueOrDefault;
-                        }
-                        else result = valueOrDefault;
-                        return result;
-                    }
-                    catch (Exception ex) { Refuse(ex.Message); return false; }
-                }
-            }
-            return false;
+            if (_refused || Plugin.PaintedScenery?.Value != true || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7))
+                return false;
+            try { return _there ??= PackFiles.Exists(Path.Combine(ExpeditionViewStage.PaintedRoot, "estate", "estate.json")); }
+            catch (Exception ex) { Refuse(ex.Message); return false; }
         }
     }
 
@@ -205,7 +185,7 @@ internal sealed class EstateStage : MonoBehaviour
         if (pack.Pages.Count > 16 || pack.Pages.Any(p => 
         {
             long num = PackFiles.Length(p);
-            return num < 0 || num > 33554432 ? true : false;
+            return num < 0 || num > 33554432;
         }))
             throw new InvalidDataException("A page of the painted estate is missing or over budget");
         foreach (var part in model.Primitives)

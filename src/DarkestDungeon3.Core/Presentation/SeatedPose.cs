@@ -1,4 +1,4 @@
-using System; // woven
+using System;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -14,7 +14,7 @@ public static class SeatedPose
     public static (float X, float Z) Facing(bool rightOfFire)
     {
         double turn = Math.PI / 6.0;
-        return (X: (float)(!rightOfFire ? 1 : (-1)) * (float)Math.Cos(turn), Z: 0f - (float)Math.Sin(turn));
+        return (X: (float)(!rightOfFire ? 1 : -1) * (float)Math.Cos(turn), Z: -((float)Math.Sin(turn)));
     }
 
     public readonly struct Leg

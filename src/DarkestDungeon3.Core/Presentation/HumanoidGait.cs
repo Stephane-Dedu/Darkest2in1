@@ -1,4 +1,4 @@
-using System; // woven
+using System;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -52,7 +52,7 @@ public sealed class HumanoidGait
         for (int side = 0; side < 2; side++)
         {
             float own = HumanoidWalk.Wrap(phase + (float)side * 0.5f);
-            float way = HumanoidWalk.Wrap(advance > 0f ? (0f - own) : (own - Contact(pace).Stance));
+            float way = HumanoidWalk.Wrap(advance > 0f ? -own : (own - Contact(pace).Stance));
             if (way > 0f && way <= Math.Abs(advance)) return side;
         }
         return -1;
@@ -140,12 +140,12 @@ public sealed class HumanoidGait
             float ahead = Turn(Forward);
             float over = Turn(stance / 2f);
             float lean = Lean * drive;
-            return new HumanoidWalk.Pose { Hips = new HumanoidWalk.Vector3((0f - Sway) * over, Hip(phase, stance), 0f),
-                Pelvis = Rotation(lean * 0.55f, Yaw * ahead, (0f - Roll) * over),
+            return new HumanoidWalk.Pose { Hips = new HumanoidWalk.Vector3((-Sway) * over, Hip(phase, stance), 0f),
+                Pelvis = Rotation(lean * 0.55f, Yaw * ahead, (-Roll) * over),
                 Spine = Rotation(lean * 0.6f, Yaw * 0.3f * ahead, 0f),
                 Chest = Rotation(lean * 1.1f, (Yaw * 0.3f - Shoulders) * ahead, 0f),
                 Head = Rotation(lean * 0.15f, (Yaw * 0.3f - Shoulders + 5f) * ahead, 0f),
-                Left = Foot(phase, stance, 0f - hipSide), Right = Foot(HumanoidWalk.Wrap(phase + 0.5f), stance, hipSide) };
+                Left = Foot(phase, stance, -hipSide), Right = Foot(HumanoidWalk.Wrap(phase + 0.5f), stance, hipSide) };
             float Turn(float from) => (float)Math.Cos(Math.PI * 2.0 * (double)(phase - from));
         }
 
@@ -205,7 +205,7 @@ public sealed class HumanoidGait
                 forward = here.Item1 + (Landing - Cover + last.Item1 - left.Item1) * (1f - late) + (Landing - next.Item1)
                     * late;
                 up = Math.Max(rolled.Item2, Hip(at, stance) + here.Item2 + (last.Item2 - Hip(stance, stance) - left.Item2)
-                    * (1f - late) + (0f - Hip(1f, stance) - next.Item2) * late);
+                    * (1f - late) + (-Hip(1f, stance) - next.Item2) * late);
             }
             var foot = new HumanoidWalk.Foot { Position = new HumanoidWalk.Vector3(side, up, forward),
                 Toe = new HumanoidWalk.Vector3(side, up - ball.Item2, forward - ball.Item1 + Sole),

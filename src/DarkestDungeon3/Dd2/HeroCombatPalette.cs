@@ -1,9 +1,8 @@
-using DarkestDungeon3.Core.Dungeon; // woven
-using UnityEngine.AddressableAssets.ResourceLocators; // woven
 using System.Collections.Generic;
 using Assets.Code.Actor;
 using Assets.Code.Rendering;
 using Assets.Code.Rendering.MaterialPropertyBlocks;
+using DarkestDungeon3.Core.Dungeon;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;

@@ -1,9 +1,3 @@
-using Assets.Code.Combat.Presentation; // woven
-using Assets.Code.Combat; // woven
-using DarkestDungeon3.Runtime; // woven
-using System.Collections; // woven
-using System; // woven
-using UnityEngine; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
@@ -54,6 +48,8 @@ internal static class FightBuffs
                     applied.Add(effect.Text);
                 }
             }
+            if (applied.Count == 0) continue;
+            actor.BuffContainer.RefreshActiveBuffs();
             Plugin.Log.LogInfo($"[buffs] actor {group.Key}: {string.Join(", ", group.Select(b => b.Buff.Id))} → {string.Join(", ", applied)}");
         }
     }

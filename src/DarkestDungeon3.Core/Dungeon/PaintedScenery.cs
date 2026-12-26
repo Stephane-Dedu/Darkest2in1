@@ -1,5 +1,5 @@
-using System; // woven
-using System.Globalization; // woven
+using System;
+using System.Globalization;
 
 namespace DarkestDungeon3.Core.Dungeon;
 

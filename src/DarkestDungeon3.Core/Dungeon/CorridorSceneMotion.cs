@@ -35,13 +35,13 @@ public sealed class CorridorSceneMotion
     {
         if (!Finite(seconds) || seconds <= 0f || !Finite(limit) || limit <= 0f || !Finite(speed)) return 0f;
         seconds = Math.Min(seconds, 0.1f);
-        float goal = wanted > 0 ? Math.Max(0f, limit - Math.Max(0f, carried)) : (wanted < 0 ? ((0f - limit) * 0.4f) : 0f);
+        float goal = wanted > 0 ? Math.Max(0f, limit - Math.Max(0f, carried)) : (wanted < 0 ? ((-limit) * 0.4f) : 0f);
         bool gains = Math.Abs(goal) > Math.Abs(speed) && goal * speed >= 0f;
         float change = limit / (gains ? GainSeconds : StopSeconds) * seconds;
         speed = speed < goal ? Math.Min(goal, speed + change) : Math.Max(goal, speed - change);
         if (float.IsNaN(left) || left <= 0f) return 0f;
         float most = Math.Max(60f, (float)Math.Sqrt(2f * limit / StopSeconds * left));
-        return Math.Max(0f - most, Math.Min(most, speed));
+        return Math.Max(-most, Math.Min(most, speed));
     }
 
     public static float WalkingDelta(float seconds, float squarePixels, float speed)

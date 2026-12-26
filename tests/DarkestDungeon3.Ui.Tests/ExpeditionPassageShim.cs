@@ -10,9 +10,12 @@ internal sealed class ExpeditionViewStage
     internal int Captures { get; private set; }
     internal (int Corridor, int Room) Endpoint { get; private set; }
     internal bool IsCrossing(ExpeditionState exp) => _crossing != null && ReferenceEquals(_crossing, exp);
-    internal void BeginPassage(ExpeditionState exp, int hall, int room)
+    internal float ApproachTime = .8f;
+    internal float Pace { get; private set; }
+    internal void BeginPassage(ExpeditionState exp, int hall, int room, float pace)
     {
         _crossing = exp;
+        Pace = pace;
         Endpoint = (hall, room);
     }
     internal void CancelPassage() => _crossing = null;

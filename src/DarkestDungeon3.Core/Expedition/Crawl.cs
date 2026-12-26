@@ -1,4 +1,3 @@
-using DarkestDungeon3.Core.Campaign; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1037,6 +1036,7 @@ public sealed class Crawl
         if (State.Quest?.ScoutingEnabled == false) return;   // DD1: no scouting in the Darkest Dungeon
         var rng = NextRng();
         float chance = ScoutChance(enteringDungeon);
+        if (chance <= 1f && !rng.Chance(chance)) return;
         bool critical = rng.Chance(_rules.ScoutCriticalChance * (chance > 1f ? chance : 1f));
         int revealed = Map.ScoutFrom(room.Id, critical ? 12 : 6, revealSecrets: critical);
         if (revealed > 0) Emit(CrawlEventType.Scouted, roomId: room.Id, amount: revealed);

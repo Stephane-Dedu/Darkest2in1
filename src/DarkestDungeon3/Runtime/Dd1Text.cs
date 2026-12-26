@@ -1,10 +1,8 @@
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Globalization; // woven
-using System; // woven
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
+using DarkestDungeon3.Core.Dd1;
 
 namespace DarkestDungeon3.Runtime;
 
@@ -57,7 +55,7 @@ internal static class Dd1Text
         if (!File.Exists(path)) return strings;
         string xml = File.ReadAllText(path);
         int start = xml.IndexOf("<language id=\"english\"", StringComparison.Ordinal);
-        int end = start >= 0 ? xml.IndexOf("</language>", start, StringComparison.Ordinal) : (-1);
+        int end = start >= 0 ? xml.IndexOf("</language>", start, StringComparison.Ordinal) : -1;
         string block = start >= 0 && end > start ? xml.Substring(start, end - start) : xml;
         foreach (Match m in Entry.Matches(block))
             if (!strings.ContainsKey(m.Groups[1].Value)) strings[m.Groups[1].Value] = m.Groups[2].Value.Trim();

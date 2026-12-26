@@ -1,15 +1,3 @@
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Collections.Concurrent; // woven
-using System.Diagnostics; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;

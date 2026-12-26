@@ -1,9 +1,9 @@
-using System.Collections.Concurrent; // woven
-using System.Globalization; // woven
-using System; // woven
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Dd1;
@@ -55,7 +55,6 @@ public sealed class Dd1Buffs
     {
         var lib = new Dd1Buffs();
         // The base game's buffs first, then campaign DLCs' own (the Shieldbreaker's); the first id read wins.
-        var dirs = new[] { dd1.PathOf("shared", "buffs") }.Concat(dd1.DlcFolders().Select(d => Path.Combine(d, "shared", "buffs")));
         foreach (var item in new string[] { dd1.Root }.Concat(dd1.DlcFolders()).Concat(dd1.DlcFeatures())
             .Select(d => Path.Combine(d, "shared", "buffs")).Where(Directory.Exists)
             .SelectMany(d => Directory.GetFiles(d, "*.json").OrderBy(f => f, StringComparer.Ordinal)))

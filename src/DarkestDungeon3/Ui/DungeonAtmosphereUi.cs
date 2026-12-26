@@ -1,8 +1,7 @@
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Dd2; // woven
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 

@@ -10,13 +10,15 @@ internal sealed partial class Driver
     public float WalkProgress { get; private set; }
     public void SeedWalkProgress(float progress) => WalkProgress = progress;
     private bool _continuousStep;
-    private float _walkVelocity, _nextFootstep;
+    private float _walkVelocity, _nextFootstep, _pace;
+    internal float Pace => _pace;
     private bool _interruptsThisStep;
     public int SceneryWidth = 4096, SceneryHeight = 768;
     public float ProjectedLegPixels = 102.6f;
     private float WalkingPixelsPerSecond => CorridorSceneMotion.WalkingSpeedForLeg(ProjectedLegPixels);
     private float WalkingSquarePixels => CorridorSceneMotion.PropOffset(SceneryWidth, SceneryHeight, Crawl.CurrentCorridor.Tiles.Count, 1, 0);
-    public void AdvanceHeldTick(bool forward, float deltaTime) => AdvanceWalk(forward, deltaTime);
+    public void AdvanceHeldTick(bool forward, float deltaTime) => AdvanceWalk(forward ? 1 : -1, deltaTime);
+    public void ReleaseTick(float deltaTime) => AdvanceWalk(0, deltaTime);
     private bool _wasInRoom;
     private const float FadeSeconds = .3f;
     private float _fadeInFrom = -10;

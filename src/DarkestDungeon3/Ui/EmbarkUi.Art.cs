@@ -1,13 +1,7 @@
-using DarkestDungeon3.Core.Campaign.Town; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using System.Linq; // woven
-using System; // woven
 using System.Collections.Generic;
+using System.Linq;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -94,13 +88,13 @@ internal sealed partial class EmbarkUi
             if (!trinket)
             {
                 var icon = Art.InventoryIcon(reward.Type, reward.Amount, reward.Type == "gold" ? 1750 : 99);
-                if ((object)icon != null) GUI.DrawTexture(place, icon, ScaleMode.ScaleToFit);
+                if (icon is not null) GUI.DrawTexture(place, icon, ScaleMode.ScaleToFit);
             }
             else if (reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id)) HeroSheet.TrinketIcon(place, reward.Id);
             else
             {
                 var frame = Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + reward.Id + ".png");
-                if ((object)frame != null) GUI.DrawTexture(place, frame, ScaleMode.ScaleToFit);
+                if (frame is not null) GUI.DrawTexture(place, frame, ScaleMode.ScaleToFit);
                 ExpeditionSkin.Text(place, "?", 40f, ExpeditionSkin.Muted, TextAnchor.MiddleCenter, heading: true);
             }
             ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), trinket ? "Trinket"
@@ -140,7 +134,7 @@ internal sealed partial class EmbarkUi
         else Gui.Fill(r, ExpeditionSkin.Ink);
         var picture = new Rect(146f, 138f, 358f, 122f);
         var region = ExpeditionMapArt.Region(zone);
-        if ((object)region != null)
+        if (region is not null)
         {
             GUI.DrawTexture(picture, region, ScaleMode.ScaleAndCrop);
             for (int i = 0; i < 5; i++)

@@ -1,4 +1,4 @@
-using System; // woven
+using System;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -34,7 +34,7 @@ public readonly struct HeroLight
             Z = z;
         }
 
-        internal Lamp Mirrored() => new Lamp(R, G, B, 0f - X, Y, Z);
+        internal Lamp Mirrored() => new Lamp(R, G, B, -X, Y, Z);
         internal Lamp Dimmed(float by) => new Lamp(R * by, G * by, B * by, X, Y, Z);
 
         internal static Lamp Mix(in Lamp a, in Lamp b, float t) =>

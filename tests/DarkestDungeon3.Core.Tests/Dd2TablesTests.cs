@@ -8,9 +8,7 @@ namespace DarkestDungeon3.Core.Tests;
 /// <summary>DD2's data tables (the cached copy of the game's StreamingAssets/Excel).</summary>
 public class Dd2TablesTests
 {
-    private static readonly string Excel = File.Exists(@"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets\Excel\quirk_data_export.Group.csv")
-        ? @"C:\Users\Piral\DarkestDungeon3\game\Darkest Dungeon II_Data\StreamingAssets\Excel"
-        : @"C:\Users\Piral\dd2-decomp\data\Excel";
+    private static readonly string Excel = Path.Combine(Dd2TestInstall.StreamingAssets(), "Excel");
 
     [Fact]
     public void Expedition_pool_rejects_Kingdoms_and_respects_class_requirements()

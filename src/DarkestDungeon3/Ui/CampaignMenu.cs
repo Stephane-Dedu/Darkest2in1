@@ -1,8 +1,3 @@
-using Assets.Code.UI.Tooltips; // woven
-using Assets.Code.Utils; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Dd2; // woven
-using UnityEngine.InputSystem; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,13 +7,15 @@ using Assets.Code.Locale;
 using Assets.Code.UI;
 using Assets.Code.UI.Managers;
 using Assets.Code.UI.Screens;
+using Assets.Code.Utils;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.EventSystems;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace DarkestDungeon3.Ui;

@@ -1,8 +1,5 @@
-using Assets.Code.Combat.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using System.Collections.Concurrent; // woven
-using System.Reflection; // woven
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -11,6 +8,7 @@ using Assets.Code.Actor;
 using Assets.Code.Combat.Events;
 using Assets.Code.Events;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;

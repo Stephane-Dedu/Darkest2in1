@@ -1,16 +1,8 @@
-using System; // woven
-using System.Collections.Generic; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using Assets.Code.Actor; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Dd1; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using DarkestDungeon3.Runtime; // woven
-using UnityEngine; // woven
+using System.Collections.Generic;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Dd2;
+using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
@@ -66,16 +58,12 @@ internal sealed partial class CrawlUi
 
     private void Rise(string hero, int change, string of, Color more, Color less)
     {
-        if (change != 0)
-        {
-            float now = Time.unscaledTime;
-            int row;
-            for (row = 0; _numbers.Exists(n => n.Hero == hero && n.Row == row && now - n.At < 0.6f); row++)
-            {
-            }
-            _numbers.Add(new Number { Hero = hero, Text = (change > 0 ? "+" : "") + change + of, Colour = change > 0 ? more
-                : less, At = now, Row = row });
-        }
+        if (change == 0) return;
+        float now = Time.unscaledTime;
+        int row = 0;   // numbers of one moment stand above each other
+        while (_numbers.Exists(n => n.Hero == hero && n.Row == row && now - n.At < 0.6f)) row++;
+        _numbers.Add(new Number { Hero = hero, Text = (change > 0 ? "+" : "") + change + of,
+            Colour = change > 0 ? more : less, At = now, Row = row });
     }
 
     private void DrawNumbers(ExpeditionState exp, bool partyInScene)
@@ -85,25 +73,15 @@ internal sealed partial class CrawlUi
         foreach (var number in _numbers)
         {
             int rank = exp.Party.IndexOf(number.Hero);
-            if (rank < 0 || rank > 3 ? true : false) continue;
+            if (rank < 0 || rank > 3) continue;
             float x = HeroFormation.X(rank, camping);
             float feet = 680f;
-            if (partyInScene)
-            {
-                var vector = ExpeditionViewStage.Instance?.PartyContact(x);
-                if (vector.HasValue)
-                {
-                    var contact = vector.GetValueOrDefault();
-                    float x2 = contact.x;
-                    feet = contact.y;
-                    x = x2;
-                }
-            }
+            if (partyInScene && ExpeditionViewStage.Instance?.PartyContact(x) is { } contact) (x, feet) = (contact.x, contact.y);
             float t = (Time.unscaledTime - number.At) / NumberSeconds;
             float up = 1f - (1f - t) * (1f - t);
             var colour = number.Colour;
             colour.a = Mathf.Clamp01(t * 12f) * Mathf.Clamp01((1f - t) * 3f) * GUI.color.a;
-            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f - up * 56f - (float)number.Row * 36f, 260f, 44f),
+            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f - up * 56f - number.Row * 36f, 260f, 44f),
                 number.Text, 36f, colour, TextAnchor.MiddleCenter);
         }
     }

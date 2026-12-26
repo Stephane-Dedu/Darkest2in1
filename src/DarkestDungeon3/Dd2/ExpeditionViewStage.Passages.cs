@@ -1,13 +1,3 @@
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Collections.Concurrent; // woven
-using System.Diagnostics; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -152,7 +142,7 @@ internal sealed partial class ExpeditionViewStage
                         int renderQueue = renderer.sharedMaterial.renderQueue;
                         if (renderQueue > 2500 && renderQueue < 3000) renderer.sharedMaterial.renderQueue += 300;
                     }
-                    int side = content == data.Leaf || name.StartsWith("Left.", StringComparison.Ordinal) ? (-1)
+                    int side = content == data.Leaf || name.StartsWith("Left.", StringComparison.Ordinal) ? -1
                         : (name.StartsWith("Right.", StringComparison.Ordinal) ? 1 : 0);
                     _gateParts.Add((renderer.GetComponent<MeshFilter>().sharedMesh, renderer.sharedMaterial,
                         root.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix, side));

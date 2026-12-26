@@ -1,13 +1,6 @@
-using Assets.Code.Game; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Ui; // woven
-using System.Collections; // woven
-using System.Diagnostics; // woven
-using System.Reflection; // woven
-using UnityEngine.SceneManagement; // woven
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Assets.Code.Actor;
 using Assets.Code.Combat;
@@ -15,6 +8,7 @@ using Assets.Code.Utils;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -66,7 +60,7 @@ internal static class Dd1Backdrop
     {
         if (!WantsSnapshot) return false;
         var view = ExpeditionViewStage.Instance;
-        if ((object)view == null || !view.WaitingForBattleScene(driver)) return true;
+        if (view is null || !view.WaitingForBattleScene(driver)) return true;
         float patience = view.TextureFor(driver?.Expedition) == null ? 8f : 1.5f;
         if (_startedAt >= 0f) return Time.unscaledTime - _startedAt >= patience;
         return false;
@@ -180,7 +174,7 @@ internal static class Dd1Backdrop
                 .Where(a => a != null));
             var heroRenderers = actors.Where(a => heroes.Contains(a.GetActorGuid()))
                 .SelectMany(a => a.GetComponentsInChildren<Renderer>())
-                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer ? true : false).ToList();
+                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer).ToList();
             if (heroRenderers.Count == 0)
             {
                 GiveUpAfter(30f, "no hero models yet");
@@ -193,13 +187,8 @@ internal static class Dd1Backdrop
             var renderers = scenes.SelectMany(sc => sc.GetRootGameObjects())
                 .Where(g => !g.name.StartsWith("DD3", StringComparison.Ordinal))
                 .SelectMany(g => g.GetComponentsInChildren<Renderer>(true)).ToList();
-            var scenery = renderers.Where(renderer => 
-            {
-                bool flag = renderer is MeshRenderer || renderer is SkinnedMeshRenderer || renderer is SpriteRenderer ? true
-                    : false;
-                return flag && !spared.Contains(renderer.gameObject.layer)
-                    && renderer.GetComponentInParent<ActorBhv>() == null;
-            }).ToList();
+            var scenery = renderers.Where(r => r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer
+                && !spared.Contains(r.gameObject.layer) && r.GetComponentInParent<ActorBhv>() == null).ToList();
             Plugin.Log.LogInfo("[backdrop] scenes: "
                 + string.Join(", ", scenes.Select(sc => $"{sc.name} ({scenery.Count(renderer => renderer.gameObject.scene == sc)})")));
             if (scenery.Count == 0)
@@ -212,14 +201,9 @@ internal static class Dd1Backdrop
             if (_snapshot != null)
             {
                 int characters = LayerMask.NameToLayer("Characters");
-                var props = renderers.Where(renderer => 
-                {
-                    bool flag = renderer is MeshRenderer || renderer is SkinnedMeshRenderer || renderer is SpriteRenderer
-                        ? true : false;
-                    return flag && renderer.gameObject.layer == characters
-                        && renderer.GetComponentInParent<ActorBhv>() == null
-                        && renderer.gameObject.scene.name.StartsWith("combat_arena", StringComparison.Ordinal);
-                }).ToList();
+                var props = renderers.Where(r => r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer
+                    && r.gameObject.layer == characters && r.GetComponentInParent<ActorBhv>() == null
+                    && r.gameObject.scene.name.StartsWith("combat_arena", StringComparison.Ordinal)).ToList();
                 if (props.Count > 0)
                 {
                     Plugin.Log.LogInfo($"[backdrop] {props.Count} arena props on the characters' layer hidden: "
@@ -244,7 +228,7 @@ internal static class Dd1Backdrop
             float feetY = heroRenderers.Average(renderer => cam.WorldToScreenPoint(new Vector3(renderer.bounds.center.x,
                 renderer.bounds.min.y, renderer.bounds.center.z)).y);
             float distance = (_distance = Mathf.Min(actors.SelectMany(a => a.GetComponentsInChildren<Renderer>())
-                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer ? true : false)
+                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer)
                 .Select(renderer => Vector3.Dot(renderer.bounds.center - cam.transform.position, cam.transform.forward))
                 .DefaultIfEmpty(10f).Max() + 6f, cam.farClipPlane * 0.9f));
             var material = Material();
@@ -288,7 +272,7 @@ internal static class Dd1Backdrop
             if (UrpCameraData != null)
             {
                 var camData = cam.GetComponent(UrpCameraData);
-                if ((object)camData != null)
+                if (camData is not null)
                 {
                     Plugin.Log.LogInfo("[backdrop] fight camera anti-aliasing: "
                         + UrpCameraData.GetProperty("antialiasing")?.GetValue(camData));

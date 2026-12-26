@@ -1,22 +1,12 @@
-using System; // woven
-using System.Collections.Concurrent; // woven
-using System.Collections.Generic; // woven
-using System.Diagnostics; // woven
-using System.IO; // woven
-using System.Linq; // woven
-using System.Reflection; // woven
-using System.Security.Cryptography; // woven
-using System.Threading.Tasks; // woven
-using BepInEx.Configuration; // woven
-using DarkestDungeon3.Core.Dungeon; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Runtime; // woven
-using DarkestDungeon3.Ui; // woven
-using UnityEngine; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.Rendering; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -66,11 +56,11 @@ internal sealed partial class ExpeditionViewStage
                 float roll = Mathf.Repeat((float)_dusted * 0.618f, 1f);
                 float x = party + (px - scene.AnchorX) * unit;
                 var puff = new Puff { X = x, Z = -0.35f - 0.25f * roll, Born = now, Force = force,
-                    Size = 0.8f + 0.4f * roll, Way = way, Side = roll < 0.5f ? 1 : (-1) };
+                    Size = 0.8f + 0.4f * roll, Way = way, Side = roll < 0.5f ? 1 : -1 };
                 _puffs[_nextPuff++ % _puffs.Length] = puff;
                 puff.X -= way * 0.1f;
                 puff.Size *= 0.75f;
-                puff.Side = 0f - puff.Side;
+                puff.Side = -puff.Side;
                 _puffs[_nextPuff++ % _puffs.Length] = puff;
             }
         }
@@ -142,7 +132,7 @@ internal sealed partial class ExpeditionViewStage
                 Graphics.DrawMesh(matrix: space
                     * Matrix4x4.TRS(new Vector3(x, 4.5f - 0.19201228f * away + 0.9813961f * up,
                     -23f + 0.9813961f * away + 0.19201228f * up), turn,
-                    new Vector3(mirrored ? (0f - size) : size, size, size)) * part.Local, mesh: part.Mesh,
+                    new Vector3(mirrored ? -size : size, size, size)) * part.Local, mesh: part.Mesh,
                     material: part.Paint, layer: Layer, camera: PartyCamera, submeshIndex: 0,
                     properties: Strength(Color.white, _shapesShown[i].Strength), castShadows: ShadowCastingMode.Off,
                     receiveShadows: false, probeAnchor: null, lightProbeUsage: LightProbeUsage.Off,

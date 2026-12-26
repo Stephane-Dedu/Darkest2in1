@@ -1,18 +1,7 @@
-using DarkestDungeon3.Core.Campaign.Town; // woven
-using DarkestDungeon3.Core.Campaign; // woven
-using DarkestDungeon3.Core.Expedition; // woven
-using DarkestDungeon3.Core.Presentation; // woven
-using DarkestDungeon3.Dd2; // woven
-using System.Diagnostics; // woven
-using System.Threading.Tasks; // woven
-using System; // woven
-using UnityEngine.AddressableAssets; // woven
-using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Assets.Code.Actor;
-using Assets.Code.Utils;
 using DarkestDungeon3.Core.Dd1;
 using UnityEngine;
 
@@ -38,7 +27,6 @@ internal static partial class Art
 
     public static void PrepareTown(Dd1Install dd1)
     {
-        var initialTownImages = PngPreloader.InitialTownImages;
         foreach (string relative in PngPreloader.InitialTownImages)
         {
             string path = dd1.PathOf(relative.Split('/'));
