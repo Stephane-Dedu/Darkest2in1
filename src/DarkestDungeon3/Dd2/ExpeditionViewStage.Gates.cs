@@ -13,8 +13,8 @@ internal sealed partial class ExpeditionViewStage
     private readonly List<SceneMesh> _gateMeshes = new();
     private readonly List<SceneMesh> _postMeshes = new();
     private readonly List<SceneMesh> _boardMeshes = new();
-    private Mesh _beyondMesh;
-    private Material _beyondPaint;
+    private Mesh _beyondMesh, _nearMesh;
+    private Material _beyondPaint, _nearPaint;
     private (ExpeditionState, int, int) _waysFor;
     private List<int> _ways = new();
     private float _viewAt, _follow, _rest;
@@ -44,6 +44,7 @@ internal sealed partial class ExpeditionViewStage
         _beyondMesh.RecalculateBounds();
         _gateAssets.Add(_beyondPaint);
         _gateAssets.Add(_beyondMesh);
+        ShadeNearEnd();
         _gatesChanged = true;
         Plugin.Log.LogInfo($"[expedition3d] the gate of {_region} is up: {_gateMeshes.Count} parts{(_boardMeshes.Count > 0 ? ", with a sign" : "")}");
         void Build(SceneBytes content, List<SceneMesh> into)
@@ -60,14 +61,33 @@ internal sealed partial class ExpeditionViewStage
         }
     }
 
+    // The end of the gate's wall passes right before the lens, where its paint is many times too coarse: it goes by as
+    // a dark mass with lit edges, the way DD2's own foreground shapes do.
+    private void ShadeNearEnd()
+    {
+        const float Front = -19.76f, Low = -9f, High = 30f;
+        var across = new (float X, float Dark)[] { (-3.1f, 0f), (-1.7f, .88f), (1.7f, .88f), (3.1f, 0f) };
+        _nearPaint = new Material(Shader.Find("Sprites/Default")) { name = "The gate at the lens", renderQueue = 3302 };
+        _nearMesh = new Mesh { name = "The gate at the lens" };
+        _nearMesh.vertices = across.SelectMany(p => new[] { new Vector3(p.X, Low, Front), new Vector3(p.X, High, Front) })
+            .ToArray();
+        _nearMesh.colors = across.SelectMany(p => Enumerable.Repeat(new Color(0f, 0f, 0f, p.Dark), 2)).ToArray();
+        _nearMesh.uv = new Vector2[across.Length * 2];
+        _nearMesh.triangles = Enumerable.Range(0, across.Length - 1).SelectMany(i => new[] { 0, 1, 2, 2, 1, 3 }
+            .Select(corner => i * 2 + corner)).ToArray();
+        _nearMesh.RecalculateBounds();
+        _gateAssets.Add(_nearPaint);
+        _gateAssets.Add(_nearMesh);
+    }
+
     private void ReleaseGate()
     {
         _gateMeshes.Clear();
         _postMeshes.Clear();
         _boardMeshes.Clear();
         _shapeMeshes.Clear();
-        _beyondMesh = null;
-        _beyondPaint = null;
+        _beyondMesh = _nearMesh = null;
+        _beyondPaint = _nearPaint = null;
         _waysFor = default;
         StandStill();
     }
@@ -104,6 +124,8 @@ internal sealed partial class ExpeditionViewStage
             foreach (var gateMesh in _gateMeshes) DrawPart(gateMesh, gate, cam);
             Graphics.DrawMesh(_beyondMesh, ahead ? gate : (gate * Matrix4x4.Scale(new Vector3(-1f, 1f, 1f))), _beyondPaint,
                 Layer, cam, 0, null, ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
+            Graphics.DrawMesh(_nearMesh, gate, _nearPaint, Layer, cam, 0, null, ShadowCastingMode.Off,
+                receiveShadows: false, null, LightProbeUsage.Off, null);
             if (!ahead || !SignStands(exp)) continue;
             var post = gate * Matrix4x4.Translate(new Vector3(-4.05f, 0f, 2.1f));
             foreach (var postMesh in _postMeshes) DrawPart(postMesh, post, cam);
