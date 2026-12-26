@@ -132,14 +132,20 @@ public static class Homecoming
         {
             foreach (var r in quest.Rewards)
             {
+                var given = r;
                 if (r.Type == "trinket")
                 {
                     string trinket = LootDrop.IsTrinketRarity(r.Id) ? trinketOfRarity?.Invoke(r.Id) : r.Id;
-                    if (trinket != null) { estate.Trinkets.Add(trinket); report.Trinkets.Add(trinket); }
+                    if (trinket != null)
+                    {
+                        estate.Trinkets.Add(trinket);
+                        report.Trinkets.Add(trinket);
+                        given = new Reward(r.Type, r.Amount, trinket);
+                    }
                 }
                 else estate.Add(r.Type, r.Amount);
-                report.Rewards.Add(r);
-                log.Add($"Quest reward: {r}");
+                report.Rewards.Add(given);
+                log.Add($"Quest reward: {given}");
             }
             estate.QuestsCompleted++;
             int zoneXp = ZoneXp(dd1, quest);

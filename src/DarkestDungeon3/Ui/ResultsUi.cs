@@ -1,177 +1,323 @@
+using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
 /// <summary>
-/// DD1's expedition results (raid_results/*): the quest's outcome on its background in the middle of the screen,
-/// a page of heroes (resolve gained, new quirks, the fallen) and a page of what came home, then back to the Hamlet.
+/// DD1's results page (raid_results/*), over the place the party comes back from. First what came home, counted one tile
+/// after another; then the heroes, whose resolve fills while the experience slides in and whose new quirks wait under
+/// their masks until the player uncovers them. Places, times and words are DD1's own.
 /// </summary>
 internal sealed class ResultsUi
 {
-    private int _page;
-    private HomecomingReport _shown;
-    private Vector2 _trinketScroll;
+    private const float Origin = 510f;                                       // state_pos: both pages are measured from here
+    private const float RowsTop = 250f, RowStep = 168f;                      // heroes_start_pos, heroes_spacing
+    private const float TileWidth = 72f, TileHeight = 144f, TilePitch = 80f, FrameWidth = 533f;
+    private const float ExperienceSeconds = 2f, QuirkWait = .666f, QuirkFade = .8f, WorthSeconds = 1f;
+    private const float Middle = 960f, Settle = .45f;                        // the page comes up from black first
 
-    private static Texture2D Rr(string file) => Art.Dd1("raid_results", file);
+    private bool _heroes;
+    private HomecomingReport _shown;
+    private HomecomingTally _tally;
+    private float _opened;
+    private int _landed;
+    private bool _experienceHeard, _masksHeard;
+    private readonly Dictionary<HeroResult, float> _uncovered = new();
+
     private static Session S => Session.Current;
-    private const float Left = 510, Width = 899;   // completion background centred on the screen
+    private static Texture2D Picture(string name) => Art.Dd1("raid_results", name + ".png");
+    private static string Words(string id, string otherwise) => Dd1Text.Get("miscellaneous", "raid_results_" + id) ?? otherwise;
+    private static bool Changed(HeroResult hero) => !hero.Died && hero.NewQuirks.Count + hero.LostQuirks.Count > 0;
 
     public void Draw(Driver d, bool canLeave)
     {
         using var skin = CampaignPanelSkin.Scope();
         var report = d.LastReport;
-        if (report != _shown) { _shown = report; _page = 0; _trinketScroll = Vector2.zero; }
-        Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), CampaignPanelSkin.Coal);
+        if (report != _shown) Show(report);
+        Gui.Fill(new Rect(-Gui.W, -Gui.H, 3 * Gui.W, 3 * Gui.H), Color.black);
         if (report == null)
         {
             Gui.Text(new Rect(560, 480, 800, 60), "The party returns to the Hamlet", 40, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            if (Gui.DdButton(new Rect(1650, 980, 240, 66), canLeave ? "Continue" : "Returning...", canLeave, 26)) UiRoot.Turn(d.BackToHamlet);
+            if (Gui.DdButton(new Rect(1630, 980, 260, 66), canLeave ? "Continue" : "Returning...", canLeave, 26)) UiRoot.Turn(d.BackToHamlet);
             return;
         }
-
-        var bg = Rr(report.Result switch
-        {
-            "complete" => "raid_results.quest_completed_background.png",
-            "defeat" => "raid_results.quest_not_completed_defeat_background.png",
-            _ => "raid_results.quest_not_completed_escape_background.png",
-        });
-        if (bg != null)
-        {
-            var tint = GUI.color; GUI.color = new Color(.76f, .73f, .66f, .34f);
-            GUI.DrawTexture(new Rect(Left, 0, Width, 1080), bg);
-            GUI.color = tint;
-        }
-        CampaignPanelSkin.Frame(new Rect(330, 86, 1260, 856));
-        ExpeditionSkin.Banner(new Rect(440, 108, 1040, 100), new Color(.60f, .49f, .31f));
-        string result = report.Result switch { "complete" => "Quest Complete", "defeat" => "Defeat", _ => "Retreat" };
-        // On DD1's banner (quest_result_pos 960,150).
-        Gui.Text(new Rect(Left, 128, Width, 50), result, 40, report.Result == "complete" ? Gui.Gold : new Color(0.95f, 0.75f, 0.55f), TextAnchor.MiddleCenter, heading: true);
-        var q = report.Quest;
-        if (q != null)
-            Gui.Text(new Rect(410, 206, 1100, 38), $"{S.Zones.ZoneName(q.Dungeon)}  ·  {q.DifficultyName} {q.Size} {HamletUi.Pretty(q.Type)}", 24, Gui.Dd1Class, TextAnchor.MiddleCenter);
-
-        if (_page == 0) DrawHeroes(report); else DrawLoot(report);
-        Gui.Text(new Rect(680, 962, 560, 44), _page == 0 ? "1 / 2 · The returning party" : "2 / 2 · Recovered spoils", 22, Gui.Dd1Class, TextAnchor.MiddleCenter);
-
-        if (_page == 1 && Gui.DdButton(new Rect(50, 980, 240, 66), "Back", true, 26)) _page = 0;
-        if (_page == 0)
-        {
-            if (Gui.DdButton(new Rect(1630, 980, 260, 66), "Next", true, 28)) _page = 1;
-        }
-        else if (Gui.DdButton(new Rect(1590, 980, 300, 66), canLeave ? "Return to the Hamlet" : "Returning...", canLeave, 24)) UiRoot.Turn(d.BackToHamlet);
+        float seconds = Time.unscaledTime - _opened;
+        DrawPlace(report.Quest);
+        DrawOutcome(report);
+        if (_heroes) DrawHeroes(report, seconds); else DrawSpoils(report, seconds);
+        DrawWay(d, report, canLeave);
     }
 
-    private static void DrawHeroes(HomecomingReport report)
+    private void Show(HomecomingReport report)
     {
-        const float fx = 390, fy = 270;
-        var dead = Rr("deadhero_portrait.png");
-        for (int i = 0; i < report.Heroes.Count && i < 4; i++)
+        _shown = report;
+        _heroes = false;
+        _uncovered.Clear();
+        _tally = report == null ? null : new HomecomingTally(report, gem => S.Content.Items.Get(gem)?.SellPrice ?? 0);
+        Restart();
+        if (report != null) Dd1Audio.Play(report.Result == "complete" ? "gen_raid_success" : "gen_raid_fail");
+    }
+
+    private void Restart()
+    {
+        _opened = Time.unscaledTime + Settle;
+        _landed = 0;
+        _experienceHeard = _masksHeard = false;
+    }
+
+    // ---------------- the page ----------------
+
+    private static void DrawPlace(QuestOffer quest)
+    {
+        var screen = new Rect(0, 0, Gui.W, Gui.H);
+        if (quest != null && (LoadingPage.Painting(quest) ?? ExpeditionMapArt.Region(quest.Dungeon)) is { } place)
         {
-            var h = report.Heroes[i];
-            float x = fx, y = fy + i * 160;
-            CampaignPanelSkin.Section(new Rect(x, y, 1140, 148));
-            var portrait = new Rect(x + 14, y + 25, 94, 94);
-            var sprite = Art.HeroIcon(h.ClassId);
             var old = GUI.color;
-            if (h.Died) GUI.color = new Color(0.4f, 0.4f, 0.4f, 1f);
-            if (sprite != null) Art.DrawSprite(portrait, sprite);
+            GUI.color = new Color(.5f, .48f, .46f);
+            GUI.DrawTexture(screen, place, ScaleMode.ScaleAndCrop);
+            GUI.color = Color.black;
+            GUI.DrawTexture(screen, Darkness.Edges);
             GUI.color = old;
-            if (h.Died && dead != null) GUI.DrawTexture(portrait, dead);
-            Gui.Text(new Rect(x + 130, y + 12, 350, 42), h.Name, 30, h.Died ? Gui.Dim : Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-            Gui.Text(new Rect(x + 130, y + 56, 350, 30), HamletUi.Pretty(h.ClassId), 22, Gui.Dd1Class, TextAnchor.MiddleLeft);
-
-            if (h.Died)
-            {
-                Gui.Text(new Rect(x + 510, y + 32, 580, 92), $"Did not return: {h.Cause}.", 24, Gui.Blood, TextAnchor.MiddleLeft);
-                continue;
-            }
-            // Resolve on the right, as DD1 shows it.
-            // DD1's resolve box sits in the frame's right column (campaign_status_offset 556,3).
-            float rx = fx + 1010;
-            Gui.Text(new Rect(rx, y + 14, 110, 48), h.ResolveAfter.ToString(), 42, h.ResolveAfter > h.ResolveBefore ? Gui.Gold : Gui.Dd1Text, TextAnchor.MiddleCenter, heading: true);
-            Gui.Text(new Rect(rx, y + 66, 110, 26), "resolve", 20, Gui.Dd1Class, TextAnchor.MiddleCenter);
-            if (h.XpGained > 0) Gui.Text(new Rect(rx, y + 98, 110, 26), $"+{h.XpGained} xp", 20, Gui.Dd1Class, TextAnchor.MiddleCenter);
-            if (h.ResolveAfter > h.ResolveBefore) Gui.Text(new Rect(x + 300, y + 100, 180, 28), "Resolve up!", 22, Gui.Gold, TextAnchor.MiddleRight, heading: true);
-
-            Gui.Text(new Rect(x + 130, y + 96, 200, 30), $"Stress {Core.Expedition.ResolveStress.Dd1(h.Stress):0.#}/200", 22, h.Stress >= 10 ? Gui.Blood : Gui.Dd1Text, TextAnchor.MiddleLeft);
-            float qy = y + 18;
-            foreach (var quirk in h.NewQuirks.Take(2))
-            {
-                bool good = S.Catalog.IsPositive(quirk);
-                Gui.Text(new Rect(x + 510, qy, 470, 36), (good ? "New quirk: " : "New negative quirk: ") + HamletUi.QuirkName(quirk), 22, good ? Gui.Gold : Gui.Blood, TextAnchor.MiddleLeft);
-                qy += 38;
-            }
-            foreach (var quirk in h.LostQuirks.Take(1))
-            {
-                Gui.Text(new Rect(x + 510, qy, 470, 36), "Lost: " + HamletUi.QuirkName(quirk), 22, Gui.Dd1Class, TextAnchor.MiddleLeft);
-                qy += 38;
-            }
         }
     }
 
-    private void DrawLoot(HomecomingReport report)
+    private static void DrawOutcome(HomecomingReport report)
     {
-        const float fx = 400, fy = 270;
-        CampaignPanelSkin.Section(new Rect(fx, fy, 1120, 232));
-        CampaignPanelSkin.Section(new Rect(fx, fy + 250, 520, 374));
-        CampaignPanelSkin.Section(new Rect(fx + 540, fy + 250, 580, 374));
-
-        // Quest rewards (only when it was completed).
-        Gui.Text(new Rect(fx + 24, fy + 12, 1072, 38), report.Rewards.Count > 0 ? "Quest rewards" : "No quest rewards", 28, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-        for (int i = 0; i < report.Rewards.Count && i < 6; i++)
+        var (picture, words, colour) = report.Result switch
         {
-            var r = report.Rewards[i];
-            var cell = new Rect(fx + 560 - System.Math.Min(6, report.Rewards.Count) * 56 + i * 112 + 4, fy + 64, 80, 144);
-            ExpeditionSkin.Slot(cell);
-            var icon = r.Type == "trinket" ? null : Art.InventoryIcon(r.Type, r.Amount, r.Type == "gold" ? 1750 : 99);
-            if (r.Type == "trinket" && r.Id != null)
-            {
-                HeroSheet.TrinketIcon(cell, r.Id);
-                if (cell.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(r.Id);
-            }
-            else if (icon != null) GUI.DrawTexture(cell, icon);
-            else Gui.Text(cell, HamletUi.Pretty(r.Id ?? r.Type), 19, Gui.Dd1Text, TextAnchor.MiddleCenter);
-            Gui.Text(new Rect(cell.x, cell.yMax - 28, cell.width - 4, 26), r.Type == "trinket" ? "" : r.Amount.ToString(), 22, Color.white, TextAnchor.LowerRight);
+            "complete" => ("raid_results.quest_completed_background", Words("quest_result_was_completed", "Victory!"), Gui.Gold),
+            "defeat" => ("raid_results.quest_not_completed_defeat_background", Words("quest_result_was_not_completed_defeat", "Defeat"), Gui.Blood),
+            _ => ("raid_results.quest_not_completed_escape_background", Words("quest_result_was_not_completed_escape", "Escape"), Color.black),
+        };
+        if (Picture(picture) is { } page) GUI.DrawTexture(new Rect(Middle - page.width / 2f, 0, page.width, page.height), page);
+        if (Art.Dd1("shared", "progression", "progression_bar.png") is { } bar) GUI.DrawTexture(new Rect(0, 958, bar.width, bar.height), bar);
+        Gui.Text(new Rect(700, 82, 520, 64), words, 46, colour, TextAnchor.MiddleCenter, heading: true);
+        if (report.Quest is not { } quest) return;
+        string name = QuestText.Name(quest, id => S.Lore?.Text(id));
+        Gui.Text(new Rect(590, 168, 740, 46), $"{S.Zones.ZoneName(quest.Dungeon)}  ·  {name}", 27, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+    }
+
+    private void DrawWay(Driver d, HomecomingReport report, bool canLeave)
+    {
+        if (!_heroes)
+        {
+            if (!Gui.DdButton(new Rect(1630, 988, 260, 66), Words("progression_heroes", "Next"), true, 28)) return;
+            Dd1Audio.Play("gen_raid_hero_click");
+            _heroes = true;
+            Restart();
+            _opened = Time.unscaledTime;
+            return;
+        }
+        if (Gui.DdButton(new Rect(30, 988, 240, 66), "Back", true, 26))
+        {
+            _heroes = false;
+            _landed = int.MaxValue;
+            _opened = Time.unscaledTime - _tally.Seconds - WorthSeconds;
+            return;
+        }
+        if (!Gui.DdButton(new Rect(1590, 988, 300, 66), canLeave ? Words("progression_return_to_town", "Return to Town") : "Returning...", canLeave, 26)) return;
+        // Nobody leaves without having seen what became of the heroes.
+        if (Uncover(report.Heroes.Where(h => Changed(h) && !_uncovered.ContainsKey(h)).ToList())) return;
+        Dd1Audio.Play("gen_raid_town_click");
+        UiRoot.Turn(d.BackToHamlet);
+    }
+
+    private static void DrawFrames(string name, float top)
+    {
+        if (Picture(name) is { } frames) GUI.DrawTexture(new Rect(Middle - frames.width / 2f, top, frames.width, frames.height), frames);
+    }
+
+    // ---------------- what came home ----------------
+
+    private void DrawSpoils(HomecomingReport report, float seconds)
+    {
+        DrawFrames("raid_results.items_frames", 230f);
+        Gui.Text(new Rect(760, 241, 400, 42), Words("quest_inventory_title", "Quest Rewards"), 27, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+        if (report.Rewards.Count == 0) Gui.Text(new Rect(720, 330, 480, 100), "The quest was left undone.", 24, Gui.Dim, TextAnchor.MiddleCenter);
+        for (int i = 0; i < report.Rewards.Count; i++)
+        {
+            var reward = report.Rewards[i];
+            ItemArt.Stack(Tile(308f, i, report.Rewards.Count), reward.Type == "trinket" ? "trinket:" + reward.Id : reward.Type,
+                reward.Amount, S.Content.Items.StackLimit(reward.Type));
         }
 
-        // What the party carried out: gold (and gems sold for gold), heirlooms, trinkets.
-        int gold = (report.Loot.TryGetValue(Currency.Gold, out var g) ? g : 0) + report.GemGold;
-        Gui.Text(new Rect(fx + 24, fy + 270, 250, 38), "Gold recovered", 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(fx + 274, fy + 270, 220, 38), Gui.Num(gold, "#,0"), 30, Gui.Gold, TextAnchor.MiddleRight, heading: true);
-        if (report.GemGold > 0)
-            Gui.Text(new Rect(fx + 24, fy + 318, 470, 60), $"Includes {Gui.Num(report.GemGold, "#,0")} gold from {report.Gems.Values.Sum()} gems", 22, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        Gui.Text(new Rect(710, 489, 330, 40), Words("party_gold_inventory_title", "Collected Treasure"), 25, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        DrawRow(_tally.Treasure, 538f, seconds, "treasure_glow");
+        DrawTotal(_tally.GoldAt(seconds), 488f, Art.Dd1("shared", "estate", "currency.gold.icon.png"), _tally.Treasure, seconds, 1.1f);
 
-        Gui.Text(new Rect(fx + 24, fy + 410, 470, 38), "Heirlooms", 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        var heirlooms = report.Loot.Where(kv => Currency.Heirlooms.Contains(kv.Key)).ToList();
-        for (int i = 0; i < heirlooms.Count; i++)
+        Gui.Text(new Rect(710, 713, 330, 40), Words("party_heirloom_inventory_title", "Collected Heirlooms"), 25, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        DrawRow(_tally.Heirlooms, 760f, seconds, "heirloom_glow");
+        DrawTotal(_tally.HeirloomsAt(seconds), 712f, null, _tally.Heirlooms, seconds, 1.4f);
+
+        if (Event.current.type == EventType.Repaint) Hear(seconds);
+        if (seconds < _tally.Seconds && Event.current.type == EventType.MouseDown && Event.current.mousePosition.y < 958f)
         {
-            var (key, amount) = (heirlooms[i].Key, heirlooms[i].Value);
-            var tex = Art.Dd1("shared", "estate", $"currency.{key}.icon.png");
-            var cell = new Rect(fx + 28 + i * 120, fy + 470, 40, 40);
-            if (tex != null) GUI.DrawTexture(cell, tex);
-            Gui.Text(new Rect(cell.xMax + 6, cell.y, 70, 40), amount.ToString(), 26, Gui.Dd1Text, TextAnchor.MiddleLeft, heading: true);
+            _opened = Time.unscaledTime - _tally.Seconds;   // the player has seen enough of the counting
+            Event.current.Use();
         }
-        if (heirlooms.Count == 0) Gui.Text(new Rect(fx + 28, fy + 470, 450, 40), "None", 22, Gui.Dim, TextAnchor.MiddleLeft);
-        Gui.Text(new Rect(fx + 564, fy + 270, 530, 38), $"Trinkets recovered · {report.Trinkets.Count}", 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        if (report.Trinkets.Count == 0)
-            Gui.Text(new Rect(fx + 564, fy + 334, 530, 80), "No trinkets recovered", 24, Gui.Dim, TextAnchor.MiddleCenter);
-        else
+    }
+
+    /// <summary>The tiles that landed since the last frame ring once.</summary>
+    private void Hear(float seconds)
+    {
+        int treasure = _tally.Treasure.Count(t => t.Lands <= seconds), heirlooms = _tally.Heirlooms.Count(t => t.Lands <= seconds);
+        if (treasure + heirlooms <= _landed) return;
+        _landed = treasure + heirlooms;
+        Dd1Audio.Play(heirlooms > 0 ? "gen_raid_heirloom_add" : "gen_raid_treasure_add");
+    }
+
+    /// <summary>Where a tile of a row lies. A long row closes up instead of leaving the frame.</summary>
+    private static Rect Tile(float top, int index, int count)
+    {
+        float pitch = count < 2 ? 0f : Mathf.Min(TilePitch, (FrameWidth - 24f - TileWidth) / (count - 1));
+        return new Rect(Middle - ((count - 1) * pitch + TileWidth) / 2f + index * pitch, top, TileWidth, TileHeight);
+    }
+
+    private static void DrawRow(List<HomecomingTally.Tile> row, float top, float seconds, string glow)
+    {
+        for (int i = 0; i < row.Count; i++)
         {
-            const int columns = 5;
-            int rows = (report.Trinkets.Count + columns - 1) / columns;
-            var view = new Rect(fx + 560, fy + 320, 540, 280);
-            _trinketScroll = GUI.BeginScrollView(view, _trinketScroll, new Rect(0, 0, 520, Mathf.Max(280, rows * 160)));
-            for (int i = 0; i < report.Trinkets.Count; i++)
-            {
-                var cell = new Rect(i % columns * 104 + 12, i / columns * 160 + 4, 80, 144);
-                ExpeditionSkin.Slot(cell);
-                HeroSheet.TrinketIcon(cell, report.Trinkets[i]);
-                if (cell.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(report.Trinkets[i]);
-            }
-            GUI.EndScrollView();
+            float age = seconds - row[i].Lands;
+            if (age < 0f) break;
+            var tile = Tile(top, i, row.Count);
+            SpineGui.Play("fx", "raid_results_loot_glow", glow, age, tile.center, end: SpineEnd.Vanish);
+            float grow = 1f + .18f * Mathf.Pow(1f - Mathf.Clamp01(age / .18f), 2f);
+            var old = GUI.color;
+            GUI.color = new Color(old.r, old.g, old.b, old.a * Mathf.Clamp01(age / .1f));
+            ItemArt.Stack(new Rect(tile.center.x - tile.width * grow / 2f, tile.center.y - tile.height * grow / 2f, tile.width * grow, tile.height * grow),
+                row[i].Key, row[i].Amount, S.Content.Items.StackLimit(row[i].Key));
+            GUI.color = old;
+        }
+        // Over every tile, not only the ones before it.
+        for (int i = 0; i < row.Count; i++)
+        {
+            float rise = (seconds - row[i].Lands) / WorthSeconds;
+            if (row[i].Worth <= 0 || rise is < 0f or >= 1f) continue;
+            var tile = Tile(top, i, row.Count);
+            var colour = ExpeditionSkin.Brass;
+            colour.a = Mathf.Clamp01((1f - rise) * 3f);
+            ExpeditionSkin.OutlinedHeading(new Rect(tile.x - 40f, top + 36f - 60f * rise, tile.width + 80f, 36f), "+" + Gui.Num(row[i].Worth, "#,0"), 26, colour, TextAnchor.MiddleCenter);
+        }
+    }
+
+    private static void DrawTotal(int total, float top, Texture2D icon, List<HomecomingTally.Tile> row, float seconds, float pulse)
+    {
+        float since = row.Where(t => t.Lands <= seconds).Select(t => seconds - t.Lands).DefaultIfEmpty(1f).Min();
+        float size = 28f * (1f + (pulse - 1f) * Mathf.Clamp01(1f - since / .2f));
+        string words = Gui.Num(total, "#,0");
+        Gui.Text(new Rect(1050, top, 160, 42), words, size, Gui.Gold, TextAnchor.MiddleRight, heading: true);
+        if (icon != null) GUI.DrawTexture(new Rect(1202f - ExpeditionSkin.Width(words, 28f, heading: true) - 34f, top + 8f, 26, 26), icon, ScaleMode.ScaleToFit);
+    }
+
+    // ---------------- the heroes ----------------
+
+    private void DrawHeroes(HomecomingReport report, float seconds)
+    {
+        DrawFrames("raid_results.heroes_frames", RowsTop);
+        for (int i = 0; i < report.Heroes.Count && i < 4; i++) DrawHero(report.Heroes[i], RowsTop + RowStep * i, seconds);
+        if (Event.current.type != EventType.Repaint) return;
+        if (!_experienceHeard && report.Heroes.Any(h => h.XpGained > 0)) { _experienceHeard = true; Dd1Audio.Play("gen_raid_resolve_in"); }
+        if (!_masksHeard && seconds >= ExperienceSeconds && report.Heroes.Any(Changed)) { _masksHeard = true; Dd1Audio.Play("gen_raid_maskflash"); }
+    }
+
+    private void DrawHero(HeroResult hero, float y, float seconds)
+    {
+        const float x = Origin + 130f;
+        var portrait = new Rect(x + 5f, y + 64f, 85f, 85f);
+        var old = GUI.color;
+        if (hero.Died) GUI.color = new Color(.4f, .4f, .4f);
+        if (Art.HeroIcon(hero.ClassId) is { } face) Art.DrawSprite(portrait, face);
+        GUI.color = old;
+        if (hero.Died && Picture("deadhero_portrait") is { } skull) GUI.DrawTexture(portrait, skull);
+
+        Gui.Text(new Rect(x, y + 13f, 300f, 38f), hero.Name, 27, hero.Died ? Gui.Dim : Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        float beside = Mathf.Min(300f, ExpeditionSkin.Width(hero.Name, 27, heading: true)) + 14f;
+        Gui.Text(new Rect(x + beside, y + 16f, 300f - beside + 60f, 36f), HamletUi.Pretty(hero.ClassId), 20, Gui.Dd1Class, TextAnchor.MiddleLeft);
+
+        var stain = new Rect(743f, y + 60f, 420f, 90f);
+        if (hero.Died)
+        {
+            Gui.Text(stain, $"Did not return: {hero.Cause}.", 23, Gui.Blood, TextAnchor.MiddleCenter);
+            return;
+        }
+        if (hero.XpGained > 0)
+        {
+            // Slides out from under the line's left end into its place (raid_results_heroes_xptext_xoffset).
+            float left = 1f - Mathf.Clamp01(seconds / ExperienceSeconds);
+            GUI.BeginGroup(new Rect(985f, y + 12f, 176f, 38f));
+            Gui.Text(new Rect(-175f * left * left * left, 3f, 176f, 36f),
+                Dd1Format.Fill(Words("hero_resolve_from_quest", "+%d Resolve XP"), hero.XpGained), 21, Gui.Dd1Text, TextAnchor.MiddleRight);
+            GUI.EndGroup();
+        }
+        DrawResolve(new Vector2(x + 562f, y + 7f), hero, seconds);
+        DrawStress(new Rect(x + 540f, y + 118f, 106f, 14f), hero.Stress);
+        DrawQuirks(hero, stain, seconds);
+    }
+
+    /// <summary>DD1's resolve badge (shared/resolve_level_bar): the level in its gem, and the way to the next in the tube below it.</summary>
+    private static void DrawResolve(Vector2 at, HeroResult hero, float seconds)
+    {
+        var (level, full) = HomecomingTally.ResolveAt(S.Campaign.HeroResolveThresholds, hero, seconds / ExperienceSeconds);
+        var tube = new Rect(at.x + 22f, at.y + 44f, 16f, 40f);
+        Gui.Fill(tube, new Color(.05f, .05f, .05f));
+        Gui.Fill(new Rect(tube.x, tube.yMax - tube.height * full, tube.width, tube.height * full), new Color(.74f, .62f, .30f));
+        if (Art.Dd1("shared", "resolve_level_bar", "resolve_level_bar_mask.png") is { } mask) GUI.DrawTexture(new Rect(at.x + 12f, at.y + 28f, mask.width, mask.height), mask);
+        if (level > hero.ResolveBefore) SpineGui.Play("fx", "raid_results_resolve_pulse", "pulse", seconds, at + new Vector2(30f, 32f));
+        if (Art.Dd1("shared", "resolve_level_bar", $"resolve_level_bar_number_background_lvl{Mathf.Clamp(level, 0, 6)}.png") is { } gem)
+            GUI.DrawTexture(new Rect(at.x - 3f, at.y, gem.width, gem.height), gem);
+        ExpeditionSkin.OutlinedHeading(new Rect(at.x - 3f, at.y - 1f, 64f, 64f), level.ToString(), 32, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+    }
+
+    private static void DrawStress(Rect row, float stress)
+    {
+        var full = Art.Overlay("stress_pip_full.png");
+        var empty = Art.Overlay("stress_pip_empty.png");
+        for (int i = 0; i < 10; i++)
+            if ((i < stress ? full : empty) is { } pip) GUI.DrawTexture(new Rect(row.x + 3f + i * 10f, row.y, 9f, row.height), pip, ScaleMode.ScaleToFit);
+        if (row.Contains(Event.current.mousePosition)) Gui.Tip($"Stress {Core.Expedition.ResolveStress.Dd1(stress):0.#}/200");
+    }
+
+    /// <summary>The masks light up over new quirks; a click parts them and the quirks come out of the light.</summary>
+    private void DrawQuirks(HeroResult hero, Rect stain, float seconds)
+    {
+        if (_uncovered.TryGetValue(hero, out float when))
+        {
+            float age = Time.unscaledTime - when;
+            SpineGui.Play("fx", "raid_results_quirk_reveal", "reveal", age, stain.center, end: SpineEnd.Stay);
+            WriteQuirks(hero, stain, Mathf.Clamp01((age - QuirkWait) / QuirkFade));
+            return;
+        }
+        bool lit = Changed(hero) && seconds >= ExperienceSeconds;
+        SpineGui.Play("fx", "raid_results_quirk_reveal", lit ? "active_loop" : "disabled_loop", seconds, stain.center);
+        if (!lit) return;
+        if (stain.Contains(Event.current.mousePosition)) Gui.Tip("Uncover " + hero.Name + "'s new quirks");
+        if (Gui.Hotspot(stain)) Uncover(new List<HeroResult> { hero });
+    }
+
+    private bool Uncover(List<HeroResult> heroes)
+    {
+        if (heroes.Count == 0) return false;
+        foreach (var hero in heroes) _uncovered[hero] = Time.unscaledTime;
+        Dd1Audio.Play("gen_raid_quirk_click");
+        return true;
+    }
+
+    private static void WriteQuirks(HeroResult hero, Rect stain, float alpha)
+    {
+        if (alpha <= 0f) return;
+        var lines = hero.NewQuirks.Select(q => (Text: HamletUi.QuirkName(q), Colour: S.Catalog.IsPositive(q) ? Gui.Gold : Gui.Blood))
+            .Concat(hero.LostQuirks.Select(q => (Text: $"No longer {HamletUi.QuirkName(q)}", Colour: Gui.Dim))).Take(3).ToList();
+        float step = Mathf.Min(30f, stain.height / Mathf.Max(1, lines.Count)), top = stain.center.y - lines.Count * step / 2f;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var colour = lines[i].Colour;
+            colour.a = alpha;
+            Gui.Text(new Rect(stain.center.x - 142f, top + i * step, 284f, step), lines[i].Text,   // between the parted masks
+                24, colour, TextAnchor.MiddleCenter, heading: true);
         }
     }
 }

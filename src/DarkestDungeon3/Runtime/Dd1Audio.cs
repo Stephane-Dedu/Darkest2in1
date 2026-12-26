@@ -390,10 +390,10 @@ internal static class Dd1Audio
 
     /// <summary>
     /// What should be playing for where the player is: DD1's town music and ambience in the Hamlet, the zone's
-    /// exploration music and ambience in the dungeon (camp music at camp), its battle music in a fight; nothing (and
-    /// DD2's own audio back) outside our screens.
+    /// exploration music and ambience in the dungeon (camp music at camp), its battle music in a fight, the results page's
+    /// own sound after a quest (<paramref name="won"/>); nothing (and DD2's own audio back) outside our screens.
     /// </summary>
-    public static void Update(Phase phase, string zone, bool camping, float light = 100f, bool hallFight = false)
+    public static void Update(Phase phase, string zone, bool camping, float light = 100f, bool hallFight = false, bool won = false)
     {
         if (_narration != null && (phase != Phase.Hamlet || !Plugin.Dd1AudioOn.Value || !_narration.IsPlaying)) StopNarration();
         CurrentZone = zone;
@@ -414,9 +414,14 @@ internal static class Dd1Audio
         switch (phase)
         {
             case Phase.Hamlet:
-            case Phase.Homecoming:
                 SetLoop(ref _music, Pick("Town_Stereo_Mix_LOOP_1"), mv);
                 SetLoop(ref _ambience, Pick("amb_town_gen_base", "amb_town2_gen_base"), av);
+                QuietDd2(sfx: true);
+                break;
+            case Phase.Homecoming:
+                // DD1's results page has a sound of its own, by how the quest went.
+                SetLoop(ref _music, null, 0);
+                SetLoop(ref _ambience, Pick(won ? "gen_raid_success_loop" : "gen_raid_fail_loop"), Plugin.Dd1SoundVolume.Value * SfxGain());
                 QuietDd2(sfx: true);
                 break;
             case Phase.Embarking:

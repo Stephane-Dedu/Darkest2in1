@@ -34,8 +34,7 @@ internal static class LoadingPage
         }
         if (!ReferenceEquals(_place, quest)) { _place = quest; _since = Time.unscaledTime; }
         string zone = quest.Dungeon;
-        var painted = quest.IsPlot && quest.PlotId != null ? Picture(quest.PlotId) : null;
-        painted ??= ZoneBase.IsExtra(zone) ? null : Picture(zone + "_0");
+        var painted = Painting(quest);
         if (painted != null) GUI.DrawTexture(Screen, painted, ScaleMode.ScaleAndCrop);
         else if (ExpeditionMapArt.Region(zone) is { } region) DrawBand(region, Time.unscaledTime - _since);
         string tip = ZoneBase.IsExtra(zone) ? LoadingTips.For(zone, quest.MapSeed)
@@ -44,6 +43,12 @@ internal static class LoadingPage
         End(Session.Current?.Zones?.ZoneName(zone), QuestText.Name(quest, id => Session.Current?.Lore?.Text(id))
             + $"  ·  {quest.DifficultyName} {quest.Size}", tip);
     }
+
+    /// <summary>DD1's own painting of a quest's place; DD2's regions have none.</summary>
+    internal static Texture2D Painting(QuestOffer quest) =>
+        quest.MapName == "@opening" ? Picture("old_road")
+        : (quest.IsPlot && quest.PlotId != null ? Picture(quest.PlotId) : null)
+            ?? (ZoneBase.IsExtra(quest.Dungeon) ? null : Picture(quest.Dungeon + "_0"));
 
     /// <summary>The way to the Hamlet, while its scenery loads.</summary>
     internal static void Homeward(int week)

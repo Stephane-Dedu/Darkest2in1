@@ -7,8 +7,11 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
+/// <summary>What an animation does when it has played through.</summary>
+internal enum SpineEnd { GoRound, Vanish, Stay }
+
 /// <summary>Plays one of DD1's small skeleton animations straight into the interface, at the size it was drawn for.
-/// It paints flat pictures (region attachments); meshes and brightening slots need <see cref="SpineArt"/>.</summary>
+/// It paints flat pictures, plain or cut into a grid; bent meshes and brightening slots need <see cref="SpineArt"/>.</summary>
 internal static class SpineGui
 {
     private sealed class Figure
@@ -22,16 +25,22 @@ internal static class SpineGui
 
     /// <summary>Draw the animation as it is at a moment, with the skeleton's origin on a point of the canvas.</summary>
     /// <param name="folder">The folder under DD1's own, which holds folder.sprite.skel, .atlas and .png.</param>
-    internal static void Play(string group, string folder, string animation, float seconds, Vector2 origin, float scale = 1f)
+    internal static void Play(string group, string folder, string animation, float seconds, Vector2 origin, float scale = 1f, SpineEnd end = SpineEnd.GoRound)
     {
         if (Event.current.type != EventType.Repaint || Of(group, folder) is not { } figure) return;
+        if (end != SpineEnd.GoRound)
+        {
+            float length = figure.Skeleton.Animation(animation)?.Duration ?? 0f;
+            if (seconds < 0f || seconds >= length && end == SpineEnd.Vanish) return;
+            seconds = Mathf.Min(seconds, length);
+        }
         var matrix = GUI.matrix;
         var colour = GUI.color;
         try
         {
-            foreach (var piece in figure.Skeleton.Pose(figure.Atlas, animation, seconds))
+            foreach (var piece in figure.Skeleton.Pose(figure.Atlas, animation, seconds, loop: end == SpineEnd.GoRound))
             {
-                if (piece.Positions.Length != 8) continue;
+                if (piece.Positions.Length < 8) continue;
                 var tint = Tint(piece.Color) * colour;
                 if (tint.a <= .004f) continue;
                 GUI.color = tint;
@@ -45,21 +54,26 @@ internal static class SpineGui
     private static void Draw(SpineSkeleton.Piece piece, Texture2D page, Matrix4x4 canvas, Vector2 origin, float scale)
     {
         float left = float.MaxValue, top = float.MaxValue, right = float.MinValue, bottom = float.MinValue;
-        for (int i = 0; i < 8; i += 2)
+        int points = piece.Positions.Length;
+        for (int i = 0; i < points; i += 2)
         {
             left = Mathf.Min(left, piece.PagePixels[i]); right = Mathf.Max(right, piece.PagePixels[i]);
             top = Mathf.Min(top, piece.PagePixels[i + 1]); bottom = Mathf.Max(bottom, piece.PagePixels[i + 1]);
         }
         float w = right - left, h = bottom - top;
         if (w < 1f || h < 1f) return;
+        bool square = true;
         Vector2 At(float u, float v)
         {
+            float Off(int i) => Mathf.Abs(piece.PagePixels[i] - u) + Mathf.Abs(piece.PagePixels[i + 1] - v);
             int best = 0;
-            for (int i = 2; i < 8; i += 2)
-                if (Mathf.Abs(piece.PagePixels[i] - u) + Mathf.Abs(piece.PagePixels[i + 1] - v) < Mathf.Abs(piece.PagePixels[best] - u) + Mathf.Abs(piece.PagePixels[best + 1] - v)) best = i;
+            for (int i = 2; i < points; i += 2)
+                if (Off(i) < Off(best)) best = i;
+            square &= Off(best) < 2f;
             return new Vector2(origin.x + piece.Positions[best] * scale, origin.y - piece.Positions[best + 1] * scale);
         }
         Vector2 corner = At(left, top), across = (At(right, top) - corner) / w, down = (At(left, bottom) - corner) / h;
+        if (!square) return;
         var place = Matrix4x4.identity;
         place.m00 = across.x; place.m10 = across.y;
         place.m01 = down.x; place.m11 = down.y;
