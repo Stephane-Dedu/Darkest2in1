@@ -45,7 +45,9 @@ internal sealed partial class ExpeditionViewStage
 
     private void CacheSceneMeshes()
     {
-        CacheMeshes(_geometry, _sceneMeshes);
+        CacheMeshes(_geometry, _sceneMeshes, _resources);
+        foreach (var part in _sceneMeshes)
+            if (part.Turned != part.Paint && _waterMaterials.Contains(part.Paint)) _waterMaterials.Add(part.Turned);
     }
 
     /// <summary>The place with the party standing in it, in one picture. False: it isn't drawn this frame.</summary>

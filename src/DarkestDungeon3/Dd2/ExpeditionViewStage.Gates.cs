@@ -52,7 +52,7 @@ internal sealed partial class ExpeditionViewStage
             if (content == null) return;
             var obj = BuildGeometry(content, _gateAssets, null);
             obj.SetActive(false);
-            CacheMeshes(obj, into);
+            CacheMeshes(obj, into, _gateAssets);
             foreach (var paint in obj.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.sharedMaterial).Distinct())
             {
                 int renderQueue = paint.renderQueue;

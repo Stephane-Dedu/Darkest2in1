@@ -56,7 +56,7 @@ internal sealed partial class ExpeditionViewStage
             BuildPart(place.Content, place.Parts++, place.Owned, place.Geometry.transform, ref place.Order);
             return false;
         }
-        CacheMeshes(place.Geometry, place.Meshes);
+        CacheMeshes(place.Geometry, place.Meshes, place.Owned);
         place.Content = null;
         return true;
     }

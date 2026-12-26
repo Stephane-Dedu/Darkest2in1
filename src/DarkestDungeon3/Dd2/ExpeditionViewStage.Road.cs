@@ -74,7 +74,7 @@ internal sealed partial class ExpeditionViewStage
         var lamps = _twoWay && _region == "dd2_city" ? VaultLamps(model) : null;
         var obj = BuildGeometry(model, _gateAssets, null, null, lamps);
         obj.SetActive(false);
-        CacheMeshes(obj, _roadParts);
+        CacheMeshes(obj, _roadParts, _gateAssets);
     }
 
     // Use the physical centres of the bright lamp cores in the flat export.

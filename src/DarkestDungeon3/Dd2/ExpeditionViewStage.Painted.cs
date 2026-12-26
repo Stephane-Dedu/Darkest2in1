@@ -21,17 +21,19 @@ internal sealed partial class ExpeditionViewStage
     private readonly struct SceneMesh
     {
         public readonly Mesh Mesh;
-        public readonly Material Paint;
+        /// <summary>Its paint, and the one it wears in a place that stands the other way round (<see cref="Turn"/>).</summary>
+        public readonly Material Paint, Turned;
         public readonly Matrix4x4 Local;
         public readonly PaintedScenery.Part Part;
         public readonly int Index, Drawings;
         public readonly IPaintedMotion Motion;
 
-        public SceneMesh(Mesh mesh, Material paint, Matrix4x4 local, PaintedScenery.Part part, int index, int drawings,
-            IPaintedMotion motion)
+        public SceneMesh(Mesh mesh, Material paint, Material turned, Matrix4x4 local, PaintedScenery.Part part, int index,
+            int drawings, IPaintedMotion motion)
         {
             Mesh = mesh;
             Paint = paint;
+            Turned = turned;
             Local = local;
             Part = part;
             Index = index;
@@ -287,7 +289,7 @@ internal sealed partial class ExpeditionViewStage
         if (live.Kind == PaintedScenery.Kind.Flame && live.Drawing > 0) place.SetActive(false);
     }
 
-    private static void CacheMeshes(GameObject root, List<SceneMesh> into)
+    private static void CacheMeshes(GameObject root, List<SceneMesh> into, List<UnityEngine.Object> owned)
     {
         var toRoot = root.transform.worldToLocalMatrix;
         var list = root.GetComponentsInChildren<MeshFilter>(true)
@@ -297,14 +299,31 @@ internal sealed partial class ExpeditionViewStage
             .ToDictionary(g => g.Key, g => g.Max(p => p.Part.Drawing) + 1);
         foreach (var(filter, paint, part) in list)
         {
-            into.Add(new SceneMesh(filter.sharedMesh, paint, toRoot * filter.transform.localToWorldMatrix, part, into.Count,
-                part.Kind == PaintedScenery.Kind.Flame ? drawings[part.Clump] : 0, filter.GetComponent<IPaintedMotion>()));
+            into.Add(new SceneMesh(filter.sharedMesh, paint, Turn(paint, owned), toRoot * filter.transform.localToWorldMatrix,
+                part, into.Count, part.Kind == PaintedScenery.Kind.Flame ? drawings[part.Clump] : 0,
+                filter.GetComponent<IPaintedMotion>()));
         }
+    }
+
+    /// <summary>
+    /// A solid paint for a place that stands the other way round. In a mirror image every triangle runs the other way:
+    /// Unity allows for that with its own scene objects, but not with what is drawn by hand, which it then takes for back
+    /// sides and leaves out (the ground and the houses vanished, only the two-sided cut-outs stayed). So this paint shows
+    /// the other side.
+    /// </summary>
+    private static Material Turn(Material paint, List<UnityEngine.Object> owned)
+    {
+        if (!paint.HasProperty("_Cull") || paint.GetFloat("_Cull") != (float)CullMode.Back) return paint;
+        var turned = new Material(paint) { name = paint.name };
+        turned.SetFloat("_Cull", (float)CullMode.Front);
+        owned.Add(turned);
+        return turned;
     }
 
     private void DrawPart(in SceneMesh part, Matrix4x4 space, Camera cam)
     {
         float now = Time.unscaledTime;
+        var paint = space.determinant < 0f ? part.Turned : part.Paint;
         var pose = space * part.Local;
         MaterialPropertyBlock tint = null;
         switch (part.Part.Kind)
@@ -334,7 +353,7 @@ internal sealed partial class ExpeditionViewStage
                 tint = Strength(part.Paint.GetColor("_Color"), PaintedScenery.Shaft(now, part.Index));
                 break;
         }
-        Graphics.DrawMesh(part.Mesh, pose, part.Paint, Layer, cam, 0, tint, ShadowCastingMode.Off, receiveShadows: false,
+        Graphics.DrawMesh(part.Mesh, pose, paint, Layer, cam, 0, tint, ShadowCastingMode.Off, receiveShadows: false,
             null, LightProbeUsage.Off, null);
     }
 

@@ -12929,3 +12929,15 @@ What it found, all fixed:
   stays, so a keyboard player was held in the room; only the map led out.
 - A gate chosen before leaving for the menu was still chosen after resuming (`_travelTo` was never forgotten): the party
   walked on by itself, and with another estate it would have been a room number of another map. `ForgetTheWay` clears it.
+
+## 2026-12-26 (18:41): the owner's first test of build 1bd9530
+Three minutes on estate 2's kind of quests: four fights in the Shroud, then the Foetor. Report: "textures dont generate
+sometimes", with a picture of `hall-shambles` that had lost its ground, stall and flesh arch and kept only corn, bushes and
+bits of outline. `scenery-check/dd2_farm-hall-shambles.jpg` shows the same.
+- **Unity does not turn culling round for `Graphics.DrawMesh` under a mirroring matrix**; it does for its own scene
+  objects. Every place that stood the other way round (`SceneCast`, or a hall walked back) lost all its one-sided parts in
+  the party's picture and in the fight. Only two-sided cut-outs (`Sprites/Default`) stayed. `SceneMesh.Turned` is the same
+  paint with `_Cull` Front, and `DrawPart` takes it when the matrix's determinant is negative.
+- The stand-in had turned culling for both, so it had hidden this. It now does what the game does (`Shaders.ByHand`), and
+  gives the owner's picture exactly with the old code.
+- The owner closed the game himself on 26 Dec at 08:35 and 08:37: there was no crash.
