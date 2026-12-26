@@ -62,6 +62,10 @@ public sealed class Estate
     /// <summary>Older builds rolled heroes at the main menu without DD2's quirk data: fixed once.</summary>
     public bool QuirksRepaired;
 
+    /// <summary>How often the Ancestor has said each of his lines that are not to be heard too often: in the campaign, and
+    /// since the party last came home.</summary>
+    public Dictionary<string, int> Narrated = new(), NarratedThisVisit = new();
+
     /// <summary>Optional extras the user can switch on (e.g. DD2 regions as expedition zones).</summary>
     public Dictionary<string, bool> Toggles = new();
 

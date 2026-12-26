@@ -66,6 +66,8 @@ public sealed class ExpeditionState
 
     public int StepsTaken;
     public int BattlesWon;
+    /// <summary>How often the Ancestor has said each of his lines on this expedition.</summary>
+    public Dictionary<string, int> Narrated = new();
     public bool QuestComplete;
     public bool Ended;
     public bool Retreated;
