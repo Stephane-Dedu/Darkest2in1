@@ -1,3 +1,15 @@
+using BepInEx.Configuration; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Concurrent; // woven
+using System.Diagnostics; // woven
+using System.IO; // woven
+using System.Linq; // woven
+using System.Reflection; // woven
+using System.Security.Cryptography; // woven
+using System.Threading.Tasks; // woven
+using System; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
@@ -94,38 +106,45 @@ internal sealed partial class ExpeditionViewStage
     private void DrawSceneCurios(ExpeditionState exp, ExpeditionViewPack.Scene scene, Matrix4x4 regionToParty)
     {
         _nextCurios.Clear();
+        if (_atCamp) return;
         var crawl = Driver.Instance.Crawl;
         var corridor = exp.InRoom ? null : crawl.CurrentCorridor;
         void Submit(string id, bool used, int tile)
         {
-            if (id == null || id == FadedMemory.CurioId || !NativeCurioArt.TryGet(id, used, out var texture, out var art)) return;
-            var key = (art, scene.Width, scene.AnchorX);
-            if (!_curioMeshes.TryGetValue(key, out var shape))
-                _curioMeshes.Add(key, shape = new CurioMesh(scene, art));
-            if (_curioMaterial == null)
+            if (id != null && !(id == "faded_memory") && NativeCurioArt.TryGet(id, used, out var texture, out var art))
             {
-                _curioMaterial = new Material(_paintShader) { name = "Expedition curio paint" };
-                _curioMaterial.SetFloat("_Surface", 1);
-                _curioMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                _curioMaterial.SetFloat("_Cull", (float)CullMode.Off);
-                _curioMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                _curioMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                _curioMaterial.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-                _curioMaterial.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-                _curioMaterial.SetFloat("_ZWrite", 0);
-                _curioMaterial.renderQueue = (int)RenderQueue.Transparent;
-                _curioPaint = new MaterialPropertyBlock();
+                (NativeCurioPainting, float, float) key = (art, scene.Width, scene.AnchorX);
+                if (!_curioMeshes.TryGetValue(key, out var shape))
+                    _curioMeshes.Add(key, shape = new CurioMesh(scene, art));
+                if (_curioMaterial == null)
+                {
+                    _curioMaterial = new Material(_paintShader) { name = "Expedition curio paint" };
+                    _curioMaterial.SetFloat("_Surface", 1f);
+                    _curioMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    _curioMaterial.SetFloat("_Cull", 0f);
+                    _curioMaterial.SetFloat("_SrcBlend", 5f);
+                    _curioMaterial.SetFloat("_DstBlend", 10f);
+                    _curioMaterial.SetFloat("_SrcBlendAlpha", 1f);
+                    _curioMaterial.SetFloat("_DstBlendAlpha", 10f);
+                    _curioMaterial.SetFloat("_ZWrite", 0f);
+                    _curioMaterial.renderQueue = 3000;
+                    _curioPaint = new MaterialPropertyBlock();
+                }
+                bool reverse = corridor != null && exp.HeadingRoomId != corridor.RoomB;
+                float tileX = scene.ViewX(tile, corridor?.Tiles.Count ?? 0, reverse, 0f);
+                var world = regionToParty * Matrix4x4.Translate(Vector3.right * tileX);
+                _curioPaint.SetTexture("_BaseMap", texture);
+                float px = scene.AnchorX + (tileX + shape.Mesh.bounds.center.x - _viewX) * 1920f / scene.Width;
+                var light = LightAt(px);
+                var paint = new Color(Mathf.Clamp(light.R, 0.85f, 1.4f), Mathf.Clamp(light.G, 0.85f, 1.4f),
+                    Mathf.Clamp(light.B, 0.85f, 1.4f), 1f).gamma;
+                _curioPaint.SetColor("_BaseColor", !used && tile == _hoveredTile && Time.frameCount - _hoveredFrame <= 1
+                    ? (paint * new Color(1.15f, 1.11f, 1.03f, 1f)) : paint);
+                Graphics.DrawMesh(shape.Mesh, world, _curioMaterial, Layer, PartyCamera, 0, _curioPaint,
+                    ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
+                _nextCurios[tile] = new DrawnCurio(id, used, art, shape,
+                    PartyCamera.projectionMatrix * PartyCamera.worldToCameraMatrix * world);
             }
-            bool reverse = corridor != null && exp.HeadingRoomId != corridor.RoomB;
-            float tileX = scene.ViewX(tile, corridor?.Tiles.Count ?? 0, reverse, 0);
-            var world = regionToParty * Matrix4x4.Translate(Vector3.right * tileX);
-            _curioPaint.SetTexture("_BaseMap", texture);
-            _curioPaint.SetColor("_BaseColor", !used && tile == _hoveredTile && Time.frameCount - _hoveredFrame <= 1
-                ? new Color(1.15f, 1.11f, 1.03f, 1) : Color.white);
-            Graphics.DrawMesh(shape.Mesh, world, _curioMaterial, Layer, PartyCamera, 0, _curioPaint,
-                ShadowCastingMode.Off, false, null, LightProbeUsage.Off, null);
-            _nextCurios[tile] = new DrawnCurio(id, used, art, shape,
-                PartyCamera.projectionMatrix * PartyCamera.worldToCameraMatrix * world);
         }
         if (exp.InRoom)
         {

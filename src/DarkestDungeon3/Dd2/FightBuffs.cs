@@ -1,3 +1,9 @@
+using Assets.Code.Combat.Presentation; // woven
+using Assets.Code.Combat; // woven
+using DarkestDungeon3.Runtime; // woven
+using System.Collections; // woven
+using System; // woven
+using UnityEngine; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
@@ -22,78 +28,10 @@ internal static class FightBuffs
     /// <summary>DD2 has no "stress taken" stat: during our fights, stress on these actors is scaled (see the patch below).</summary>
     internal static readonly Dictionary<uint, float> StressTakenMultiplier = new();
 
-    /// <summary>The DD2 buff ids standing in for one DD1 buff (empty when DD2 has nothing like it).</summary>
-    public static IEnumerable<string> Dd2For(Dd1Buff b)
-    {
-        float a = b.Amount;
-        switch (b.Stat, b.Sub)
-        {
-            case ("combat_stat_multiply", "damage_low"):      // DD1 always pairs low and high: count it once
-                if (a >= 0.22f) yield return "story_combat_dmg_25pct_buff";
-                else if (a >= 0.17f) yield return "trinket_tiered_greater_sharpness_charm_01";
-                else if (a >= 0.12f) yield return "trinket_tiered_sharpness_charm_01";
-                else if (a > 0) yield return "memory_buff_04";
-                else if (a <= -0.18f) yield return "quirk_creeping_cough_dmg_debuff";
-                else if (a < 0) yield return "quirk_sprained_wrist_dmg_debuff";
-                break;
-            case ("combat_stat_add", "crit_chance"):
-                if (a >= 0.09f) yield return "trinket_tiered_greater_heartseeker_01";
-                else if (a >= 0.06f) { yield return "memory_buff_03"; yield return "trinket_tiered_minor_heartseeker_01"; }
-                else if (a >= 0.04f) yield return "memory_buff_03";
-                else if (a > 0) yield return "trinket_tiered_minor_heartseeker_01";
-                else if (a <= -0.04f) yield return "quirk_flawed_release_crit_debuff";
-                else if (a < 0) yield return "trinket_tiered_minor_hale_draught_02";
-                break;
-            case ("combat_stat_add", "attack_rating"):
-                if (a > 0) yield return "trinket_tiered_minor_heartseeker_01";
-                else if (a < 0) yield return "trinket_tiered_minor_hale_draught_02";
-                break;
-            case ("combat_stat_add", "defense_rating"):
-            case ("combat_stat_add", "protection_rating"):
-                if (a > 0) yield return "trinket_ancestors_coat_01";             // -15% damage taken
-                else if (a < 0) yield return "occ_unchecked_power_p2_hp_debuff"; // +10% damage taken
-                break;
-            case ("combat_stat_add", "speed_rating"):
-                if (a >= 4) { yield return "trinket_tiered_wolfsblood_01"; yield return "quirk_lightning_reflexes"; }
-                else if (a >= 2.5f) yield return "trinket_tiered_wolfsblood_01";
-                else if (a >= 1.5f) yield return "quirk_lightning_reflexes";
-                else if (a > 0) yield return "memory_buff_02";
-                else if (a <= -2.5f) yield return "quirk_stiff_knees";
-                else if (a <= -1.5f) yield return "quirk_blundering_neg_spd";
-                else if (a < 0) yield return "spd_debuff_inevitable_end";
-                break;
-            case ("combat_stat_multiply", "max_hp"):
-                if (a >= 0.18f) yield return "quirk_iron_constitution_buff";
-                else if (a >= 0.12f) yield return "trinket_tiered_hale_draught_01";
-                else if (a > 0) yield return "memory_buff_01";
-                else if (a <= -0.18f) yield return "quirk_broken_max_hp_20pct_penalty";
-                else if (a <= -0.12f) yield return "quirk_fragile_maxhp_debuff";
-                else if (a < 0) yield return "max_health_debuff_10pct";
-                break;
-            case ("resistance", var sub):
-                bool up = a > 0;
-                string id = sub switch
-                {
-                    "poison" => up ? "banter_buff_blightresist" : "banter_debuff_blightresist",
-                    "bleed" => up ? "banter_buff_tactician_cave" : "banter_debuff_bleedresist",
-                    "stun" => up ? "banter_buff_tactician_forest" : null,
-                    "move" => up ? "banter_buff_tactician_shroud" : null,
-                    "debuff" => up ? "quirk_brasstacks_debuff_resist" : "eyes_debuff_res_debuff",
-                    _ => null,
-                };
-                if (id != null) yield return id;
-                break;
-            case ("hp_heal_received_percent", _):
-                yield return a > 0 ? "lep_withstand_p2_healing_given" : "eyes_healing_received_debuff";
-                break;
-        }
-    }
-
     /// <summary>Put each hero's DD1 buffs on their DD2 actor for this fight.</summary>
     public static void Apply(IEnumerable<(uint Guid, Dd1Buff Buff)> buffs)
     {
-        var library = SingletonMonoBehaviour<Library<string, BuffDefinition>>.Instance;
-        if (library == null) return;
+        if (SingletonMonoBehaviour<Library<string, BuffDefinition>>.Instance == null) return;
         StressTakenMultiplier.Clear();
         foreach (var group in buffs.GroupBy(b => b.Guid))
         {
@@ -102,24 +40,20 @@ internal static class FightBuffs
             var actor = Dd2Api.Actor(group.Key);
             if (actor?.BuffContainer == null) continue;
             var applied = new List<string>();
-            foreach (var (_, buff) in group)
+            foreach (var item in group)
             {
-                var ids = Dd2For(buff).ToList();
-                if (ids.Count == 0)
+                var buff = item.Item2;
+                var effect = Dd1TrinketEffect.Adapt(buff);
+                var native = Dd1NativeBuffs.Define("dd3_fight_" + buff.Id, effect,
+                    "m_DurationType,infinite,\nm_showPopText,False,\n"
+                    + (effect == null || effect.Condition == null ? "" : "m_IsVisible,False,\n"));
+                if (native != null)
                 {
-                    if (buff.Sub != "damage_high" && buff.Stat != "stress_dmg_received_percent") Plugin.Log.LogInfo($"[buffs] {buff.Id}: no DD2 equivalent");
-                    continue;
+                    actor.BuffContainer.TryAdd(native, isLockedTeamPosition: false, SourceType.STORY, Source,
+                        actor.ActorGuid);
+                    applied.Add(effect.Text);
                 }
-                foreach (var id in ids)
-                    if (library.TryGetLibraryElement(id, out var def))
-                    {
-                        actor.BuffContainer.TryAdd(def, isLockedTeamPosition: false, SourceType.STORY, Source, actor.ActorGuid);
-                        applied.Add(id);
-                    }
-                    else Plugin.Log.LogWarning($"[buffs] DD2 buff {id} missing");
             }
-            if (applied.Count == 0) continue;
-            actor.BuffContainer.RefreshActiveBuffs();
             Plugin.Log.LogInfo($"[buffs] actor {group.Key}: {string.Join(", ", group.Select(b => b.Buff.Id))} → {string.Join(", ", applied)}");
         }
     }

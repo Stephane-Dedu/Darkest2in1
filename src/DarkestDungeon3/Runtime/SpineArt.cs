@@ -1,3 +1,4 @@
+using DarkestDungeon3.Core.Presentation; // woven
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -58,6 +59,7 @@ internal static class SpineArt
         public string Directory;
         public List<SpineSkeleton.Piece> Pieces;
         public SpineAtlas Atlas;
+        public readonly Dictionary<SpineAtlas.Page, RgbaImage> Images = new();
     }
     private sealed class Baked
     {
@@ -85,9 +87,6 @@ internal static class SpineArt
         ? Get(folder, "open", s => s.Name != "active" && s.Name != "closed")
         : Get(folder, "closed", s => s.Name != "active" && s.Name != "open");
 
-    public static bool IsFinished(string folder, string variant = "idle", float pixelsPerUnit = 1f) =>
-        folder == null || Cache.ContainsKey($"{folder}|{variant}|{pixelsPerUnit:0.00}");
-
     /// <summary>Queue file parsing and CPU rasterization; return null until Update has uploaded the picture.
     /// The slot predicate must use only skeleton data, never Unity APIs.</summary>
     public static Picture Get(string folder, string variant, Func<SpineSkeleton.Slot, bool> include, float pixelsPerUnit = 1f)
@@ -111,13 +110,16 @@ internal static class SpineArt
         string key = "hero:" + art.Root;
         if (Cache.TryGetValue(key, out var pic)) return pic;
         if (!Pending.ContainsKey(key))
-            Pending[key] = new Job { Key = key, Folder = art.Root, Variant = "combat", PixelsPerUnit = 1,
-                Reading = Task.Run(() => {
-                    string stem = Path.Combine(art.AnimationDirectory, art.Stem("combat"));
-                    var skeleton = SpineSkeleton.Load(stem + ".skel");
-                    var atlas = SpineAtlas.Parse(File.ReadAllText(stem + ".atlas"));
-                    return new Prepared { Directory = art.TextureDirectory, Atlas = atlas, Pieces = skeleton.Pose(atlas, "combat", 0) };
-                }) };
+        {
+            Pending[key] = new Job { Key = key, Folder = art.Root, Variant = "combat", PixelsPerUnit = 1f, Reading = Task.Run(delegate 
+            {
+                string text = Path.Combine(art.AnimationDirectory, art.Stem("combat"));
+                var spineSkeleton = SpineSkeleton.Load(text + ".skel");
+                var atlas = SpineAtlas.Parse(File.ReadAllText(text + ".atlas"));
+                return Unpacked(new Prepared { Directory = art.TextureDirectory, Atlas = atlas,
+                    Pieces = spineSkeleton.Pose(atlas, "combat", 0f) });
+            }) };
+        }
         return null;
     }
 
@@ -162,7 +164,8 @@ internal static class SpineArt
                 while (job.NextPage < job.Prepared.Atlas.Pages.Count && budget.Elapsed.TotalMilliseconds < UploadBudgetMs)
                 {
                     var page = job.Prepared.Atlas.Pages[job.NextPage++];
-                    job.Images[page] = LoadPage(Path.Combine(job.Prepared.Directory, page.File));
+                    job.Images[page] = job.Prepared.Images.TryGetValue(page, out var image) ? image
+                        : LoadPage(Path.Combine(job.Prepared.Directory, page.File));
                 }
                 if (job.NextPage < job.Prepared.Atlas.Pages.Count || _worker != null) continue;
                 job.Rendering = _worker = Task.Run(() => Raster(job));
@@ -189,8 +192,22 @@ internal static class SpineArt
         var (skelPath, atlasPath) = files.Value;
         var skeleton = SpineSkeleton.Load(skelPath);
         var atlas = SpineAtlas.Parse(File.ReadAllText(atlasPath));
-        return new Prepared { Directory = Path.GetDirectoryName(atlasPath), Atlas = atlas,
-            Pieces = skeleton.SetupPose(atlas, include) };
+        return Unpacked(new Prepared { Directory = Path.GetDirectoryName(atlasPath), Atlas = atlas,
+            Pieces = skeleton.SetupPose(atlas, include) });
+    }
+
+    private static Prepared Unpacked(Prepared prepared)
+    {
+        foreach (var page in prepared.Atlas.Pages)
+        {
+            try
+            {
+                var image = PngImage.Decode(File.ReadAllBytes(Path.Combine(prepared.Directory, page.File)), topDown: true);
+                prepared.Images[page] = new RgbaImage(image.Width, image.Height, image.Rgba);
+            }
+            catch (Exception) { }
+        }
+        return prepared;
     }
 
     private static Baked Raster(Job job)

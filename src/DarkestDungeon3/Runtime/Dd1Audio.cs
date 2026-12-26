@@ -1,3 +1,4 @@
+using System.Threading.Tasks; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -46,38 +47,68 @@ internal static class Dd1Audio
         "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
         "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
     };
+    private static Task _finding;
 
     public static bool Ready => Ensure();
+
+    public static void Prepare(Dd1Install dd1)
+    {
+        if (!Plugin.Dd1AudioOn.Value || _finding != null) return;
+        string dir = dd1.PathOf("audio", "secondary_banks");
+        _finding = Task.Run(delegate 
+        {
+            try
+            {
+                _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
+                _narrationIndex = Fsb5Index.Load(new string[] { Path.Combine(dir, "voiceover.bank") });
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning("[audio] DD1's banks could not be read ahead: " + ex.Message);
+            }
+        });
+    }
 
     private static bool Ensure()
     {
         if (_tried) return _ok;
-        if (!Plugin.Dd1AudioOn.Value || Session.Current == null) return false;
-        try { if (!RuntimeManager.CoreSystem.hasHandle()) return false; }
-        catch (Exception) { return false; }
-        _tried = true;
-        try
+        if (Plugin.Dd1AudioOn.Value && Session.Current != null)
         {
-            var studio = RuntimeManager.StudioSystem;
-            _dd2Music = Vca(studio, "vca:/Music");
-            _dd2Sfx = Vca(studio, "vca:/SFX");
-            string dir = Session.Current.Dd1.PathOf("audio", "secondary_banks");
-            _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
-            _ok = _index.Count > 0;
-            Plugin.Log.LogInfo($"[audio] DD1 sounds: {_index.Count} samples in {_index.Chunks.Count} sample banks");
-            try
+            var finding = _finding;
+            if (finding == null || finding.IsCompleted)
             {
-                string file = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".", "dd1_audio_samples.txt");
-                File.WriteAllLines(file, _index.Names.OrderBy(n => n));
+                try
+                {
+                    if (!RuntimeManager.CoreSystem.hasHandle()) return false;
+                }
+                catch (Exception) { return false; }
+                _tried = true;
+                try
+                {
+                    var studioSystem = RuntimeManager.StudioSystem;
+                    _dd2Music = Vca(studioSystem, "vca:/Music");
+                    _dd2Sfx = Vca(studioSystem, "vca:/SFX");
+                    string dir = Session.Current.Dd1.PathOf("audio", "secondary_banks");
+                    if (_index == null) _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
+                    _ok = _index.Count > 0;
+                    if (_ok) Warm("ui_shared", "ui_town", "town", "general");
+                    Plugin.Log.LogInfo($"[audio] DD1 sounds: {_index.Count} samples in {_index.Chunks.Count} sample banks");
+                    try
+                    {
+                        File.WriteAllLines(Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".",
+                            "dd1_audio_samples.txt"), _index.Names.OrderBy(n => n));
+                    }
+                    catch (Exception) { }
+                }
+                catch (Exception ex3)
+                {
+                    Plugin.Log.LogWarning("[audio] DD1 audio unavailable: " + ex3.Message);
+                    _ok = false;
+                }
+                return _ok;
             }
-            catch (Exception) { }
         }
-        catch (Exception e)
-        {
-            Plugin.Log.LogWarning("[audio] DD1 audio unavailable: " + e.Message);
-            _ok = false;
-        }
-        return _ok;
+        return false;
     }
 
     private static VCA Vca(StudioSystem sys, string path)
@@ -98,64 +129,107 @@ internal static class Dd1Audio
         return info;
     }
 
-    // ---- one-shot sounds ----
-
-    /// <summary>
-    /// Play a DD1 sound once. <paramref name="what"/> is a DD1 event name ("/general/party/hero_step"), turned into its
-    /// samples ("gen_party_foot_stone_03"...; one is picked), or a sample name.
-    /// </summary>
-    public static void Play(string what, string zone = null)
+    public static void Play(string what, string zone = null, float? level = null, float pan = 0f)
     {
         if (!Ensure() || what == null) return;
         var names = Candidates(what, zone ?? CurrentZone);
-        if (names.Count == 0) { if (Missing.Add(what)) Plugin.Log.LogInfo($"[audio] no DD1 sample for {what}"); return; }
+        if (names.Count == 0)
+        {
+            if (Missing.Add(what)) Plugin.Log.LogInfo("[audio] no DD1 sample for " + what);
+            return;
+        }
         string name = names[Rng.Next(names.Count)];
-        if (!_index.TryGet(name, out var chunk, out int i)) return;
+        if (!_index.TryGet(name, out var chunk, out var i)) return;
         try
         {
             var core = RuntimeManager.CoreSystem;
-            if (!Samples.TryGetValue(chunk, out var parent))
+            if (!TryBank(chunk, out var parent) || parent.getSubSound(i, out var sound) != RESULT.OK) return;
+            core.getMasterChannelGroup(out var master);
+            float own = level ?? (what == "/general/party/hero_step" ? 0.45f : 1f);
+            if (core.playSound(sound, master, paused: false, out var ch) == RESULT.OK)
             {
-                var info = Info(chunk, -1);
-                var r = core.createSound(chunk.File, MODE.CREATECOMPRESSEDSAMPLE | MODE._2D | MODE.LOOP_OFF, ref info, out parent);
-                if (r != RESULT.OK) { Plugin.Log.LogWarning($"[audio] {Path.GetFileName(chunk.File)}: {r}"); parent = default; }
-                Samples[chunk] = parent;
+                ch.setVolume(Plugin.Dd1SoundVolume.Value * SfxGain() * own);
+                if (pan != 0f) ch.setPan(Mathf.Clamp(pan, -1f, 1f));
             }
-            if (!parent.hasHandle() || parent.getSubSound(i, out Sound sound) != RESULT.OK) return;
-            core.getMasterChannelGroup(out ChannelGroup master);
-            float level = what == "/general/party/hero_step" ? 0.45f : 1f;   // footsteps sit under everything
-            if (core.playSound(sound, master, false, out Channel ch) == RESULT.OK) ch.setVolume(Plugin.Dd1SoundVolume.Value * SfxGain() * level);
         }
-        catch (Exception e) { if (Missing.Add("!" + what)) Plugin.Log.LogWarning($"[audio] {what}: {e.Message}"); }
+        catch (Exception ex)
+        {
+            if (Missing.Add("!" + what)) Plugin.Log.LogWarning("[audio] " + what + ": " + ex.Message);
+        }
+    }
+
+    private static bool TryBank(Fsb5Index.Chunk chunk, out Sound parent)
+    {
+        if (!Samples.TryGetValue(chunk, out parent))
+            using (FrameTally.Time("sound banks opened")) parent = Open(chunk, MODE.DEFAULT);
+        if (!parent.hasHandle()) return false;
+        OPENSTATE state;
+        uint percentbuffered;
+        bool starving;
+        bool diskbusy;
+        var result = parent.getOpenState(out state, out percentbuffered, out starving, out diskbusy);
+        if (state != OPENSTATE.ERROR)
+        {
+            if (result == RESULT.OK) return state == OPENSTATE.READY;
+            return false;
+        }
+        parent.release();
+        parent = Open(chunk, MODE.DEFAULT);
+        return parent.hasHandle();
+    }
+
+    private static Sound Open(Fsb5Index.Chunk chunk, MODE how)
+    {
+        var info = Info(chunk, -1);
+        Sound parent;
+        var r = RuntimeManager.CoreSystem.createSound(chunk.File,
+            MODE.LOOP_OFF | MODE._2D | MODE.CREATECOMPRESSEDSAMPLE | how, ref info, out parent);
+        if (r != RESULT.OK)
+        {
+            Plugin.Log.LogWarning($"[audio] {Path.GetFileName(chunk.File)}: {r}");
+            parent = default;
+        }
+        return Samples[chunk] = parent;
+    }
+
+    private static void Warm(params string[] banks)
+    {
+        foreach (var item in _index.Chunks.Where(c => !Samples.ContainsKey(c)
+            && banks.Contains(Path.GetFileNameWithoutExtension(c.File))))
+            Open(item, MODE.NONBLOCKING);
     }
 
     public static string CurrentZone;
+    private static string _warmZone;
 
     private static readonly Dictionary<string, string> Footing = new()
     {
         ["crypts"] = "stone", ["weald"] = "dirt", ["warrens"] = "stone", ["cove"] = "dirt", ["darkestdungeon"] = "stone",
     };
+    private static readonly Dictionary<(string, string), List<string>> Picked = new();
 
     /// <summary>The DD1 samples for one of DD1's event names (or a sample name / prefix).</summary>
     private static List<string> Candidates(string what, string zone)
     {
-        string prefix = what switch
-        {
-            "/general/party/hero_step" => "gen_party_foot_" + (zone != null && Footing.TryGetValue(zone, out var f) ? f : "stone"),
-            "/general/map/room_transition" => zone != null && _index.Has("gen_map_door_open_" + zone) ? "gen_map_door_open_" + zone : "gen_map_door_open",
-            "/general/map/camp_start" => "gen_map_campstart",
-            "/general/map/camp_end" => "gen_map_campend",
-            "/general/map/torch_out" => "gen_map_torchout",
-            "/general/combat/ambush" => "gen_combat_ambush",
-            "/general/combat/retreat" => "gen_combat_retreat",
-            "/general/combat/victory" => "Combat_Level2_Victory",
-            "/general/combat/start" => "gen_map_com_mix",
-            "/ui/shared/button_click" => _index.Has("ui_town_button_click") ? "ui_town_button_click" : "ui_shared_button_click",
-            _ => what.Trim('/').Replace('/', '_'),
-        };
+        if (!Picked.TryGetValue((what, zone), out var names)) names = (Picked[(what, zone)] = SamplesOf(what, zone));
+        return names;
+    }
+
+    private static List<string> SamplesOf(string what, string zone)
+    {
+        string f;
+        string prefix = what switch { "/general/party/hero_step" => "gen_party_foot_"
+            + (zone != null && Footing.TryGetValue(zone, out f) ? f : "stone"),
+            "/general/map/room_transition" => zone != null && _index.Has("gen_map_door_open_" + zone)
+            ? ("gen_map_door_open_" + zone) : "gen_map_door_open", "/general/map/camp_start" => "gen_map_campstart",
+            "/general/map/camp_end" => "gen_map_campend", "/general/map/torch_out" => "gen_map_torchout",
+            "/general/combat/ambush" => "gen_combat_ambush", "/general/combat/retreat" => "gen_combat_retreat",
+            "/general/combat/victory" => "Combat_Level2_Victory", "/general/combat/start" => "gen_map_com_mix",
+            "/ui/shared/button_click" => _index.Has("ui_town_button_click") ? "ui_town_button_click"
+            : "ui_shared_button_click", _ => what.Trim('/').Replace('/', '_') };
         if (_index.Has(prefix)) return new List<string> { prefix };
         return _index.Names.Where(n => n.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)
-                                       && n.Length > prefix.Length + 1 && char.IsDigit(n[prefix.Length + 1])).ToList();
+            && n.Length > prefix.Length + 1 && char.IsDigit(n[prefix.Length + 1])).ToList();
     }
 
     // ---- music and ambience ----
@@ -167,17 +241,30 @@ internal static class Dd1Audio
         if (name == null || !_index.TryGet(name, out var chunk, out int i)) return;
         try
         {
-            var core = RuntimeManager.CoreSystem;
-            var info = Info(chunk, i);
-            if (core.createSound(chunk.File, MODE.CREATESTREAM | MODE._2D | MODE.LOOP_NORMAL, ref info, out Sound parent) != RESULT.OK) return;
-            if (parent.getSubSound(i, out Sound sound) != RESULT.OK) { parent.release(); return; }
-            sound.setMode(MODE.LOOP_NORMAL);
-            sound.setLoopCount(-1);
-            core.getMasterChannelGroup(out ChannelGroup master);
-            if (core.playSound(sound, master, true, out Channel ch) != RESULT.OK) { parent.release(); return; }
-            ch.setVolume(0f);
-            ch.setPaused(false);
-            current = new Loop { Name = name, Parent = parent, Channel = ch, Volume = 0f, Target = volume };
+            using (FrameTally.Time("music opened"))
+            {
+                var core = RuntimeManager.CoreSystem;
+                var info = Info(chunk, i);
+                if (core.createSound(chunk.File, MODE.LOOP_NORMAL | MODE._2D | MODE.CREATESTREAM, ref info,
+                    out var parent) != RESULT.OK)
+                    return;
+                if (parent.getSubSound(i, out var sound) != RESULT.OK)
+                {
+                    parent.release();
+                    return;
+                }
+                sound.setMode(MODE.LOOP_NORMAL);
+                sound.setLoopCount(-1);
+                core.getMasterChannelGroup(out var master);
+                if (core.playSound(sound, master, paused: true, out var ch) != RESULT.OK)
+                {
+                    parent.release();
+                    return;
+                }
+                ch.setVolume(0f);
+                ch.setPaused(paused: false);
+                current = new Loop { Name = name, Parent = parent, Channel = ch, Volume = 0f, Target = volume };
+            }
         }
         catch (Exception e) { Plugin.Log.LogWarning($"[audio] {name}: {e.Message}"); }
     }
@@ -311,6 +398,12 @@ internal static class Dd1Audio
     {
         if (_narration != null && (phase != Phase.Hamlet || !Plugin.Dd1AudioOn.Value || !_narration.IsPlaying)) StopNarration();
         CurrentZone = zone;
+        bool flag = phase == Phase.Embarking || phase == Phase.Crawling ? true : false;
+        if (flag && zone != null && zone != _warmZone && Ready)
+        {
+            _warmZone = zone;
+            Warm("ui_dungeon", "raid_screen", "props_shared", "props_" + zone);
+        }
         if (!Plugin.Dd1AudioOn.Value || !Ensure())
         {
             if (_ok) { SetLoop(ref _music, null, 0); SetLoop(ref _ambience, null, 0); Fade(); }

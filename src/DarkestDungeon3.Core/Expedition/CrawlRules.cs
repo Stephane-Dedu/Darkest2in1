@@ -1,3 +1,4 @@
+using System.Globalization; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -56,6 +57,19 @@ public sealed class CrawlRules
         [Meal.Full] = (1f, 0.1f, 0f), [Meal.Feast] = (2f, 0.25f, -10f),
     };
     public List<DarknessBand> Darkness = new();
+
+    public string DescribeMeal(Meal meal)
+    {
+        var tuple = Meals[meal];
+        float heal = tuple.Heal;
+        float stress = tuple.StressDd1;
+        var words = new List<string>();
+        if (heal != 0f) words.Add(Signed(heal * 100f) + "% HP");
+        if (stress != 0f) words.Add(Signed(stress) + " stress");
+        if (words.Count != 0) return string.Join(", ", words);
+        return "Enough to keep hunger away";
+        static string Signed(float change) => change.ToString("+0.#;-0.#", CultureInfo.InvariantCulture);
+    }
 
     public static CrawlRules Defaults() => new();
 

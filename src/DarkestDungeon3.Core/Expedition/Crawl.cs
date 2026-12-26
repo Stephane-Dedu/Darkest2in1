@@ -1,3 +1,4 @@
+using DarkestDungeon3.Core.Campaign; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -474,10 +475,34 @@ public sealed class Crawl
         {
             if (!_party.Alive.Contains(kv.Key)) continue;
             foreach (var id in kv.Value.Distinct())
-                if (_content.Buffs.Get(id) is { InDungeon: true } buff) list.Add((kv.Key, buff));
+            {
+                var buff = _content.Buffs.Get(id);
+                if (buff != null && buff.InDungeon)
+                {
+                    var here = Here(buff);
+                    if (here != null) list.Add((kv.Key, here));
+                }
+            }
         }
         return list;
     }
+
+    private Dd1Buff Here(Dd1Buff buff)
+    {
+        if (!(buff.Rule != "in_dungeon"))
+        {
+            if (buff.RuleString == ZoneBase.Of(State.Quest?.Dungeon) == buff.Unless) return null;
+            return buff.Always();
+        }
+        return buff;
+    }
+
+    public float Bonus(string hero, string stat, string sub = "") =>
+        FightBuffs().Where(b => b.Hero == hero && b.Buff.Rule == "always" && b.Buff.Stat == stat && b.Buff.Sub == sub)
+            .Sum(b => b.Buff.Amount);
+
+    public int BattlesLeft(string hero, Dd1Buff buff) =>
+        State.BuffBattlesLeft.TryGetValue(hero + "|" + buff.Id, out var left) ? left : buff.Battles;
 
     /// <summary>After a fight: buffs that last a number of battles (DD1 "combat_end") count down.</summary>
     private void CountDownBuffs()
@@ -630,6 +655,7 @@ public sealed class Crawl
     /// <summary>A hero's DD1 class (for its trap disarm chance); the plugin sets this.</summary>
     public Func<string, string> HeroDd1Class;
     public Func<string, IEnumerable<Dd1Buff>> EquipmentBuffs;
+    public Func<string, bool> HeroAfflicted;
     private IEnumerable<Dd1Buff> TrinketBuffs(string hero) => EquipmentBuffs?.Invoke(hero)?.Where(b => b?.Rule == "always") ?? Enumerable.Empty<Dd1Buff>();
 
     /// <summary>DD1's chance: the class's trap stat, +40% for a spotted trap, minus the difficulty's penalty.</summary>
@@ -682,6 +708,8 @@ public sealed class Crawl
     /// <summary>Food for each living hero by meal size. Not enough food means no meal at all.</summary>
     public int MealCost(Meal meal) => (int)Math.Ceiling(_party.Alive.Count * _rules.Meals[meal].RationsPer);
 
+    public string DescribeMeal(Meal meal) => _rules.DescribeMeal(meal);
+
     public bool EatMeal(Meal meal)
     {
         if (!CanContinueCamp || State.Camp.Ate) return false;
@@ -710,8 +738,21 @@ public sealed class Crawl
         if (!_party.Alive.Contains(heroId)) return "Dead.";
         if (!State.CampSkills.TryGetValue(heroId, out var known) || !known.Contains(skillId)) return "Not known.";
         if (skill.Cost > camp.RespiteLeft) return "Not enough respite.";
+        if (skill.NeedsTarget && _party.Alive.Count < 2) return "No companion to use it on.";
         if (camp.Uses.TryGetValue(heroId + ":" + skillId, out var used) && used >= skill.UseLimit) return "Already used.";
         return null;
+    }
+
+    private bool Meets(CampEffect effect, string hero) =>
+        effect.Needs?.All(need => need switch { "religious" => IsReligious(hero), "not_religious" => !IsReligious(hero),
+            "afflicted" => HeroAfflicted?.Invoke(hero) ?? false,
+            "has_deaths_door_recovery_buffs" => _party.HpFraction(hero) <= 0f, _ => true }) ?? true;
+
+    private bool IsReligious(string hero)
+    {
+        string cls = HeroDd1Class?.Invoke(hero);
+        if (cls != null) return _content.Camping.Religious.Contains(cls);
+        return false;
     }
 
     /// <summary>Use a camp skill. Individual-target skills need a target hero.</summary>
@@ -719,7 +760,8 @@ public sealed class Crawl
     {
         if (WhyCantUseCampSkill(heroId, skillId) != null) return false;
         var skill = _content.Camping.Get(skillId);
-        if (skill.NeedsTarget && (targetId == null || !_party.Alive.Contains(targetId))) return false;
+        if (skill.NeedsTarget && (targetId == null || targetId == heroId || !_party.Alive.Contains(targetId)))
+            return false;
 
         var camp = State.Camp;
         camp.RespiteLeft -= skill.Cost;
@@ -731,21 +773,23 @@ public sealed class Crawl
 
         var rng = NextRng();
         var loot = new List<LootDrop>();
+        double roll = 0.0;
         foreach (var effect in skill.Effects)
         {
-            if (!rng.Chance(effect.Chance)) continue;
-            var targets = effect.Selection switch
+            if (effect.From == 0f) roll = rng.NextDouble();
+            if (roll < (double)effect.From || roll >= (double)(effect.From + effect.Chance)) continue;
+            foreach (var t in (effect.Selection switch { "self" => new string[] { heroId },
+                "individual" => new string[] { targetId }, "party" => _party.Alive.ToArray(),
+                "party_other" => _party.Alive.Where(h => h != heroId).ToArray(), _ => new string[] { heroId } })
+                .Where(hero => Meets(effect, hero)))
             {
-                "self" => new[] { heroId },
-                "individual" => new[] { targetId },
-                "party" => _party.Alive.ToArray(),
-                "party_other" => _party.Alive.Where(h => h != heroId).ToArray(),
-                _ => new[] { heroId },
-            };
-            foreach (var t in targets)
-            {
-                if (!accepted.TryGetValue(t,out bool allows)) accepted[t]=allows=(_party as IResolveParty)?.Allows(t,"block_camping_skill_target")!=false;
-                if (allows) ApplyCampEffect(effect,t,rng,loot);
+                if (!accepted.TryGetValue(t, out var allows))
+                {
+                    bool num = (_party as IResolveParty)?.Allows(t, "block_camping_skill_target") ?? true;
+                    allows = num;
+                    accepted[t] = num;
+                }
+                if (allows) ApplyCampEffect(effect, t, rng, loot);
             }
         }
         if (loot.Count > 0)
@@ -772,11 +816,11 @@ public sealed class Crawl
             case "reduce_ambush_chance": State.Camp.AmbushReduction += effect.Amount; break;
             case "reduce_torch": ChangeLight(-effect.Amount); break;
             case "buff":
-                if (!string.IsNullOrEmpty(effect.SubType))
+                if (effect.BuffId is { } buff)
                 {
                     if (!State.PendingBuffs.TryGetValue(hero, out var list)) State.PendingBuffs[hero] = list = new List<string>();
-                    if (!list.Contains(effect.SubType)) list.Add(effect.SubType);
-                    State.BuffBattlesLeft.Remove(hero + "|" + effect.SubType);
+                    if (!list.Contains(buff)) list.Add(buff);
+                    State.BuffBattlesLeft.Remove(hero + "|" + buff);
                 }
                 break;
             case "loot":
@@ -786,6 +830,9 @@ public sealed class Crawl
                         var drop = LootDrop.ResolveTrinket(d, TrinketOfRarity, rng);
                         loot.Add(drop);
                     }
+                break;
+            case "refresh_camp_skill_uses":
+                foreach (var used in State.Camp.Uses.Keys.Where(k => k.StartsWith(hero + ":")).ToList()) State.Camp.Uses.Remove(used);
                 break;
             // DD2 owns death's door recovery.
         }
@@ -978,15 +1025,18 @@ public sealed class Crawl
         Emit(CrawlEventType.TrapSprung, tile: tile, contentId: tile.ContentId, heroId: hero);
     }
 
+    public float ScoutChance(bool enteringDungeon) =>
+        (enteringDungeon ? _rules.ScoutEntryChance
+            : (_rules.ScoutChanceBase + _rules.Band(State.Light).ScoutingIncrease / 100f))
+            + _party.Alive.SelectMany(TrinketBuffs).Concat(FightBuffs().Select(b => b.Buff))
+            .Where(b => b.Stat == "scouting_chance").Sum(b => b.Amount);
+
     /// <summary>DD1 scouting reveals six hallway squares, or twelve on a critical success, along each branch.</summary>
     private void Scout(Room room, bool enteringDungeon = false)
     {
         if (State.Quest?.ScoutingEnabled == false) return;   // DD1: no scouting in the Darkest Dungeon
         var rng = NextRng();
-        float chance = enteringDungeon ? _rules.ScoutEntryChance
-            : _rules.ScoutChanceBase + _rules.Band(State.Light).ScoutingIncrease / 100f;
-        chance += _party.Alive.SelectMany(TrinketBuffs).Where(b => b.Stat == "scouting_chance").Sum(b => b.Amount);
-        if (chance <= 1f && !rng.Chance(chance)) return;
+        float chance = ScoutChance(enteringDungeon);
         bool critical = rng.Chance(_rules.ScoutCriticalChance * (chance > 1f ? chance : 1f));
         int revealed = Map.ScoutFrom(room.Id, critical ? 12 : 6, revealSecrets: critical);
         if (revealed > 0) Emit(CrawlEventType.Scouted, roomId: room.Id, amount: revealed);

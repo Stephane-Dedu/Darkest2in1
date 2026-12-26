@@ -184,22 +184,25 @@ internal static class CombatSupplies
             _ledger.Cancel(actor.ActorGuid);
             RefreshMaps.Invoke(actor.Controller, null);
         }
+        var carried = CombatSupplyLedger.Supplies.Where(s => _pack.Count(s) > 0).ToList();
+        if (carried.Count == 0 && _messageUntil <= Time.unscaledTime) return;
         Gui.Begin();
-        var panel = new Rect(1390, 94, 490, 156);
+        float width = Mathf.Max(280, 30 + carried.Count * 92);
+        var panel = new Rect(1880f - width, 94f, width, _messageUntil > Time.unscaledTime ? 156 : 128);
         Gui.Fill(panel, ExpeditionSkin.Ink);
         ExpeditionSkin.Rule(new Rect(panel.x, panel.y, panel.width, 3), ExpeditionSkin.Brass);
         bool used = _ledger.UsedThisTurn(actor.ActorGuid, combat.CurrentRound, combat.CurrentTurn);
         ExpeditionSkin.Text(new Rect(panel.x + 14, panel.y + 8, panel.width - 28, 30),
             used ? "Supplies · used this turn" : "Supplies · one per turn", 24, ExpeditionSkin.Ivory, heading: true);
-        for (int i = 0; i < CombatSupplyLedger.Supplies.Length; i++)
+        for (int i = 0; i < carried.Count; i++)
         {
-            string supply = CombatSupplyLedger.Supplies[i];
+            string supply = carried[i];
             int count = _pack.Count(supply);
             var r = new Rect(panel.x + 16 + i * 92, panel.y + 42, 78, 78);
             bool selected = _ledger.Selected(actor.ActorGuid)?.SupplyId == supply && actor.GetSelectedSkillId() == CombatSupplyLedger.NativeId(supply);
             ExpeditionSkin.Slot(r, selected);
             var tint = GUI.color;
-            if (used || count == 0) GUI.color = new Color(.42f, .42f, .42f, 1);
+            if (used) GUI.color = new Color(0.42f, 0.42f, 0.42f, 1f);
             var icon = Art.InventoryIcon(supply, count, Session.Current.Content.Items.StackLimit(supply));
             if (icon != null) GUI.DrawTexture(new Rect(r.x + 8, r.y + 5, 62, 62), icon, ScaleMode.ScaleToFit);
             GUI.color = tint;
@@ -210,7 +213,7 @@ internal static class CombatSupplies
                 string title = definition != null ? ItemDescription.GetTitle(definition) : supply;
                 ExpeditionSkin.Tip(r, title + "\n" + Hint(supply) + "\nUses one from the shared expedition pack after confirmation.");
             }
-            if (!used && count > 0 && Gui.Hotspot(r)) Select(supply);
+            if (!used && Gui.Hotspot(r)) Select(supply);
         }
         if (_messageUntil > Time.unscaledTime)
             ExpeditionSkin.Text(new Rect(panel.x + 14, panel.y + 120, panel.width - 28, 30), _message, 21, ExpeditionSkin.Ivory);

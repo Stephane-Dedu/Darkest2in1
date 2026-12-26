@@ -220,7 +220,6 @@ public static class Homecoming
         CampaignJournal.Return(estate, report);
         return report;
     }
-
 }
 
 /// <summary>How an expedition ended, for the results screen.</summary>

@@ -13,9 +13,12 @@ public static class DungeonAtmosphere
         public readonly int Seed;
         public readonly float Light, Alpha;
         public readonly PanoramaCrop Crop;
+        public readonly float? Travel;
 
-        public Scene(string region, int seed, float light, PanoramaCrop crop, float alpha, string paintedFile)
+        public Scene(string region, int seed, float light, PanoramaCrop crop, float alpha, string paintedFile,
+            float? travel = null)
         {
+            Travel = travel;
             Region = region;
             Seed = seed;
             Light = light;
@@ -24,11 +27,11 @@ public static class DungeonAtmosphere
             PaintedFile = paintedFile;
         }
 
-        public static Scene For3D(string region, int seed, float light) =>
-            new(region, seed, light, new PanoramaCrop(0, 0, 1, 1), 1, null);
+        public static Scene For3D(string region, int seed, float light, float travel = 0f, float alpha = 1f) =>
+            new Scene(region, seed, light, new PanoramaCrop(0f, 0f, 1f, 1f), alpha, null, travel);
 
         public void Fill(List<Particle> output, float seconds, IReadOnlyList<ExpeditionMap3D.MapRect> fires) =>
-            DungeonAtmosphere.Fill(output, Region, Seed, seconds, Light, PaintedFile == null ? null : fires);
+            DungeonAtmosphere.Fill(output, Region, Seed, seconds, Light, PaintedFile == null ? null : fires, Travel);
     }
 
     public readonly struct Particle
@@ -41,44 +44,64 @@ public static class DungeonAtmosphere
     }
 
     public static void Fill(List<Particle> output, string region, int seed, float seconds, float light,
-        IReadOnlyList<ExpeditionMap3D.MapRect> fires = null)
+        IReadOnlyList<ExpeditionMap3D.MapRect> fires = null, float? travel = null)
     {
         output.Clear();
-        if (float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 0;
-        if (float.IsNaN(light) || float.IsInfinity(light)) light = 100;
-        float visibility = .35f + .65f * Math.Max(0, Math.Min(100, light)) / 100;
+        if (float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 0f;
+        if (float.IsNaN(light) || float.IsInfinity(light)) light = 100f;
+        float visibility = 0.35f + 0.65f * Math.Max(0f, Math.Min(100f, light)) / 100f;
         bool city = region == "dd2_city";
-        string cloud = region switch { "dd2_city" => "smoke", "dd2_farm" => "gas", "dd2_forest" => "forest", "dd2_coast" => "mist", _ => null };
+        string cloud = region switch { "dd2_city" => "smoke", "dd2_farm" => "gas", "dd2_forest" => "forest",
+            "dd2_coast" => "mist", _ => null };
         if (cloud == null) return;
         for (int i = 0; i < (city ? 6 : 9); i++)
         {
-            float phase = Hash(seed, i), cycle = Fraction(seconds / (13 + phase*9) + phase);
-            float x = 110 + Hash(seed, i+31)*1700 + (cycle-.5f)*110;
-            float y = (city ? 310 : 470) + Hash(seed, i+67)*(city ? 180 : 110) - cycle*(city ? 150 : 32);
-            float alpha = (float)Math.Sin(cycle*Math.PI) * (city ? .22f : .16f) * visibility;
-            output.Add(new Particle(cloud, x, y, city ? 170+cycle*170 : 380+phase*210,
-                city ? 230+cycle*140 : 95+phase*65, phase,
-                city ? .42f : region == "dd2_farm" ? .58f : .42f,
-                city ? .32f : region == "dd2_farm" ? .40f : .57f,
-                city ? .28f : region == "dd2_farm" ? .27f : .64f, alpha));
+            float phase = Hash(seed, i);
+            float cycle = Fraction(seconds / (13f + phase * 9f) + phase);
+            float x = Past(110f + Hash(seed, i + 31) * 1700f + (cycle - 0.5f) * 110f, travel,
+                1f + 0.5f * Hash(seed, i + 53), 320f);
+            float y = (float)(city ? 310 : 470) + Hash(seed, i + 67) * (float)(city ? 180 : 110) - cycle
+                * (float)(city ? 150 : 32);
+            float alpha = (float)Math.Sin((double)cycle * Math.PI) * (city ? 0.22f : 0.16f) * visibility;
+            output.Add(new Particle(cloud, x, y, city ? (170f + cycle * 170f) : (380f + phase * 210f), city
+                ? (230f + cycle * 140f) : (95f + phase * 65f), phase, city ? 0.42f
+                : (region == "dd2_farm" ? 0.58f : 0.42f), city ? 0.32f : (region == "dd2_farm" ? 0.4f : 0.57f), city ? 0.28f
+                : (region == "dd2_farm" ? 0.27f : 0.64f), alpha));
         }
         if (!city) return;
-        for (int i = 0; i < 18; i++)
+        for (int j = 0; j < 18; j++)
         {
-            float phase = Hash(seed, i+101), cycle = Fraction(seconds/(3+phase*4)+phase);
-            output.Add(new Particle("ember", 50+Hash(seed,i+131)*1820+cycle*42,
-                610-cycle*420, 2+phase*3, 4+phase*4, phase, 1,.56f,.18f,
-                (float)Math.Sin(cycle*Math.PI)*.7f*visibility));
+            float phase2 = Hash(seed, j + 101);
+            float cycle2 = Fraction(seconds / (3f + phase2 * 4f) + phase2);
+            output.Add(new Particle("ember",
+                Past(50f + Hash(seed, j + 131) * 1820f + cycle2 * 42f, travel, 0.9f + 0.6f * Hash(seed, j + 163), 20f),
+                610f - cycle2 * 420f, 2f + phase2 * 3f, 4f + phase2 * 4f, phase2, 1f, 0.56f, 0.18f,
+                (float)Math.Sin((double)cycle2 * Math.PI) * 0.7f * visibility));
         }
-        if (fires == null) return;
-        for (int i = 0; i < fires.Count; i++)
+        if (fires != null)
         {
-            var fire = fires[i];
-            float phase = Hash(seed,i+211), flicker = .85f+.15f*(float)Math.Sin(seconds*5+phase*13);
-            output.Add(new Particle("mist",fire.X,fire.Y+fire.Height*.2f,fire.Width*2.5f,fire.Height*1.2f,
-                phase,1,.32f,.06f,.11f*flicker*visibility));
-            output.Add(new Particle("fire",fire.X,fire.Y,fire.Width,fire.Height,phase,1,.396745f,.127358f,.588235f*visibility));
+            for (int k = 0; k < fires.Count; k++)
+            {
+                var fire = fires[k];
+                float phase3 = Hash(seed, k + 211);
+                float flicker = 0.85f + 0.15f * (float)Math.Sin(seconds * 5f + phase3 * 13f);
+                output.Add(new Particle("mist", fire.X, fire.Y + fire.Height * 0.2f, fire.Width * 2.5f, fire.Height * 1.2f,
+                    phase3, 1f, 0.32f, 0.06f, 0.11f * flicker * visibility));
+                output.Add(new Particle("fire", fire.X, fire.Y, fire.Width, fire.Height, phase3, 1f, 0.396745f, 0.127358f,
+                    0.588235f * visibility));
+            }
         }
+    }
+
+    private static float Past(float x, float? travel, float depth, float margin)
+    {
+        if (travel.HasValue)
+        {
+            float way = travel.GetValueOrDefault();
+            if (!float.IsNaN(way) && !float.IsInfinity(way))
+                return Fraction((x - way * depth + margin) / (1920f + 2f * margin)) * (1920f + 2f * margin) - margin;
+        }
+        return x;
     }
 
     /// <summary>Apply exactly the same crop as the background, then clip without reversing atlas UVs.</summary>

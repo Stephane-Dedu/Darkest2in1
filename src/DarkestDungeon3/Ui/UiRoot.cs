@@ -1,3 +1,7 @@
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Dd2; // woven
+using System; // woven
+using UnityEngine.InputSystem; // woven
 using Assets.Code.Game;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -66,68 +70,88 @@ internal sealed class UiRoot : MonoBehaviour
         {
             switch (d.Phase)
             {
-                case Phase.Off:
-                    // CampaignMenu owns the native menu entry and loading gate.
-                    break;
-                case Phase.Hamlet when d.OpeningDue:
-                    // DD1's opening: the Old Road's loading screen, then the raid (the same embark as any quest).
-                    _openingFrame ??= Time.frameCount;
-                    DrawOldRoad();
-                    if (Time.frameCount > _openingFrame.Value && Event.current.type == EventType.Repaint) { _openingFrame = null; d.EmbarkOpening(); }
-                    break;
                 case Phase.Hamlet:
-                    if (_embarking)
+                    if (d.OpeningDue)
+                    {
+                        int valueOrDefault = _openingFrame.GetValueOrDefault();
+                        if (!_openingFrame.HasValue)
+                        {
+                            valueOrDefault = Time.frameCount;
+                            _openingFrame = valueOrDefault;
+                        }
+                        DrawOldRoad();
+                        if (Time.frameCount > _openingFrame.Value && Event.current.type == EventType.Repaint)
+                        {
+                            _openingFrame = null;
+                            d.EmbarkOpening();
+                        }
+                    }
+                    else if (_embarking)
                     {
                         _embark.Draw();
-                        if (_embark.WantsBack) { _embark.WantsBack = false; _embarking = false; }
+                        if (_embark.WantsBack)
+                        {
+                            _embark.WantsBack = false;
+                            _embarking = false;
+                        }
                     }
                     else
                     {
                         _hamlet.Draw();
-                        if (_hamlet.WantsEmbark) { _hamlet.WantsEmbark = false; _embarking = true; }
+                        if (_hamlet.WantsEmbark)
+                        {
+                            _hamlet.WantsEmbark = false;
+                            _embarking = true;
+                        }
                     }
                     break;
-                case Phase.Embarking when d.Expedition?.Quest?.MapName == Core.Dungeon.PlotMap.Opening:
-                    DrawOldRoad();
-                    break;
                 case Phase.Embarking:
-                    Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
-                    Gui.Text(new Rect(460, 480, 1000, 70), "The party sets out...", 48, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+                    if (d.Expedition?.Quest?.MapName == "@opening")
+                    {
+                        DrawOldRoad();
+                        break;
+                    }
+                    Gui.Fill(new Rect(0f, 0f, 1920f, 1080f), Color.black);
+                    Gui.Text(new Rect(460f, 480f, 1000f, 70f), "The party sets out...", 48f, Gui.Dd1Name,
+                        TextAnchor.MiddleCenter, heading: true);
                     _embarking = false;
                     break;
                 case Phase.Recovery:
                     _embarking = false;
-                    Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
-                    Gui.Text(new Rect(460, 350, 1000, 80), "Your expedition is saved", 48, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-                    Gui.Text(new Rect(460, 450, 1000, 100), d.RecoveryMessage, 26, Gui.Dd1Text, TextAnchor.MiddleCenter);
-                    if (d.CanResumeSaved && Gui.DdButton(new Rect(710, 620, 500, 72), "Resume expedition", true, 30)) d.ResumeExpedition();
-                    if (Gui.DdButton(new Rect(710, 720, 500, 72), "Main menu", true, 30))
+                    Gui.Fill(new Rect(0f, 0f, 1920f, 1080f), Color.black);
+                    Gui.Text(new Rect(460f, 350f, 1000f, 80f), "Your expedition is saved", 48f, Gui.Dd1Name,
+                        TextAnchor.MiddleCenter, heading: true);
+                    Gui.Text(new Rect(460f, 450f, 1000f, 100f), d.RecoveryMessage, 26f, Gui.Dd1Text,
+                        TextAnchor.MiddleCenter);
+                    if (d.CanResumeSaved && Gui.DdButton(new Rect(710f, 620f, 500f, 72f), "Resume expedition",
+                        enabled: true, 30f))
+                        d.ResumeExpedition();
+                    if (Gui.DdButton(new Rect(710f, 720f, 500f, 72f), "Main menu", enabled: true, 30f))
                     {
                         d.LeaveHamlet();
-                        if (Dd2.Dd2Run.Hosting) Dd2.Dd2Run.End();
+                        if (Dd2Run.Hosting) Dd2Run.End();
                     }
                     break;
-                case Phase.Crawling:
-                    _crawl.Draw();
-                    break;
+                case Phase.Crawling: _crawl.Draw(); break;
                 case Phase.Fighting:
-                    // Until DD2's fight is ready the DD1 scene stays, then it fades into the fight (DD1's battle start).
-                    // A fight starting in place first takes the scene the party stands in as its backdrop, and fades
-                    // back into it when it ends.
-                    if (Event.current.type == EventType.Repaint && Dd2.Dd1Backdrop.CanCaptureSnapshot(d))
-                        Dd2.Dd1Backdrop.TakeSnapshot(_crawl.CaptureScene());
-                    float cover = Dd2.Dd2Combat.CoverAlpha;
-                    if (cover > 0f && Event.current.type == EventType.Repaint) _crawl.DrawBackdrop(cover, Dd2.Dd2Combat.LayoutBlend);
-                    if (!Dd2.Dd2Combat.Returning)
+                {
+                    if (Event.current.type == EventType.Repaint && Dd1Backdrop.CanCaptureSnapshot(d))
+                        Dd1Backdrop.TakeSnapshot(_crawl.CaptureScene());
+                    else if (Event.current.type == EventType.Repaint) _crawl.KeepSceneMoving();
+                    float cover = Dd2Combat.CoverAlpha;
+                    if (cover > 0f && Event.current.type == EventType.Repaint)
+                        _crawl.DrawBackdrop(cover, Dd2Combat.LayoutBlend);
+                    if (!Dd2Combat.Returning)
                     {
-                        Dd2.Dd1MonsterView.Draw();
+                        Dd1MonsterView.Draw();
                         DrawRetreatButton();
+                        PassHint.Draw();
                     }
                     Gui.DrawAnnouncement();
                     break;
-                case Phase.Homecoming:
-                    DrawHomecoming(d);
-                    break;
+                }
+                case Phase.Homecoming: DrawHomecoming(d); break;
+                case Phase.Off: break;
             }
         }
         catch (System.Exception e)

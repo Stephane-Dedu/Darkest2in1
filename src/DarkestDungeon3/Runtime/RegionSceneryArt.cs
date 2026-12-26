@@ -18,6 +18,7 @@ internal static class RegionSceneryArt
     private static string _region;
     private static int _generation;
     private static bool _failed;
+    private static bool _painted;
     private static float _readyAt = -1, _retryAt;
     private static readonly Dictionary<string, RoomTexture> Rooms = new();
     private static Task<RoomLoadSet> _roomLoading;
@@ -28,92 +29,103 @@ internal static class RegionSceneryArt
     private static SceneryEmitters _emitters;
     public static IReadOnlyList<ExpeditionMap3D.MapRect> FireBounds(string file) => _emitters?.For(file) ?? Array.Empty<ExpeditionMap3D.MapRect>();
 
-    private sealed class RoomBytes { public string FileName, Error; public byte[] Data; }
-    private sealed class RoomTexture { public Texture2D Texture; public float ReadyAt; }
-    private sealed class RoomLoadSet { public RoomBytes[] Images; public IReadOnlyList<string> PrivateFiles, CorridorFiles; public string Error; public SceneryEmitters Emitters; }
-
-    public static void Prepare(string region)
+    public static void Prepare(string region, bool painted = false)
     {
         var plan = RegionalScenery.For(region);
-        if (plan == null) { if (_region != null) Clear(); return; }
-        if (_region == region && (!_failed || Time.unscaledTime < _retryAt))
+        if (plan == null)
         {
-            bool uploaded = UpdateRoomTextures();
-            if (!uploaded) CorridorDepthArt.Update();
+            if (_region != null) Clear();
+            return;
+        }
+        if (_region == region && _painted == painted && (!_failed || Time.unscaledTime < _retryAt))
+        {
+            if (!UpdateRoomTextures()) CorridorDepthArt.Update();
             return;
         }
         Clear();
         _region = region;
+        _painted = painted;
         int generation = _generation;
         string folder = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".", "data", "scenery");
         string privateFolder = Plugin.NativeRoomSceneryPath?.Value;
         CorridorDepthArt.Configure(privateFolder);
-        _roomLoading = Task.Run(() =>
+        if (!painted)
         {
-            IReadOnlyList<string> privateFiles = Array.Empty<string>();
-            IReadOnlyList<string> corridorFiles = Array.Empty<string>();
-            string error = null;
-            SceneryEmitters emitters = null;
-            try
+            _roomLoading = Task.Run((Func<RoomLoadSet>)delegate 
             {
-                privateFiles = PrivateRoomScenery.Find(privateFolder, region);
-                corridorFiles = PrivateRoomScenery.FindCorridors(privateFolder, region);
-                if (!string.IsNullOrWhiteSpace(privateFolder))
-                {
-                    string path = Path.Combine(privateFolder,"scenery-emitters.json");
-                    if (File.Exists(path) && new FileInfo(path).Length <= 256*1024) emitters = SceneryEmitters.Parse(File.ReadAllText(path));
-                }
-            }
-            catch (Exception e) { error = e.Message; }
-            RoomBytes Read(string source, string fileName)
-            {
-                var result = new RoomBytes { FileName = fileName };
+                IReadOnlyList<string> privateFiles = Array.Empty<string>(), corridorFiles = Array.Empty<string>();
+                string error = null;
+                SceneryEmitters emitters = null;
                 try
                 {
-                    string path = Path.Combine(source, fileName);
-                    if (File.Exists(path))
+                    privateFiles = PrivateRoomScenery.Find(privateFolder, region);
+                    corridorFiles = PrivateRoomScenery.FindCorridors(privateFolder, region);
+                    if (!string.IsNullOrWhiteSpace(privateFolder))
                     {
-                        if (new FileInfo(path).Length > PrivateRoomScenery.MaxFileBytes) result.Error = "file exceeds 16 MB";
-                        else
-                        {
-                            result.Data = File.ReadAllBytes(path);
-                            if (!PrivateRoomScenery.ValidPng(result.Data, corridorFiles.Contains(fileName)))
-                            { result.Data = null; result.Error = "invalid PNG header, dimensions or scene ratio"; }
-                        }
+                        string text = Path.Combine(privateFolder, "scenery-emitters.json");
+                        if (File.Exists(text) && new FileInfo(text).Length <= 262144)
+                            emitters = SceneryEmitters.Parse(File.ReadAllText(text));
                     }
                 }
-                catch (Exception e) { result.Error = e.Message; }
-                return result;
-            }
-            return new RoomLoadSet { PrivateFiles = privateFiles, CorridorFiles = corridorFiles, Error = error, Emitters = emitters,
-                Images = plan.RoomBackgrounds.Select(name => Read(folder, name))
+                catch (Exception ex2) { error = ex2.Message; }
+                return new RoomLoadSet { PrivateFiles = privateFiles, CorridorFiles = corridorFiles, Error = error,
+                    Emitters = emitters, Images = plan.RoomBackgrounds.Select(name => Read(folder, name))
                     .Concat(privateFiles.Concat(corridorFiles).Select(name => Read(privateFolder, name))).ToArray() };
-        });
+                RoomBytes Read(string source, string fileName)
+                {
+                    var result = new RoomBytes { FileName = fileName };
+                    try
+                    {
+                        string path = Path.Combine(source, fileName);
+                        if (File.Exists(path))
+                        {
+                            if (new FileInfo(path).Length > 16777216) result.Error = "file exceeds 16 MB";
+                            else
+                            {
+                                result.Data = File.ReadAllBytes(path);
+                                if (!PrivateRoomScenery.ValidPng(result.Data, corridorFiles.Contains(fileName)))
+                                {
+                                    result.Data = null;
+                                    result.Error = "invalid PNG header, dimensions or scene ratio";
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex3) { result.Error = ex3.Message; }
+                    return result;
+                }
+            });
+        }
         try
         {
-            foreach (string key in plan.AssetKeys)
+            foreach (var key in plan.AssetKeys)
             {
                 var handle = Addressables.LoadAssetAsync<Texture2D>(key);
                 Handles.Add(key, handle);
-                handle.Completed += loaded =>
+                handle.Completed += loaded => 
                 {
-                    if (generation != _generation) return;
-                    if (loaded.Status != AsyncOperationStatus.Succeeded || loaded.Result == null)
+                    if (generation == _generation && (loaded.Status != AsyncOperationStatus.Succeeded
+                        || loaded.Result == null))
                     {
                         _failed = true;
-                        _retryAt = Time.unscaledTime + 10;
-                        Plugin.Log.LogWarning($"[scenery] {region}: unavailable {key}; retaining DD1 exploration art");
+                        _retryAt = Time.unscaledTime + 10f;
+                        Plugin.Log.LogWarning("[scenery] " + region + ": unavailable " + key
+                            + "; retaining DD1 exploration art");
                     }
                 };
             }
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
             _failed = true;
-            _retryAt = Time.unscaledTime + 10;
-            Plugin.Log.LogWarning($"[scenery] {region}: {e.Message}; retaining DD1 exploration art");
+            _retryAt = Time.unscaledTime + 10f;
+            Plugin.Log.LogWarning("[scenery] " + region + ": " + ex.Message + "; retaining DD1 exploration art");
         }
     }
+
+    private sealed class RoomBytes { public string FileName, Error; public byte[] Data; }
+    private sealed class RoomTexture { public Texture2D Texture; public float ReadyAt; }
+    private sealed class RoomLoadSet { public RoomBytes[] Images; public IReadOnlyList<string> PrivateFiles, CorridorFiles; public string Error; public SceneryEmitters Emitters; }
 
     public static float Alpha(string region)
     {
@@ -210,7 +222,7 @@ internal static class RegionSceneryArt
         _corridorCandidates = _corridorVariants = Array.Empty<string>();
         _privateReadyAt = -1;
         _region = null;
-        _failed = false;
+        _failed = (_painted = false);
         _readyAt = -1;
     }
 }

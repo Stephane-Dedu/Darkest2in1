@@ -1,3 +1,7 @@
+using Assets.Code.Combat.Presentation; // woven
+using DarkestDungeon3.Runtime; // woven
+using System.Collections.Concurrent; // woven
+using System.Reflection; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,6 +25,10 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
     private static string _loadedPath;
     private static bool _loadFailed;
     private static Task<ShieldbreakerModelData> _reading;
+
+    private static readonly string[] Pictures = { "shieldbreaker_base.png", "shieldbreaker_ink.png" };
+    private static readonly ConcurrentDictionary<string, PngImage> Unpacked = new();
+    private static Task _unpacking;
     private sealed class CachedTexture { internal Texture2D Texture; internal int Users; }
     private static readonly Dictionary<string, CachedTexture> TextureCache = new();
     private static readonly System.Reflection.FieldInfo SharedMaterials = AccessTools.Field(typeof(MaterialPropertyBhv), "m_materialSharedCache");
@@ -51,8 +59,32 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
 
     internal static void Attach(ActorBhv actor)
     {
-        if (!Enabled || !IsShieldbreaker(actor) || actor.GetComponent<ShieldbreakerModel>() != null) return;
-        actor.gameObject.AddComponent<ShieldbreakerModel>()._actor = actor;
+        if (Enabled && IsShieldbreaker(actor) && !(actor.GetComponent<ShieldbreakerModel>() != null))
+        {
+            actor.gameObject.AddComponent<ShieldbreakerModel>()._actor = actor;
+            Prepare();
+        }
+    }
+
+    private static void Prepare()
+    {
+        Data();
+        var unpacking = _unpacking;
+        if (unpacking != null && !unpacking.IsCompleted) return;
+        string folder = Plugin.HeroModelPath.Value ?? "";
+        CachedTexture value;
+        var missing = Pictures.Select(name => Path.Combine(folder, name))
+            .Where(path => !Unpacked.ContainsKey(path)
+            && (!TextureCache.TryGetValue(path, out value) || !(value.Texture != null))).ToList();
+        if (missing.Count == 0) return;
+        _unpacking = Task.Run(delegate 
+        {
+            foreach (var current in missing)
+            {
+                try { Unpacked[current] = PngImage.Decode(Bytes(current)); }
+                catch (Exception) { }
+            }
+        });
     }
 
     private static ShieldbreakerModelData Data()
@@ -75,6 +107,8 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
         _nextTry = Time.unscaledTime + .25f;
         var data = Data();
         if (data == null) { _failed = _loadFailed; return; }
+        var unpacking = _unpacking;
+        if (unpacking != null && !unpacking.IsCompleted) return;
         try { TryBuild(data); }
         catch (Exception e)
         {
@@ -111,6 +145,16 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
             for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++)
                 if (Math.Abs(nativeBinds[i][r, c] - binds[i][r, c]) > .01f)
                     throw new InvalidOperationException("Native bind matrices changed; rebuild the private model");
+        string[] pictures = Pictures;
+        foreach (var name in pictures)
+        {
+            if (Picture(name) == null)
+            {
+                Texture(name);
+                _nextTry = 0f;
+                return;
+            }
+        }
         _chestBind = binds[Array.IndexOf(d.Bones, "Spine_02SHJnt")];
         _spearWrist = d.SpearSide == "left" ? _lw : _rw;
         _wristRest = binds[Array.IndexOf(d.Bones, d.SpearWristBone)].inverse;
@@ -128,8 +172,8 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
             weight0=d.Weights[i][0], weight1=d.Weights[i][1], weight2=d.Weights[i][2], weight3=d.Weights[i][3] }).ToArray();
         _mesh.triangles = d.Triangles; _mesh.RecalculateBounds();
         _material = new Material(body.sharedMaterial) { name = "DD3 Shieldbreaker painted" };
-        _material.SetTexture("_Base", Texture("shieldbreaker_base.png"));
-        _material.SetTexture("_Ink", Texture("shieldbreaker_ink.png"));
+        _material.SetTexture("_Base", Picture(Pictures[0]));
+        _material.SetTexture("_Ink", Picture(Pictures[1]));
         _body = body; _originalMesh = body.sharedMesh; _originalMaterials = body.sharedMaterials; _originalBounds = body.localBounds;
         var bounds = _mesh.bounds; bounds.Expand(bounds.size * .5f);
         // Native heroes draw the body and its outline with separate materials.
@@ -146,20 +190,39 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
         Plugin.Log.LogInfo($"[shieldbreaker-3d] {_actor.GetActorGuid()}: {_mesh.vertexCount} vertices, native rig, idle/attack/defend ready");
     }
 
+    private Texture2D Picture(string name) => _textures.FirstOrDefault(t => t != null && t.name == name);
+
+    private static byte[] Bytes(string path)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length > 16777216) throw new FormatException("Missing or oversized model texture");
+        var bytes = File.ReadAllBytes(path);
+        if (!ShieldbreakerModelData.ValidTexturePng(bytes)) throw new FormatException("Invalid model texture PNG");
+        return bytes;
+    }
+
     private Texture2D Texture(string name)
     {
         string path = Path.Combine(Plugin.HeroModelPath.Value, name);
         if (TextureCache.TryGetValue(path, out var cached) && cached.Texture != null)
         { cached.Users++; _textures.Add(cached.Texture); return cached.Texture; }
-        var info = new FileInfo(path);
-        if (!info.Exists || info.Length > 16 * 1024 * 1024) throw new FormatException("Missing or oversized model texture");
-        var bytes = File.ReadAllBytes(path);
-        if (!ShieldbreakerModelData.ValidTexturePng(bytes)) throw new FormatException("Invalid model texture PNG");
-        var t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp };
-        _textures.Add(t);
-        if (!t.LoadImage(bytes, true)) throw new FormatException("Model texture decode failed");
-        TextureCache[path] = new CachedTexture { Texture = t, Users = 1 };
-        return t;
+        using (FrameTally.Time("the Shieldbreaker's pictures"))
+        {
+            PngImage image;
+            bool unpacked = Unpacked.TryRemove(path, out image);
+            var t = new Texture2D(unpacked ? image.Width : 2, unpacked ? image.Height
+                : 2, TextureFormat.RGBA32, mipChain: false) { name = name, wrapMode = TextureWrapMode.Clamp };
+            _textures.Add(t);
+            if (unpacked)
+            {
+                t.LoadRawTextureData(image.Rgba);
+                t.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+            }
+            else if (!t.LoadImage(Bytes(path), markNonReadable: true))
+                throw new FormatException("Model texture decode failed");
+            TextureCache[path] = new CachedTexture { Texture = t, Users = 1 };
+            return t;
+        }
     }
 
     private static Vector3 V(float[] a) => new(a[0], a[1], a[2]);

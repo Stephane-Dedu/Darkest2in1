@@ -1,3 +1,7 @@
+using DarkestDungeon3.Core.Campaign.Town; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Dd2; // woven
+using System; // woven
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
@@ -31,6 +35,7 @@ internal sealed partial class EmbarkUi
     public void Draw()
     {
         Dd2.HamletStage.Instance?.KeepWarm();
+        EstateStage.Instance?.KeepWarm();
         _party.RemoveAll(id => E.Hero(id) == null);
         // While a hero sheet is open, the screen under it is only painted: clicks belong to the sheet.
         if (_sheetHeroId == null || Event.current.type == EventType.Repaint)
@@ -82,8 +87,6 @@ internal sealed partial class EmbarkUi
         if (_quest != null && !E.Quests.Contains(_quest)) _quest = null;
         if (_focusedZone == null || (_focusedZone != QuestBoard.DarkestDungeon && !CampaignRegions.Enabled(E, _focusedZone)))
             FocusArea(_quest?.Dungeon ?? E.Quests.FirstOrDefault()?.Dungeon);
-
-        var paintedMap = ExpeditionMapArt.Background;
         _expeditionStyle = true;
         ExpeditionSkin.Prepare();
         foreach (var location in CampaignRegions.Legacy)
@@ -92,31 +95,39 @@ internal sealed partial class EmbarkUi
             if (areas.Count > 0 && (!_mapAreas.TryGetValue(location, out var selected) || !areas.Contains(selected)))
                 _mapAreas[location] = areas[0];
         }
-        bool map3d = DrawMap3DBackground();   // Standard view; missing private art uses the recovery map.
-        if (!map3d && paintedMap != null) DrawPaintedMap(paintedMap);
-        else if (!map3d)
+        bool num = DrawValley();
+        bool map3d = !num && DrawMap3DBackground();
+        var paintedMap = num || map3d ? null : ExpeditionMapArt.Background;
+        if (!num && !map3d)
         {
-            var bg = Qs("quest_select.background.png");
-            if (bg != null) GUI.DrawTexture(new Rect(0, 0, Gui.W, Gui.H), bg);
-            else Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), new Color(0.05f, 0.04f, 0.05f));
+            if (paintedMap != null) DrawPaintedMap(paintedMap);
+            else
+            {
+                var bg = Qs("quest_select.background.png");
+                if ((object)bg != null) GUI.DrawTexture(new Rect(0f, 0f, 1920f, 1080f), bg);
+                else Gui.Fill(new Rect(0f, 0f, 1920f, 1080f), new Color(0.05f, 0.04f, 0.05f));
+            }
         }
-        ExpeditionSkin.Text(new Rect(104, 64, 440, 56), "Choose a quest", 44, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter, heading: true);
-
-        // Each pair shares the original estate-map position, with the displayed area's own quests beneath it.
-        var spots = paintedMap != null ? PaintedMapSpots : MapSpots();
-        if (map3d) DrawMap3DRegions();
+        ExpeditionSkin.OutlinedHeading(new Rect(104f, 64f, 440f, 56f), "Choose a quest", 44f, ExpeditionSkin.Ivory,
+            TextAnchor.MiddleCenter);
+        if (num) DrawValleyRegions();
+        else if (map3d) DrawMap3DRegions();
         else
         {
-            foreach (var location in CampaignRegions.Legacy)
+            var spots = paintedMap != null ? PaintedMapSpots : MapSpots();
+            foreach (var location2 in CampaignRegions.Legacy)
             {
-                var areas = CampaignRegions.AtLocation(E, location);
-                if (areas.Count == 0 || !spots.TryGetValue(location, out var pos)) continue;
-                if (!_mapAreas.TryGetValue(location, out var zone) || !areas.Contains(zone))
-                    _mapAreas[location] = zone = areas[0];
-                DrawDungeon(zone, pos, areas);
+                var areas2 = CampaignRegions.AtLocation(E, location2);
+                if (areas2.Count != 0 && spots.TryGetValue(location2, out var pos))
+                {
+                    if (!_mapAreas.TryGetValue(location2, out var zone) || !areas2.Contains(zone))
+                        zone = (_mapAreas[location2] = areas2[0]);
+                    DrawDungeon(zone, pos, areas2);
+                }
             }
-            if ((_expeditionStyle || E.Quests.Any(q => q.Dungeon == QuestBoard.DarkestDungeon)) && spots.TryGetValue(QuestBoard.DarkestDungeon, out var darkestPos))
-                DrawDungeon(QuestBoard.DarkestDungeon, darkestPos, new[] { QuestBoard.DarkestDungeon });
+            if ((_expeditionStyle || E.Quests.Any(q => q.Dungeon == "darkestdungeon"))
+                && spots.TryGetValue("darkestdungeon", out var darkestPos))
+                DrawDungeon("darkestdungeon", darkestPos, new[] { "darkestdungeon" });
         }
 
         if (_quest != null) DrawQuestScroll(_quest); else DrawEmptyQuestPanel();
@@ -361,7 +372,8 @@ internal sealed partial class EmbarkUi
         var plate = Art.Dd1("campaign", "town", "embark_party", "embark_party.background.png");
         if (plate != null) GUI.DrawTexture(new Rect(at.x, at.y, 412, 113), plate);
         else Gui.Fill(new Rect(at.x, at.y, 412, 113), new Color(0, 0, 0, 0.8f));
-        ExpeditionSkin.Text(new Rect(at.x, at.y - 66, 412, 36), $"The party  ·  {_party.Count}/4", 30, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter, heading: true);
+        ExpeditionSkin.OutlinedHeading(new Rect(at.x, at.y - 66f, 412f, 36f), $"The party  ·  {_party.Count}/4", 30f,
+            ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
         var slotBg = Art.Dd1("campaign", "town", "hero_slot", "hero_slot.background.png");
         // DD1 lines the party up facing right: rank 4 on the left, rank 1 on the right.
         for (int s = 0; s < 4; s++)
@@ -445,6 +457,7 @@ internal sealed partial class EmbarkUi
     private static Rect StoreCell(int i) => new(934 + (i % 7) * 80, 164 + (i / 7) * 170, 72, 144);
     private static Rect PackCell(int i) => new(860 + (i % 8) * 80, 560 + (i / 8) * 160, 72, 144);
     private static readonly Rect StoreArea = new(814, 144, 680, 360), PackArea = new(800, 532, 720, 360);
+    private const float QuestStep = 76f, QuestRing = 96f;
 
     private Inventory PreviewPack() => Embark.StartingPack(S.Campaign, _quest, Heroes(), _cart, S.Provisioner);
 

@@ -1,3 +1,10 @@
+using Assets.Code.Combat.Events; // woven
+using Assets.Code.Events; // woven
+using Assets.Code.UI.Transitions; // woven
+using DarkestDungeon3.Core.Dd1; // woven
+using System.Diagnostics; // woven
+using UnityEngine.AddressableAssets.ResourceLocators; // woven
+using UnityEngine; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -209,6 +216,7 @@ internal static class Dd2Combat
         Ready();
         if (!_returnPending || !FightTransition.ReturnDone(_clock - _returnClock)) return;
         _returnPending = false;
+        StuckDeath.Tick();
         Dd2Api.Modes.SetMode(GameModeType.DRIVING, isLoad: false, Assets.Code.UI.Transitions.SceneTransition.SKIP, showTransitionThrobberOverride: false);
     }
 
@@ -254,6 +262,7 @@ internal static class Dd2Combat
         Dd2Api.Torch = torch;
         LastBattleId = battle;
         InFight = true;
+        StuckDeath.Reset();
         CombatSupplies.Begin();
         ExplorationDots.Begin();
         Retreated = false;
@@ -306,17 +315,31 @@ internal static class Dd2Combat
     /// <summary>Called when DD2 is back out of combat (results done) or the party was wiped.</summary>
     internal static void OnFightOver(bool partyWiped)
     {
-        if (!InFight) return;
+        if (InFight)
+        {
+            TakeDown();
+            if (_returnStart >= 0f)
+                Plugin.Log.LogInfo($"[combat timing] back in the dungeon {(Time.unscaledTime - _returnStart) * 1000f:0} ms after the fight ended");
+            Plugin.Log.LogInfo($"[combat] fight over, party wiped: {partyWiped}");
+            Dd2Combat.Finished?.Invoke(partyWiped);
+        }
+    }
+
+    internal static void Abandoned()
+    {
+        if (InFight) TakeDown();
+    }
+
+    private static void TakeDown()
+    {
         InFight = false;
+        _returnPending = false;
         CombatSupplies.End();
         ExplorationDots.End();
-        Assets.Code.Events.EventManager.RemoveListener<Assets.Code.Combat.Events.EventBattleStartRound>(OnRound);
+        EventManager.RemoveListener<EventBattleStartRound>(OnRound);
         FightBuffs.Remove(_buffed);
         Dd1MonsterView.Clear();
         Dd1Backdrop.End();
-        if (_returnStart >= 0) Plugin.Log.LogInfo($"[combat timing] back in the dungeon {(UnityEngine.Time.unscaledTime - _returnStart) * 1000f:0} ms after the fight ended");
-        Plugin.Log.LogInfo($"[combat] fight over, party wiped: {partyWiped}");
-        Finished?.Invoke(partyWiped);
     }
 }
 

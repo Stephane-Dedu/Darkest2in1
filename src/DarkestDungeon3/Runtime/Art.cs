@@ -1,3 +1,13 @@
+using DarkestDungeon3.Core.Campaign.Town; // woven
+using DarkestDungeon3.Core.Campaign; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Dd2; // woven
+using System.Diagnostics; // woven
+using System.Threading.Tasks; // woven
+using System; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,8 +22,9 @@ namespace DarkestDungeon3.Runtime;
 /// DD1 art loaded straight from the user's DD1 install (never shipped), plus DD2 hero portraits from the running
 /// game. PNGs become textures on first use and stay cached; missing files return null so screens can fall back.
 /// </summary>
-internal static class Art
+internal static partial class Art
 {
+    private const long Handful = 131072L;
     private static readonly Dictionary<string, Texture2D> Cache = new();
     private static readonly PngPreloader TownImages = new();
     private static readonly HashSet<string> PreparedPaths = new(System.StringComparer.OrdinalIgnoreCase);
@@ -27,7 +38,7 @@ internal static class Art
 
     public static void PrepareTown(Dd1Install dd1)
     {
-        HamletArt.Prepare();
+        var initialTownImages = PngPreloader.InitialTownImages;
         foreach (string relative in PngPreloader.InitialTownImages)
         {
             string path = dd1.PathOf(relative.Split('/'));
@@ -35,7 +46,11 @@ internal static class Art
         }
     }
 
-    public static void Update() => TownImages.Update();
+    public static void Update()
+    {
+        TownImages.Update();
+        ReadScreens();
+    }
     public static void PrepareImage(string path)
     {
         if (string.IsNullOrEmpty(path)) return;
@@ -87,12 +102,21 @@ internal static class Art
             if (finished) Cache[path] = tex;
             return tex;
         }
+        if (!flameMask && TakeEarly(path, out tex)) return tex;
         tex = null;
         if (System.IO.File.Exists(path))
         {
-            tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            if (!tex.LoadImage(System.IO.File.ReadAllBytes(path), markNonReadable: !flameMask)) { Object.Destroy(tex); tex = null; }
-            else if (flameMask) tex = FlameMask(tex);
+            using (FrameTally.Time("pictures read on the spot"))
+            {
+                tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp };
+                if (!tex.LoadImage(File.ReadAllBytes(path), !flameMask))
+                {
+                    UnityEngine.Object.Destroy(tex);
+                    tex = null;
+                }
+                else if (flameMask) tex = FlameMask(tex);
+            }
         }
         Cache[key] = tex;
         return tex;
@@ -114,7 +138,7 @@ internal static class Art
             { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         mask.SetPixels32(pixels);
         mask.Apply(false, true);
-        Object.Destroy(source);
+        UnityEngine.Object.Destroy(source);
         return mask;
     }
 

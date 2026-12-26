@@ -1,3 +1,6 @@
+using DarkestDungeon3.Dd2; // woven
+using System.Collections.Generic; // woven
+using System.Reflection; // woven
 using System;
 using System.IO;
 using BepInEx;
@@ -22,8 +25,12 @@ public class Plugin : BaseUnityPlugin
     internal static GamePathSetting NativeRoomSceneryPath;
     internal static GamePathSetting ExpeditionArtPath;
     internal static GamePathSetting HamletArtPath;
+    internal static GamePathSetting PaintedSceneryPath;
     internal static ConfigEntry<bool> HamletCameraMotion;
     internal static ConfigEntry<bool> Expedition3D;
+
+    internal static ConfigEntry<bool> PaintedScenery, LiveFightScenery, SceneryReport;
+    internal static ConfigEntry<float> SceneryDetail, SceneLight;
     internal static ConfigEntry<bool> DebugKeysEnabled;
     internal static GamePathSetting ExportedBossModel;
     internal static ConfigEntry<Runtime.Art.LargeArt> HeroArt;
@@ -46,6 +53,7 @@ public class Plugin : BaseUnityPlugin
     private void Awake()
     {
         Log = Logger;
+        UnityErrors.Watch();
         // Every Paths setting may be relative to the game folder, so a zipped copy runs wherever it is unpacked.
         Dd1Path = new GamePathSetting(Config.Bind("Paths", "DarkestDungeon1Folder", "",
             "Your Darkest Dungeon 1 install folder (\".\" when DD1's files sit in the game folder). Leave empty to find it in your Steam libraries."));
@@ -55,8 +63,18 @@ public class Plugin : BaseUnityPlugin
             "Private expedition selector artwork. The standard3D view uses map3d.png, map3d.json and optional vfx/. Missing or invalid3D inputs use the painted recovery map."));
         HamletArtPath = new GamePathSetting(Config.Bind("Paths", "HamletArtFolder", "PrivateHamletArt",
             "Optional painted recovery scene and building masks, prepared with tools/prepare_hamlet_art.py. The standard Hamlet uses installed DD2 scenery and NativeRoomSceneryFolder/HamletModels."));
+        PaintedSceneryPath = new GamePathSetting(base.Config.Bind("Paths", "PaintedSceneryFolder", "",
+            "Private painted 3D scenery packs, one folder per region (dd2_city, dd2_forest, dd2_farm, dd2_coast), made with tools/painted_scenery. Empty: data/expedition-painted beside the plugin. A region without a pack keeps its earlier scenery."));
         Expedition3D = Config.Bind("Look", "Expedition3D", true,
             "Use 3D expedition scenery and the animated party. Regions can use private geometry or their registered full-floor painting.");
+        PaintedScenery = base.Config.Bind("Look", "PaintedScenery", defaultValue: true,
+            "Use the repainted 3D scenery of a region when Paths/PaintedSceneryFolder has its pack. Off goes back to the earlier 3D scenery.");
+        SceneryDetail = base.Config.Bind("Look", "SceneryDetail", 2f,
+            "How many times finer than the screen the repainted scenery is drawn before it is shrunk to fit, for smooth edges (1 to 3). Lower it if dungeons run slowly.");
+        SceneLight = base.Config.Bind("Look", "SceneLightOnParty", 1f,
+            "How much the lamps and fires of the repainted scenery, and the campfire, light the heroes (0 to 2). 0 keeps the same light on them everywhere, as before.");
+        LiveFightScenery = base.Config.Bind("Look", "LiveFightScenery", defaultValue: true,
+            "Behind a fight, the flames, lamps and fog of the repainted scenery keep moving. Off shows a still picture of the place, as before.");
         HamletCameraMotion = Config.Bind("Look", "HamletCameraMotion", true,
             "Allow gentle camera focus after selecting a Hamlet service and chimney smoke. Off keeps a still overview; explicit pan/zoom/reset remain available. Change with the town's Camera motion control.");
         HeroModelPath = new GamePathSetting(Config.Bind("Paths", "HeroModelFolder", "PrivateHeroModels",
@@ -68,6 +86,8 @@ public class Plugin : BaseUnityPlugin
         ExportedBossModel = new GamePathSetting(Config.Bind("Paths", "ExportedBossModel", Path.Combine("PrivateBossModels", "soul_of_cinder", "soul_of_cinder.gltf"),
             "Testing: a private glTF export (with its .bin and textures beside it) that stands in for a Lost Battalion knight in the F1 test fight. Never shipped."));
         DebugKeysEnabled = Config.Bind("Debug", "DebugKeys", true, "F8 dumps state, F9 test fight from the road, F10 wins a fight, F11 starts a fight in the dungeon.");
+        SceneryReport = base.Config.Bind("Debug", "SceneryReport", defaultValue: false,
+            "For playtests: saves one small picture of the screen for every 3D place and fight, in scenery-check beside the estates, and logs their frame times. Read at start.");
         HeroModels = Config.Bind("Look", "Dd2HeroModelsInDungeon", true, "DD2's animated hero models in the DD1 dungeon (falls back to DD2's flat hero art by itself if they render black).");
         Dd1AudioOn = Config.Bind("Sound", "Dd1MusicAndSounds", true, "DD1's own music, ambience and sounds (from your DD1 install) on our screens; DD2's music is turned down while they play.");
         Dd1MusicVolume = Config.Bind("Sound", "Dd1MusicVolume", 0.7f, "Volume of DD1's music (0-1).");
@@ -112,7 +132,9 @@ public class Plugin : BaseUnityPlugin
         host.AddComponent<Dd2.ExpeditionViewStage>();
         host.AddComponent<Dd2.ExportedHeroes>();
         host.AddComponent<Dd2.HamletStage>();
+        host.AddComponent<EstateStage>();
         host.AddComponent<UiRoot>();
+        if (SceneryReport.Value) host.AddComponent<SceneryReport>();
         if (DebugKeysEnabled.Value)
         {
             host.AddComponent<DebugKeys>();

@@ -1,3 +1,8 @@
+using BepInEx.Configuration; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Concurrent; // woven
+using System.Diagnostics; // woven
+using System.Security.Cryptography; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -43,17 +48,27 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private GameObject _root, _geometry;
     private int _inspectFrame = -100;
     private float _focus;
+    private float _viewX;
     private bool _hasLandscape;
+
+    private const float ComingPatience = 10f, ShadeSeconds = 0.4f;
+    private float _comingSince = -1f;
+    private bool _wantPainted, _atCamp, _nightfall;
+    private ExpeditionViewPack.Scene _next;
 
     private sealed class SceneBytes
     {
         public GltfModel Model;
         public Dictionary<string, byte[]> Textures;
+        public Dictionary<string, PaintedPicture> Pictures;
+        public Dictionary<string, Texture2D> Uploaded;
+        public List<(Vector3[] Points, Vector2[] Uv)> Shapes;
         public readonly Dictionary<byte[], byte[]> Hd = new();
         public int DetailCount;
         public bool Native;
         public SceneBytes Landscape, Landing;
         public bool TwoWay;
+        public bool Painted => Pictures != null;
     }
 
     private void Awake()
@@ -66,6 +81,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     {
         RenderPipelineManager.endCameraRendering -= OnCameraEnded;
         ResetCatalog();
+        ReleaseRun();
         if (Instance == this) Instance = null;
     }
 
@@ -85,14 +101,56 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             return false;
         if (TextureFor(exp) != null)
         {
-            // A hall fight starts mid-step: wait for the frame where the camera settles on the encounter square.
-            var corridor = exp.InRoom ? null : driver.Crawl.CurrentCorridor;
-            return _choice != null && !_frames.ShowsSettledView(exp, _choice, corridor?.Tiles.Count ?? 0,
-                corridor != null && exp.HeadingRoomId != corridor.RoomB, driver.SettledSlide);
+            Corridor corridor = exp.InRoom ? null : driver.Crawl.CurrentCorridor;
+            if (_choice != null)
+            {
+                return !_frames.ShowsSettledView(exp, _choice, corridor?.Tiles.Count ?? 0, corridor != null
+                    && exp.HeadingRoomId != corridor.RoomB, driver.SettledSlide);
+            }
+            return false;
         }
-        var scene = exp.InRoom ? _catalog?.Room(exp.Seed, driver.Crawl.CurrentRoom)
-            : driver.Crawl.CurrentCorridor is { } hall ? _catalog?.Hall(exp.Seed, hall.Id) : null;
+        var scene = SceneHere(driver, exp);
         return scene != null && (scene != _choice || !_plateFailed);
+    }
+
+    internal float Shade { get; private set; }
+
+    internal bool SceneComing(Driver driver)
+    {
+        if (!ScenePending(driver))
+        {
+            _comingSince = -1f;
+            return false;
+        }
+        if (_comingSince < 0f) _comingSince = Time.unscaledTime;
+        return Time.unscaledTime - _comingSince < 10f;
+    }
+
+    private bool ScenePending(Driver driver)
+    {
+        var exp = driver?.Expedition;
+        var expedition3D = Plugin.Expedition3D;
+        if (expedition3D == null || !expedition3D.Value || exp?.Quest == null || driver.Crawl == null
+            || FadedMemory.Here(exp) || IsCrossing(exp))
+            return false;
+        if (exp.Quest.Dungeon != _region || _catalogLoad != null)
+        {
+            if (RegionalScenery.For(exp.Quest.Dungeon) != null)
+                return !string.IsNullOrWhiteSpace(Plugin.NativeRoomSceneryPath?.Value);
+            return false;
+        }
+        if (_painted && _gateRead != null && !_plateFailed) return true;
+        var scene = SceneHere(driver, exp);
+        if (scene != null)
+        {
+            if (scene == _choice)
+            {
+                if (_geometry == null) return !_plateFailed;
+                return false;
+            }
+            return true;
+        }
+        return false;
     }
 
     internal ExpeditionViewPack.Scene ActiveHall(ExpeditionState exp) =>
@@ -104,6 +162,45 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             return null;
         bool reverse = corridor != null && exp.HeadingRoomId != corridor.RoomB;
         return new ExpeditionViewPack.FloorFrame(_choice, corridor?.Tiles.Count ?? 0, reverse, x, focus);
+    }
+
+    internal HeroLight LightAt(float px)
+    {
+        if (_geometry != null)
+        {
+            var choice = _choice;
+            if (choice != null && choice.HasLight)
+            {
+                return (_atCamp ? _choice.LightAt(_viewX, px, _mirrorHall).Burning(HeroLight.Flicker(Time.unscaledTime))
+                    : _choice.LightAt(_viewX, px, _mirrorHall)).Scaled(LightStrength);
+            }
+        }
+        return HeroLight.None;
+    }
+
+    internal static float LightStrength => Mathf.Clamp(Plugin.SceneLight?.Value ?? 1f, 0f, 2f);
+
+    internal string ShownPlace(Driver driver)
+    {
+        var exp = driver?.Expedition;
+        if (exp == null || _choice == null || _region == null || Shade > 0f || string.IsNullOrEmpty(_choice.File))
+            return null;
+        string name = _region + "-" + (_painted ? "" : "earlier-")
+            + (_atCamp ? "camp" : Path.GetFileNameWithoutExtension(_choice.File));
+        if (driver.Phase == Phase.Fighting)
+        {
+            if (!Dd1Backdrop.ShowsPartyScene || !(Dd2Combat.CoverAlpha <= 0f)) return null;
+            return name + "-fight";
+        }
+        if (driver.Phase != Phase.Crawling) return null;
+        if (RunsThroughGate) return null;
+        if (IsCrossing(exp))
+        {
+            if (!OnRoad || !_roadRendered) return null;
+            return _region + "-road";
+        }
+        if (!(TextureFor(exp) != null)) return null;
+        return name;
     }
 
     /// <summary>QA fixtures: the finished hall frame's camera, and where the camera rests once the current step ends.</summary>
@@ -121,6 +218,11 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private void OnCameraEnded(ScriptableRenderContext _, Camera camera)
     {
         if (camera == _roadCamera) { _roadRendered = true; return; }
+        if (camera == _fightCamera && camera != null)
+        {
+            FightPicture++;
+            return;
+        }
         if (camera == PartyCamera && _geometry != null)
         {
             _partyClip = camera.projectionMatrix * camera.worldToCameraMatrix;
@@ -138,8 +240,35 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (PartyCamera != null) PartyCamera.enabled = false;
         var driver = Driver.Instance;
         var exp = driver?.Expedition;
+        DrawFight(driver, exp);
+        var phase = driver?.Phase;
+        bool flag;
+        if (phase.HasValue)
+        {
+            var valueOrDefault = phase.GetValueOrDefault();
+            if ((uint)(valueOrDefault - 4) <= 1u)
+            {
+                flag = true;
+                goto IL_0092;
+            }
+        }
+        flag = false;
+        goto IL_0092;
+    IL_0092:
+        Shade = !flag ? 0f : (SceneComing(driver) ? 1f
+            : Mathf.MoveTowards(Shade, _nightfall ? 1f
+            : 0f, Mathf.Min(0.1f, Time.unscaledDeltaTime) / (_nightfall ? NightfallSeconds : 0.4f)));
         string folder = Plugin.NativeRoomSceneryPath?.Value;
         string region = exp?.Quest?.Dungeon;
+        var expedition3D = Plugin.Expedition3D;
+        flag = expedition3D == null || !expedition3D.Value || string.IsNullOrWhiteSpace(folder)
+            || RegionalScenery.For(region) == null;
+        if (!flag)
+        {
+            var valueOrDefault = driver.Phase;
+            bool flag2 = valueOrDefault == Phase.Embarking || (uint)(valueOrDefault - 4) <= 1u ? true : false;
+            flag = !flag2;
+        }
         if (Plugin.Expedition3D?.Value != true || string.IsNullOrWhiteSpace(folder) || RegionalScenery.For(region) == null ||
             driver.Phase is not (Phase.Embarking or Phase.Crawling or Phase.Fighting))
         {
@@ -147,19 +276,25 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             _sceneRead.TryTake(out _);
             return;
         }
-        if (_directory != folder || _region != region)
+        bool wantPainted = Plugin.PaintedScenery?.Value ?? false;
+        if (_directory != folder || _region != region || _wantPainted != wantPainted)
         {
             ResetCatalog();
             _directory = folder;
             _region = region;
-            _catalogLoad = Load(() => ExpeditionViewPack.Load(folder, region), region);
+            _wantPainted = wantPainted;
+            bool painted = (_painted = HasPainted(region));
+            _catalogLoad = Load(() => ReadCatalog(folder, region, painted), region);
             LoadGates(folder, region);
         }
+        var catalogLoad = _catalogLoad;
         if (_catalogLoad is { IsCompleted: true })
         {
             _catalog = _catalogLoad.GetAwaiter().GetResult();
             _catalogLoad = null;
+            _painted = _catalog?.Painted ?? false;
         }
+        if (driver.Phase == Phase.Embarking && _catalogLoad == null && exp.Map != null) Stock(exp, null, null);
         TickPassage(exp);
         DrawRoad(exp);
         // EnterDoor can start a fight before the destination room has rendered its first frame.
@@ -169,9 +304,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             if (_camera != null) _camera.enabled = false;
             return;
         }
+        TickCamp(driver, exp);
         var corridor = exp.InRoom ? null : driver.Crawl.CurrentCorridor;
-        var scene = exp.InRoom ? _catalog?.Room(exp.Seed, driver.Crawl.CurrentRoom)
-            : corridor == null ? null : _catalog?.Hall(exp.Seed, corridor.Id);
+        var scene = SceneHere(driver, exp);
         Texture2D plate = null;
         if (scene == null)
         {
@@ -199,9 +334,34 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             ReleaseScene();
             _choice = scene;
             _plateFailed = false;
-            if (plate == null) _sceneRead.Request(scene);
+            if (plate == null && (scene == null || !scene.Painted)) _sceneRead.Request(scene);
         }
-        if ((!IsCrossing(exp) || _arriving) && _sceneRead.TryTake(out var content)) _pendingUpload = content;
+        Stock(exp, scene, _nightfall ? _next : (IsCrossing(exp) && !_arriving ? BehindTheGate(exp) : null));
+        if (scene != null && scene.Painted && _geometry == null && !_plateFailed)
+        {
+            try
+            {
+                var gateRead = _gateRead;
+                if (gateRead != null && gateRead.IsCompleted && TryPaintShader()) ReceiveGate();
+                if (_gateRead == null && Show(scene))
+                    Plugin.Log.LogInfo("[expedition3d] " + region + ": " + Path.GetFileName(scene.File) + " ready");
+                else
+                {
+                    var shelf = _shelf;
+                    if (shelf != null && shelf.Failed(scene)) _plateFailed = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                _plateFailed = true;
+                Plugin.Log.LogWarning("[expedition3d] " + region + ": " + ex.Message + "; retaining painted scenery");
+            }
+        }
+        if ((!IsCrossing(exp) || _arriving) && _sceneRead.TryTake(out var content2))
+        {
+            _pendingUpload = content2;
+            if (content2 == null) _plateFailed = true;
+        }
         if (_pendingUpload != null || plate != null && _geometry == null && !_plateFailed)
         {
             try
@@ -214,29 +374,29 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
                     if (plate != null) UploadPanorama(plate);
                     else UploadScene(loaded);
                     CacheSceneMeshes();
-                    Plugin.Log.LogInfo($"[expedition3d] {region}: {Path.GetFileName(scene.File)} ready");
+                    Plugin.Log.LogInfo("[expedition3d] " + region + ": " + Path.GetFileName(scene.File) + " ready");
                 }
             }
-            catch (Exception e)
+            catch (Exception ex2)
             {
                 _plateFailed = true;
                 ReleaseScene();
                 ReleaseCamera();
-                Plugin.Log.LogWarning($"[expedition3d] {region}: {e.Message}; retaining painted scenery");
+                Plugin.Log.LogWarning("[expedition3d] " + region + ": " + ex2.Message + "; retaining painted scenery");
             }
         }
         if (_geometry == null || scene == null) return;
         ReceiveGate();
         try
         {
-            if (_partyScreen.Match(_camera, _target)) _frames.Clear();
+            if (_partyScreen.Match(_camera, _target, Detail)) _frames.Clear();
         }
-        catch (Exception e)
+        catch (Exception ex3)
         {
             _plateFailed = true;
             ReleaseScene();
             ReleaseCamera();
-            Plugin.Log.LogWarning($"[expedition3d] {region}: {e.Message}; retaining painted scenery");
+            Plugin.Log.LogWarning("[expedition3d] " + region + ": " + ex3.Message + "; retaining painted scenery");
             return;
         }
         if (!_frames.Tracks(exp)) { _focus = 0; _inspectFrame = -100; }
@@ -249,10 +409,12 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         // Combat can start during a step. Render the encounter square on the very first snapshot frame,
         // including held-walk carry, even if loading consumes the remaining snapshot wait.
         bool freezeHall = battleSnapshot && corridor != null && scene.IsHall;
-        float x = scene.ViewX(exp.TileIndex, corridor?.Tiles.Count ?? 0, reverse,
-            freezeHall ? driver.SettledSlide : driver.SceneSlide);
+        float party = Move(exp, scene, scene.ViewX(exp.TileIndex, corridor?.Tiles.Count ?? 0, reverse, freezeHall
+            ? driver.SettledSlide : driver.SceneSlide), battleSnapshot);
+        float x = _viewAt;
         _focus = freezeHall ? 0f : Mathf.MoveTowards(_focus, _inspectFrame >= Time.frameCount - 2 ? 1f : 0f,
             Mathf.Min(.1f, Time.unscaledDeltaTime) / .32f);
+        _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
         bool redraw = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged;
         _gatesChanged = false;
@@ -268,7 +430,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
         if (redraw) DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
         _camera.enabled = redraw;
-        if (!battleSnapshot) DrawPartyInScene(exp, scene, x);
+        if (!battleSnapshot) DrawPartyInScene(exp, scene, party, x);
     }
 
     private static Task<T> Load<T>(Func<T> reader, string label) where T : class => Task.Run(() =>
@@ -282,19 +444,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private static SceneBytes ReadModel(string file, bool native)
     {
         var model = GltfModel.Load(file);
-        if (model.Joints.Length > 0 || model.Animations.Count > 0 || model.Nodes.Count > 768 ||
-            model.Primitives.Count == 0 || model.Primitives.Count > 768 ||
-            model.Primitives.Sum(part => (long)part.VertexCount) > 600000)
-            throw new InvalidDataException("3D expedition scene exceeds the static mesh budget");
-        foreach (var node in model.Nodes)
-        {
-            int count = 0, parent = node.Parent;
-            while (parent >= 0)
-            {
-                if (parent >= model.Nodes.Count || ++count > 64) throw new InvalidDataException("Invalid 3D scene hierarchy");
-                parent = model.Nodes[parent].Parent;
-            }
-        }
+        CheckStatic(model);
         var textures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         long total = 0;
         foreach (var material in model.Materials)
@@ -311,6 +461,23 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         scene.Native = native;
         if (!native) ReadHd(scene);
         return scene;
+    }
+
+    private static void CheckStatic(GltfModel model)
+    {
+        if (model.Joints.Length != 0 || model.Animations.Count > 0 || model.Nodes.Count > 768 || model.Primitives.Count == 0
+            || model.Primitives.Count > 768 || ((IEnumerable<GltfModel.Primitive>)model.Primitives)
+            .Sum((Func<GltfModel.Primitive, long>)(part => part.VertexCount)) > 600000)
+            throw new InvalidDataException("3D expedition scene exceeds the static mesh budget");
+        foreach (var node in model.Nodes)
+        {
+            int count = 0;
+            for (int parent = node.Parent; parent >= 0; parent = model.Nodes[parent].Parent)
+            {
+                if (parent >= model.Nodes.Count || ++count > 64)
+                    throw new InvalidDataException("Invalid 3D scene hierarchy");
+            }
+        }
     }
 
     // Run on the scene reader thread. Keep the original kit and its safety limits intact.
@@ -389,22 +556,27 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     private void EnsureCamera()
     {
-        if (_camera != null) return;
-        _root = new GameObject("DD3 expedition geometry");
-        _root.transform.SetParent(transform, false);
-        _root.transform.position = Origin;
-        var cameraObject = new GameObject("DD3 expedition camera");
-        cameraObject.transform.SetParent(_root.transform, false);
-        _camera = cameraObject.AddComponent<Camera>();
-        _camera.enabled = false;
-        _camera.clearFlags = CameraClearFlags.SolidColor;
-        _camera.cullingMask = 1 << Layer;
-        _camera.allowHDR = _camera.allowMSAA = false;
-        _camera.nearClipPlane = Near; _camera.farClipPlane = Far;
-        _camera.depth = -24;
-        ConfigureUrp(cameraObject);
-        _target = new RenderTexture(1, 1, 24) { name = "DD3 Expedition 3D" };
-        _partyScreen.Match(_camera, _target);
+        if (!(_camera != null))
+        {
+            _root = new GameObject("DD3 expedition geometry");
+            _root.transform.SetParent(base.transform, worldPositionStays: false);
+            _root.transform.position = Origin;
+            var cameraObject = new GameObject("DD3 expedition camera");
+            cameraObject.transform.SetParent(_root.transform, worldPositionStays: false);
+            _camera = cameraObject.AddComponent<Camera>();
+            _camera.enabled = false;
+            _camera.clearFlags = CameraClearFlags.Color;
+            _camera.cullingMask = int.MinValue;
+            var camera = _camera;
+            bool allowHDR = (_camera.allowMSAA = false);
+            camera.allowHDR = allowHDR;
+            _camera.nearClipPlane = Near;
+            _camera.farClipPlane = 105f;
+            _camera.depth = -24f;
+            ConfigureUrp(cameraObject);
+            _target = new RenderTexture(1, 1, 24) { name = "DD3 Expedition 3D" };
+            _partyScreen.Match(_camera, _target, Detail);
+        }
     }
 
     private static void ConfigureUrp(GameObject cameraObject)
@@ -459,6 +631,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private GameObject BuildGeometry(SceneBytes content, List<UnityEngine.Object> owned, Transform parent,
         Dictionary<byte[], Texture2D> surfaces = null, List<Vector3> lamps = null)
     {
+        if (content.Painted) return BuildPainted(content, owned, parent);
         surfaces ??= new Dictionary<byte[], Texture2D>();
         int hdCount = 0;
         Texture2D Surface(string path)
@@ -636,9 +809,16 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     {
         ClearPartyScene();
         _frames.Clear(); _focus = 0; _inspectFrame = -100; _sceneRead.Request(null); _pendingUpload = null;
+        _haveRest = false;
+        _follow = 0f;
         if (_camera != null) _camera.enabled = false;
-        if (_geometry != null) { _geometry.SetActive(false); if (!_resources.Contains(_geometry)) Destroy(_geometry); }
+        if (_geometry != null)
+        {
+            _geometry.SetActive(false);
+            if (!_shelved && !_resources.Contains(_geometry)) UnityEngine.Object.Destroy(_geometry);
+        }
         _geometry = null;
+        _shelved = false;
         _hasLandscape = false;
         _waterMaterials.Clear();
         foreach (var resource in _resources) if (resource != null) Destroy(resource);
@@ -647,7 +827,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     private void ReleaseCamera()
     {
+        ClearShelf();
         ReleasePartyCamera();
+        ReleaseFight();
         if (_target != null) { _target.Release(); Destroy(_target); }
         if (_root != null) { _root.SetActive(false); Destroy(_root); }
         _camera = null; _target = null; _root = null;
@@ -658,6 +840,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         ReleaseGates();
         ReleaseScene();
         ReleaseCamera();
+        LeaveCamp();
         if (_vertexPaintHandle.IsValid()) Addressables.Release(_vertexPaintHandle);
         _vertexPaintHandle = default;
         _vertexPaint = null;

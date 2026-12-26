@@ -1,3 +1,15 @@
+using Assets.Code.Inputs; // woven
+using Assets.Code.Item; // woven
+using Assets.Code.Library; // woven
+using Assets.Code.Quirk; // woven
+using Assets.Code.Utils; // woven
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Ui; // woven
+using System.IO; // woven
+using System; // woven
+using UnityEngine.InputSystem; // woven
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,6 +39,7 @@ internal enum Phase
 /// </summary>
 internal sealed partial class Driver : MonoBehaviour
 {
+    private float _pace;
     public static Driver Instance { get; private set; }
 
     public Phase Phase { get; private set; } = Phase.Off;
@@ -69,7 +82,6 @@ internal sealed partial class Driver : MonoBehaviour
         Plugin.Log.LogInfo("[dd3] " + line);
     }
 
-
     /// <summary>After DD2 has moved its actors and camera: pose DD1's monsters for this frame.</summary>
     private void LateUpdate()
     {
@@ -78,7 +90,9 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void Update()
     {
+        Footsteps();
         HeroStage.WalkDistancePixels = HeroStage.WalkSpeed = 0;
+        LeftForMainMenu();
         Dd2Run.Update();
         CampaignAssets.Update();
         // Start behind the completed objective and keep preparing through both
@@ -87,9 +101,15 @@ internal sealed partial class Driver : MonoBehaviour
             HamletStage.Instance?.Prewarm();
         SpineArt.Update();
         Art.Update();
+        if (Phase is Phase.Hamlet or Phase.Homecoming)
+        {
+            if (S?.Save?.Estate is { } estate) Art.PrepareHamletScreens(estate);
+        }
+        else if (Phase is Phase.Embarking or Phase.Crawling) Art.PrepareExpeditionScreens(S?.Save?.Estate, Expedition);
         Ui.CinematicCache.Update();
         ItemText.Prime();
-        RegionSceneryArt.Prepare(Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition?.Quest?.Dungeon : null);
+        string region = Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition?.Quest?.Dungeon : null;
+        RegionSceneryArt.Prepare(region, ExpeditionViewStage.Paints(region));
         NativeCurioArt.Prepare(Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition : null);
         Dd1Audio.Update(Phase, Core.Dungeon.ZoneBase.Of(Expedition?.Quest?.Dungeon), Expedition?.Camp != null,
                         Expedition?.Light ?? 100f, Expedition != null && !Expedition.InRoom);
@@ -105,21 +125,61 @@ internal sealed partial class Driver : MonoBehaviour
         if (Phase != Phase.Crawling || Crawl == null) { _sceneMotion.Reset(); return; }
         if (FinishExplorationDefeat()) return;
         LockRoadInput();
-        if (stage != null && Plugin.HeroModels.Value)
+        if (Phase != Phase.Crawling || Crawl == null)
         {
-            HeroStage.HeroScale = Plugin.HeroModelScale.Value;
-            // Living heroes keep their DD1 rank slots; the dead leave a gap.
-            var guids = Expedition.Party.Select(Party.Guid).ToList();
-            var alive = guids.Where(g => g != 0 && !Dd2Api.IsDead(g)).ToList();
-            bool camping = Expedition.Camp != null;
-            var xs = guids.Select((g, i) => (g, x: Core.Presentation.HeroFormation.X(i, camping))).Where(t => alive.Contains(t.g)).Select(t => t.x).ToList();
-            stage.SetParty(alive, xs, camping);
+            _sceneMotion.Reset();
+            _comingFight = null;
+            _pace = 0f;
         }
+        else
+        {
+            if (FinishExplorationDefeat()) return;
+            LockRoadInput();
+            if (stage != null && Plugin.HeroModels.Value)
+            {
+                HeroStage.HeroScale = Plugin.HeroModelScale.Value;
+                PlaceParty(stage, ExpeditionViewStage.Seated(Expedition));
+            }
+            StartComingFight();
+            if (Phase == Phase.Crawling)
+            {
+                var kb = Keyboard.current;
+                Walk(kb);
+                UpdateSceneMotion();
+                if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
+            }
+        }
+    }
 
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        Walk(kb);
-        UpdateSceneMotion();
-        if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
+    private void PlaceParty(HeroStage stage, bool camping)
+    {
+        var guids = Expedition.Party.Select(Party.Guid).ToList();
+        var alive = guids.Where(g => g != 0 && !Dd2Api.IsDead(g)).ToList();
+        var xs = guids.Select((g, i) => (g: g, x: HeroFormation.X(i, camping))).Where(t => alive.Contains(t.g))
+            .Select(t => t.x).ToList();
+        stage.SetParty(alive, xs, camping);
+    }
+
+    private void LeftForMainMenu()
+    {
+        Phase phase = Phase;
+        bool flag = (uint)(phase - 4) <= 1u;
+        if (flag && GameModeMgr.CurrentMode == GameModeType.MAIN_MENU)
+        {
+            var modes = Dd2Api.Modes;
+            if (modes != null && !modes.IsChangingState())
+            {
+                Plugin.Log.LogInfo($"[run] left for the main menu while {Phase}; the expedition stays as last saved");
+                Dd2Combat.Abandoned();
+                Dd2Run.Abandoned();
+                StopWalking();
+                Crawl = null;
+                Party = null;
+                SelectedHeroId = null;
+                HeroStage.Instance?.Clear();
+                Phase = Phase.Off;
+            }
+        }
     }
 
     /// <summary>
@@ -182,7 +242,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (!CanResumeSaved || Phase is Phase.Embarking or Phase.Fighting or Phase.Crawling) return;
         ExpeditionFight.RestoreParty(Expedition);
         Phase = Phase.Embarking;
-        RegionSceneryArt.Prepare(Expedition.Quest.Dungeon);
+        RegionSceneryArt.Prepare(Expedition.Quest.Dungeon, ExpeditionViewStage.Paints(Expedition.Quest.Dungeon));
         NativeCurioArt.Prepare(Expedition);
         Say("Returning to the saved expedition.");
         if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Retry when the game is ready.")))
@@ -228,7 +288,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (why != null) return why;
 
         Phase = Phase.Embarking;
-        RegionSceneryArt.Prepare(quest.Dungeon);
+        RegionSceneryArt.Prepare(quest.Dungeon, ExpeditionViewStage.Paints(quest.Dungeon));
         NativeCurioArt.Prepare(Expedition);
         Say($"The party sets out: {quest}.");
         if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.")))
@@ -269,11 +329,12 @@ internal sealed partial class Driver : MonoBehaviour
     {
         // Starts alongside the host's departure. A bad/missing private pack
         // cannot trap the player on the torch screen or change expedition RNG.
-        float deadline = Time.realtimeSinceStartup + 2f;
+        float since = Time.realtimeSinceStartup;
         while (ReferenceEquals(expedition, Expedition) && callback == _roadArtCallback && Phase == Phase.Embarking)
         {
             NativeCurioArt.Prepare(expedition);
-            if (NativeCurioArt.Ready || Time.realtimeSinceStartup >= deadline) break;
+            float waited = Time.realtimeSinceStartup - since;
+            if ((NativeCurioArt.Ready || waited >= 2f) && (CombatAssetPrewarm.PartyReady || waited >= 10f)) break;
             yield return null;
         }
         if (expedition == null || !ReferenceEquals(expedition, Expedition) || callback != _roadArtCallback || Phase != Phase.Embarking)
@@ -286,9 +347,9 @@ internal sealed partial class Driver : MonoBehaviour
         bool resuming = Expedition.Started;
         var heroes = Expedition.Party.Select(id => S.Save.Estate.Hero(id)).Where(h => h != null).ToList();
         var conditions = resuming ? Expedition.PartyStates : null;
-        var expected = heroes.Count(h => ExpeditionParty.HeroForRestore(h,
-            conditions != null && conditions.TryGetValue(h.Id, out var saved) ? saved : null) != null);
-        var guids = Dd2Heroes.BuildParty(heroes, conditions);
+        int expected = heroes.Count(h => ExpeditionParty.HeroForRestore(h, conditions != null && conditions.TryGetValue(h.Id, out var condition) ? condition : null) != null);
+        Dictionary<string, uint> guids;
+        using (FrameTally.Time("the party made")) guids = Dd2Heroes.BuildParty(heroes, conditions);
         if (guids.Count != expected || expected == 0)
         {
             RecoveryFailed("The party could not be restored. Your expedition is saved; try again.");
@@ -297,6 +358,7 @@ internal sealed partial class Driver : MonoBehaviour
         Party = new Dd2Party(guids, S.Catalog);
         Crawl = new Crawl(Expedition, S.Rules, Party, S.Content);
         Crawl.HeroDd1Class = id => S.Campaign.HeroUpgrades.Dd1Class(S.Save.Estate.Hero(id)?.ClassId);
+        Crawl.HeroAfflicted = id => Dd1Stress.Afflicted(Dd2Api.Actor(Party.Guid(id)));
         Crawl.EquipmentBuffs = EquipmentBuffs;
         Crawl.TrinketOfRarity = (rarity, rng) => S.Catalog.RandomTrinket(rarity, rng);
         CapturePartyState();
@@ -334,7 +396,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (Phase != Phase.Crawling || Crawl == null || !Crawl.CanNavigate || Ui.UiRoot.ModalOpen || _travelTo >= 0
             || (enter ? !Crawl.CanEnterSecretRoom : Crawl.CurrentRoom?.IsSecret != true)) return false;
-        StopWalking(); _mouseWalk = 0; _walkVelocity = 0; WalkProgress = 0;
+        StopWalking(); _mouseWalk = 0; _walkVelocity = _pace = 0; WalkProgress = 0;
         int before = Expedition.RoomId;
         Handle(enter ? Crawl.EnterSecretRoom() : Crawl.ExitSecretRoom());
         if (Expedition.RoomId == before) return false;
@@ -365,12 +427,25 @@ internal sealed partial class Driver : MonoBehaviour
     /// </summary>
     private void Walk(UnityEngine.InputSystem.Keyboard kb)
     {
-        _walkVelocity = 0;
-        if (ExpeditionViewStage.Instance?.Arriving(Expedition) == true || UpdateDoorTransition()) { _mouseWalk=0;return; }
+        _walkVelocity = 0f;
+        var view = ExpeditionViewStage.Instance;
+        if ((object)view != null && view.Arriving(Expedition) && !view.MayWalk(Expedition))
+        {
+            _pace = 0f;
+            MouseWalk();
+            return;
+        }
+        if ((object)view != null && view.CampChanging || UpdateDoorTransition())
+        {
+            _mouseWalk = 0;
+            _pace = 0f;
+            return;
+        }
         if (!Crawl.CanNavigate || Ui.UiRoot.ModalOpen)
         {
             _mouseWalk = 0;
-            if (_travelTo >= 0) ExpeditionViewStage.Instance?.CancelPassage();
+            _pace = 0f;
+            if (_travelTo >= 0) view?.CancelPassage();
             _travelTo = -1;
             StopWalking();
             return;
@@ -378,16 +453,22 @@ internal sealed partial class Driver : MonoBehaviour
         if (Expedition.InRoom != _wasInRoom) { _wasInRoom = Expedition.InRoom; _fadeInFrom = Time.unscaledTime; }
         if (_travelTo >= 0)
         {
-            WalkProgress = 0;
-            if (Time.unscaledTime - _travelFrom < PassageDuration) return;
-            int to = _travelTo;
-            _travelTo = -1;
-            ExpeditionViewStage.Instance?.CrossThreshold(Expedition);
-            Travel(to);
-            WalkProgress = Expedition.InRoom ? 0 : -0.45f;   // just in through the door
-            _wasInRoom = Expedition.InRoom;
-            _fadeInFrom = Time.unscaledTime;
-            if (_interruptsThisStep) { StopWalking(); _interruptsThisStep = false; }
+            WalkProgress = (_pace = 0f);
+            if (!(Time.unscaledTime - _travelFrom < PassageDuration))
+            {
+                int to = _travelTo;
+                _travelTo = -1;
+                view?.CrossThreshold(Expedition);
+                Travel(to);
+                WalkProgress = Expedition.InRoom ? 0f : (-0.45f);
+                _wasInRoom = Expedition.InRoom;
+                _fadeInFrom = Time.unscaledTime;
+                if (_interruptsThisStep)
+                {
+                    StopWalking();
+                    _interruptsThisStep = false;
+                }
+            }
             return;
         }
         int mouse = MouseWalk();
@@ -396,35 +477,48 @@ internal sealed partial class Driver : MonoBehaviour
 
         if (Expedition.InRoom)
         {
-            WalkProgress = 0;
-            if (Crawl.IsBlocked) { StopWalking(); return; }
-            bool rightNow = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
+            WalkProgress = (_pace = 0f);
+            if (Crawl.IsBlocked)
+            {
+                StopWalking();
+                return;
+            }
+            bool num2 = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
             bool leftNow = kb != null && (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame);
             bool up = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
             bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame);
-            Vector2 dir = rightNow ? Vector2.right : leftNow ? Vector2.left : up ? Vector2.down : down ? Vector2.up : Vector2.zero;
-            if (Crawl.CurrentRoom.IsSecret && dir != Vector2.zero) { ExitSecretRoom(); return; }
-            if (dir != Vector2.zero && Crawl.CurioHere == null)
+            Vector2 dir = num2 ? Vector2.right
+                : (leftNow ? Vector2.left : (up ? Vector2.down : (down ? Vector2.up : Vector2.zero)));
+            if (Crawl.CurrentRoom.IsSecret && dir != Vector2.zero) ExitSecretRoom();
+            else if (dir != Vector2.zero && Crawl.CurioHere == null)
             {
                 int exit = ExitToward(dir);
-                if (exit >= 0) { StopWalking(); BeginTravel(exit); }
-                return;
+                if (exit >= 0)
+                {
+                    StopWalking();
+                    BeginTravel(exit);
+                }
             }
-            if (!IsWalking) return;
-            if (_routeTargetTile.corridor >= 0) { BeginTravel(Expedition.Map.Corridor(_routeTargetTile.corridor).Other(Expedition.RoomId)); return; }
-            while (_route.Count > 0 && _route.Peek() == Expedition.RoomId) _route.Dequeue();
-            if (_route.Count == 0) { StopWalking(); return; }
-            BeginTravel(_route.Peek());
-            return;
+            else
+            {
+                if (!IsWalking) return;
+                if (_routeTargetTile.corridor >= 0)
+                {
+                    BeginTravel(Expedition.Map.Corridor(_routeTargetTile.corridor).Other(Expedition.RoomId));
+                    return;
+                }
+                while (_route.Count > 0 && _route.Peek() == Expedition.RoomId) _route.Dequeue();
+                if (_route.Count == 0) StopWalking();
+                else BeginTravel(_route.Peek());
+            }
         }
-
-        // Finish an accepted button step before adding held-key/route movement.
-        if (Time.unscaledTime-LastStepTime < SecondsPerSquare) return;
-        int intent = right ^ left ? (right ? 1 : -1) : 0;
-        if (intent != 0) StopWalking();
-        else if (IsWalking) intent = RouteIntent();
-        if (intent == 0) return;   // the party stays where it stopped
-        AdvanceWalk(intent > 0, Time.unscaledDeltaTime);
+        else if (!(Time.unscaledTime - LastStepTime < SecondsPerSquare))
+        {
+            int intent = !_comingFight.HasValue ? (right ^ left ? (right ? 1 : (-1)) : 0) : 0;
+            if (intent != 0 || _comingFight.HasValue) StopWalking();
+            else if (IsWalking) intent = RouteIntent();
+            AdvanceWalk(intent, Time.unscaledDeltaTime, view?.RunningIn ?? 0f);
+        }
     }
 
     private int _mouseWalk;
@@ -471,7 +565,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true) return;
         var edge = Expedition.Map.FindCorridor(Expedition.RoomId, roomId);
-        if (edge != null) ExpeditionViewStage.Instance?.BeginPassage(Expedition, edge.Id, Expedition.RoomId);
+        if (edge != null) ExpeditionViewStage.Instance?.BeginPassage(Expedition, edge.Id, Expedition.RoomId, 0f);
         Dd1Audio.Play("/general/map/room_transition");
         _travelTo = roomId;
         _travelFrom = Time.unscaledTime;
@@ -517,18 +611,18 @@ internal sealed partial class Driver : MonoBehaviour
         if (Expedition.Light > before) Ui.Gui.Announce("The torch flares.");
     }
 
-
     public void Fight()
     {
-        if (Crawl == null || Phase != Phase.Crawling || !Crawl.FightWaiting) return;
-        bool inRoom = Expedition.InRoom;
-        var room = inRoom ? Crawl.CurrentRoom : null;
-        // An already-rolled encounter keeps its identity and surprise: a camp ambush has no battle on the map, so
-        // without this a start that failed (DD2 still changing scenes) could never be retried.
-        var pending = Expedition.PendingEncounter;
-        var kind = pending is { Type: CrawlEventType.Ambush, ContentId: "camp" } ? FightKind.CampAmbush
-            : room is { Content: Core.Dungeon.RoomContent.Boss, Cleared: false } ? FightKind.Boss : inRoom ? FightKind.Room : FightKind.Hall;
-        StartFight(kind, pending?.HeroesSurprised ?? false, pending?.MonstersSurprised ?? false);
+        if (Crawl != null && Phase == Phase.Crawling && Crawl.FightWaiting)
+        {
+            bool inRoom = Expedition.InRoom;
+            Room room = inRoom ? Crawl.CurrentRoom : null;
+            var pending = Expedition.PendingEncounter;
+            var kind = pending != null && pending.Type == CrawlEventType.Ambush && pending.ContentId == "camp"
+                ? FightKind.CampAmbush : (room != null && room.Content == RoomContent.Boss && !room.Cleared ? FightKind.Boss
+                : (inRoom ? FightKind.Room : FightKind.Hall));
+            StartWhenReady(kind, pending?.HeroesSurprised ?? false, pending?.MonstersSurprised ?? false);
+        }
     }
 
     private int _debugFights;
@@ -727,7 +821,14 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (!Crawl.CanContinueCamp) return;
         Dd1Audio.Play("/general/map/camp_end");
-        Handle(Crawl.BreakCamp());
+        var events = Crawl.BreakCamp();
+        if (PaintedCamps.Attacked(Expedition))
+        {
+            ExpeditionViewStage.Instance?.Rouse();
+            var stage = HeroStage.Instance;
+            if ((object)stage != null && Plugin.HeroModels.Value) PlaceParty(stage, camping: false);
+        }
+        Handle(events);
     }
 
     /// <summary>Leave the dungeon: after the quest is done, or as a retreat before it is.</summary>
@@ -740,6 +841,11 @@ internal sealed partial class Driver : MonoBehaviour
 
     /// <summary>Events that should stop an auto-walk (DD1 stops for anything you need to look at).</summary>
     private int _interrupts;
+
+    private const float FightPatience = 8f;
+    private float _fightPatience = 8f;
+    private (FightKind Kind, bool Heroes, bool Monsters, float Since)? _comingFight;
+    private const float RunOutPatience = 3f;
 
     private void Handle(List<CrawlEvent> events)
     {
@@ -786,7 +892,62 @@ internal sealed partial class Driver : MonoBehaviour
         }
         if (FinishExplorationDefeat()) return;
         S.Persist();
-        if (fight != null) StartFight(fight.Value, surprised, monstersSurprised);
+        if (!FinishExplorationDefeat())
+        {
+            S.Persist();
+            if (fight.HasValue) StartWhenReady(fight.Value, surprised, monstersSurprised);
+        }
+    }
+
+    public bool FightComing => _comingFight.HasValue;
+
+    private bool PartyStands
+    {
+        get
+        {
+            if (_pace == 0f)
+            {
+                var instance = ExpeditionViewStage.Instance;
+                if ((object)instance == null) return true;
+                return !instance.Moves(Expedition);
+            }
+            return false;
+        }
+    }
+
+    private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
+    {
+        if (CombatAssetPrewarm.Ready && PartyStands)
+        {
+            StartFight(kind, heroesSurprised, monstersSurprised);
+            return;
+        }
+        _comingFight = (kind, heroesSurprised, monstersSurprised, Time.unscaledTime);
+        if (!CombatAssetPrewarm.Ready) CombatAssetPrewarm.Hurry();
+    }
+
+    private void StartComingFight()
+    {
+        var comingFight = _comingFight;
+        if (comingFight.HasValue)
+        {
+            var coming = comingFight.GetValueOrDefault();
+            float waited = Time.unscaledTime - coming.Item4;
+            if (!PartyStands && waited < 3f)
+            {
+                Gui.HoldAnnouncement();
+                return;
+            }
+            if (!CombatAssetPrewarm.Ready && waited < _fightPatience)
+            {
+                Gui.HoldAnnouncement();
+                return;
+            }
+            _comingFight = null;
+            _fightPatience = CombatAssetPrewarm.Ready ? 8f : 1f;
+            Plugin.Log.LogInfo($"[combat timing] the fight waited {waited * 1000f:0} ms for the party to stand and its enemies to be read{(CombatAssetPrewarm.Ready ? "" : ", which they are not yet")}");
+            StartFight(coming.Item1, coming.Item2, coming.Item3);
+        }
     }
 
     private void Announce(string text)

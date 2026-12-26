@@ -1,3 +1,13 @@
+using BepInEx.Configuration; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Concurrent; // woven
+using System.Diagnostics; // woven
+using System.Linq; // woven
+using System.Reflection; // woven
+using System.Security.Cryptography; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,7 +22,11 @@ namespace DarkestDungeon3.Dd2;
 
 internal sealed partial class ExpeditionViewStage
 {
-    private sealed class GateData { internal SceneBytes Frame, Leaf, Horizon, Lanterns, Threshold, Trail, Road; }
+    private bool _painted, _paintedRoad;
+    private sealed class GateData
+    {
+        internal SceneBytes Frame, Leaf, Horizon, Lanterns, Threshold, Trail, Road, Gate, Post, Board, Passing;
+    }
     private bool _doubleGate, _outdoors, _hasEntryLamp;
 
     // The four native entry models share this exact lamppost. Transform only
@@ -64,40 +78,44 @@ internal sealed partial class ExpeditionViewStage
     private float ThresholdSeconds => _outdoors ? .26f : .14f;
     private RenderTexture _previousSide;
     private MaterialPropertyBlock _lanternGlow;
+    private const float NightfallSeconds = 0.55f;
 
     private void LoadGates(string folder, string region)
     {
         string path = Path.Combine(folder, "Expedition3D", region, "passage");
-        _gateRead = Load(() =>
+        bool painted = _painted;
+        _gateRead = Load(delegate 
         {
+            if (painted)
+            {
+                var gateData = ReadPaintedGates(region);
+                if (gateData != null) return gateData;
+            }
             if (HasRoad(region))
             {
-                var road = RegionArt(region, "travel.gltf", ApproachFolder);
-                if (road != null) road.TwoWay = true;
-                var route = new GateData {
-                    Trail = RegionArt(region, "entry.gltf", CrossingFolder),
-                    Road = road ?? RegionArt(region, "travel.gltf", CrossingFolder),
+                var sceneBytes = RegionArt(region, "travel.gltf", ApproachFolder);
+                if (sceneBytes != null) sceneBytes.TwoWay = true;
+                var gateData2 = new GateData { Trail = RegionArt(region, "entry.gltf", CrossingFolder),
+                    Road = sceneBytes ?? RegionArt(region, "travel.gltf", CrossingFolder),
                     Horizon = RegionArt(region, "skyline.gltf", ApproachFolder)
-                        ?? RegionArt(region, "skyline.gltf", CrossingFolder)
-                };
-                if (route.Trail != null && route.Road != null && route.Horizon != null) return route;
+                    ?? RegionArt(region, "skyline.gltf", CrossingFolder) };
+                if (gateData2.Trail != null && gateData2.Road != null && gateData2.Horizon != null) return gateData2;
             }
-            // These four kits are outdoor locations. Keep the route open, with the
-            // same local landmark visible at both ends of a scene handover.
-            var data = new GateData { Trail = RegionArt(region, "trail.gltf", "expedition-trails") };
-            if (data.Trail != null) return data;
-            data.Threshold = RegionArt(region, "threshold.gltf", "expedition-detail");
-            if (data.Threshold == null)
+            var gateData3 = new GateData { Trail = RegionArt(region, "trail.gltf", "expedition-trails") };
+            if (gateData3.Trail != null) return gateData3;
+            gateData3.Threshold = RegionArt(region, "threshold.gltf", "expedition-detail");
+            if (gateData3.Threshold == null)
             {
-                string leaf = Path.Combine(path, "leaf.gltf"), frame = Path.Combine(path, "frame.gltf");
-                if (!File.Exists(leaf) || !File.Exists(frame)) return null;
-                data.Frame = ReadScene(frame);
-                data.Leaf = ReadScene(leaf);
+                string text = Path.Combine(path, "leaf.gltf");
+                string text2 = Path.Combine(path, "frame.gltf");
+                if (!File.Exists(text) || !File.Exists(text2)) return (GateData)null;
+                gateData3.Frame = ReadScene(text2);
+                gateData3.Leaf = ReadScene(text);
             }
-            data.Lanterns = RegionArt(region, "lanterns.gltf");
-            string horizon = Path.Combine(folder, "Expedition3D", region, "horizon.gltf");
-            if (File.Exists(horizon)) data.Horizon = ReadScene(horizon);
-            return data;
+            gateData3.Lanterns = RegionArt(region, "lanterns.gltf");
+            string text3 = Path.Combine(folder, "Expedition3D", region, "horizon.gltf");
+            if (File.Exists(text3)) gateData3.Horizon = ReadScene(text3);
+            return gateData3;
         }, region + " doorway");
     }
 
@@ -105,24 +123,37 @@ internal sealed partial class ExpeditionViewStage
     {
         if (_gateRead == null || !_gateRead.IsCompleted) return;
         var data = _gateRead.Result;
-        _gateRead = null;
-        if (data == null) return;
+        bool more = false;
         try
         {
+            more = data?.Gate != null && !UploadPicture(data.Gate, _gateAssets);
+            if (more || data == null) return;
+            if (data.Gate != null)
+            {
+                BuildGate(data);
+                return;
+            }
             if (data.Road != null) CacheRoad(data.Road);
             _outdoors = data.Trail != null;
             _doubleGate = data.Threshold != null;
-            foreach (var content in new[] { data.Trail, data.Threshold, data.Frame, data.Leaf, data.Lanterns })
+            var array = new SceneBytes[] { data.Trail, data.Threshold, data.Frame, data.Leaf, data.Lanterns };
+            foreach (var content in array)
             {
                 if (content == null) continue;
                 var root = BuildGeometry(content, _gateAssets, null);
                 root.SetActive(false);
-                foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+                var componentsInChildren = root.GetComponentsInChildren<MeshRenderer>(true);
+                foreach (var renderer in componentsInChildren)
                 {
-                    var name = renderer.sharedMaterial.name;
+                    string name = renderer.sharedMaterial.name;
                     if (content == data.Trail && name == EntryPost) _hasEntryLamp = true;
-                    int side = content == data.Leaf || name.StartsWith("Left.", StringComparison.Ordinal) ? -1
-                        : name.StartsWith("Right.", StringComparison.Ordinal) ? 1 : 0;
+                    if (content.Painted)
+                    {
+                        int renderQueue = renderer.sharedMaterial.renderQueue;
+                        if (renderQueue > 2500 && renderQueue < 3000) renderer.sharedMaterial.renderQueue += 300;
+                    }
+                    int side = content == data.Leaf || name.StartsWith("Left.", StringComparison.Ordinal) ? (-1)
+                        : (name.StartsWith("Right.", StringComparison.Ordinal) ? 1 : 0);
                     _gateParts.Add((renderer.GetComponent<MeshFilter>().sharedMesh, renderer.sharedMaterial,
                         root.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix, side));
                 }
@@ -131,19 +162,29 @@ internal sealed partial class ExpeditionViewStage
             {
                 var background = BuildGeometry(data.Horizon, _gateAssets, null);
                 background.SetActive(false);
-                foreach (var renderer in background.GetComponentsInChildren<MeshRenderer>(true))
-                    _horizonParts.Add((renderer.GetComponent<MeshFilter>().sharedMesh, renderer.sharedMaterial,
-                        background.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix));
+                var componentsInChildren = background.GetComponentsInChildren<MeshRenderer>(true);
+                foreach (var renderer2 in componentsInChildren)
+                {
+                    _horizonParts.Add((renderer2.GetComponent<MeshFilter>().sharedMesh, renderer2.sharedMaterial,
+                        background.transform.worldToLocalMatrix * renderer2.transform.localToWorldMatrix));
+                }
             }
             _gatesChanged = true;
-            var kind = OnRoad ? "Native road" : _outdoors ? "Open trail" : _doubleGate ? "Double gate" : "Hinged gate";
-            Plugin.Log.LogInfo($"[expedition3d] {kind} ready for {_region}");
+            string kind = OnRoad ? "Native road"
+                : (_outdoors ? "Open trail" : (_doubleGate ? "Double gate" : "Hinged gate"));
+            Plugin.Log.LogInfo("[expedition3d] " + kind + " ready for " + _region);
         }
-        catch (Exception e) { ReleaseGates(); Plugin.Log.LogWarning("[expedition3d] Regional gate: " + e.Message); }
+        catch (Exception ex) { ReleaseGates(); Plugin.Log.LogWarning("[expedition3d] Regional gate: " + ex.Message); }
+        finally
+        {
+            if (!more) _gateRead = null;
+        }
     }
 
-    internal bool HasGates(ExpeditionState exp) => _gateParts.Count > 0 && TextureFor(exp) != null;
-    internal bool BeginPassage(ExpeditionState exp, int corridor, int room)
+    internal bool HasGates(ExpeditionState exp) =>
+        (_gateParts.Count > 0 || GatesStand) && !_atCamp && TextureFor(exp) != null;
+
+    internal bool BeginPassage(ExpeditionState exp, int corridor, int room, float pace)
     {
         if (!HasGates(exp) || room < 0 || corridor < 0) return false;
         ClearCrossing();
@@ -151,18 +192,22 @@ internal sealed partial class ExpeditionViewStage
         _fromRoom = exp.InRoom;
         _crossHall = corridor;
         _crossRoom = room;
-        // A party turning back at a hall entrance still faces the far room
-        // in the map state. Freeze direction from this exact endpoint instead.
         var edge = exp.Map.Corridor(corridor);
-        _reverseRoad = _twoWay && (_fromRoom ? room == edge.RoomB : room == edge.RoomA);
+        _reverseRoad = _twoWay && (_fromRoom ? (room == edge.RoomB) : (room == edge.RoomA));
         _crossStart = Time.unscaledTime;
         _roadRendered = false;
-        // Start the other side's disk read as the hinge moves. The same catalogue
-        // entry will be requested again at handover, reusing the pending read.
-        var next = _fromRoom ? _catalog?.Hall(exp.Seed, corridor) : _catalog?.Room(exp.Seed, exp.Map.Room(room));
-        if (next != null) { _sceneRead.Request(next); _sceneRead.TryTake(out _); }
+        SetOff(exp, corridor, room, pace);
+        var next = BehindTheGate(exp);
+        if (next != null && !next.Painted)
+        {
+            _sceneRead.Request(next);
+            _sceneRead.TryTake(out var _);
+        }
         return true;
     }
+
+    private ExpeditionViewPack.Scene BehindTheGate(ExpeditionState exp) =>
+        _fromRoom ? _catalog?.Hall(exp.Seed, _crossHall) : _catalog?.Room(exp.Seed, exp.Map.Room(_crossRoom));
 
     internal bool IsCrossing(ExpeditionState exp) => ReferenceEquals(_crossing, exp) && exp != null;
     internal bool Arriving(ExpeditionState exp) => IsCrossing(exp) && _arriving;
@@ -183,6 +228,12 @@ internal sealed partial class ExpeditionViewStage
 
     internal Texture Outgoing(ExpeditionState exp, out float opacity)
     {
+        if (_throughGate)
+        {
+            opacity = 1f;
+            if (!Arriving(exp) || !(_arrivedAt < 0f)) return null;
+            return _previousSide;
+        }
         if (IsCrossing(exp) && OnRoad && _roadRendered && _roadTarget != null && _roadTarget.IsCreated())
         {
             opacity = RoadOpacity;
@@ -198,21 +249,25 @@ internal sealed partial class ExpeditionViewStage
         if (_crossing != null && !_arriving) _sceneRead.Request(null);
         _gatesChanged = true;
         if (_roadCamera != null) _roadCamera.enabled = false;
-        _crossing = null; _arriving = false; _arrivedAt = -1;
+        _crossing = null;         _arriving = (_throughGate = false);
+_arrivedAt = -1;
+        HeroStage.TurnedBack = 0f;
         if (_previousSide != null) { RenderTexture.ReleaseTemporary(_previousSide); _previousSide = null; }
     }
 
     private void TickPassage(ExpeditionState exp)
     {
         if (_crossing == null) return;
-        if (!ReferenceEquals(exp, _crossing) || Driver.Instance.Phase != Phase.Crawling ||
-            FadedMemory.Here(exp) || _arriving && (exp.InRoom == _fromRoom ||
-            (exp.InRoom ? exp.RoomId != _crossRoom : exp.CorridorId != _crossHall)))
-        { ClearCrossing(); return; }
-        if (!_arriving) return;
-        if (_arrivedAt < 0 && TextureFor(exp) != null) _arrivedAt = Time.unscaledTime;
-        if (_arrivedAt >= 0 && Time.unscaledTime - _arrivedAt >= ArrivalTime ||
-            Time.unscaledTime - _handoverAt > 3f) ClearCrossing();
+        if (exp != _crossing || Driver.Instance.Phase != Phase.Crawling || FadedMemory.Here(exp) || _arriving
+            && (exp.InRoom == _fromRoom || (exp.InRoom ? (exp.RoomId != _crossRoom) : (exp.CorridorId != _crossHall))))
+            ClearCrossing();
+        else if (_arriving)
+        {
+            if (_arrivedAt < 0f && TextureFor(exp) != null) _arrivedAt = Time.unscaledTime;
+            TellPassage(exp);
+            if (_arrivedAt >= 0f && Time.unscaledTime - _arrivedAt >= ArrivalTime || Time.unscaledTime - _handoverAt > 3f)
+                ClearCrossing();
+        }
     }
 
     private (float HingeDegrees, float Approach) GatePose()
@@ -244,8 +299,15 @@ internal sealed partial class ExpeditionViewStage
             + ((ahead ? 1680 : 240) - scene.AnchorX) * scene.Width / 1920;
     }
 
-    internal float PartyVisibility(ExpeditionState exp) => IsCrossing(exp)
-        ? 1 - ExpeditionPassage.Ease((GatePose().Approach - .15f) / .26f) : 1;
+    internal float PartyVisibility(ExpeditionState exp)
+    {
+        if (!IsCrossing(exp) || !_throughGate)
+        {
+            if (!IsCrossing(exp)) return 1f;
+            return 1f - ExpeditionPassage.Ease((GatePose().Approach - 0.15f) / 0.26f);
+        }
+        return (_arriving ? (!(_arrivedAt < 0f)) : (LeftFor < GatePassage.LeaveSeconds(_way))) ? 1 : 0;
+    }
 
     // Keep the projecting Sprawl lamps behind the actors in the shared depth buffer.
     private float GateDepth => _outdoors ? 2.15f : _doubleGate ? 1.79f : _region == "dd2_city" ? 2.35f : 1.1f;
@@ -253,7 +315,7 @@ internal sealed partial class ExpeditionViewStage
     private float PassageCamera(ExpeditionState exp, ExpeditionViewPack.Scene scene,
         ref Vector3 eye, ref Vector3 aim)
     {
-        if (!IsCrossing(exp)) return 0;
+        if (!IsCrossing(exp) || _throughGate) return 0f;
         float t = GatePose().Approach;
         float gate = GateX(exp, scene, exp.Map.Corridor(_crossHall), _crossRoom);
         if (_outdoors)
@@ -281,12 +343,33 @@ internal sealed partial class ExpeditionViewStage
 
     private void DrawGates(ExpeditionState exp, ExpeditionViewPack.Scene scene, Matrix4x4 space, Camera cam)
     {
-        if (_gateParts.Count == 0 || cam == null) return;
-        var landscape = space * Matrix4x4.TRS(_geometry.transform.localPosition, Quaternion.identity, _geometry.transform.localScale);
-        if (!_hasLandscape)
-            foreach (var p in _horizonParts)
-                Graphics.DrawMesh(p.Mesh, landscape * p.Local, p.Material, Layer, cam, 0, null,
-                    ShadowCastingMode.Off, false, null, LightProbeUsage.Off, null);
+        if (_atCamp || cam == null) return;
+        if (GatesStand) DrawRegionGates(exp, scene, space, cam);
+        else
+        {
+            if (_gateParts.Count == 0) return;
+            var landscape = space * Matrix4x4.TRS(_geometry.transform.localPosition, Quaternion.identity,
+                _geometry.transform.localScale);
+            if (!_hasLandscape)
+            {
+                foreach (var p in _horizonParts)
+                {
+                    Graphics.DrawMesh(p.Mesh, landscape * p.Local, p.Material, Layer, cam, 0, null, ShadowCastingMode.Off,
+                        receiveShadows: false, null, LightProbeUsage.Off, null);
+                }
+            }
+            if (exp.InRoom)
+            {
+                var room = exp.Map.Room(exp.RoomId);
+                {
+                    foreach (var id in room.CorridorIds) Submit(exp.Map.Corridor(id), room.Id);
+                    return;
+                }
+            }
+            var c = exp.Map.Corridor(exp.CorridorId);
+            Submit(c, c.RoomA);
+            Submit(c, c.RoomB);
+        }
         void Submit(Corridor corridor, int endpoint)
         {
             float x = GateX(exp, scene, corridor, endpoint);
@@ -295,7 +378,8 @@ internal sealed partial class ExpeditionViewStage
             // overlapping frames on rooms with four or more connections.
             int count = exp.Map.Room(endpoint).CorridorIds.Count;
             bool tall = TallLamp(exp, corridor, endpoint);
-            float width = OnRoad ? EntryWidth(count) : _doubleGate && count > 3 ? 1.98f / (count - 1) : 1;
+            float width = _paintedRoad ? 1f
+                : (OnRoad ? EntryWidth(count) : (_doubleGate && count > 3 ? (1.98f / (float)(count - 1)) : 1f));
             var gate = space * Matrix4x4.TRS(new Vector3(x, 0, GateDepth), Quaternion.identity, new Vector3(width, 1, 1));
             Matrix4x4 Swing(int side)
             {
@@ -313,7 +397,7 @@ internal sealed partial class ExpeditionViewStage
             float light = .94f + .11f * Mathf.Sin(phase) + .065f * Mathf.Sin(phase * 2.43f);
             foreach (var p in _gateParts)
             {
-                bool glow = p.Material.name == "Halo";
+                bool glow = p.Material.name is "Halo" or "Painted.Halo" or "Painted.Pool";
                 if (glow)
                 {
                     _lanternGlow ??= new MaterialPropertyBlock();
@@ -332,24 +416,15 @@ internal sealed partial class ExpeditionViewStage
                     ShadowCastingMode.Off, false, null, LightProbeUsage.Off, null);
             }
         }
-        if (exp.InRoom)
-        {
-            var room = exp.Map.Room(exp.RoomId);
-            foreach (int id in room.CorridorIds) Submit(exp.Map.Corridor(id), room.Id);
-        }
-        else
-        {
-            var c = exp.Map.Corridor(exp.CorridorId);
-            Submit(c, c.RoomA); Submit(c, c.RoomB);
-        }
     }
 
     private void ReleaseGates()
     {
         ReleaseRoadCamera();
+        ReleaseGate();
         _roadFailed = false;
         _roadParts.Clear();
-        _twoWay = _reverseRoad = false;
+        _twoWay = (_reverseRoad = (_paintedRoad = false));
         ClearCrossing(); _gateRead = null; _gateParts.Clear(); _horizonParts.Clear();
         _hasEntryLamp = _doubleGate = _outdoors = false;
         foreach (var asset in _gateAssets) if (asset != null) Destroy(asset);

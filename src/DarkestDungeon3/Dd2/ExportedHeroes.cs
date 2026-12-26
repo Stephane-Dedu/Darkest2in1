@@ -1,3 +1,6 @@
+using Assets.Code.Buff; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Diagnostics; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,8 +23,87 @@ internal sealed class ExportedHeroes : MonoBehaviour
     internal sealed class Pack
     {
         internal GltfModel Model;
-        internal Dictionary<string,byte[]> Images;
+        internal Dictionary<string, byte[]> Images;
+        internal Dictionary<string, (PaintedPicture Base, PaintedPicture Ink)> Painted;
         internal WalkMotion Walk;
+        internal Piece[] Pieces;
+        internal readonly Dictionary<string, Texture2D> Textures = new();
+    }
+
+    internal sealed class Piece
+    {
+        internal string Name;
+        internal int Material;
+        internal Vector3[] Points, Normals;
+        internal Vector2[] Uv;
+        internal Color[] Colors;
+        internal BoneWeight[] Weights;
+        internal int[] Triangles;
+        internal Mesh Mesh;
+
+        internal static Piece From(GltfModel.Primitive p)
+        {
+            int count = p.VertexCount;
+            var piece = new Piece { Name = p.Mesh, Material = p.Material, Triangles = p.Triangles,
+                Points = new Vector3[count], Normals = p.Normals == null ? null : new Vector3[count], Uv = p.Uv == null
+                ? null : new Vector2[count], Colors = new Color[count], Weights = new BoneWeight[count] };
+            for (int i = 0; i < count; i++)
+            {
+                piece.Points[i] = new Vector3(p.Positions[i * 3], p.Positions[i * 3 + 1], p.Positions[i * 3 + 2]);
+                if (p.Normals != null)
+                    piece.Normals[i] = new Vector3(p.Normals[i * 3], p.Normals[i * 3 + 1], p.Normals[i * 3 + 2]);
+                if (p.Uv != null) piece.Uv[i] = new Vector2(p.Uv[i * 2], p.Uv[i * 2 + 1]);
+                piece.Colors[i] = new Color(1f, 0f, 0f, 1f);
+                piece.Weights[i] = Weight(p, i);
+            }
+            return piece;
+        }
+
+        private static BoneWeight Weight(GltfModel.Primitive p, int i)
+        {
+            if (p.Joints == null || p.Weights == null) return new BoneWeight { boneIndex0 = 0, weight0 = 1f };
+            float sum = p.Weights[i * 4] + p.Weights[i * 4 + 1] + p.Weights[i * 4 + 2] + p.Weights[i * 4 + 3];
+            if (sum <= 0f) return new BoneWeight { boneIndex0 = 0, weight0 = 1f };
+            return new BoneWeight { boneIndex0 = p.Joints[i * 4], boneIndex1 = p.Joints[i * 4 + 1],
+                boneIndex2 = p.Joints[i * 4 + 2], boneIndex3 = p.Joints[i * 4 + 3], weight0 = p.Weights[i * 4] / sum,
+                weight1 = p.Weights[i * 4 + 1] / sum, weight2 = p.Weights[i * 4 + 2] / sum,
+                weight3 = p.Weights[i * 4 + 3] / sum };
+        }
+
+        internal Mesh Shared(Matrix4x4[] binds)
+        {
+            if (Mesh != null) return Mesh;
+            var mesh = new Mesh { name = "Vilhelm " + Name, hideFlags = HideFlags.DontUnloadUnusedAsset,
+                indexFormat = IndexFormat.UInt32, vertices = Points };
+            if (Normals != null) mesh.normals = Normals;
+            if (Uv != null) mesh.uv = Uv;
+            mesh.colors = Colors;
+            mesh.boneWeights = Weights;
+            mesh.bindposes = binds;
+            mesh.triangles = Triangles;
+            mesh.RecalculateBounds();
+            if (Normals == null) mesh.RecalculateNormals();
+            Points = (Normals = null);
+            Uv = null;
+            Colors = null;
+            Weights = null;
+            Triangles = null;
+            return Mesh = mesh;
+        }
+    }
+
+    private static (PaintedPicture Base, PaintedPicture Ink)? ReadPainted(string folder, string image)
+    {
+        string text = Path.Combine(folder, Path.GetFileNameWithoutExtension(image));
+        string paint = text + ".base.dd3t";
+        string ink = text + ".ink.dd3t";
+        if (!PackFiles.Exists(paint) || !PackFiles.Exists(ink)) return null;
+        return (Read(paint), Read(ink));
+        static PaintedPicture Read(string file)
+        {
+            using var stream = new BufferedStream(PackFiles.OpenRead(file), 1048576);
+            return PaintedPicture.Read(stream);
+        }
     }
     internal sealed class WalkMotion
     {
@@ -40,30 +122,66 @@ internal sealed class ExportedHeroes : MonoBehaviour
         string path = SoulsHeroClasses.ModelPath;
         if (_path != path) { _path = path; _reading = null; _pack = null; _failed = false; }
         if (_pack != null || _failed || _reading != null || !File.Exists(path)) return;
-        _reading = Task.Run(() =>
+        string paint = SystemInfo.SupportsTextureFormat(TextureFormat.BC7)
+            ? Path.Combine(ExpeditionViewStage.PaintedRoot, "sir_vilhelm") : null;
+        _reading = Task.Run(delegate 
         {
             var model = GltfModel.Load(path);
-            foreach (string clip in new[] { "a002_000000","a002_004000","a025_030000","a025_030010","a025_030100","a245_038700",
-                "a000_042003","a000_042103","a000_042303","a000_005002","a000_017002","a000_018002" })
-                if (!model.Animations.Any(a => a.Name == clip)) throw new FormatException("Missing Vilhelm animation "+clip);
-            var images = new Dictionary<string,byte[]>();
-            foreach (string image in model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct())
+            var array = new[] { "a002_000000", "a002_004000", "a025_030000", "a025_030010", "a025_030100", "a245_038700",
+                "a000_042003", "a000_042103", "a000_042303", "a000_005002", "a000_017002", "a000_018002" };
+            foreach (var clip in array)
             {
-                if (new FileInfo(image).Length > 16*1024*1024) throw new FormatException("Oversized hero texture");
-                images[image] = File.ReadAllBytes(image);
+                if (!model.Animations.Any(a => a.Name == clip))
+                    throw new FormatException("Missing Vilhelm animation " + clip);
             }
-            WalkMotion walk=null;
-            string motion=Path.Combine(Path.GetDirectoryName(path),"motion.json");
-            if (File.Exists(motion))
+            float num = ExportedGrip.Seat(model);
+            if (num > 0f)
+                Plugin.Log.LogInfo($"[vilhelm] the export mounts his sword {num:0} degrees out of his grip; it now sits in it");
+            var dictionary = new Dictionary<string, byte[]>();
+            var dictionary2 = new Dictionary<string, (PaintedPicture, PaintedPicture)>();
+            foreach (var current in model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct())
             {
-                if (new FileInfo(motion).Length>65536) throw new FormatException("Oversized walk calibration");
-                walk=JsonConvert.DeserializeObject<WalkMotion>(File.ReadAllText(motion));
-                if (walk?.Clip!="a002_020000" || walk.Distances==null || walk.Distances.Length>512
-                    || !model.Animations.Any(a => a.Name==walk.Clip && Math.Abs(a.Duration-walk.Duration)<.01f)) throw new FormatException("Invalid native walk clip");
-                ExportedHeroMotion.AdvanceWalkByMotion(0,0,100,walk.Duration,walk.Distances);
+                try
+                {
+                    if (paint != null)
+                    {
+                        var tuple = ReadPainted(paint, current);
+                        if (tuple.HasValue)
+                        {
+                            var valueOrDefault = tuple.GetValueOrDefault();
+                            dictionary2[current] = valueOrDefault;
+                            continue;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogWarning("[vilhelm] painted " + Path.GetFileName(current) + ": " + ex.Message
+                        + "; using the export's own");
+                }
+                if (new FileInfo(current).Length > 16777216) throw new FormatException("Oversized hero texture");
+                dictionary[current] = File.ReadAllBytes(current);
             }
-            if (walk==null && model.Animations.Any(a => a.Name=="a002_020000")) throw new FormatException("Native walk calibration is missing");
-            return new Pack { Model = model, Images = images,Walk=walk };
+            WalkMotion walk = null;
+            string text = Path.Combine(Path.GetDirectoryName(path), "motion.json");
+            if (File.Exists(text))
+            {
+                if (new FileInfo(text).Length > 65536) throw new FormatException("Oversized walk calibration");
+                walk = JsonConvert.DeserializeObject<WalkMotion>(File.ReadAllText(text));
+                if (walk?.Clip != "a002_020000" || walk.Distances == null || walk.Distances.Length > 512
+                    || !model.Animations.Any(a => a.Name == walk.Clip && Math.Abs(a.Duration - walk.Duration) < 0.01f))
+                    throw new FormatException("Invalid native walk clip");
+                ExportedHeroMotion.AdvanceWalkByMotion(0f, 0f, 100f, walk.Duration, walk.Distances);
+            }
+            if (walk == null && model.Animations.Any(a => a.Name == "a002_020000"))
+                throw new FormatException("Native walk calibration is missing");
+            var pieces = model.Primitives.Select(p => 
+            {
+                if (p.Material < 0 || p.Material >= model.Materials.Count) return Piece.From(p);
+                var materialInfo = model.Materials[p.Material];
+                return !materialInfo.Mask ? Piece.From(materialInfo.DoubleSided ? p.WithBackFaces() : p) : null;
+            }).ToArray();
+            return new Pack { Model = model, Images = dictionary, Painted = dictionary2, Walk = walk, Pieces = pieces };
         });
     }
 
@@ -106,7 +224,6 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private ExportedHeroes.WalkMotion _walk;
     private Dictionary<string,GltfModel.Clip> _clips;
     private readonly List<UnityEngine.Object> _made = new();
-    private readonly Dictionary<string,Texture2D> _textures = new();
     private readonly Dictionary<Renderer,bool> _hidden = new();
     private Animator _animator;
     private CombatActorBhv _combat;
@@ -122,6 +239,9 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private Quaternion[] _fromRotation;
     private string _state;
     private float _stateAt, _blendAt, _retryAt, _bodyHeight, _scanAt, _walkClock;
+
+    private HeroGait _gait;
+    private readonly Transform[] _leftArm = new Transform[3];
     private readonly float[] _sample = new float[4];
     private bool _failed;
 
@@ -143,6 +263,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
 
     private void Build(ExportedHeroes.Pack pack, SkinnedMeshRenderer body)
     {
+        var watch = Stopwatch.StartNew();
         _model = pack.Model;
         _walk = pack.Walk;
         _combat=FindObjectsOfType<CombatActorBhv>().FirstOrDefault(c => c.CachedActorBhv==Actor);
@@ -160,43 +281,45 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         var bones = _model.Joints.Select(i => _nodes[i]).ToArray();
         var binds = _model.InverseBind.Select(Matrix).ToArray();
         var materials = new Dictionary<int,Material>();
-        foreach (var original in _model.Primitives)
+        for (int part = 0; part < _model.Primitives.Count; part++)
         {
-            var p = original;
+            var p = _model.Primitives[part];
             var info = p.Material >= 0 && p.Material < _model.Materials.Count ? _model.Materials[p.Material] : null;
-            Texture2D texture = Texture(info?.BaseColor,pack);
-            if (info?.Mask == true && texture != null)
+            var texture = Texture(info?.BaseColor, pack);
+            if (pack.Pieces[part] == null)
             {
-                var pixels = texture.GetPixels32(); int width = texture.width, height = texture.height;
-                p = p.CutOut((u,v) => pixels[Mathf.Clamp((int)((v-Mathf.Floor(v))*height),0,height-1)*width
-                    +Mathf.Clamp((int)((u-Mathf.Floor(u))*width),0,width-1)].a/255f,info.Cutoff);
+                if (info != null && info.Mask && texture != null && texture.isReadable)
+                {
+                    var pixels = texture.GetPixels32();
+                    int width = texture.width;
+                    int height = texture.height;
+                    p = p.CutOut((u, v) => (float)(int)pixels[Mathf.Clamp((int)((v - Mathf.Floor(v)) * (float)height), 0,
+                        height - 1) * width + Mathf.Clamp((int)((u - Mathf.Floor(u)) * (float)width), 0,
+                        width - 1)].a / 255f, info.Cutoff);
+                }
+                pack.Pieces[part] = ExportedHeroes.Piece.From(info != null && info.DoubleSided ? p.WithBackFaces() : p);
             }
-            if (info?.DoubleSided == true) p = p.WithBackFaces();
-            var mesh = new Mesh { name = "Vilhelm "+p.Mesh,indexFormat = IndexFormat.UInt32 };
-            int count = p.VertexCount;
-            mesh.vertices = Enumerable.Range(0,count).Select(i => new Vector3(p.Positions[i*3],p.Positions[i*3+1],p.Positions[i*3+2])).ToArray();
-            if (p.Normals != null) mesh.normals = Enumerable.Range(0,count).Select(i => new Vector3(p.Normals[i*3],p.Normals[i*3+1],p.Normals[i*3+2])).ToArray();
-            // GltfModel already converts glTF's image origin to Unity's convention.
-            if (p.Uv != null) mesh.uv = Enumerable.Range(0,count).Select(i => new Vector2(p.Uv[i*2],p.Uv[i*2+1])).ToArray();
-            mesh.colors = Enumerable.Repeat(new Color(1,0,0,1),count).ToArray();
-            mesh.boneWeights = Enumerable.Range(0,count).Select(i => Weight(p,i)).ToArray();
-            mesh.bindposes = binds; mesh.triangles = p.Triangles; mesh.RecalculateBounds();
-            if (p.Normals == null) mesh.RecalculateNormals();
-            _made.Add(mesh);
-            if (!materials.TryGetValue(p.Material,out var material))
+            var mesh = pack.Pieces[part].Shared(binds);
+            if (!materials.TryGetValue(p.Material, out var material))
             {
-                material = new Material(body.sharedMaterial) { name = "Vilhelm "+info?.Name };
-                if (material.HasProperty("_Base")) material.SetTexture("_Base",texture ?? Texture2D.whiteTexture);
-                if (material.HasProperty("_Ink")) material.SetTexture("_Ink",Ink(info?.BaseColor,texture));
-                if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex",texture ?? Texture2D.whiteTexture);
-                materials[p.Material] = material; _made.Add(material);
+                material = new Material(body.sharedMaterial) { name = "Vilhelm " + info?.Name };
+                if (material.HasProperty("_Base")) material.SetTexture("_Base", texture ?? Texture2D.whiteTexture);
+                if (material.HasProperty("_Ink")) material.SetTexture("_Ink", Ink(info?.BaseColor, texture, pack));
+                if (material.HasProperty("_MainTex"))
+                    material.SetTexture("_MainTex", texture ?? Texture2D.whiteTexture);
+                materials[p.Material] = material;
+                _made.Add(material);
             }
-            var go = new GameObject(p.Mesh) { layer = body.gameObject.layer };
-            go.transform.SetParent(_root.transform,false);
-            var renderer = go.AddComponent<SkinnedMeshRenderer>();
-            renderer.sharedMesh = mesh; renderer.sharedMaterial = material; renderer.bones = bones;
+            var obj2 = new GameObject(p.Mesh);
+            obj2.layer = body.gameObject.layer;
+            obj2.transform.SetParent(_root.transform, worldPositionStays: false);
+            var renderer = obj2.AddComponent<SkinnedMeshRenderer>();
+            renderer.sharedMesh = mesh;
+            renderer.sharedMaterial = material;
+            renderer.bones = bones;
             renderer.rootBone = bones.FirstOrDefault() ?? _root.transform;
-            renderer.updateWhenOffscreen = true; renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.updateWhenOffscreen = true;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderers.Add(renderer);
         }
         var extent = _model.Extent(p => !p.Mesh.Contains("Onyx"));
@@ -215,12 +338,22 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         _root.transform.position = new Vector3(body.bounds.center.x,ground.position.y-extent.Bottom*_root.transform.localScale.y,body.bounds.center.z);
         _root.transform.SetParent(ground,true);
         _fromPosition = new Vector3[_nodes.Length]; _fromRotation = new Quaternion[_nodes.Length];
+        _gait = MakeGait();
+        var leftArm = _leftArm;
+        var leftArm2 = _leftArm;
+        var leftArm3 = _leftArm;
+        var transform = N("L_UpperArm");
+        var transform2 = N("L_Forearm");
+        var transform3 = N("L_Hand");
+        leftArm[0] = transform;
+        leftArm2[1] = transform2;
+        leftArm3[2] = transform3;
         _culling = _animator.cullingMode; _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         Ready = true;
         int weapon=Array.FindIndex(_model.Joints,i => _nodes[i].name=="R_Weapon");
         if (weapon>=0) _flame=VilhelmBlackflame.Create(_nodes[_model.Joints[weapon]],_model,Matrix(_model.InverseBind[weapon]),body.gameObject.layer);
         HideDonor();
-        Plugin.Log.LogInfo($"[vilhelm] native model ready for actor {Actor.GetActorGuid()}: {_model.Primitives.Count} meshes, {_model.TriangleCount} triangles, {_nodes.Length} nodes, {_clips.Count} original clips; body {_bodyHeight:0.00}m");
+        Plugin.Log.LogInfo($"[vilhelm] native model ready for actor {Actor.GetActorGuid()} in {watch.ElapsedMilliseconds} ms, {pack.Painted.Count} painted pictures: {_model.Primitives.Count} meshes, {_model.TriangleCount} triangles, {_nodes.Length} nodes, {_clips.Count} original clips; body {_bodyHeight:0.00}m");
     }
 
     private void LateUpdate()
@@ -253,10 +386,14 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             }
         else ClearCastPalette();
         bool walking=stage && Mathf.Abs(HeroStage.WalkDistancePixels)>.0001f;
-        string state = stage ? walking ? HeroStage.WalkDistancePixels<0 ? "walk-back" : "walk-forward" : "idle" : native;
+        bool seated = stage && !walking && _gait != null && HeroStage.Camping;
+        string state = seated ? "camp" : (!stage ? native
+            : (!walking ? "idle" : (HeroStage.WalkDistancePixels < 0f != HeroStage.TurnedBack > 0.5f ? "walk-back"
+            : "walk-forward")));
         bool changed=state!=_state;
         if (changed)
         {
+            if (walking) _gait?.Begin(HeroStage.WalkDistancePixels, Time.unscaledDeltaTime);
             for (int i=0;i<_nodes.Length;i++) { _fromPosition[i]=_nodes[i].localPosition; _fromRotation[i]=_nodes[i].localRotation; }
             _blendAt = _state == null ? now-.15f : now; _stateAt = now; _state = state;
         }
@@ -273,11 +410,12 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         bool loop=clipName=="a002_000000" || walking;
         float windup=impact || death ? 0 : clipName=="a245_038700" ? .5f : Mathf.Min(.7f,duration*.3f);
         float strike=death ? duration : clipName=="a245_038700" ? 1.4f : Mathf.Min(1.3f,duration*.65f);
-        if (walking)
+        if (walking && _gait != null) _walkClock = _gait.Arms * duration;
+        else if (walking)
         {
-            _walkClock = _walk==null ? ExportedHeroMotion.AdvanceWalk(_walkClock,HeroStage.WalkDistancePixels,100,duration)
-                : ExportedHeroMotion.AdvanceWalkByMotion(_walkClock,HeroStage.WalkDistancePixels,
-                    _root.transform.TransformVector(Vector3.forward).magnitude*HeroStage.PixelsPerUnit,duration,_walk.Distances);
+            _walkClock = _walk == null ? ExportedHeroMotion.AdvanceWalk(_walkClock, HeroStage.WalkDistancePixels, 100f,
+                duration) : ExportedHeroMotion.AdvanceWalkByMotion(_walkClock, HeroStage.WalkDistancePixels,
+                _root.transform.TransformVector(Vector3.forward).magnitude * 100f, duration, _walk.Distances);
         }
         float t=walking ? _walkClock%Mathf.Max(.01f,duration)
             : healing && !stage ? nativeFrame.Progress*duration : loop ? Time.unscaledTime%Mathf.Max(.01f,duration)
@@ -285,31 +423,98 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             : ExportedHeroMotion.TimeInClip(split.Part,nativeFrame.Progress,windup,strike,duration);
         SampledClip=clipName; SampledTime=t;
         if (changed) Plugin.Log.LogInfo($"[vilhelm pose] {Actor.GetActorGuid()} {state}; {_skill ?? "stance"} -> {clipName} at {t:0.000}s; {split.Part} {nativeFrame.Progress:0.00}; timeline={nativeFrame.Timeline}");
-        for (int i=0;i<_nodes.Length;i++)
-        {
-            _nodes[i].localPosition=V(_model.Nodes[i].Translation); _nodes[i].localRotation=Q(_model.Nodes[i].Rotation);
-            _nodes[i].localScale=V(_model.Nodes[i].Scale);
-        }
-        foreach (var channel in clip.Channels)
-        {
-            GltfModel.Sample(channel,t,_sample); var node=_nodes[channel.Node];
-            if (channel.Path=='r') node.localRotation=Q(_sample);
-            else if (channel.Path=='t') node.localPosition=V(_sample);
-            else node.localScale=V(_sample);
-        }
+        SetPose(clip, t);
         float blend = Mathf.SmoothStep(0,1,Mathf.Clamp01((now-_blendAt)/.15f));
-        if (blend<1)
-            for (int i=0;i<_nodes.Length;i++)
+        if (blend < 1f)
+        {
+            for (int i2 = 0; i2 < _nodes.Length; i2++)
             {
-                _nodes[i].localPosition=Vector3.Lerp(_fromPosition[i],_nodes[i].localPosition,blend);
-                _nodes[i].localRotation=Quaternion.Slerp(_fromRotation[i],_nodes[i].localRotation,blend);
+                _nodes[i2].localPosition = Vector3.Lerp(_fromPosition[i2], _nodes[i2].localPosition, blend);
+                _nodes[i2].localRotation = Quaternion.Slerp(_fromRotation[i2], _nodes[i2].localRotation, blend);
             }
+        }
+        if (walking) _gait?.Pose(HeroStage.WalkDistancePixels, Time.unscaledDeltaTime, blend);
+        if (seated) _gait.Sit(_leftArm[0], _leftArm[1], _leftArm[2], blend);
         bool buff=actor?.BuffContainer?.GetInstances().Any(b => b.Definition.Id=="cru_radiance_melee_bonus"
             || b.Definition.Id=="cru_radiance_u_melee_bonus")==true;
         bool ignition=!stage && clipName=="a245_038700" && t>=.5666667f && t<=1.4f;
         _flame?.Update(!stage && buff || ignition,ignition,Time.unscaledDeltaTime);
         SampledFrame=Time.frameCount;
         if (Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check")) Ui.VilhelmCombatCheck.ObserveModel(this);
+    }
+
+    private void SetPose(GltfModel.Clip clip, float t)
+    {
+        for (int i = 0; i < _nodes.Length; i++)
+        {
+            _nodes[i].localPosition = V(_model.Nodes[i].Translation);
+            _nodes[i].localRotation = Q(_model.Nodes[i].Rotation);
+            _nodes[i].localScale = V(_model.Nodes[i].Scale);
+        }
+        foreach (var channel in clip.Channels)
+        {
+            GltfModel.Sample(channel, t, _sample);
+            var node = _nodes[channel.Node];
+            if (channel.Path == 'r') node.localRotation = Q(_sample);
+            else if (channel.Path == 't') node.localPosition = V(_sample);
+            else node.localScale = V(_sample);
+        }
+    }
+
+    private HeroGait MakeGait()
+    {
+        if (_walk == null || !_clips.TryGetValue(_walk.Clip, out var clip)) return null;
+        var root = _root.transform;
+        var left = Leg("L");
+        var right = Leg("R");
+        var body = new Transform[] { N("Pelvis"), N("Spine"), N("Spine2"), N("Head") };
+        var toes = new Transform[] { N("L_Toe0"), N("R_Toe0") };
+        var master = N("Master");
+        if (master == null || body.Concat(toes)
+            .Concat(new Transform[] { left.Hip, left.Knee, left.Ankle, right.Hip, right.Knee, right.Ankle })
+            .Any(t => t == null))
+            return null;
+        var legs = new HeroGait.Leg[] { left, right };
+        var sums = new Vector4[body.Length];
+        var first = new Quaternion[body.Length];
+        var centre = Vector3.zero;
+        float apart = 0f;
+        var lowest = new float[] { float.MaxValue, float.MaxValue };
+        for (int moment = 0; moment < 48; moment++)
+        {
+            SetPose(clip, clip.Duration * (float)moment / 48f);
+            var l = root.InverseTransformPoint(left.Hip.position);
+            var r = root.InverseTransformPoint(right.Hip.position);
+            centre += (l + r) / 96f;
+            apart += (r.x - l.x) / 48f;
+            for (int side = 0; side < legs.Length; side++)
+            {
+                var ankle = root.InverseTransformPoint(legs[side].Ankle.position);
+                if (!(ankle.y >= lowest[side]))
+                {
+                    lowest[side] = ankle.y;
+                    legs[side].AnkleY = ankle.y;
+                    legs[side].FlatRotation = Quaternion.Inverse(root.rotation) * legs[side].Ankle.rotation;
+                    var toe = root.InverseTransformPoint(toes[side].position) - ankle;
+                    legs[side].ToeLocal = Quaternion.Inverse(legs[side].FlatRotation) * toe;
+                    legs[side].FlatToeY = toe.y;
+                }
+            }
+            for (int i = 0; i < body.Length; i++)
+            {
+                var q = Quaternion.Inverse(root.rotation) * body[i].rotation;
+                if (moment == 0) first[i] = q;
+                float sign = !(Quaternion.Dot(first[i], q) < 0f) ? 1 : (-1);
+                sums[i] += new Vector4(q.x, q.y, q.z, q.w) * sign;
+            }
+        }
+        left.Side = (0f - apart) / 2f;
+        right.Side = apart / 2f;
+        return new HeroGait(root, master, body, left, right, Vector3.forward, Vector3.right, centre, null, null,
+            sums.Select(vector => Quaternion.Normalize(new Quaternion(vector.x, vector.y, vector.z, vector.w))).ToArray());
+        HeroGait.Leg Leg(string text) =>
+            new HeroGait.Leg { Hip = N(text + "_Thigh"), Knee = N(text + "_Calf"), Ankle = N(text + "_Foot") };
+        Transform N(string name) => _nodes.FirstOrDefault(t => t.name == name);
     }
 
     private void HideDonor()
@@ -324,53 +529,64 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         foreach (var renderer in _hidden.Keys) if (renderer != null) renderer.enabled=false;
     }
 
-    private Texture2D Texture(string path,ExportedHeroes.Pack pack)
+    private static Texture2D Upload(PaintedPicture picture, string name, bool linear)
     {
-        if (path == null || !pack.Images.TryGetValue(path,out var bytes)) return null;
-        if (_textures.TryGetValue(path,out var cached)) return cached;
-        var texture = new Texture2D(2,2,TextureFormat.RGBA32,true);
-        _made.Add(texture);
-        if (!ImageConversion.LoadImage(texture,bytes)) throw new FormatException("Invalid hero texture "+path);
-        if (texture.width>4096 || texture.height>4096) throw new FormatException("Oversized decoded hero texture");
-        // DS3's near-black metal diffuse expects a separate specular reflection pass.
-        // DD2's painted shader has no such pass. Lift that owned diffuse copy while
-        // retaining native detail, color and alpha; source PNGs remain untouched.
-        var pixels=texture.GetPixels32();
-        var tone=Enumerable.Range(0,256).Select(i => (byte)(255*.85f*Mathf.Pow(i/255f,.6f))).ToArray();
-        byte Paint(byte value) => tone[value];
-        for (int i=0;i<pixels.Length;i++)
-        { var p=pixels[i]; pixels[i]=new Color32(Paint(p.r),Paint(p.g),Paint(p.b),p.a); }
-        texture.SetPixels32(pixels); texture.Apply(true,false);
-        _textures[path] = texture; return texture;
+        var texture2D = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips, linear);
+        texture2D.name = name;
+        texture2D.hideFlags = HideFlags.DontUnloadUnusedAsset;
+        texture2D.wrapMode = TextureWrapMode.Repeat;
+        texture2D.filterMode = FilterMode.Trilinear;
+        texture2D.anisoLevel = 4;
+        texture2D.LoadRawTextureData(picture.Blocks);
+        texture2D.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+        return texture2D;
     }
 
-    private Texture2D Ink(string path,Texture2D original)
+    private static Texture2D Texture(string path, ExportedHeroes.Pack pack)
     {
-        if (original==null) return Texture2D.whiteTexture;
-        string key="ink|"+path;
-        if (_textures.TryGetValue(key,out var cached)) return cached;
-        var pixels=original.GetPixels32();
-        for (int i=0;i<pixels.Length;i++)
+        if (path == null) return null;
+        if (pack.Textures.TryGetValue(path, out var cached) && cached != null) return cached;
+        if (pack.Painted.TryGetValue(path, out (PaintedPicture, PaintedPicture) painted))
         {
-            var p=pixels[i];
-            // DD2's ink is painted shading, while the DS3 export is a dark PBR albedo.
-            // Lift that shading into the hero shader's usable range. Original colour,
-            // UVs, geometry and fine texture detail stay in the separate _Base map.
-            float luma=(p.r*.2126f+p.g*.7152f+p.b*.0722f)/255f;
-            byte shade=(byte)(255*(.35f+.65f*Mathf.Sqrt(luma)));
-            pixels[i]=new Color32(shade,shade,shade,255);
+            pack.Textures["ink|" + path] = Upload(painted.Item2, "Vilhelm ink", linear: true);
+            return pack.Textures[path] = Upload(painted.Item1, "Vilhelm paint", linear: false);
         }
-        var texture=new Texture2D(original.width,original.height,TextureFormat.RGBA32,true) { name="Vilhelm painted shading" };
-        texture.SetPixels32(pixels); texture.Apply(true,true); _made.Add(texture);
-        return _textures[key]=texture;
+        if (!pack.Images.TryGetValue(path, out var bytes)) return null;
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32,
+            mipChain: true) { hideFlags = HideFlags.DontUnloadUnusedAsset };
+        if (!texture.LoadImage(bytes)) throw new FormatException("Invalid hero texture " + path);
+        if (texture.width > 4096 || texture.height > 4096) throw new FormatException("Oversized decoded hero texture");
+        var pixels = texture.GetPixels32();
+        var tone = Enumerable.Range(0, 256).Select(num => (byte)(216.75f * Mathf.Pow((float)num / 255f, 0.6f))).ToArray();
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            var p = pixels[i];
+            pixels[i] = new Color32(Paint(p.r), Paint(p.g), Paint(p.b), p.a);
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(updateMipmaps: true, makeNoLongerReadable: false);
+        return pack.Textures[path] = texture;
+        byte Paint(byte value) => tone[value];
     }
-    private static BoneWeight Weight(GltfModel.Primitive p,int i)
+
+    private static Texture2D Ink(string path, Texture2D original, ExportedHeroes.Pack pack)
     {
-        if (p.Joints == null || p.Weights == null) return new BoneWeight { boneIndex0=0,weight0=1 };
-        float sum=Enumerable.Range(0,4).Sum(k => p.Weights[i*4+k]);
-        if (sum<=0) return new BoneWeight { boneIndex0=0,weight0=1 };
-        return new BoneWeight { boneIndex0=p.Joints[i*4],boneIndex1=p.Joints[i*4+1],boneIndex2=p.Joints[i*4+2],boneIndex3=p.Joints[i*4+3],
-            weight0=p.Weights[i*4]/sum,weight1=p.Weights[i*4+1]/sum,weight2=p.Weights[i*4+2]/sum,weight3=p.Weights[i*4+3]/sum };
+        if (original == null) return Texture2D.whiteTexture;
+        string key = "ink|" + path;
+        if (pack.Textures.TryGetValue(key, out var cached) && cached != null) return cached;
+        var pixels = original.GetPixels32();
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            var p = pixels[i];
+            float luma = ((float)(int)p.r * 0.2126f + (float)(int)p.g * 0.7152f + (float)(int)p.b * 0.0722f) / 255f;
+            byte shade = (byte)(255f * (0.35f + 0.65f * Mathf.Sqrt(luma)));
+            pixels[i] = new Color32(shade, shade, shade, byte.MaxValue);
+        }
+        var texture = new Texture2D(original.width, original.height, TextureFormat.RGBA32,
+            mipChain: true) { name = "Vilhelm painted shading", hideFlags = HideFlags.DontUnloadUnusedAsset };
+        texture.SetPixels32(pixels);
+        texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+        return pack.Textures[key] = texture;
     }
     private static Vector3 V(float[] a) => new(a[0],a[1],a[2]);
     private static Quaternion Q(float[] a) => new(a[0],a[1],a[2],a[3]);
@@ -387,7 +603,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             if (material!=null && !_made.Contains(material)) Destroy(material);
         if (_root != null) Destroy(_root);
         foreach (var item in _made) if (item != null) Destroy(item);
-        _made.Clear(); _hidden.Clear(); _textures.Clear(); _renderers.Clear();
+        _made.Clear(); _hidden.Clear(); _renderers.Clear();
     }
     private void OnDestroy() => Release();
 

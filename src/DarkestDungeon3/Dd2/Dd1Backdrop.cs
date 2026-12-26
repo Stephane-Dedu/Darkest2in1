@@ -1,3 +1,11 @@
+using Assets.Code.Game; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections; // woven
+using System.Diagnostics; // woven
+using System.Reflection; // woven
+using UnityEngine.SceneManagement; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,6 +46,7 @@ internal static class Dd1Backdrop
     private static float _distance = 15f;
     private static HeroCombatPalette _heroPalette;
     private static readonly List<ActorBhv> PaletteActors = new();
+    private const float SceneLoadWait = 8f;
 
     /// <summary>A fight is about to start here: forget the last one. A fight that starts in place keeps the scene the
     /// crawl last drew (see <see cref="TakeSnapshot"/>), also in DD2's regions instead of their arenas.</summary>
@@ -53,14 +62,23 @@ internal static class Dd1Backdrop
 
     /// <summary>The fight waits for the crawl to hand over the corridor or room it is drawing.</summary>
     public static bool WantsSnapshot { get; private set; }
-    internal static bool CanCaptureSnapshot(Driver driver) => WantsSnapshot &&
-        ((_startedAt >= 0f && Time.unscaledTime - _startedAt >= 1.5f) ||
-         ExpeditionViewStage.Instance?.WaitingForBattleScene(driver) != true);
+    internal static bool CanCaptureSnapshot(Driver driver)
+    {
+        if (!WantsSnapshot) return false;
+        var view = ExpeditionViewStage.Instance;
+        if ((object)view == null || !view.WaitingForBattleScene(driver)) return true;
+        float patience = view.TextureFor(driver?.Expedition) == null ? 8f : 1.5f;
+        if (_startedAt >= 0f) return Time.unscaledTime - _startedAt >= patience;
+        return false;
+    }
 
     private static RenderTexture _snapshot;
+    internal const string Snapshot3D = "DD3Expedition3DSnapshot";
 
     /// <summary>The scene the fight started in, or null (see <see cref="TakeSnapshot"/>).</summary>
     public static RenderTexture Snapshot => _snapshot;
+
+    internal static bool ShowsPartyScene => Ready && _snapshot != null && _snapshot.name == Snapshot3D;
 
     /// <summary>How far down (virtual px) the fight shows the crawl's scene: its floor sits at DD2's heroes' feet.</summary>
     public static float SceneShift { get; private set; }
@@ -140,118 +158,158 @@ internal static class Dd1Backdrop
         {
             // The crawl hands it over on its next repaint; without one the arena stays.
             if (_startedAt < 0) _startedAt = Time.unscaledTime;
-            else if (Time.unscaledTime - _startedAt > 2f) TakeSnapshot(null);
+            else if (Time.unscaledTime - _startedAt > 8.5f) TakeSnapshot(null);
             return;
         }
         if (!SetupPoll.Due(Time.unscaledTime, true)) return;
-        if (_startedAt < 0) _startedAt = Time.unscaledTime;
-        var setupWatch = System.Diagnostics.Stopwatch.StartNew();
+        // While DD2 still changes scenes nothing can be ready: the clocks for giving up start after that.
+        if (_startedAt < 0 || Dd2Api.Modes?.IsChangingState() == true) _startedAt = Time.unscaledTime;
+        var setupWatch = Stopwatch.StartNew();
         try
         {
-            var arena = SingletonMonoBehaviour<ArenaBhv>.Instance;
-            if (arena == null) { GiveUpAfter(15f, "no arena"); return; }
+            if (SingletonMonoBehaviour<ArenaBhv>.Instance == null)
+            {
+                GiveUpAfter(15f, "no arena");
+                return;
+            }
             var heroes = Driver.Instance?.Party?.Guids?.ToHashSet() ?? new HashSet<uint>();
-            var actors = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>().Where(a => a != null && a.ActorInstance != null).ToList();
+            var actors = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
+                .Where(a => a != null && a.ActorInstance != null).ToList();
             PaletteActors.Clear();
-            PaletteActors.AddRange(actors.Where(a => heroes.Contains(a.GetActorGuid())).Select(a => a.CachedActorBhv).Where(a => a != null));
+            PaletteActors.AddRange(actors.Where(a => heroes.Contains(a.GetActorGuid())).Select(a => a.CachedActorBhv)
+                .Where(a => a != null));
             var heroRenderers = actors.Where(a => heroes.Contains(a.GetActorGuid()))
-                                      .SelectMany(a => a.GetComponentsInChildren<Renderer>()).Where(r => r is SkinnedMeshRenderer or MeshRenderer).ToList();
-            if (heroRenderers.Count == 0) { GiveUpAfter(30f, "no hero models yet"); return; }
-
-            // The arena's scenery: every renderer in its scene that isn't part of an actor or an effect.
-            // DD2 loads a fight's art in scenes of its own next to the arena's logic: every loaded scene's scenery
-            // (not actors, effects, our own objects or anything on the character/UI layers).
-            // Scenery props sit on the Deferred and Foreground layers too (the black cut-outs at the screen edges); only
-            // actors' parts are spared there (they are excluded below), plus anything on the character/UI layers.
-            var spared = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI") };
-            var scenes = Enumerable.Range(0, UnityEngine.SceneManagement.SceneManager.sceneCount)
-                .Select(UnityEngine.SceneManagement.SceneManager.GetSceneAt).Where(sc => sc.isLoaded).ToList();
+                .SelectMany(a => a.GetComponentsInChildren<Renderer>())
+                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer ? true : false).ToList();
+            if (heroRenderers.Count == 0)
+            {
+                GiveUpAfter(30f, "no hero models yet");
+                return;
+            }
+            var spared = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("ForUI"),
+                LayerMask.NameToLayer("UI") };
+            var scenes = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt)
+                .Where(sc => sc.isLoaded).ToList();
             var renderers = scenes.SelectMany(sc => sc.GetRootGameObjects())
                 .Where(g => !g.name.StartsWith("DD3", StringComparison.Ordinal))
                 .SelectMany(g => g.GetComponentsInChildren<Renderer>(true)).ToList();
-            var scenery = renderers.Where(r => r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer
-                            && !spared.Contains(r.gameObject.layer)
-                            && r.GetComponentInParent<ActorBhv>() == null)
-                .ToList();
-            Plugin.Log.LogInfo("[backdrop] scenes: " + string.Join(", ", scenes.Select(sc =>
-                $"{sc.name} ({scenery.Count(r => r.gameObject.scene == sc)})")));
-            if (scenery.Count == 0) { GiveUpAfter(15f, "no scenery found"); return; }
-            int layer = scenery.GroupBy(r => r.gameObject.layer).OrderByDescending(g => g.Count()).First().Key;
+            var scenery = renderers.Where(renderer => 
+            {
+                bool flag = renderer is MeshRenderer || renderer is SkinnedMeshRenderer || renderer is SpriteRenderer ? true
+                    : false;
+                return flag && !spared.Contains(renderer.gameObject.layer)
+                    && renderer.GetComponentInParent<ActorBhv>() == null;
+            }).ToList();
+            Plugin.Log.LogInfo("[backdrop] scenes: "
+                + string.Join(", ", scenes.Select(sc => $"{sc.name} ({scenery.Count(renderer => renderer.gameObject.scene == sc)})")));
+            if (scenery.Count == 0)
+            {
+                GiveUpAfter(15f, "no scenery found");
+                return;
+            }
+            int layer = scenery.GroupBy(renderer => renderer.gameObject.layer).OrderByDescending(g => g.Count()).First()
+                .Key;
             if (_snapshot != null)
             {
-                // In place the party's scene is the whole background: the arena's own props drawn on the characters'
-                // layer (posts and fences at the screen edges) go too. Actors and the interface stay.
                 int characters = LayerMask.NameToLayer("Characters");
-                var props = renderers.Where(r => r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer
-                        && r.gameObject.layer == characters && r.GetComponentInParent<ActorBhv>() == null
-                        && r.gameObject.scene.name.StartsWith("combat_arena", StringComparison.Ordinal)).ToList();
+                var props = renderers.Where(renderer => 
+                {
+                    bool flag = renderer is MeshRenderer || renderer is SkinnedMeshRenderer || renderer is SpriteRenderer
+                        ? true : false;
+                    return flag && renderer.gameObject.layer == characters
+                        && renderer.GetComponentInParent<ActorBhv>() == null
+                        && renderer.gameObject.scene.name.StartsWith("combat_arena", StringComparison.Ordinal);
+                }).ToList();
                 if (props.Count > 0)
-                    Plugin.Log.LogInfo($"[backdrop] {props.Count} arena props on the characters' layer hidden: " + string.Join(", ", props.Select(p => p.name).Distinct().Take(12)));
+                {
+                    Plugin.Log.LogInfo($"[backdrop] {props.Count} arena props on the characters' layer hidden: "
+                        + string.Join(", ", props.Select(renderer => renderer.name).Distinct().Take(12)));
+                }
                 scenery.AddRange(props);
-                var kept = renderers.Where(r => spared.Contains(r.gameObject.layer) && r.GetComponentInParent<ActorBhv>() == null
-                        && !props.Contains(r) && r.enabled && r.gameObject.activeInHierarchy).ToList();
-                Plugin.Log.LogInfo($"[backdrop] {kept.Count} non-actor renderers kept on the characters/UI layers: " + string.Join(", ",
-                    kept.Select(r => $"{r.name} ({LayerMask.LayerToName(r.gameObject.layer)}, {r.gameObject.scene.name})").Distinct().Take(15)));
+                var kept = renderers.Where(renderer => spared.Contains(renderer.gameObject.layer)
+                    && renderer.GetComponentInParent<ActorBhv>() == null && !props.Contains(renderer) && renderer.enabled
+                    && renderer.gameObject.activeInHierarchy).ToList();
+                Plugin.Log.LogInfo($"[backdrop] {kept.Count} non-actor renderers kept on the characters/UI layers: "
+                    + string.Join(", ", kept.Select(renderer => renderer.name + " ("
+                    + LayerMask.LayerToName(renderer.gameObject.layer) + ", " + renderer.gameObject.scene.name + ")")
+                    .Distinct().Take(15)));
             }
-            var cam = Camera.allCameras.Where(c => c.enabled && c.targetTexture == null && (c.cullingMask & (1 << layer)) != 0)
-                                       .OrderBy(c => c.depth).FirstOrDefault() ?? Camera.main;
-            if (cam == null) { GiveUpAfter(15f, "no camera"); return; }
-
-            // The heroes' feet on screen (DD1's floor goes there), and how far behind the actors to hang the quad.
-            float feetY = heroRenderers.Average(r => cam.WorldToScreenPoint(new Vector3(r.bounds.center.x, r.bounds.min.y, r.bounds.center.z)).y);
-            float far = actors.SelectMany(a => a.GetComponentsInChildren<Renderer>()).Where(r => r is SkinnedMeshRenderer or MeshRenderer)
-                              .Select(r => Vector3.Dot(r.bounds.center - cam.transform.position, cam.transform.forward)).DefaultIfEmpty(10f).Max();
-            float distance = Mathf.Min(far + 6f, cam.farClipPlane * 0.9f);
-            _distance = distance;
-
+            var cam = Camera.allCameras.Where(c => c.enabled && c.targetTexture == null
+                && (c.cullingMask & (1 << layer)) != 0).OrderBy(c => c.depth).FirstOrDefault() ?? Camera.main;
+            if (cam == null)
+            {
+                GiveUpAfter(15f, "no camera");
+                return;
+            }
+            float feetY = heroRenderers.Average(renderer => cam.WorldToScreenPoint(new Vector3(renderer.bounds.center.x,
+                renderer.bounds.min.y, renderer.bounds.center.z)).y);
+            float distance = (_distance = Mathf.Min(actors.SelectMany(a => a.GetComponentsInChildren<Renderer>())
+                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer ? true : false)
+                .Select(renderer => Vector3.Dot(renderer.bounds.center - cam.transform.position, cam.transform.forward))
+                .DefaultIfEmpty(10f).Max() + 6f, cam.farClipPlane * 0.9f));
             var material = Material();
-            if (material == null) { _failed = true; return; }
-            _texture = Compose(1080f - feetY * 1080f / Screen.height);
-            if (_texture == null) { _failed = true; return; }
+            if (material == null)
+            {
+                _failed = true;
+                return;
+            }
+            _texture = Compose(1080f - feetY * 1080f / (float)Screen.height);
+            if (_texture == null)
+            {
+                _failed = true;
+                return;
+            }
             material.mainTexture = _texture;
             MeasureHeroes(cam, actors.Where(a => heroes.Contains(a.GetActorGuid())));
-
             foreach (var r in scenery)
-                if (r != null && r.enabled && !r.forceRenderingOff) { r.forceRenderingOff = true; Hidden.Add(r); }
-            // The arena's ambient particles (floating specks, embers) present now: particle systems and VFX Graph effects
-            // (DD2 draws its embers with VisualEffect / VFXRenderer). Skill effects spawn later and stay.
-            int ambient = 0;
-            foreach (var r in renderers)
+            {
+                if (r != null && r.enabled && !r.forceRenderingOff)
                 {
-                    string type = r.GetType().Name;
-                    if ((type == "ParticleSystemRenderer" || type == "VFXRenderer") && r.enabled && !r.forceRenderingOff && r.GetComponentInParent<ActorBhv>() == null)
-                    { r.forceRenderingOff = true; Hidden.Add(r); ambient++; }
+                    r.forceRenderingOff = true;
+                    Hidden.Add(r);
                 }
+            }
+            int ambient = 0;
+            foreach (var r2 in renderers)
+            {
+                string type = r2.GetType().Name;
+                if ((type == "ParticleSystemRenderer" || type == "VFXRenderer") && r2.enabled && !r2.forceRenderingOff
+                    && r2.GetComponentInParent<ActorBhv>() == null)
+                {
+                    r2.forceRenderingOff = true;
+                    Hidden.Add(r2);
+                    ambient++;
+                }
+            }
             Plugin.Log.LogInfo($"[backdrop] {ambient} ambient particle/VFX renderers hidden");
-            // DD2's fog is a full-screen pass after the transparent objects: with no depth behind our backdrop it
-            // painted the fog colour over all of it (the red sky). Off while the DD1 scene is up.
-            SetDd2Fog(false);
-            SetDepthOfField(false);
-            // In place, the party's scene must look exactly as it did a moment ago: DD2's own colour grading (its LUT
-            // pass) is off too, and the exposure DD2 keeps for its models is taken back out of the backdrop (Tick).
-            if (_snapshot != null) SetDd2Lut(false);
-            if (UrpCameraData != null && cam.GetComponent(UrpCameraData) is { } camData)
-                Plugin.Log.LogInfo("[backdrop] fight camera anti-aliasing: " + UrpCameraData.GetProperty("antialiasing")?.GetValue(camData));
-
-            // Layers to keep culled: the scenery's, never the characters' (also "Foreground" during skills), the
-            // effects' or the UI's.
-            var keep = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("Deferred"), LayerMask.NameToLayer("Foreground"),
-                                          LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI"), 0 };
+            SetDd2Fog(restore: false);
+            SetDepthOfField(restore: false);
+            if (_snapshot != null) SetDd2Lut(restore: false);
+            if (UrpCameraData != null)
+            {
+                var camData = cam.GetComponent(UrpCameraData);
+                if ((object)camData != null)
+                {
+                    Plugin.Log.LogInfo("[backdrop] fight camera anti-aliasing: "
+                        + UrpCameraData.GetProperty("antialiasing")?.GetValue(camData));
+                }
+            }
+            var keep = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("Deferred"),
+                LayerMask.NameToLayer("Foreground"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI"), 0 };
             foreach (var p in renderers) if (p.GetType().Name == "ParticleSystemRenderer") keep.Add(p.gameObject.layer);
-            // Camera masks also filter lights. Keep every arena light layer while hiding its scenery per renderer.
-            foreach (var light in UnityEngine.Object.FindObjectsOfType<Light>()) keep.Add(light.gameObject.layer);
+            var array = UnityEngine.Object.FindObjectsOfType<Light>();
+            foreach (var light in array) keep.Add(light.gameObject.layer);
             _sceneryMask = 0;
             _sceneryLayers = 0;
-            foreach (var l in scenery.Select(r => r.gameObject.layer).Distinct())
+            foreach (var l in scenery.Select(renderer => renderer.gameObject.layer).Distinct())
             {
                 _sceneryLayers |= 1 << l;
                 if (!keep.Contains(l)) _sceneryMask |= 1 << l;
             }
             _sceneryCamera = cam;
+            FightLight.Begin(cam);
             foreach (var hidden in Hidden) Seen.Add(hidden.GetInstanceID());
             _nextScan = Time.unscaledTime + 0.5f;
-            // The backdrop goes on the scenery's own main layer: DD2's renderer draws that one (an unused layer was
-            // filtered out by it). That layer stays drawn; its scenery is hidden renderer by renderer.
             _quadLayer = layer;
             _sceneryMask &= ~(1 << layer);
             Ready = true;
@@ -259,11 +317,11 @@ internal static class Dd1Backdrop
             Plugin.Log.LogInfo($"[combat timing] DD1 backdrop setup {setupWatch.ElapsedMilliseconds} ms, ready after {(Time.unscaledTime - _startedAt) * 1000f:0} ms");
             Plugin.Log.LogInfo($"[backdrop] DD1 scene behind the fight: {Hidden.Count} arena renderers hidden, scenery layers 0x{_sceneryMask:X} culled, backdrop on layer {_quadLayer}, camera {cam.name}, distance {distance:0.0}, feet at {feetY:0}px");
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
             _failed = true;
             End();
-            Plugin.Log.LogError("[backdrop] failed, DD2's arena stays: " + e);
+            Plugin.Log.LogError("[backdrop] failed, DD2's arena stays: " + ex);
         }
     }
 
@@ -273,8 +331,11 @@ internal static class Dd1Backdrop
     {
         if (!Ready || _material == null) return;
         if (_sceneryCamera != null)
+        {
             foreach (var actor in PaletteActors)
-                (_heroPalette ??= new HeroCombatPalette(_sceneryCamera)).Apply(actor);
+                (_heroPalette ?? (_heroPalette = new HeroCombatPalette(_sceneryCamera))).Apply(actor);
+            FightLight.Tick(_heroPalette, PaletteActors, _sceneryCamera);
+        }
         HideNewScenery();
         SetDepthOfField(false);
         UndoExposure();
@@ -479,7 +540,6 @@ internal static class Dd1Backdrop
         }
     }
 
-
     /// <summary>
     /// DD2's post-processing volumes blur by depth (URP DepthOfField). Our DD1 backdrop and monsters are drawn
     /// without depth, so they counted as far background and came out blurred. Off while the DD1 scene is up (DD1 has
@@ -559,6 +619,7 @@ internal static class Dd1Backdrop
     /// <summary>The fight is over: give DD2 its arena back.</summary>
     public static void End()
     {
+        FightLight.End();
         _heroPalette?.Dispose();
         _heroPalette = null;
         PaletteActors.Clear();

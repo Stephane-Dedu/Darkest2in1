@@ -116,13 +116,7 @@ internal sealed class CrawlMapUi
             var p = Pos(room.X, room.Y) * _zoom + offset;
             var r = new Rect(p.x - 32 * _zoom, p.y - 32 * _zoom, 64 * _zoom, 64 * _zoom);
             bool seen = room.Visited || room.Scouted;
-            string icon = !seen ? "room_unknown"
-                : room.Id == map.EntranceRoomId ? "room_entrance"
-                : room.Content == RoomContent.Boss && !room.Cleared ? "room_boss"
-                : room.HasBattle && !room.Cleared ? "room_battle"
-                : room.CurioId != null && !room.CurioTaken && room.Content is RoomContent.Treasure or RoomContent.GuardedTreasure ? "room_treasure"
-                : room.CurioId != null && !room.CurioTaken ? "room_curio"
-                : "room_empty";
+            string icon = RoomIcon(map, room);
             GUI.DrawTexture(r, Art.MapIcon(icon) ?? Texture2D.whiteTexture);
             if (room.IsSecret && Art.MapIcon("marker_secret") is { } secretMark)
                 GUI.DrawTexture(new Rect(p.x - 14 * _zoom, p.y - 14 * _zoom, 28 * _zoom, 28 * _zoom), secretMark);
@@ -154,6 +148,38 @@ internal sealed class CrawlMapUi
         GUI.EndGroup();
     }
 
+    internal static string RoomIcon(DungeonMap map, Room room)
+    {
+        if (!room.Visited && !room.Scouted) return "room_unknown";
+        string result;
+        if (room.Id == map.EntranceRoomId) result = "room_entrance";
+        else
+        {
+            string text;
+            if (room.Content == RoomContent.Boss && !room.Cleared) text = "room_boss";
+            else
+            {
+                string text2;
+                if (room.HasBattle && !room.Cleared) text2 = "room_battle";
+                else
+                {
+                    bool flag = room.CurioId != null && !room.CurioTaken;
+                    if (flag)
+                    {
+                        var content = room.Content;
+                        bool flag2 = (uint)(content - 5) <= 1u;
+                        flag = flag2;
+                    }
+                    text2 = flag ? "room_treasure" : (room.CurioId != null && !room.CurioTaken ? "room_curio"
+                        : "room_empty");
+                }
+                text = text2;
+            }
+            result = text;
+        }
+        return result;
+    }
+
     private static string Label(string name, string fallback) => Dd1Text.Get("miscellaneous", "str_map_" + name + "_tooltip") ?? fallback;
     private static string Append(string text, string extra) => string.IsNullOrEmpty(text) ? extra : text + "\n" + extra;
 
@@ -173,5 +199,4 @@ internal sealed class CrawlMapUi
         float step = (end - start).magnitude / c.Tiles.Count;
         return start + dir * (step * (index + 0.5f));
     }
-
 }

@@ -1,3 +1,9 @@
+using Assets.Code.Animation.Data; // woven
+using Assets.Code.Combat.Presentation.ScriptableObjects; // woven
+using DarkestDungeon3.Core.Campaign.Town; // woven
+using DarkestDungeon3.Core.Campaign; // woven
+using UnityEngine.AddressableAssets.ResourceLocators; // woven
+using UnityEngine.ResourceManagement.ResourceLocations; // woven
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -27,9 +33,11 @@ namespace DarkestDungeon3.Dd2;
 internal static class CombatAssetPrewarm
 {
     private const int MaximumJobsPerFrame = 4;
+    private const int HurriedJobsPerFrame = 48;
     private const int MaximumAssets = 1536;
     private const int MaximumJobs = 4096;
     private const double FrameBudgetMilliseconds = 2;
+    private const double HurriedMilliseconds = 8.0;
     private static readonly Queue<Action> Work = new();
     private static readonly AssetPrewarmLeases Holds = new();
     private static readonly List<AsyncOperationHandle> Handles = new();
@@ -39,12 +47,38 @@ internal static class CombatAssetPrewarm
     private static readonly HashSet<string> ActorKeys = new(StringComparer.Ordinal);
     private static readonly HashSet<int> ActorArt = new();
     private static readonly HashSet<uint> PartyActors = new();
+
+    private static readonly HashSet<string> SkillKeys = new(StringComparer.Ordinal);
+    private static readonly List<AsyncOperationHandle<ResourceActor>> Actors = new();
+    private static List<string> _battles, _enemies, _classes;
+    private static readonly List<AsyncOperationHandle> Heroes = new();
+    private static AsyncOperationHandle<IList<CombatBeatGroup>> _beats;
+    private static ThreadPriority? _priority;
+    private static int _entries;
     private static ExpeditionState _expedition;
     private static bool _reported, _limited;
     private static int _jobs;
     private static float _started;
     private static double _maximumJobMs;
     private static bool _quitHooked, _quitting;
+    private static bool _hurried;
+
+    internal static bool Ready => _expedition == null || _reported;
+
+    internal static bool PartyReady
+    {
+        get
+        {
+            if (_expedition != null)
+            {
+                if (_classes == null) return Heroes.All(h => !h.IsValid() || h.IsDone);
+                return false;
+            }
+            return true;
+        }
+    }
+
+    internal static void Hurry() => _hurried = true;
 
     internal static void Update(Driver driver)
     {
@@ -59,48 +93,181 @@ internal static class CombatAssetPrewarm
             _expedition = expedition;
             _started = Time.unscaledTime;
             var quest = expedition.Quest;
-            var plans = Session.Current?.Zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, quest.BossId).ToList();
-            if (plans != null)
+            object obj = Session.Current?.Zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, quest.BossId).ToList();
+            QueueBeats();
+            QueueScene("combat");
+            _battles = new List<string>();
+            _enemies = new List<string>();
+            _classes = expedition.Party.Select(id => Session.Current?.Save?.Estate?.Hero(id)?.ClassId)
+                .Where(id => id != null).Distinct().ToList();
+            var saved = ExpeditionFight.Current(expedition);
+            if (saved != null)
             {
-                QueueScene("combat");
-                foreach (var plan in plans)
-                {
-                    foreach (string arena in plan.Arenas) QueueScene(arena);
-                    QueueBattle(plan.Battle);
-                }
+                QueueScene(saved.Arena);
+                _battles.Add("config:" + saved.BattleId);
+                if (saved.Enemies != null) _enemies.AddRange(saved.Enemies);
+            }
+            if (obj == null) obj = new List<FightPlan>();
+            foreach (var plan in (List<FightPlan>)obj)
+            {
+                foreach (var arena in plan.Arenas) QueueScene(arena);
+                _battles.Add(plan.Battle);
             }
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
         }
 
         // Party actors are assigned after embark. Warm the actual skin/weapon kit as well as its base and
         // subclasses; trying a quest before the host is ready must not permanently miss its party assets.
-        foreach (uint guid in driver.Party?.Guids ?? Enumerable.Empty<uint>())
+        if (_battles != null)
+        {
+            try
+            {
+                if (LibrariesReady)
+                {
+                    foreach (var @class in _classes) BeginClass(@class);
+                    _classes = null;
+                    foreach (var enemy in _enemies) QueueActor(enemy);
+                    foreach (var battle in _battles) QueueBattle(battle);
+                    _battles = (_enemies = null);
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning("[combat warmup] enemies load at the fight: " + ex.Message);
+                _battles = (_enemies = (_classes = null));
+            }
+        }
+        foreach (var guid in driver.Party?.Guids ?? Enumerable.Empty<uint>())
         {
             if (!PartyActors.Add(guid)) continue;
-            Enqueue(() =>
+            Enqueue(delegate 
             {
-                var actor = Dd2Api.Actor(guid);
-                if (actor != null) QueueArt(ActorUtils.GetActorArtByActor(actor));
+                var actorInstance = Dd2Api.Actor(guid);
+                if (actorInstance != null) QueueArt(ActorUtils.GetActorArtByActor(actorInstance));
             });
+        }
+        if (driver.Phase == Phase.Fighting)
+        {
+            SetPriority(null);
+            return;
         }
 
         // Never add work to the already critical battle start, or compete with a mode switch after embark.
         if (driver.Phase == Phase.Fighting || driver.Phase == Phase.Crawling && Dd2Api.Modes?.IsChangingState() == true) return;
+        SetPriority(_reported || driver.Phase == Phase.Embarking ? ((ThreadPriority?)null)
+            : new ThreadPriority? (_hurried ? ThreadPriority.Normal : ThreadPriority.Low));
+        for (int i = Actors.Count - 1; i >= 0; i--)
+        {
+            var actor = Actors[i];
+            if (!actor.IsValid() || actor.IsDone)
+            {
+                Actors.RemoveAt(i);
+                if (actor.IsValid() && actor.Status == AsyncOperationStatus.Succeeded) QueueArt(actor.Result);
+            }
+        }
         var frame = Stopwatch.StartNew();
-        for (int i = 0; i < MaximumJobsPerFrame && Work.Count > 0; i++)
+        for (int i2 = 0; i2 < (_hurried ? HurriedJobsPerFrame : 4); i2++)
         {
             var watch = Stopwatch.StartNew();
             try { Work.Dequeue()(); }
-            catch (Exception e) { Plugin.Log.LogWarning("[combat warmup] asset skipped: " + e.Message); }
+            catch (Exception ex2) { Plugin.Log.LogWarning("[combat warmup] asset skipped: " + ex2.Message); }
             _maximumJobMs = Math.Max(_maximumJobMs, watch.Elapsed.TotalMilliseconds);
-            if (frame.Elapsed.TotalMilliseconds >= FrameBudgetMilliseconds) break;
+            if (frame.Elapsed.TotalMilliseconds >= (_hurried ? 8.0 : 2.0)) break;
         }
-        if (!_reported && Work.Count == 0 && Handles.All(h => !h.IsValid() || h.IsDone))
+        if (!_reported && _battles == null && Work.Count == 0 && Actors.Count == 0
+            && Handles.All(h => !h.IsValid() || h.IsDone))
         {
             _reported = true;
+            _hurried = false;
+            SetPriority(null);
             int failed = Handles.Count(h => h.IsValid() && h.Status == AsyncOperationStatus.Failed);
-            Plugin.Log.LogInfo($"[combat warmup] ready after {(Time.unscaledTime - _started) * 1000f:0} ms; " +
-                $"{Holds.Count} assets, {SceneKeys.Count} scene dependency sets, {failed} failed, max dispatch {_maximumJobMs:0.00} ms");
+            Plugin.Log.LogInfo($"[combat warmup] ready after {(Time.unscaledTime - _started) * 1000f:0} ms; {ActorKeys.Count} actors, "
+                + $"{Holds.Count} assets, {_entries} database entries, {SceneKeys.Count} scene dependency sets, {failed} failed, max dispatch {_maximumJobMs:0.00} ms");
+        }
+    }
+
+    private static void SetPriority(ThreadPriority? wanted)
+    {
+        if (wanted.HasValue || _priority.HasValue)
+        {
+            var valueOrDefault = _priority.GetValueOrDefault();
+            if (!_priority.HasValue)
+            {
+                valueOrDefault = Application.backgroundLoadingPriority;
+                _priority = valueOrDefault;
+            }
+            var now = wanted ?? _priority.Value;
+            if (Application.backgroundLoadingPriority != now) Application.backgroundLoadingPriority = now;
+            if (!wanted.HasValue) _priority = null;
+        }
+    }
+
+    private static bool LibrariesReady
+    {
+        get
+        {
+            var tables = LibraryBattleConfigurationTables.LibraryBattleConfigurationTablesInstance;
+            if ((object)tables != null && tables != null && tables.IsInitializationFinished()
+                && SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.HasInstance()
+                && SingletonMonoBehaviour<Library<string,
+                BattleConfigurationDefinition>>.Instance.IsInitializationFinished()
+                && Database<ResourceDatabaseActors, ResourceActor>.Open)
+                return Database<ResourceDatabaseSkills, ResourceSkillBase>.Open;
+            return false;
+        }
+    }
+
+    private static class Database<TDatabase, TResource> where TDatabase : class, new() where TResource : UnityEngine.Object
+    {
+        private static readonly AccessTools.FieldRef<ResourceDatabaseAddressable<TDatabase, TResource>, Dictionary<string,
+            IResourceLocation>> Field = AccessTools.FieldRefAccess<ResourceDatabaseAddressable<TDatabase, TResource>,
+            Dictionary<string, IResourceLocation>>("m_ResourceLocationDictionary");
+
+        private static Dictionary<string, IResourceLocation> Locations
+        {
+            get
+            {
+                if (!Singleton<TDatabase>.HasInstance()
+                    || !(Singleton<TDatabase>.Instance is ResourceDatabaseAddressable<TDatabase, TResource> database))
+                    return null;
+                return Field(database);
+            }
+        }
+
+        internal static bool Open => Locations != null;
+
+        internal static bool Begin(string id, out AsyncOperationHandle<TResource> handle)
+        {
+            handle = default;
+            if (!string.IsNullOrEmpty(id))
+            {
+                Dictionary<string, IResourceLocation> locations = Locations;
+                if (locations != null && locations.TryGetValue(id, out var location))
+                {
+                    var manager = Singleton<AddressableReferencesManager>.Instance;
+                    if (!manager.TryGetLoadingHandleByKey((object)location.InternalId, out handle))
+                    {
+                        handle = Addressables.LoadAssetAsync<TResource>(location);
+                        manager.RegisterLoadingHandleByKey(location.InternalId, handle);
+                    }
+                    Handles.Add(handle);
+                    _entries++;
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private static void QueueBeats()
+    {
+        if (!_beats.IsValid())
+        {
+            Enqueue(delegate 
+            {
+                _beats = Addressables.LoadAssetsAsync<CombatBeatGroup>("CombatBeats", null);
+                Handles.Add(_beats);
+            });
         }
     }
 
@@ -153,10 +320,31 @@ internal static class CombatAssetPrewarm
         });
     }
 
+    private static void BeginClass(string id)
+    {
+        bool num = id == "sir_vilhelm";
+        bool dd1 = RecruitClasses.IsDd1Only(id);
+        string actor = num ? "crusader" : (dd1 ? "hellion" : id);
+        if (ActorKeys.Add(actor) && Database<ResourceDatabaseActors, ResourceActor>.Begin(actor, out var handle))
+        {
+            Actors.Add(handle);
+            Heroes.Add(handle);
+        }
+        foreach (var skill in num ? SoulsHeroClasses.BorrowedSkills
+            : (dd1 ? Dd1HeroClasses.BorrowedSkills(id) : Enumerable.Empty<string>()))
+        {
+            if (SkillKeys.Add(skill) && Database<ResourceDatabaseSkills, ResourceSkillBase>.Begin(skill, out var borrowed))
+                Heroes.Add(borrowed);
+        }
+    }
+
     private static void QueueActor(string id)
     {
         if (string.IsNullOrEmpty(id) || !ActorKeys.Add(id)) return;
-        Enqueue(() => QueueArt(ActorUtils.GetActorArtById(id)));
+        Enqueue(delegate 
+        {
+            if (Database<ResourceDatabaseActors, ResourceActor>.Begin(id, out var handle)) Actors.Add(handle);
+        });
     }
 
     private static void QueueArt(IResourceActorArt art)
@@ -182,6 +370,8 @@ internal static class CombatAssetPrewarm
 
     private static void QueueSkill(ResourceSkillBase skill, IResourceActorAccessor actor)
     {
+        string id = skill.GetSkillId();
+        if (id != null && SkillKeys.Add(id)) Database<ResourceDatabaseSkills, ResourceSkillBase>.Begin(id, out var _);
         if (skill is not ResourceZoomInSkill { m_TimelineSequence: { } timeline }) return;
         foreach (var track in timeline.GetOutputTracks().OfType<AnimationTrack>())
             foreach (var clip in track.GetClips())
@@ -224,7 +414,14 @@ internal static class CombatAssetPrewarm
                     catch (Exception e) { Plugin.Log.LogWarning("[combat warmup] dependencies release: " + e.Message); }
         }
         Handles.Clear(); Dependencies.Clear(); Work.Clear(); SceneKeys.Clear(); BattleKeys.Clear(); ActorKeys.Clear();
-        ActorArt.Clear(); PartyActors.Clear(); _expedition = null; _reported = _limited = false; _jobs = 0; _maximumJobMs = 0;
+        SkillKeys.Clear();
+        ActorArt.Clear(); PartyActors.Clear();         Actors.Clear();
+        Heroes.Clear();
+        _battles = (_enemies = (_classes = null));
+_expedition = null;         _reported = (_limited = (_hurried = false));
+        _jobs = (_entries = 0);
+_maximumJobMs = 0;
+        if (!_quitting) SetPriority(null);
         Plugin.Log.LogInfo(_quitting ? $"[combat warmup] application exit: {count} asset holds left to the process"
             : $"[combat warmup] released {count} owned asset holds; 0 retained");
     }

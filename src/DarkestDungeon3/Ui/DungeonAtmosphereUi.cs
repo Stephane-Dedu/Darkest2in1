@@ -1,3 +1,5 @@
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Dd2; // woven
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
@@ -62,8 +64,9 @@ internal static class DungeonAtmosphereUi
         int seed = exp.Seed ^ (exp.InRoom ? exp.RoomId : corridor.Id);
         if (uses3D)
         {
-            view = DungeonAtmosphere.Scene.For3D(plan.Region, seed, exp.Light);
-            return true;
+            var stage = ExpeditionViewStage.Instance;
+            view = DungeonAtmosphere.Scene.For3D(plan.Region, seed, exp.Light, stage?.ViewPixels ?? 0f, stage?.Marks(exp) ?? 1f);
+            return view.Alpha > 0f;
         }
 
         var choice = exp.InRoom ? RegionSceneryArt.RoomChoice(plan, exp.Seed, d.Crawl.CurrentRoom)

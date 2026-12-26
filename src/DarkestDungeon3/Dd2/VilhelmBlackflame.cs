@@ -1,3 +1,5 @@
+using UnityEngine.AddressableAssets.ResourceLocators; // woven
+using UnityEngine.Rendering; // woven
 using System;
 using System.IO;
 using System.Linq;
@@ -17,7 +19,7 @@ internal sealed class VilhelmBlackflame : IDisposable
     private ParticleSystem _coreParticles;
     private GameObject _coreRoot;
     private Material _material;
-    private Texture2D _texture;
+    private static Texture2D _texture;
     private ParticleSystemRenderer _renderer;
     private AsyncOperationHandle<Material> _template;
     private static IResourceLocation _templateLocation;
@@ -33,62 +35,109 @@ internal sealed class VilhelmBlackflame : IDisposable
         string path=Path.Combine(SoulsHeroClasses.Folder,"vfx","blackflame.png");
         if (!File.Exists(path)) { Plugin.Log.LogWarning("[vilhelm] private black-flame atlas is missing"); return null; }
         var result=new VilhelmBlackflame();
-        try { result.Build(weapon,model,bind,layer,File.ReadAllBytes(path)); return result; }
-        catch (Exception e) { result.Dispose(); Plugin.Log.LogWarning("[vilhelm] black flame: "+e.Message); return null; }
+        try { result.Build(weapon, model, bind, layer, path); return result; }
+        catch (Exception ex)
+        {
+            result.Dispose();
+            Plugin.Log.LogWarning("[vilhelm] black flame: " + ex.Message);
+            return null;
+        }
     }
-    private void Build(Transform weapon,GltfModel model,Matrix4x4 bind,int layer,byte[] bytes)
+
+    private static Texture2D Atlas(string path)
     {
-        if (bytes.Length>8*1024*1024) throw new FormatException("Oversized flame atlas");
-        _texture=new Texture2D(2,2,TextureFormat.RGBA32,false) { name="Onyx Blade native flame",wrapMode=TextureWrapMode.Clamp };
-        if (!_texture.LoadImage(bytes,true) || _texture.width!=1024 || _texture.height!=1024) throw new FormatException("Invalid 8x8 flame atlas");
-        // Native alpha contains the black core too. Preserve RGBA instead of deriving alpha from brightness.
-        // Shipping shaders live in Addressable bundles, outside Shader.Find's registry.
-        // Load the real combat particle material so its shader and variants stay alive.
-        const string asset="Assets/Data/Biome/City/VFX/material/vfx_burningcity_torch_fire_soft_sim_03.mat";
-        if (_templateLocation==null)
+        if (_texture != null) return _texture;
+        if (new FileInfo(path).Length > 8388608) throw new FormatException("Oversized flame atlas");
+        var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { name = "Onyx Blade native flame",
+            hideFlags = HideFlags.DontUnloadUnusedAsset, wrapMode = TextureWrapMode.Clamp };
+        if (atlas.LoadImage(File.ReadAllBytes(path), markNonReadable: true) && atlas.width == 1024 && atlas.height == 1024)
+            return _texture = atlas;
+        UnityEngine.Object.Destroy(atlas);
+        throw new FormatException("Invalid 8x8 flame atlas");
+    }
+
+    private void Build(Transform weapon, GltfModel model, Matrix4x4 bind, int layer, string path)
+    {
+        Atlas(path);
+        if (_templateLocation == null)
+        {
             foreach (var locator in Addressables.ResourceLocators)
+            {
                 foreach (var key in locator.Keys)
-                    if (locator.Locate(key,typeof(Material),out var locations))
-                        foreach (var location in locations)
-                            if (string.Equals(location.InternalId,asset,StringComparison.OrdinalIgnoreCase)) _templateLocation=location;
-        if (_templateLocation==null) throw new InvalidOperationException("Native combat flame material is unavailable");
-        _template=Addressables.LoadAssetAsync<Material>(_templateLocation);
-        var vertices=model.Primitives.Where(p => p.Mesh.Contains("Onyx")).SelectMany(p => Enumerable.Range(0,p.VertexCount)
-            .Select(i => bind.MultiplyPoint3x4(new Vector3(p.Positions[i*3],p.Positions[i*3+1],p.Positions[i*3+2])))).ToArray();
-        if (vertices.Length==0) throw new FormatException("Onyx Blade geometry missing");
-        var bounds=new Bounds(vertices[0],Vector3.zero); foreach (var v in vertices) bounds.Encapsulate(v);
-        int axis=bounds.size.x>bounds.size.y ? bounds.size.x>bounds.size.z ? 0 : 2 : bounds.size.y>bounds.size.z ? 1 : 2;
-        var direction=axis==0 ? Vector3.right : axis==1 ? Vector3.up : Vector3.forward;
-        float length=bounds.size[axis];
-        _root=new GameObject("Onyx Blade black flame") { layer=0 };
-        _root.transform.SetParent(weapon,false);
-        _root.transform.localPosition=bounds.center;
-        _root.transform.localRotation=Quaternion.FromToRotation(Vector3.up,direction);
-        _particles=_root.AddComponent<ParticleSystem>(); _particles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-        var main=_particles.main; main.playOnAwake=false; main.loop=true; main.maxParticles=80;
-        main.simulationSpace=ParticleSystemSimulationSpace.Local;
-        main.useUnscaledTime=true;
-        main.startLifetime=new ParticleSystem.MinMaxCurve(.3f,.5f); main.startSpeed=new ParticleSystem.MinMaxCurve(.04f,.12f);
-        main.startSize=new ParticleSystem.MinMaxCurve(.28f,.42f); main.startColor=new Color(.75f,.71f,.82f,.65f);
-        var shape=_particles.shape; shape.shapeType=ParticleSystemShapeType.Box; shape.scale=new Vector3(.025f,length*.72f,.025f);
-        var emission=_particles.emission; emission.rateOverTime=0;
-        var sheet=_particles.textureSheetAnimation; sheet.enabled=true; sheet.numTilesX=8; sheet.numTilesY=8;
-        sheet.animation=ParticleSystemAnimationType.WholeSheet; sheet.timeMode=ParticleSystemAnimationTimeMode.FPS; sheet.fps=30;
-        sheet.startFrame=new ParticleSystem.MinMaxCurve(0,1);
-        var colour=_particles.colorOverLifetime; colour.enabled=true;
-        var gradient=new Gradient(); gradient.SetKeys(new[] { new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1) },
-            new[] { new GradientAlphaKey(0,0),new GradientAlphaKey(1,.15f),new GradientAlphaKey(.7f,.6f),new GradientAlphaKey(0,1) }); colour.color=gradient;
-        _renderer=_particles.GetComponent<ParticleSystemRenderer>();
-        _renderer.renderMode=ParticleSystemRenderMode.Billboard; _renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        // Native FFX440461 has a near-black layer and separate pale flame layers.
-        // Share the original atlas, but retain both value ranges instead of white fuzz.
-        _coreRoot=UnityEngine.Object.Instantiate(_root,weapon,false);
-        _coreRoot.name="Onyx Blade dark flame";
-        _coreParticles=_coreRoot.GetComponent<ParticleSystem>();
-        var core=_coreParticles.main; core.maxParticles=40;
-        core.startSize=new ParticleSystem.MinMaxCurve(.32f,.48f);
-        core.startColor=new Color(.008f,.006f,.012f,.95f);
-        _coreParticles.GetComponent<ParticleSystemRenderer>().sortingFudge=.05f;
+                {
+                    if (!locator.Locate(key, typeof(Material), out var locations)) continue;
+                    foreach (var location in locations)
+                    {
+                        if (string.Equals(location.InternalId,
+                            "Assets/Data/Biome/City/VFX/material/vfx_burningcity_torch_fire_soft_sim_03.mat",
+                            StringComparison.OrdinalIgnoreCase))
+                            _templateLocation = location;
+                    }
+                }
+            }
+        }
+        if (_templateLocation == null)
+            throw new InvalidOperationException("Native combat flame material is unavailable");
+        _template = Addressables.LoadAssetAsync<Material>(_templateLocation);
+        var vertices = model.Primitives.Where(p => p.Mesh.Contains("Onyx"))
+            .SelectMany(p => Enumerable.Range(0, p.VertexCount)
+            .Select(i => bind.MultiplyPoint3x4(new Vector3(p.Positions[i * 3], p.Positions[i * 3 + 1],
+            p.Positions[i * 3 + 2])))).ToArray();
+        if (vertices.Length == 0) throw new FormatException("Onyx Blade geometry missing");
+        var bounds = new Bounds(vertices[0], Vector3.zero);
+        var array = vertices;
+        foreach (var v in array) bounds.Encapsulate(v);
+        int axis = !(bounds.size.x > bounds.size.y) ? (bounds.size.y > bounds.size.z ? 1 : 2)
+            : (!(bounds.size.x > bounds.size.z) ? 2 : 0);
+        Vector3 direction = axis switch { 1 => Vector3.up, 0 => Vector3.right, _ => Vector3.forward };
+        float length = bounds.size[axis];
+        _root = new GameObject("Onyx Blade black flame") { layer = 0 };
+        _root.transform.SetParent(weapon, worldPositionStays: false);
+        _root.transform.localPosition = bounds.center;
+        _root.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction);
+        _particles = _root.AddComponent<ParticleSystem>();
+        _particles.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = _particles.main;
+        main.playOnAwake = false;
+        main.loop = true;
+        main.maxParticles = 80;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.useUnscaledTime = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.42f);
+        main.startColor = new Color(0.75f, 0.71f, 0.82f, 0.65f);
+        var shape = _particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(0.025f, length * 0.72f, 0.025f);
+        var emission = _particles.emission;
+        emission.rateOverTime = 0f;
+        var sheet = _particles.textureSheetAnimation;
+        sheet.enabled = true;
+        sheet.numTilesX = 8;
+        sheet.numTilesY = 8;
+        sheet.animation = ParticleSystemAnimationType.WholeSheet;
+        sheet.timeMode = ParticleSystemAnimationTimeMode.FPS;
+        sheet.fps = 30f;
+        sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 1f);
+        var colour = _particles.colorOverLifetime;
+        colour.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.7f, 0.6f),
+            new GradientAlphaKey(0f, 1f) });
+        colour.color = gradient;
+        _renderer = _particles.GetComponent<ParticleSystemRenderer>();
+        _renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        _renderer.shadowCastingMode = ShadowCastingMode.Off;
+        _coreRoot = UnityEngine.Object.Instantiate(_root, weapon, worldPositionStays: false);
+        _coreRoot.name = "Onyx Blade dark flame";
+        _coreParticles = _coreRoot.GetComponent<ParticleSystem>();
+        var core = _coreParticles.main;
+        core.maxParticles = 40;
+        core.startSize = new ParticleSystem.MinMaxCurve(0.32f, 0.48f);
+        core.startColor = new Color(0.008f, 0.006f, 0.012f, 0.95f);
+        _coreParticles.GetComponent<ParticleSystemRenderer>().sortingFudge = 0.05f;
         _coreParticles.Play();
         _particles.Play();
         Plugin.Log.LogInfo($"[vilhelm] black-flame atlas ready; original weapon extent {length:0.00}m, axis {axis}");
@@ -131,7 +180,6 @@ internal sealed class VilhelmBlackflame : IDisposable
         if (_root!=null) UnityEngine.Object.Destroy(_root);
         if (_coreRoot!=null) UnityEngine.Object.Destroy(_coreRoot);
         if (_material!=null) UnityEngine.Object.Destroy(_material);
-        if (_texture!=null) UnityEngine.Object.Destroy(_texture);
         if (_template.IsValid()) Addressables.Release(_template);
     }
 }

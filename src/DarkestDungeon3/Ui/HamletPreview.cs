@@ -1,3 +1,4 @@
+using DarkestDungeon3.Dd2; // woven
 using System;
 using System.Linq;
 using Assets.Code.Game;
@@ -113,7 +114,8 @@ internal static class HamletPreview
         if (_checkStep is 36 or 37)
         {
             int width=_checkStep==36?_checkWidth:_checkResolution.x;
-            if (Screen.width!=width || stage.Texture.width!=Screen.width || stage.Texture.height!=Screen.height)
+            if (Screen.width != width || !stage.ShowsPainted
+                && (stage.Texture.width != Screen.width || stage.Texture.height != Screen.height))
             {
                 if (Time.unscaledTime>_resizeDeadline) throw new InvalidOperationException("Hamlet render target did not follow the window resize.");
                 return null;
@@ -146,18 +148,38 @@ internal static class HamletPreview
     {
         var stage = Dd2.HamletStage.Instance;
         void Require(bool ok, string message) { if (!ok) throw new InvalidOperationException("[hamlet 3d check] " + message); }
-        if (_checkStep==0) Require(stage.SurfaceShaderName=="Universal Render Pipeline/Unlit","Terrain did not bind the installed paint shader.");
-        if (_checkStep==0) Require(!stage.OpaqueHiddenBackings,"Grading made native backing geometry opaque.");
-        if (_checkStep==0) Require(stage.FacetedServices && stage.MistBands==2,"Service facets or distant mist did not build.");
-        if (_checkStep < 20 || _checkStep is 28 or 29)
+        if (_checkStep == 0)
         {
-            string expected = _checkStep % 2 == 0 ? Dd2.HamletStage.Services[_checkStep == 28 ? 0 : _checkStep / 2] : null;
+            Require(stage.ShowsPainted || stage.SurfaceShaderName == "Universal Render Pipeline/Unlit",
+                "Terrain did not bind the installed paint shader.");
+        }
+        if (_checkStep == 0)
+            Require(stage.ShowsPainted || !stage.OpaqueHiddenBackings, "Grading made native backing geometry opaque.");
+        if (_checkStep == 0)
+        {
+            Require(stage.ShowsPainted || stage.FacetedServices && stage.MistBands == 2,
+                "Service facets or distant mist did not build.");
+        }
+        bool flag = _checkStep < 20;
+        if (!flag)
+        {
+            int checkStep = _checkStep;
+            bool flag2 = (uint)(checkStep - 28) <= 1u;
+            flag = flag2;
+        }
+        if (flag)
+        {
+            string expected = _checkStep % 2 == 0 ? HamletStage.Services[_checkStep != 28 ? (_checkStep / 2) : 0] : null;
             Require(_ui.PreviewBuilding == expected, "World click/Escape expected " + expected);
             if (expected != null) Plugin.Log.LogInfo("[hamlet 3d check] world click opened " + expected);
         }
-        else if (_checkStep == 20) Require(stage.Zoom < 1, "Wheel zoom did not move the view.");
+        else if (_checkStep == 20) Require(stage.Zoom < 1f, "Wheel zoom did not move the view.");
         else if (_checkStep == 21) Require(stage.Pan != Vector2.zero, "Middle-drag did not pan the view.");
-        else if (_checkStep == 23) Require(stage.Pan == Vector2.zero && Mathf.Approximately(stage.Zoom, 1), "Reset view did not restore the overview.");
+        else if (_checkStep == 23)
+        {
+            Require(stage.Pan == Vector2.zero && Mathf.Approximately(stage.Zoom, 1f),
+                "Reset view did not restore the overview.");
+        }
         else if (_checkStep == 24)
         {
             stage.Clear();
@@ -165,68 +187,99 @@ internal static class HamletPreview
             Plugin.Log.LogInfo("[hamlet 3d check] pan, zoom, reset and full scene release passed; standard3D reload follows");
         }
         else if (_checkStep == 27) Require(stage.Ready, "Standard3D town did not reload.");
-        else if (_checkStep is 25 or 26)
-            Require(stage.Ready || HamletLoadingTorch.Visible,"Cold reload did not hold the torch screen.");
-        else if (_checkStep == 31)
+        else
         {
-            Require(_embark != null, "Footer did not open the quest selector.");
-            _cachedTown=stage.Texture;
-        }
-        else if (_checkStep == 32)
-        {
-            Require(stage.HasResources && stage.Ready && stage.Parked && !stage.Rendering && _embark != null,
-                "Quest selection did not park the cached town.");
-            Require(stage.Texture == _cachedTown && !stage.SmokePlaying,"Hidden town was replaced or kept animating.");
-            Plugin.Log.LogInfo("[hamlet 3d check] Embark parks the same town texture/assets without rendering or smoke");
-        }
-        else if (_checkStep == 34) Require(_embark == null, "Back to Hamlet did not return to town.");
-        else if (_checkStep == 35)
-        {
-            Require(stage.Ready && !stage.Parked && stage.Rendering && _embark == null, "Returned town did not resume.");
-            Require(stage.Texture == _cachedTown,"Back to Hamlet rebuilt its cached town.");
-            Require(!HamletLoadingTorch.Visible,"Cached return displayed a loading torch.");
-            _checkResolution=new Vector2Int(Screen.width,Screen.height);
-            _checkWidth=Screen.width==1440?1600:1440;
-            _resizeDeadline=Time.unscaledTime+10;
-            Screen.SetResolution(_checkWidth,Screen.height,false);
-        }
-        else if (_checkStep is 36 or 37)
-        {
-            Require(stage.Texture.width==Screen.width && stage.Texture.height==Screen.height,"Target does not match the window.");
-            foreach (string id in Dd2.HamletStage.Services) Require(stage.VisiblePoint(id).HasValue,"No clickable point after resize: "+id);
-            if (_checkStep==36)
+            int checkStep = _checkStep;
+            if ((uint)(checkStep - 25) <= 1u)
+                Require(stage.Ready || HamletLoadingTorch.Visible, "Cold reload did not hold the torch screen.");
+            else if (_checkStep == 31)
             {
-                Plugin.Log.LogInfo($"[hamlet 3d check] resized to {Screen.width}x{Screen.height}; all ten service bounds remain clickable");
-                _resizeDeadline=Time.unscaledTime+10;
-                Screen.SetResolution(_checkResolution.x,_checkResolution.y,false);
+                Require(_embark != null, "Footer did not open the quest selector.");
+                _cachedTown = stage.Texture;
+            }
+            else if (_checkStep == 32)
+            {
+                Require(stage.HasResources && stage.Ready && stage.Parked && !stage.Rendering
+                    && _embark != null, "Quest selection did not park the cached town.");
+                Require(stage.Texture == _cachedTown && !stage.SmokePlaying, "Hidden town was replaced or kept animating.");
+                Plugin.Log.LogInfo("[hamlet 3d check] Embark parks the same town texture/assets without rendering or smoke");
+            }
+            else if (_checkStep == 34) Require(_embark == null, "Back to Hamlet did not return to town.");
+            else if (_checkStep == 35)
+            {
+                Require(stage.Ready && !stage.Parked && stage.Rendering
+                    && _embark == null, "Returned town did not resume.");
+                Require(stage.Texture == _cachedTown, "Back to Hamlet rebuilt its cached town.");
+                Require(!HamletLoadingTorch.Visible, "Cached return displayed a loading torch.");
+                _checkResolution = new Vector2Int(Screen.width, Screen.height);
+                _checkWidth = Screen.width == 1440 ? 1600 : 1440;
+                _resizeDeadline = Time.unscaledTime + 10f;
+                Screen.SetResolution(_checkWidth, Screen.height, fullscreen: false);
             }
             else
             {
-                Plugin.Log.LogInfo("[hamlet 3d check] live resize/restore passed; checking keyboard and still-camera controls");
+                checkStep = _checkStep;
+                if ((uint)(checkStep - 36) <= 1u)
+                {
+                    Require(stage.ShowsPainted ? (stage.Texture.width * 9 == stage.Texture.height * 16)
+                        : (stage.Texture.width == Screen.width && stage.Texture.height == Screen.height),
+                        "Target does not match the window.");
+                    var services = HamletStage.Services;
+                    foreach (var id in services)
+                        Require(stage.VisiblePoint(id).HasValue, "No clickable point after resize: " + id);
+                    if (_checkStep == 36)
+                    {
+                        Plugin.Log.LogInfo($"[hamlet 3d check] resized to {Screen.width}x{Screen.height}; all ten service bounds remain clickable");
+                        _resizeDeadline = Time.unscaledTime + 10f;
+                        Screen.SetResolution(_checkResolution.x, _checkResolution.y, fullscreen: false);
+                    }
+                    else
+                        Plugin.Log.LogInfo("[hamlet 3d check] live resize/restore passed; checking keyboard and still-camera controls");
+                }
+                else
+                {
+                    checkStep = _checkStep;
+                    if (checkStep == 39 || checkStep == 44 ? true : false)
+                    {
+                        Require(_ui.PreviewBuilding != null, "Keyboard Enter did not open the focused service.");
+                        if (_checkStep == 44)
+                        {
+                            Require((stage.CameraPosition - _stillCamera).sqrMagnitude < 0.0001f,
+                                "Still camera moved when a service opened.");
+                        }
+                    }
+                    else
+                    {
+                        checkStep = _checkStep;
+                        if (checkStep == 40 || checkStep == 45 ? true : false)
+                        {
+                            Require(_ui.PreviewBuilding == null, "Keyboard service Escape did not return to town.");
+                            if (_checkStep == 45)
+                            {
+                                Require((stage.CameraPosition - _stillCamera).sqrMagnitude < 0.0001f,
+                                    "Still camera drifted during the service view.");
+                            }
+                        }
+                        else if (_checkStep == 42)
+                        {
+                            Require(!HamletStage.MotionEnabled && !stage.SmokePlaying,
+                                "Motion off did not stop camera focus and smoke.");
+                            _stillCamera = stage.CameraPosition;
+                        }
+                        else if (_checkStep == 47)
+                        {
+                            Require(HamletStage.MotionEnabled && stage.SmokePlaying,
+                                "Motion on did not restore ambient smoke.");
+                        }
+                        else if (_checkStep == 48)
+                        {
+                            _checked = true;
+                            Plugin.Log.LogInfo($"[hamlet 3d check] isolated {_isolatedLiveInputs} live input events during the synthetic fixture");
+                            Plugin.Log.LogInfo("[hamlet 3d check] PASS: 10 world services, Escape, pan/zoom/reset, full resource release, reload, re-entry click, Embark park/cache/resume, live resize/restore, keyboard focus/Enter/back and still camera/smoke controls; no estate selected or saved");
+                        }
+                    }
+                }
             }
-        }
-        else if (_checkStep is 39 or 44)
-        {
-            Require(_ui.PreviewBuilding!=null,"Keyboard Enter did not open the focused service.");
-            if (_checkStep==44) Require((stage.CameraPosition-_stillCamera).sqrMagnitude<.0001f,"Still camera moved when a service opened.");
-        }
-        else if (_checkStep is 40 or 45)
-        {
-            Require(_ui.PreviewBuilding==null,"Keyboard service Escape did not return to town.");
-            if (_checkStep==45) Require((stage.CameraPosition-_stillCamera).sqrMagnitude<.0001f,"Still camera drifted during the service view.");
-        }
-        else if (_checkStep==42)
-        {
-            Require(!Dd2.HamletStage.MotionEnabled && !stage.SmokePlaying,"Motion off did not stop camera focus and smoke.");
-            _stillCamera=stage.CameraPosition;
-        }
-        else if (_checkStep==47)
-            Require(Dd2.HamletStage.MotionEnabled && stage.SmokePlaying,"Motion on did not restore ambient smoke.");
-        else if (_checkStep==48)
-        {
-            _checked=true;
-            Plugin.Log.LogInfo($"[hamlet 3d check] isolated {_isolatedLiveInputs} live input events during the synthetic fixture");
-            Plugin.Log.LogInfo("[hamlet 3d check] PASS: 10 world services, Escape, pan/zoom/reset, full resource release, reload, re-entry click, Embark park/cache/resume, live resize/restore, keyboard focus/Enter/back and still camera/smoke controls; no estate selected or saved");
         }
         _checkStep++;
     }

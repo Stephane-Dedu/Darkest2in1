@@ -1,3 +1,4 @@
+using DarkestDungeon3.Ui; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,14 +39,9 @@ internal static class Dd1TrinketData
             if (effect.Stats == null) continue;
             var stats = new ActorDataStats(buffId, effect.Stats); stats.Init(buffId);
             SingletonMonoBehaviour<Library<string, ActorDataStats>>.Instance.AddLibraryElement(stats, overrideCSV: true);
-            if (effect.Condition != null)
-            {
-                var condition = new ConditionDefinition(buffId, effect.Condition);
-                SingletonMonoBehaviour<Library<string, ConditionDefinition>>.Instance.AddLibraryElement(condition, overrideCSV: true);
-            }
-            var buff = new BuffDefinition(buffId, "m_DurationType,infinite,\nm_IsVisible,False,\nm_showPopText,False,\n"); buff.Init();
-            SingletonMonoBehaviour<Library<string, BuffDefinition>>.Instance.AddLibraryElement(buff, overrideCSV: true);
-            buffIds.Add(buffId);
+            if (Dd1NativeBuffs.Define(buffId, effect,
+                "m_DurationType,infinite,\nm_showPopText,False,\nm_IsVisible,False,\n") != null)
+                buffIds.Add(buffId);
         }
         var external = new DataExternalBuffs(id, "buffs," + string.Join(",", buffIds) + ",\n"); external.Init(id);
         SingletonMonoBehaviour<Library<string, DataExternalBuffs>>.Instance.AddLibraryElement(external, overrideCSV: true);

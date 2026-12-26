@@ -6,6 +6,9 @@ namespace DarkestDungeon3.Core.Dungeon;
 public sealed class ExpeditionViewFrames
 {
     private (ExpeditionState Expedition, bool Room, int Id, float X, float Focus, int SurfaceFrame)? _request, _finished;
+    private const int CampId = -2;
+
+    public bool AtCamp { get; set; }
 
     public bool Tracks(ExpeditionState expedition) => Matches(_request, expedition);
 
@@ -49,10 +52,25 @@ public sealed class ExpeditionViewFrames
         _finished = null;
     }
 
-    private static bool Matches((ExpeditionState Expedition, bool Room, int Id, float X, float Focus, int SurfaceFrame)? frame,
-        ExpeditionState expedition) => expedition != null && frame is { } previous
-        && ReferenceEquals(previous.Expedition, expedition) && previous.Room == expedition.InRoom
-        && previous.Id == SceneId(expedition);
+    private bool Matches((ExpeditionState Expedition, bool Room, int Id, float X, float Focus, int SurfaceFrame)? frame,
+        ExpeditionState expedition)
+    {
+        if (expedition != null && frame.HasValue)
+        {
+            var previous = frame.GetValueOrDefault();
+            if (previous.Item1 == expedition && previous.Item2 == expedition.InRoom)
+                return previous.Item3 == SceneId(expedition);
+        }
+        return false;
+    }
 
-    private static int SceneId(ExpeditionState expedition) => expedition.InRoom ? expedition.RoomId : expedition.CorridorId;
+    private int SceneId(ExpeditionState expedition)
+    {
+        if (!AtCamp)
+        {
+            if (!expedition.InRoom) return expedition.CorridorId;
+            return expedition.RoomId;
+        }
+        return -2;
+    }
 }

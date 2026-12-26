@@ -1,3 +1,19 @@
+using Assets.Code.Actor.Events; // woven
+using Assets.Code.Actor; // woven
+using Assets.Code.Combat.Events; // woven
+using Assets.Code.Combat.Presentation; // woven
+using Assets.Code.Combat.Queries; // woven
+using Assets.Code.Combat; // woven
+using Assets.Code.Events; // woven
+using Assets.Code.Skill.Events; // woven
+using Assets.Code.Source; // woven
+using Assets.Code.Utils; // woven
+using DarkestDungeon3.Core.Campaign.Town; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using System.Collections.Generic; // woven
+using System.Globalization; // woven
+using System.IO; // woven
+using System.Reflection; // woven
 using System;
 using System.Linq;
 using Assets.Code.Game;
@@ -62,6 +78,8 @@ internal static partial class CrawlSceneryCheck
     private static int _curioQuestBefore;
     private static string[] _curioResolveBefore;
     private static Texture _curioUsed;
+
+    internal static bool UsesPaintings => Requested;
     internal static bool OwnsSession => _save != null && ReferenceEquals(Session.Current?.Save,_save) && Session.Current.SavePath == null;
 
     private static void Postfix()
@@ -575,7 +593,7 @@ internal static partial class CrawlSceneryCheck
             float dt = now-_motionTime, distance = Mathf.Abs(camera-_motionCamera);
             // Button steps and held routes share one physical walking limit,
             // across hall lengths and crop zoom.
-            float maximum = HeroStage.Instance?.WalkingSpeedLimit ?? CorridorSceneMotion.WalkingPixelsPerSecond;
+            float maximum = HeroStage.Instance?.WalkingSpeedLimit ?? 640f;
             Require(distance <= maximum*dt+3,"Panorama jumped at a tile boundary or reversal");
             _motionMaximum = Mathf.Max(_motionMaximum,distance/dt); _motionFrames++;
         }

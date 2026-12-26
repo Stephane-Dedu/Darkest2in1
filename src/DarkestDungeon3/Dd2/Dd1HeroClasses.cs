@@ -1,3 +1,7 @@
+using DarkestDungeon3.Core.Campaign; // woven
+using System.Globalization; // woven
+using System.IO; // woven
+using System.Reflection; // woven
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -92,6 +96,9 @@ internal static class Dd1HeroClasses
         if (kit == null) return new List<(string, string)>();
         return kit.SkillIds.Select(id => (Dd1SkillToDd2.GeneratedId(BaseSkill(kit.Shape(id)), classId, id), id)).ToList();
     }
+
+    internal static IEnumerable<string> BorrowedSkills(string classId) =>
+        Skills(classId).Select(skill => Dd1SkillToDd2.BaseOf(skill.Id)).Distinct();
 
     public static ResourceActor Resource(string actorDataId) =>
         actorDataId != null && Registered.TryGetValue(actorDataId, out var r) && r != null ? r : null;

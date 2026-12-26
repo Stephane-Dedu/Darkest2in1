@@ -1,3 +1,12 @@
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Runtime; // woven
+using DarkestDungeon3.Ui; // woven
+using HarmonyLib; // woven
+using System.IO; // woven
+using System.Reflection; // woven
+using System; // woven
+using UnityEngine.Rendering; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
@@ -23,7 +32,15 @@ internal sealed class HeroStage : MonoBehaviour
     private static int Layer => _layer >= 0 ? _layer : _layer = LayerMask.NameToLayer("Characters") is var l && l >= 0 ? l : 31;
 
     /// <summary>The heroes are lit and shown (the search for a camera setup that lights them succeeded).</summary>
-    public static bool Lit => Instance != null && Instance._checked && !RendersBlack && Instance._search == null;
+    public static bool Lit
+    {
+        get
+        {
+            if (Instance != null && Instance._checked && !RendersBlack && Instance._search == null)
+                return Time.frameCount > Instance._checkedFrame;
+            return false;
+        }
+    }
 
     // The camera setups to try: each URP renderer DD2 has, with DD2's character layer and its UI-character layer.
     private List<(int Renderer, int Layer, bool Post)> _search;
@@ -50,8 +67,25 @@ internal sealed class HeroStage : MonoBehaviour
 
     /// <summary>The models came out black (checked once they loaded): the crawl uses DD2's flat art instead.</summary>
     public static bool RendersBlack { get; private set; }
+
+    internal static bool Camping => Instance != null && Instance._camping;
+    internal static int FootfallCount { get; private set; }
+    internal static (float X, float Force) Footfall(int index) => Footfalls[index % Footfalls.Length];
+
+    internal static void FootDown(Vector3 foot, float force)
+    {
+        if (!(Instance == null) && !(Instance._root == null))
+        {
+            Footfalls[FootfallCount % Footfalls.Length] = (X: Instance._root.InverseTransformPoint(foot).x * 100f,
+                Force: force);
+            FootfallCount++;
+        }
+    }
+
+    internal static int Recent(int next) => Mathf.Max(next, FootfallCount - Footfalls.Length / 2);
     private float _loadedAt = -1f;
     private bool _checked;
+    private int _checkedFrame = int.MaxValue;
     internal const float PixelsPerUnit = 100f;         // 1920x720 virtual pixels = 19.2 x 7.2 world units
     private static readonly Vector3 Origin = new(20000f, 20000f, 0f);
 
@@ -67,18 +101,29 @@ internal sealed class HeroStage : MonoBehaviour
     private Vector3 _roadEnvironment, _roadShadow;
     private bool _haveRoadLighting;
 
+    private bool _haveArenaLighting;
+    private Vector3 _arenaEnvironment, _arenaShadow;
+    private float _foughtAt = -100f;
+
     public static float HeroScale = 1f;
     /// <summary>Signed ground speed in world units per second; backing up uses half the forward speed.</summary>
     public static float WalkSpeed;
     public static float WalkDistancePixels;
+
+    public static float TurnedBack;
+    private static readonly (float X, float Force)[] Footfalls = new (float, float)[32];
     internal float WalkingSpeedLimit
     {
         get
         {
-            float speed = Core.Dungeon.CorridorSceneMotion.WalkingPixelsPerSecond;
-            foreach (var (_, _, actor) in _heroes)
-                if (actor != null && actor.GetComponent<ExportedHeroModel>() == null && _motion.TryGetValue(actor, out var motion))
-                    speed = Mathf.Min(speed, Core.Dungeon.CorridorSceneMotion.WalkingSpeedForLeg(motion.ProjectedLegPixels));
+            float speed = 640f;
+            foreach (var hero in _heroes)
+            {
+                var actor = hero.actor;
+                if (actor != null && actor.GetComponent<ExportedHeroModel>() == null
+                    && _motion.TryGetValue(actor, out var motion))
+                    speed = Mathf.Min(speed, CorridorSceneMotion.WalkingSpeedForLeg(motion.ProjectedLegPixels));
+            }
             return speed;
         }
     }
@@ -342,7 +387,6 @@ internal sealed class HeroStage : MonoBehaviour
         _checked = false;
         _tries = 0;
         RendersBlack = false;   // a new party gets a fresh try (the exposure found so far is kept)
-
     }
 
     public void Clear()
@@ -358,6 +402,7 @@ internal sealed class HeroStage : MonoBehaviour
         _camping = false;
         WalkSpeed = 0;
         WalkDistancePixels = 0;
+        TurnedBack = 0f;
         _shown.Clear();
         _showFailed.Clear();
         _fitted.Clear();
@@ -380,6 +425,7 @@ internal sealed class HeroStage : MonoBehaviour
         bool combined = visible && driver?.Phase == Runtime.Phase.Crawling && Ui.CrawlUi.PreviewCurio == null &&
             ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null;
         if (_camera != null) _camera.enabled = visible && !combined;
+        UpdatePaletteLighting();
     }
 
     // Each hero's corridor place, measured on the first frame it glides: slot x (units) and scale, and where its pelvis,
@@ -449,39 +495,18 @@ internal sealed class HeroStage : MonoBehaviour
         return (slot.localPosition.x, slot.localScale.x, Virtual(root.position).x, ankle, ankle - Virtual(head.position).y);
     }
 
+    internal static bool Fresh => Instance != null && Time.frameCount - Instance._lastHeroFrame <= 1;
+
     private float _nextLayerFix;
-
-    private RenderTexture _bright;
-    private Material _brighten;
-
-    /// <summary>The models' picture brightened (DD2's per-arena lighting doesn't reach this far-away stage, so they
-    /// come out dark; in fights, lit by the arena, they look right). Null if it can't be made.</summary>
-    public Texture Brightened => _bright != null && _bright.IsCreated() ? _bright : null;
-
-    private void Brighten()
-    {
-        if (_texture == null || _camera == null || !_camera.enabled) return;
-        if (_brighten == null)
-        {
-            var shader = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
-            if (shader == null) return;
-            _brighten = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-        }
-        if (_bright == null) { _bright = new RenderTexture(_texture.width, _texture.height, 0, RenderTextureFormat.ARGB32) { name = "DD3HeroStageBright" }; _bright.Create(); }
-        float k = Plugin.HeroModelBrightness.Value;
-        _brighten.color = new Color(k, k, k, 1f);
-        var prev = RenderTexture.active;
-        RenderTexture.active = _bright;
-        GL.Clear(true, true, new Color(0, 0, 0, 0));
-        RenderTexture.active = prev;
-        Graphics.Blit(_texture, _bright, _brighten);
-    }
 
     // The combat pose drew nothing once: use the road pose from then on.
     private static bool _combatPoseFailed;
     private readonly HashSet<ActorBhv> _shown = new();
     private readonly HashSet<ActorBhv> _showFailed = new();
     private readonly HashSet<ActorBhv> _fitted = new();
+
+    private (Vector3 Ambient, string From, float Gain) _lightNow;
+    private HeroLight _firstLight = HeroLight.None;
 
     /// <summary>Spawned with no starting state (the combat pose), a model stays hidden until shown, as DD2 does when
     /// a fight starts: show each hero once it has loaded.</summary>
@@ -506,7 +531,6 @@ internal sealed class HeroStage : MonoBehaviour
 
     private void Update()
     {
-        UpdatePaletteLighting(); // Before MaterialPropertyBhv's LateUpdate writes the renderer blocks.
         foreach (var motion in _motion.Values) motion.Restore();
     }
 
@@ -518,25 +542,46 @@ internal sealed class HeroStage : MonoBehaviour
         var environment = new Vector3(probe[0, 0], probe[1, 0], probe[2, 0]);
         var shadowColor = Shader.GetGlobalColor("_GlobalShadowColor");
         var shadow = new Vector3(shadowColor.r, shadowColor.g, shadowColor.b);
-        if (!Dd2Combat.InFight)
+        if (Dd2Combat.InFight) _foughtAt = Time.unscaledTime;
+        bool leaving = !Dd2Combat.InFight && _haveArenaLighting && Time.unscaledTime - _foughtAt < 3f
+            && Same(_arenaEnvironment, _arenaShadow);
+        if (!Dd2Combat.InFight && !leaving)
         {
             _roadEnvironment = environment;
             _roadShadow = shadow;
             _haveRoadLighting = true;
         }
-        bool arenaLighting = Dd2Combat.InFight && (!_haveRoadLighting
-            || (environment - _roadEnvironment).sqrMagnitude > 0.000001f
-            || (shadow - _roadShadow).sqrMagnitude > 0.000001f);
-        bool combined = _presentingHeroes && _camera != null && !_camera.enabled && !Dd2Combat.InFight;
-        float modelGain = combined ? Mathf.Max(0f, Plugin.HeroModelBrightness.Value) : 1f;
+        bool arenaLighting = leaving || Dd2Combat.InFight && (!_haveRoadLighting || !Same(_roadEnvironment, _roadShadow));
+        if (arenaLighting && !leaving)
+        {
+            var arenaEnvironment = environment;
+            var arenaShadow = shadow;
+            _arenaEnvironment = arenaEnvironment;
+            _arenaShadow = arenaShadow;
+            _haveArenaLighting = true;
+        }
+        float modelGain = arenaLighting ? 1f : Mathf.Max(0f, Plugin.HeroModelBrightness.Value);
         (_palette ??= new HeroCombatPalette(this, corridor: true)).SetArenaLighting(arenaLighting, modelGain);
+        _lightNow = (Ambient: environment, From: leaving ? "leaving the arena"
+            : (arenaLighting ? "arena" : "road"), Gain: modelGain);
+        bool Same(Vector3 light, Vector3 shade)
+        {
+            if ((environment - light).sqrMagnitude <= 1E-06f) return (shadow - shade).sqrMagnitude <= 1E-06f;
+            return false;
+        }
     }
+
+    internal static string LightState => Instance == null ? "" : Instance.DescribeLight();
+
+    private string DescribeLight() =>
+        $"ambient {_lightNow.Ambient.x:0.000} {_lightNow.Ambient.y:0.000} {_lightNow.Ambient.z:0.000}, {_lightNow.From}, gain {_lightNow.Gain:0.0}, "
+            + $"{(_camera != null && _camera.enabled ? "stage" : "3D scene")}, first hero x{_firstLight.R:0.00} {_firstLight.G:0.00} {_firstLight.B:0.00}, "
+            + $"lamps {_firstLight.Left.Strength:0.0} left {_firstLight.Right.Strength:0.0} right";
 
     private void LateUpdate()
     {
         WalkContactErrorPixels = 0;
         ShowCombatPose();
-        Brighten();
         if (_light != null) _light.intensity = LightIntensity * _exposure;
         foreach (var k in _keyLights) if (k != null) k.intensity = LightIntensity * 2f * _exposure;
         CheckNotBlack();
@@ -562,12 +607,13 @@ internal sealed class HeroStage : MonoBehaviour
                 }
             }
             _palette.Apply(actor);
+            LightHero(slot, actor);
             if (!_motion.TryGetValue(actor, out var motion) && !_motionUnavailable.Contains(actor)
                 && _checked && !RendersBlack && (bindMotion || _camping && !_campPoses.ContainsKey(actor)))
             {
                 try
                 {
-                    motion = CorridorHeroMotion.TryCreate(actor, slot, i);
+                    motion = CorridorHeroMotion.TryCreate(actor, slot);
                     if (motion != null) _motion.Add(actor, motion);
                 }
                 catch (System.Exception e)
@@ -577,6 +623,7 @@ internal sealed class HeroStage : MonoBehaviour
                 }
             }
             UpdateCampPose(actor, slot, motion);
+            if (!_camping && !_blending) motion?.TurnBack(TurnedBack);
             if (!_camping) motion?.Apply(WalkDistancePixels, Time.unscaledDeltaTime, _presentingHeroes);
             if (motion != null && actor.GetComponent<ExportedHeroModel>() == null)
                 WalkContactErrorPixels = Mathf.Max(WalkContactErrorPixels,motion.ContactErrorPixels);
@@ -589,6 +636,18 @@ internal sealed class HeroStage : MonoBehaviour
             if (slot != null)
                 foreach (var t in slot.GetComponentsInChildren<Transform>(includeInactive: true))
                     if (t.gameObject.layer != Layer) t.gameObject.layer = Layer;
+    }
+
+    private void LightHero(Transform slot, ActorBhv actor)
+    {
+        float x = slot.localPosition.x * 100f;
+        var view = ExpeditionViewStage.Instance;
+        var exp = Driver.Instance?.Expedition;
+        var light = _camping && ((object)view == null || !view.LightsCamp(exp))
+            ? HeroLight.Campfire((960f - x) / 100f, HeroLight.Flicker(Time.unscaledTime), view?.ShowsCamp(exp) ?? false)
+            .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightAt(x) : HeroLight.None);
+        if (slot == _heroes[0].slot) _firstLight = light;
+        _palette.Light(actor, in light, 4f * HeroScale);
     }
 
     private static readonly HarmonyLib.AccessTools.FieldRef<ActorBhv, int> ArtModeIndex =
@@ -613,7 +672,11 @@ internal sealed class HeroStage : MonoBehaviour
             for (int m = 0; m < count; m++) modes[m] = actor.GetIdForMode(m);
             string target = StageHeroForm.Resync(false, actor.IsTimelinePlaying, drawn, data, modes);
             if (target == null) return false;
-            if (_motion.TryGetValue(actor, out var motion)) { motion.Restore(); _motion.Remove(actor); }
+            if (_motion.TryGetValue(actor, out var motion))
+            {
+                motion.Release();
+                _motion.Remove(actor);
+            }
             _motionUnavailable.Remove(actor);
             _campPoses.Remove(actor);
             _fitted.Remove(actor);
@@ -649,11 +712,12 @@ internal sealed class HeroStage : MonoBehaviour
             else if (wasCamping) actor.SetIdleAnimatorState(.18f);
             _campPoses[actor] = _camping;
         }
-        if (_camping) motion?.SetCampFacing(slot.localPosition.x * PixelsPerUnit > HeroFormation.FireX);
+        if (_camping) motion?.SetCampFacing(slot.localPosition.x * 100f > 960f, !SoulsHeroClasses.IsVilhelm(actor));
         else if (wasCamping && !_blending) motion?.Turn(0f);
     }
 
     private (int Renderer, int Layer, bool Post)? _best;
+    private const float FittedHeight = 4f;
 
     /// <summary>DD1 heroes stand about 400 px tall in the 720 px scene: scale each model's body to that.</summary>
     private void FitToDd1()
@@ -766,6 +830,7 @@ internal sealed class HeroStage : MonoBehaviour
         // DD2's heroes are inked: fully opaque pixels are mostly outlines and shadows, so "dark" says nothing.
         // Show the models as soon as they draw at all; fall back only if nothing drew.
         _checked = true;
+        _checkedFrame = Time.frameCount;
         _search = null;
         RendersBlack = visible < 200;
         if (RendersBlack && Ui.CrawlSceneryCheck.OwnsSession)

@@ -1,3 +1,12 @@
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using Newtonsoft.Json.Linq; // woven
+using System.Collections; // woven
+using System.Diagnostics; // woven
+using System.IO; // woven
+using System.Security.Cryptography; // woven
+using System.Threading.Tasks; // woven
+using System.Threading; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +25,7 @@ namespace DarkestDungeon3.Dd2;
 /// <summary>Owned perspective town, cached through quest selection. Copies visuals, never native road behaviours.</summary>
 internal sealed partial class HamletStage : MonoBehaviour
 {
+    private bool _painted;
     public static HamletStage Instance { get; private set; }
     private static bool? _previewMotion;
     public static bool MotionEnabled => _previewMotion ?? Plugin.HamletCameraMotion.Value;
@@ -119,10 +129,23 @@ internal sealed partial class HamletStage : MonoBehaviour
     internal string SurfaceShaderName => _groundMaterial?.shader.name;
     internal bool OpaqueHiddenBackings => _root!=null && _root.GetComponentsInChildren<MeshRenderer>()
         .SelectMany(r=>r.sharedMaterials).Any(m=>m!=null && m.name.Contains("Hidden native road backing") && m.HasProperty("_Color") && m.GetColor("_Color").a>0);
-    internal bool HasResources => _root != null || _assets.Count != 0 || _terrainAsset.IsValid() || _earthAsset.IsValid() || _rockAsset.IsValid() || _wallAsset.IsValid() || _grassAsset.IsValid() || _grassTuftAsset.IsValid() || _details.Count != 0
-        || _surfaceShaderAsset.IsValid() || _texture != null || _groundMesh != null || _groundMaterial != null || _modelTask != null;
+    internal bool HasResources
+    {
+        get
+        {
+            if (!(_root != null) && _assets.Count == 0 && !_terrainAsset.IsValid() && !_earthAsset.IsValid()
+                && !_rockAsset.IsValid() && !_wallAsset.IsValid() && !_grassAsset.IsValid() && !_grassTuftAsset.IsValid()
+                && _details.Count == 0 && _packTask == null && _pack == null && !_surfaceShaderAsset.IsValid()
+                && !(_texture != null) && !(_groundMesh != null) && !(_groundMaterial != null))
+                return _modelTask != null;
+            return true;
+        }
+    }
     internal bool Parked => _parked;
     internal bool Rendering => _camera != null && _camera.isActiveAndEnabled;
+
+    internal string ShownPlace =>
+        !_painted || !Ready || _parked || _lease.Activity(Time.frameCount) != HamletSceneActivity.Render ? null : "hamlet";
     internal bool FacetedServices => _buildings.Count==Services.Length && _buildings.All(b=>b.Renderers.Any(r=>_facetTints.ContainsKey(r)));
     internal int MistBands => _root==null?0:_root.GetComponentsInChildren<MeshRenderer>().Count(r=>r.name=="Hamlet distant mist band");
     internal Vector2 Pan => _pan;
@@ -197,33 +220,11 @@ internal sealed partial class HamletStage : MonoBehaviour
         _camera.allowMSAA = false;
         _camera.depth = -20;
         _camera.enabled = false;
-        var urp = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
-        if (urp != null)
-        {
-            var data = cameraObject.AddComponent(urp);
-            urp.GetProperty("renderPostProcessing")?.SetValue(data, false);
-            urp.GetProperty("renderShadows")?.SetValue(data, false);
-            var pipeline=GraphicsSettings.currentRenderPipeline;
-            var rendererData=pipeline?.GetType().GetField("m_RendererDataList",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(pipeline) as Array;
-            int paintRenderer=-1;
-            if (rendererData!=null) for (int i=0;i<rendererData.Length;i++)
-                if (rendererData.GetValue(i) is UnityEngine.Object renderer && renderer.name=="Universal_Featureless_ForwardRenderer") paintRenderer=i;
-            if (paintRenderer<0) throw new InvalidOperationException("Town renderer is unavailable. Retry to reload scenery.");
-            urp.GetMethod("SetRenderer")?.Invoke(data,new object[] { paintRenderer });
-            if (Environment.GetCommandLineArgs().Contains("-dd3-hamlet3d-preview"))
-            {
-                if (rendererData!=null) foreach (var renderer in rendererData)
-                {
-                    if (renderer==null) continue;
-                    var features=renderer.GetType().GetProperty("rendererFeatures")?.GetValue(renderer) as System.Collections.IEnumerable;
-                    Plugin.Log.LogInfo($"[hamlet renderer] {((UnityEngine.Object)renderer).name}: {string.Join(",",features?.Cast<UnityEngine.Object>().Select(f=>f.name+":"+f.GetType().Name)??Array.Empty<string>())}");
-                }
-                Plugin.Log.LogInfo($"[hamlet renderer] using installed paint renderer {paintRenderer}; native cameras retain their own renderer");
-            }
-        }
+        UsePaintRenderer(cameraObject);
         _look = Overview;
         ResetView();
         MoveCamera(1);
+        if (BeginPainted()) return;
         PrepareTownArt();
         BeginModels();
         foreach (var piece in Pieces)
@@ -238,6 +239,45 @@ internal sealed partial class HamletStage : MonoBehaviour
         _surfaceShaderAsset=NativeAssets.Load<Shader>("Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader");
         Plugin.Log.LogInfo("[hamlet 3d] loading installed scenery; visual components only; no road scripts");
     }
+
+    internal static void UsePaintRenderer(GameObject cameraObject)
+    {
+        var urp = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
+        if (!(urp != null)) return;
+        var data = cameraObject.AddComponent(urp);
+        urp.GetProperty("renderPostProcessing")?.SetValue(data, false);
+        urp.GetProperty("renderShadows")?.SetValue(data, false);
+        var pipeline = GraphicsSettings.currentRenderPipeline;
+        var rendererData = pipeline?.GetType()
+            .GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(pipeline) as Array;
+        int paintRenderer = -1;
+        if (rendererData != null)
+        {
+            for (int i = 0; i < rendererData.Length; i++)
+            {
+                if (rendererData.GetValue(i)is UnityEngine.Object { name: "Universal_Featureless_ForwardRenderer" })
+                    paintRenderer = i;
+            }
+        }
+        if (paintRenderer < 0)
+            throw new InvalidOperationException("Town renderer is unavailable. Retry to reload scenery.");
+        urp.GetMethod("SetRenderer")?.Invoke(data, new object[] { paintRenderer });
+        if (!Environment.GetCommandLineArgs().Contains("-dd3-hamlet3d-preview")) return;
+        if (rendererData != null)
+        {
+            foreach (var renderer2 in rendererData)
+            {
+                if (renderer2 != null)
+                {
+                    object obj = renderer2.GetType().GetProperty("rendererFeatures")?.GetValue(renderer2);
+                    Plugin.Log.LogInfo("[hamlet renderer] " + ((UnityEngine.Object)renderer2)
+                        .name + ": " + string.Join(",", (obj as IEnumerable)?.Cast<UnityEngine.Object>()
+                        .Select(f => f.name + ":" + f.GetType().Name) ?? Array.Empty<string>()));
+                }
+            }
+        }
+        Plugin.Log.LogInfo($"[hamlet renderer] using installed paint renderer {paintRenderer}; native cameras retain their own renderer");
+    }
     private void Update()
     {
         if (_root == null) return;
@@ -245,10 +285,29 @@ internal sealed partial class HamletStage : MonoBehaviour
         if (activity == HamletSceneActivity.Release) { Clear(); return; }
         try
         {
+            if (_painted && _built && _rendered) EstateStage.Instance?.Prewarm();
             // A prewarmed town still needs its first rendered frame before it can be parked.
             if (_built && _rendered && activity == HamletSceneActivity.Park) { SetParked(true); return; }
+            if (PaintedChoiceChanged())
+            {
+                _paintedRefused = false;
+                Clear();
+                return;
+            }
             if (_parked) SetParked(false);
             MatchNativeTarget();
+            if (_painted)
+            {
+                if (!_built)
+                {
+                    if (!AdvancePainted()) return;
+                    _built = true;
+                    _camera.enabled = true;
+                }
+                AnimatePainted(MotionEnabled ? Time.unscaledDeltaTime : 0f);
+                MoveCamera(MotionEnabled ? (1f - Mathf.Exp((0f - Time.unscaledDeltaTime) * 7f)) : 1f);
+                return;
+            }
             AdvancePaint();
             if (_piece < Pieces.Length)
             {
@@ -279,7 +338,8 @@ internal sealed partial class HamletStage : MonoBehaviour
     }
     private void MatchNativeTarget()
     {
-        if (_nativeTarget.Match(_camera, _texture)) _rendered = false;
+        float detail = _painted ? Mathf.Clamp(Plugin.SceneryDetail?.Value ?? 2f, 1f, 3f) : 0f;
+        if (_nativeTarget.Match(_camera, _texture, detail, 16, 9)) _rendered = false;
     }
     private static Mesh SourceMesh(Renderer renderer) => renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
     private static bool Visual(Renderer renderer, string include)
@@ -434,6 +494,7 @@ internal sealed partial class HamletStage : MonoBehaviour
     public string Pick(Vector2 point)
     {
         if (!Ready) return null;
+        if (_painted) return PickPainted(point);
         var ray = _camera.ViewportPointToRay(new Vector3(point.x / 1920, 1 - point.y / 1080, 0));
         string id = null; float nearest = float.MaxValue;
         foreach (var building in _buildings)
@@ -452,6 +513,7 @@ internal sealed partial class HamletStage : MonoBehaviour
     {
         var b = _buildings.FirstOrDefault(x => x.Id == id);
         if (b == null || !Ready) return null;
+        if (_painted) return VisiblePainted(id);
         foreach (var bounds in b.HitBounds)
         {
             var p = _camera.WorldToViewportPoint(bounds.center);
@@ -469,24 +531,35 @@ internal sealed partial class HamletStage : MonoBehaviour
     }
     private void Feedback()
     {
-        foreach (var b in _buildings) foreach (var renderer in b.Renderers)
+        foreach (var b in _buildings)
         {
-            var block = new MaterialPropertyBlock(); renderer.GetPropertyBlock(block);
-            float factor = !b.Available ? .58f : b.Id == _hover ? 1.16f : 1;
-            if (_facetTints.TryGetValue(renderer,out var facets))
+            foreach (var renderer in b.Renderers)
             {
-                for (int i=0;i<facets.Length;i++)
+                var block = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(block);
+                float factor = !b.Available ? 0.58f : (b.Id == _hover ? 1.16f : 1f);
+                if (_painted)
                 {
-                    renderer.GetPropertyBlock(block,i);
-                    block.SetColor(Tint,facets[i]*factor);
-                    renderer.SetPropertyBlock(block,i);
+                    block.SetColor("_BaseColor", new Color(factor, factor, factor, 1f));
+                    renderer.SetPropertyBlock(block);
+                    continue;
                 }
-                continue;
+                if (_facetTints.TryGetValue(renderer, out var facets))
+                {
+                    for (int i = 0; i < facets.Length; i++)
+                    {
+                        renderer.GetPropertyBlock(block, i);
+                        block.SetColor(Tint, facets[i] * factor);
+                        renderer.SetPropertyBlock(block, i);
+                    }
+                    continue;
+                }
+                var material = renderer.sharedMaterial;
+                if (material != null && material.HasProperty(Tint)) block.SetColor(Tint, _baseTints[renderer] * factor);
+                else if (material != null && material.HasProperty("_Color"))
+                    block.SetColor("_Color", _baseTints[renderer] * factor);
+                renderer.SetPropertyBlock(block);
             }
-            var material = renderer.sharedMaterial;
-            if (material != null && material.HasProperty(Tint)) block.SetColor(Tint, _baseTints[renderer] * factor);
-            else if (material != null && material.HasProperty("_Color")) block.SetColor("_Color", _baseTints[renderer] * factor);
-            renderer.SetPropertyBlock(block);
         }
     }
     private void BeforeCamera(ScriptableRenderContext context, Camera camera)
@@ -507,8 +580,17 @@ internal sealed partial class HamletStage : MonoBehaviour
     }
     private void Fail(string reason)
     {
-        Plugin.Log.LogWarning("[hamlet 3d] " + reason + "; holding torch screen for retry");
-        Clear(); Failure = reason;
+        if (_painted)
+        {
+            RefusePainted(reason);
+            Clear();
+        }
+        else
+        {
+            Plugin.Log.LogWarning("[hamlet 3d] " + reason + "; holding torch screen for retry");
+            Clear();
+            Failure = reason;
+        }
     }
     internal void Clear()
     {
@@ -535,6 +617,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         _terrainAsset = default; _earthAsset = default; _rockAsset = default; _wallAsset = default; _grassAsset = default; _grassTuftAsset = default;
         _assets.Clear(); _buildings.Clear(); _baseTints.Clear(); _facetTints.Clear(); _materials.Clear();
         ClearModels();
+        ClearPainted();
         ClearGroundPaint();
         _root = null; _camera = null; _texture = null; _groundMesh = null; _groundMaterial = null;
         _nativeTarget = new NativeCameraTarget();

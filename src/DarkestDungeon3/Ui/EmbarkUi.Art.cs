@@ -1,3 +1,11 @@
+using DarkestDungeon3.Core.Campaign.Town; // woven
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Dd2; // woven
+using System.Linq; // woven
+using System; // woven
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Runtime;
@@ -36,52 +44,113 @@ internal sealed partial class EmbarkUi
         return ExpeditionSkin.Button(r, text, enabled, size);
     }
 
+    private static string QuestName(QuestOffer q) => QuestText.Name(q, id => S.Lore?.Text(id));
+
     private void DrawPaintedQuestScroll(QuestOffer q)
     {
         DrawDossierBackdrop(q.Dungeon);
-        ExpeditionSkin.Text(new Rect(145, 270, 360, 46), AreaName(q.Dungeon), 36, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter, heading: true);
-        ExpeditionSkin.Text(new Rect(145, 322, 360, 48), $"{q.DifficultyName} · {Cap(q.Size)} · {HamletUi.Pretty(q.Type)}", 23, ExpeditionSkin.Brass, TextAnchor.MiddleCenter);
-
-        string restriction = Homecoming.MinResolveFor(q.Difficulty) > 0
-            ? $"Only heroes of resolve {Homecoming.MinResolveFor(q.Difficulty)} or higher dare go."
-            : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join; the experienced scorn easy work.";
-        ExpeditionSkin.Text(new Rect(159, 388, 332, 94), (q.IsPlot ? "A quest of consequence.\n" : "") + restriction, 22, ExpeditionSkin.Ivory);
-
-        string camp = q.Length >= 3 ? "Two camps allowed" : q.Length == 2 ? "One camp allowed" : "No camping";
-        ExpeditionSkin.Text(new Rect(183, 510, 320, 28), camp, 23, ExpeditionSkin.Muted);
-        ExpeditionSkin.Text(new Rect(159, 546, 332, 36), "Objective", 29, ExpeditionSkin.Ivory, heading: true);
+        DrawStripHeading(QuestName(q), ExpeditionSkin.Ivory);
+        string words = QuestText.Description(q, id => S.Lore?.Text(id));
+        if (words != null) ExpeditionSkin.TextFit(new Rect(163f, 328f, 326f, 178f), words, 24, ExpeditionSkin.Ivory);
+        int camps = q.Length >= 3 ? 2 : (q.Length == 2 ? 1 : 0);
+        ExpeditionSkin.Text(new Rect(196f, 517f, 140f, 37f),
+            camps switch { 1 => "One camp", 0 => "No camping", _ => "Two camps" }, 22f, camps == 0 ? ExpeditionSkin.Muted
+            : ExpeditionSkin.Ivory, TextAnchor.MiddleLeft);
+        ExpeditionSkin.Text(new Rect(300f, 517f, 201f, 37f), Cap(q.Size) + " · " + q.DifficultyName, 22f, q.Difficulty >= 5
+            ? ExpeditionSkin.Red : ExpeditionSkin.Brass, TextAnchor.MiddleRight);
+        ExpeditionSkin.Tip(new Rect(150f, 517f, 180f, 37f), S.Lore?.Text("town_quest_number_of_camps" + camps)
+            ?? "Firewood for the night");
+        ExpeditionSkin.Text(new Rect(163f, 560f, 326f, 30f), "Goal", 26f, ExpeditionSkin.Ivory, TextAnchor.MiddleLeft,
+            heading: true);
         string goal = GoalLine(q);
-        ExpeditionSkin.TextFit(new Rect(165, 586, 320, 64), goal, 24, ExpeditionSkin.Ivory);
-        ExpeditionSkin.Tip(new Rect(165, 586, 320, 64), goal);
-        ExpeditionSkin.Text(new Rect(145, 676, 360, 36), "Rewards", 29, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter, heading: true);
-        for (int i = 0; i < q.Rewards.Count && i < 8; i++)
+        ExpeditionSkin.TextFit(new Rect(163f, 591f, 326f, 52f), goal, 23, ExpeditionSkin.Ivory);
+        ExpeditionSkin.Tip(new Rect(163f, 560f, 326f, 84f), goal);
+        ExpeditionSkin.Text(new Rect(145f, 653f, 360f, 56f), "Rewards", 30f, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter,
+            heading: true);
+        DrawRewards(q);
+        string who = Homecoming.MinResolveFor(q.Difficulty) > 0
+            ? $"Only heroes of resolve {Homecoming.MinResolveFor(q.Difficulty)} or higher dare go."
+            : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join. The experienced scorn easy work.";
+        string price = !q.CanRetreat ? "There is no way back."
+            : (q.RetreatKillCount > 0 ? "A retreat costs a hero's life." : null);
+        ExpeditionSkin.TextFit(new Rect(163f, 880f, 326f, price == null ? 74 : 48), who, 21, ExpeditionSkin.Muted,
+            TextAnchor.UpperCenter);
+        if (price != null)
+            ExpeditionSkin.Text(new Rect(163f, 930f, 326f, 28f), price, 21f, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
+    }
+
+    private static void DrawRewards(QuestOffer q)
+    {
+        int count = Mathf.Min(q.Rewards.Count, 8);
+        float step = Mathf.Min(82f, 336f / (float)Mathf.Max(1, count));
+        float wide = Mathf.Min(58f, step - 6f);
+        float left = 325f - step * (float)count / 2f;
+        for (int i = 0; i < count; i++)
         {
-            var rw = q.Rewards[i];
-            var r = new Rect(167 + (i % 4) * 80, 720 + (i / 4) * 124, 72, 118);
-            var icon = rw.Type == "trinket" ? Art.Dd1("panels", "icons_equip", "trinket", "inv_trinket+_unknown.png")
-                : Art.InventoryIcon(rw.Type, rw.Amount, rw.Type == "gold" ? 1750 : 99);
-            if (icon != null) GUI.DrawTexture(r, icon, ScaleMode.ScaleToFit);
-            ExpeditionSkin.Text(new Rect(r.x - 2, r.yMax - 26, r.width + 4, 25), rw.Type == "trinket" ? "Trinket" : rw.Amount.ToString(), 22, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
-            ExpeditionSkin.Tip(r, rw.Type == "trinket" ? HamletUi.Pretty(rw.Id ?? "trinket") : $"{rw.Amount} {HamletUi.Pretty(rw.Type)}");
+            var reward = q.Rewards[i];
+            bool trinket = reward.Type == "trinket";
+            var cell = new Rect(left + (float)i * step, 721f, step, 148f);
+            var place = new Rect(cell.center.x - wide / 2f, cell.y + 1f, wide, wide * 2f);
+            if (!trinket)
+            {
+                var icon = Art.InventoryIcon(reward.Type, reward.Amount, reward.Type == "gold" ? 1750 : 99);
+                if ((object)icon != null) GUI.DrawTexture(place, icon, ScaleMode.ScaleToFit);
+            }
+            else if (reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id)) HeroSheet.TrinketIcon(place, reward.Id);
+            else
+            {
+                var frame = Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + reward.Id + ".png");
+                if ((object)frame != null) GUI.DrawTexture(place, frame, ScaleMode.ScaleToFit);
+                ExpeditionSkin.Text(place, "?", 40f, ExpeditionSkin.Muted, TextAnchor.MiddleCenter, heading: true);
+            }
+            ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), trinket ? "Trinket"
+                : Gui.Num(reward.Amount, "#,0"), count > 5 ? 17 : 22, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+            ExpeditionSkin.Tip(cell, !trinket ? $"{reward.Amount} {HamletUi.Pretty(reward.Type)}"
+                : (LootDrop.IsTrinketRarity(reward.Id) ? (HamletUi.Pretty(reward.Id) + " trinket")
+                : HamletUi.Pretty(reward.Id ?? "trinket")));
         }
     }
 
     private void DrawEmptyQuestPanel()
     {
-        DrawDossierBackdrop(_focusedZone ?? "dd2_city");
-        ExpeditionSkin.Text(new Rect(145, 270, 360, 46), "Choose your path", 34, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter, heading: true);
-        ExpeditionSkin.Text(new Rect(159, 388, 332, 94), "Select a quest beneath a region to inspect its objective, rewards and resolve requirements.", 24, ExpeditionSkin.Ivory);
-        ExpeditionSkin.Text(new Rect(159, 592, 332, 112), "Click heroes in the roster or drag them into the party. Right-click a hero to inspect their equipment.", 24, ExpeditionSkin.Muted);
+        DrawDossierBackdrop(_focusedZone);
+        bool idle = _focusedZone != null && E.Quests.All(q => q.Dungeon != _focusedZone);
+        DrawStripHeading(idle ? "No quests this week" : "Choose your path", ExpeditionSkin.Ivory);
+        ExpeditionSkin.TextFit(new Rect(163f, 328f, 326f, 178f), idle
+            ? "Nobody has brought word of this place. Look elsewhere, or come back next week."
+            : "Every mark on the map is a quest. Choose one to see what it asks, what it pays, and who would go.", 24,
+            ExpeditionSkin.Ivory);
+        ExpeditionSkin.TextFit(new Rect(163f, 722f, 326f, 146f),
+            "Click heroes in the roster or drag them into the party. Right-click a hero to see their equipment.", 22,
+            ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
     }
 
-    private static void DrawDossierBackdrop(string zone)
+    private static void DrawStripHeading(string text, Color colour)
     {
-        // DD1's inset scroll and red name strip, without the tall boxed-card frame.
-        var r = new Rect(125, 132, 400, 843);
+        int size = 33;
+        while (size > 20 && ExpeditionSkin.Width(text, size, heading: true) > 340f) size--;
+        ExpeditionSkin.OutlinedHeading(new Rect(145f, 270f, 360f, 42f), text, size, colour, TextAnchor.MiddleCenter);
+    }
+
+    private void DrawDossierBackdrop(string zone)
+    {
         var scroll = Qs("quest_select.questverbose_bg.png");
-        if (scroll != null) GUI.DrawTexture(r, scroll); else Gui.Fill(r, ExpeditionSkin.Ink);
-        var preview = ExpeditionMapArt.Preview(zone);
-        if (preview != null) GUI.DrawTexture(new Rect(145, 140, 360, 120), preview, ScaleMode.ScaleAndCrop);
+        var r = new Rect(125f, 132f, 400f, 843f);
+        if (scroll != null) GUI.DrawTexture(r, scroll);
+        else Gui.Fill(r, ExpeditionSkin.Ink);
+        var picture = new Rect(146f, 138f, 358f, 122f);
+        var region = ExpeditionMapArt.Region(zone);
+        if ((object)region != null)
+        {
+            GUI.DrawTexture(picture, region, ScaleMode.ScaleAndCrop);
+            for (int i = 0; i < 5; i++)
+            {
+                Gui.Fill(new Rect(picture.x, picture.yMax - (float)(10 * (i + 1)), picture.width, 10 * (i + 1)),
+                    new Color(0f, 0f, 0f, 0.17f));
+            }
+            ExpeditionSkin.OutlinedHeading(new Rect(picture.x + 12f, picture.yMax - 38f, picture.width - 24f, 34f),
+                AreaName(zone), 27f, ExpeditionSkin.Ivory);
+        }
     }
 
     private void DrawQuestMarker(Rect r, QuestOffer q, bool hover)

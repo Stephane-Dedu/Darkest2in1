@@ -1,3 +1,12 @@
+using Assets.Code.Actor.ActorContainer; // woven
+using Assets.Code.Combat.Events; // woven
+using Assets.Code.Stress; // woven
+using Assets.Code.Token; // woven
+using Assets.Code.Utils.Serialization; // woven
+using DarkestDungeon3.Core.Campaign; // woven
+using DarkestDungeon3.Core; // woven
+using DarkestDungeon3.Ui; // woven
+using Newtonsoft.Json.Linq; // woven
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -76,20 +85,24 @@ internal static partial class Dd1Stress
             if (effect?.Stats==null) continue;
             string id="dd3_resolve_act_"+buffId;
             var buffs=SingletonMonoBehaviour<Library<string,BuffDefinition>>.Instance;
-            if (!buffs.GetHasLibraryKey(id))
+            if (effect != null && effect.Stats != null)
             {
-                var stats=new ActorDataStats(id,effect.Stats);stats.Init(id);
-                SingletonMonoBehaviour<Library<string,ActorDataStats>>.Instance.AddLibraryElement(stats,true);
-                int turns=dd1.Duration>0 ? dd1.Duration : 3;
-                var definition=new BuffDefinition(id,"m_DurationType,performer_turn_end,\nm_DurationAmount,"+turns.ToString(CultureInfo.InvariantCulture)+",\nm_IsVisible,True,\n");definition.Init();
-                buffs.AddLibraryElement(definition,true);
+                int turns = dd1.Duration > 0 ? dd1.Duration : 3;
+                var buff = Dd1NativeBuffs.Define("dd3_resolve_act_" + buffId, effect,
+                    "m_DurationType,performer_turn_end,\nm_DurationAmount," + turns.ToString(CultureInfo.InvariantCulture)
+                    + ",\n");
+                if (buff != null)
+                {
+                    target.BuffContainer.TryAdd(buff, isLockedTeamPosition: false, SourceType.STATUS, "dd1_resolve_act",
+                        performer.ActorGuid);
+                }
             }
-            target.BuffContainer.TryAdd(buffs.GetLibraryElement(id),false,SourceType.STATUS,"dd1_resolve_act",performer.ActorGuid);
         }
         target.BuffContainer.RefreshActiveBuffs();target.RefreshStats();
         var effects=SingletonMonoBehaviour<Library<string,EffectDefinition>>.Instance;
-        var mapped=Dd1SkillToDd2.Map(e).Target.Where(id=>id.StartsWith("skill_dot_") || id.StartsWith("dot_horror_") || id=="add_1_stun")
-            .Select(id=>effects.GetLibraryElement(id)).Where(definition=>definition!=null).ToList();
+        var mapped = Dd1SkillToDd2.Map(e)
+            .Target.Where(id => id.StartsWith("skill_dot_") || id.StartsWith("dot_horror_") || id == "add_1_stun")
+            .Select(id => effects.GetLibraryElement(id)).Where(definition => definition != null).ToList();
         if(mapped.Count>0) EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(mapped,1,performer,target),SourceType.STATUS,Source);
     }
     internal static bool Refuses(ActorInstance actor,string reaction)

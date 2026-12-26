@@ -15,12 +15,20 @@ internal sealed class NativeCameraTarget
     private GraphicsFormat _nativeFormat;
     private bool _nativeHdr;
 
-    internal bool Match(Camera camera, RenderTexture target)
+    internal bool Match(Camera camera, RenderTexture target, float detail = 0f, int across = 8, int down = 3)
     {
         var native = View(camera);
         camera.allowHDR = native != null && native.allowHDR;
         var format = Format(native);
-        int width = Mathf.Max(1, Screen.width), height = Mathf.Max(1, Screen.height);
+        int width = Mathf.Max(1, Screen.width);
+        int height = Mathf.Max(1, Screen.height);
+        if (detail > 0f)
+        {
+            float shown = Mathf.Min(width, (float)height * 16f / 9f);
+            float most = 5120f * Mathf.Sqrt(3f * (float)across / (8f * (float)down));
+            width = Mathf.Max(8, Mathf.RoundToInt(Mathf.Min(shown * detail, Mathf.Max(shown, most)) / 16f) * 16);
+            height = width * down / across;
+        }
         if (target.width == width && target.height == height && target.graphicsFormat == format && target.IsCreated())
             return false;
         camera.targetTexture = null;

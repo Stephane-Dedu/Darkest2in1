@@ -83,6 +83,9 @@ public sealed class HumanoidWalk
     public float LeftHipSide { get; }
     public float RightHipSide { get; }
 
+    public float Start(int side) => _start[side];
+    public float Stance(int side) => _stance[side];
+
     public HumanoidWalk(GltfModel model, string clipName, float[] distances)
     {
         var clip=model.Animations.Single(c => c.Name==clipName);

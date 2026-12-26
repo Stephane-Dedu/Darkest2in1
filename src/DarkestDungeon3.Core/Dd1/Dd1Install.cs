@@ -18,6 +18,10 @@ public sealed class Dd1Install
 
     public string PathOf(params string[] parts) => Path.Combine(new[] { Root }.Concat(parts).ToArray());
 
+    public IEnumerable<string> DlcFeatures() =>
+        DlcFolders().Select(d => Path.Combine(d, "features")).Where(Directory.Exists)
+            .SelectMany(d => Directory.GetDirectories(d).OrderBy(p => p, StringComparer.Ordinal));
+
     /// <summary>DD1's DLC folders (dlc/&lt;id&gt;, sorted), without the multiplayer arena.</summary>
     public IEnumerable<string> DlcFolders()
     {

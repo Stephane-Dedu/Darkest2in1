@@ -1,0 +1,89 @@
+using System; // woven
+using System.Collections.Generic; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+
+namespace DarkestDungeon3.Core.Campaign;
+
+public static class QuestText
+{
+    private static readonly Dictionary<string,
+        string> Regions = new() { ["dd2_city:explore1"] =
+        "The city burns and its people feed the flames. Walk a street or two, count the pyres, and come back.",
+        ["dd2_city:explore2"] = "Whole quarters have gone up in smoke. Find out which streets still lead anywhere.",
+        ["dd2_city:explore3"] = "Follow the fire from the gate to the last ember, and bring back a map of what is left.",
+        ["dd2_city:cleanse1"] = "Zealots roam the outer streets with torches and worse. Meet them, and learn how they fight.",
+        ["dd2_city:cleanse2"] = "The faithful will not put out what they have lit. Cut them down among their own pyres.",
+        ["dd2_city:cleanse3"] = "No more sermons. Clear every street, every cellar and every pulpit.",
+        ["dd2_city:gather"] = "Relics of the Light lie in the ash, and the faithful would sooner burn them than share them. Bring them home.",
+        ["dd2_city:activate"] = "They have turned the altars into kindling for their new god. Cleanse them before the last one burns.",
+        ["dd2_city:kill_boss"] = "Somewhere in the stacks the Librarian reads on while his books burn around him. Close the last chapter.",
+        ["dd2_farm:explore1"] = "The fields are ripe and nobody sane would touch them. Look around, touch nothing, come back.",
+        ["dd2_farm:explore2"] = "The rot has a heart somewhere among the barns. Walk the lanes until you know where it beats.",
+        ["dd2_farm:explore3"] = "From the mill to the last fence every furrow is fouled. Chart all of it.",
+        ["dd2_farm:cleanse1"] = "The farmhands are still hungry. See what they have become, and see that they bleed.",
+        ["dd2_farm:cleanse2"] = "They eat what the fields give them, and the fields give them meat. Put an end to supper.",
+        ["dd2_farm:cleanse3"] = "The tables, the cooks and the guests. Leave no mouth to feed.",
+        ["dd2_farm:gather"] = "A little clean grain is left in the lofts. Take it before the rot does, or the Hamlet will starve.",
+        ["dd2_farm:activate"] = "They pray to their hunger at shrines of bone and fat. Knock them down.",
+        ["dd2_farm:kill_boss"] = "A child sits in the middle of the harvest, and everyone who looks at it grows hungry. Do not look for long.",
+        ["dd2_forest:explore1"] = "The old battlefield has grown over, and the roots have kept the dead. Go in a little way. Come out again.",
+        ["dd2_forest:explore2"] = "Paths close behind you here. Mark the trees, count the graves, and find a way through.",
+        ["dd2_forest:explore3"] = "The forest has swallowed a whole campaign. Walk its lines from end to end and draw what you see.",
+        ["dd2_forest:cleanse1"] = "Dead men still hold the line among the trees. Test it.",
+        ["dd2_forest:cleanse2"] = "The Lost Battalion was never told to retreat. Tell them.",
+        ["dd2_forest:cleanse3"] = "Every root here has a soldier in it. Dig them out, all of them.",
+        ["dd2_forest:gather"] = "The army's medicine never reached the front. Find it before the roots do.",
+        ["dd2_forest:activate"] = "The fallen lie where they fell, and sickness grows on them like moss. Treat the bodies before it spreads.",
+        ["dd2_forest:kill_boss"] = "The General sleeps beneath the roots, and the forest dreams of war. Wake him.",
+        ["dd2_coast:explore1"] = "The fog came in with the tide and never left. Walk the piers as far as you can see, which is not far.",
+        ["dd2_coast:explore2"] = "Past the drowned houses a bell still rings. Find out who is ringing it.",
+        ["dd2_coast:explore3"] = "Every pier, every cave and every wreck. Draw the coast before the sea takes it.",
+        ["dd2_coast:cleanse1"] = "What crawls out of the surf was a neighbour once. Meet it at the waterline.",
+        ["dd2_coast:cleanse2"] = "They come up with the tide, so be there when it turns.",
+        ["dd2_coast:cleanse3"] = "Leave the beach so red that the tide thinks twice.",
+        ["dd2_coast:gather"] = "The Ancestor's cargo still washes ashore, crate by crate. Get to it before the fisherfolk do.",
+        ["dd2_coast:activate"] = "The old wards along the shore have gone dark. Light them, and the water will keep its distance.",
+        ["dd2_coast:kill_boss"] = "A shadow as long as the pier has been seen beneath it. Bring a long spear." };
+
+    public static string Id(QuestOffer quest)
+    {
+        if (!quest.IsPlot || quest.PlotId == null)
+            return $"{quest.Type}+{quest.Length}+{ZoneBase.Of(quest.Dungeon)}+{quest.GoalId}";
+        return quest.PlotId;
+    }
+
+    public static string Name(QuestOffer quest, Func<string, string> text)
+    {
+        string name = text("town_quest_name_" + Id(quest));
+        if (name != null && name.Length > 0) return name;
+        if (quest.Type == "kill_boss")
+        {
+            string plotId = quest.PlotId;
+            if (plotId != null && plotId.StartsWith("region_", StringComparison.Ordinal))
+            {
+                string boss = ZoneBase.BossOf(quest.Dungeon);
+                if (boss != null) return "Kill the " + Words(boss);
+            }
+        }
+        return Words(quest.Type);
+    }
+
+    public static string Description(QuestOffer quest, Func<string, string> text)
+    {
+        string dd1 = text("town_quest_description_" + Id(quest));
+        bool dd1Plot = quest.IsPlot && quest.PlotId?.StartsWith("region_", StringComparison.Ordinal) != true;
+        if (dd1Plot || !ZoneBase.IsExtra(quest.Dungeon)) return string.IsNullOrEmpty(dd1) ? null : dd1;
+        string kind = quest.Type is "explore" or "cleanse" ? quest.Type + Math.Max(1, Math.Min(3, quest.Length))
+            : quest.Type == "inventory_activate" ? "activate" : quest.Type;
+        return Regions.TryGetValue(quest.Dungeon + ":" + kind, out var line) ? line : null;
+    }
+
+    private static string Words(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return "";
+        var words = id.Split('_');
+        for (int i = 0; i < words.Length; i++)
+            if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i].Substring(1);
+        return string.Join(" ", words);
+    }
+}

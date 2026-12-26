@@ -1,3 +1,9 @@
+using Assets.Code.UI.Managers; // woven
+using Assets.Code.Utils; // woven
+using DarkestDungeon3.Runtime; // woven
+using System.Collections.Generic; // woven
+using System.Globalization; // woven
+using System.Linq; // woven
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,6 +30,13 @@ internal static partial class Gui
         GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0), Quaternion.identity, new Vector3(s, s, 1));
         EnsureStyles();
         TooltipInput();
+    }
+
+    public static Vector2 FromScreen(Vector2 point)
+    {
+        float s = Mathf.Min((float)Screen.width / 1920f, (float)Screen.height / 1080f);
+        return new Vector2((point.x - ((float)Screen.width - 1920f * s) / 2f) / s,
+            (point.y - ((float)Screen.height - 1080f * s) / 2f) / s);
     }
 
     private static void EnsureStyles()
@@ -126,6 +139,7 @@ internal static partial class Gui
 
     private static string _announce;
     private static float _announceUntil;
+    public const float NoticeY = 210f;
 
     public static void Announce(string text, float seconds = 2.2f)
     {
@@ -133,17 +147,23 @@ internal static partial class Gui
         _announceUntil = Time.unscaledTime + seconds;
     }
 
-    public static void DrawAnnouncement()
+    public static void HoldAnnouncement() => _announceUntil = Mathf.Max(_announceUntil, Time.unscaledTime + 0.6f);
+
+    public static void DrawAnnouncement(float middle = 210f)
     {
-        if (_announce == null || Time.unscaledTime > _announceUntil) return;
-        float a = Mathf.Clamp01((_announceUntil - Time.unscaledTime) * 2f);
-        var frame = Runtime.Art.Overlay("announcement_frame.png");
-        var r = new Rect(960 - 310, 210 - 68, 620, 136);
-        var old = GUI.color;
-        GUI.color = new Color(1, 1, 1, a);
-        if (frame != null) GUI.DrawTexture(r, frame); else Fill(r, new Color(0, 0, 0, 0.8f));
-        GUI.color = old;
-        Text(new Rect(r.x + 40, r.y + 20, r.width - 80, r.height - 50), _announce, 30, new Color(Dd1Name.r, Dd1Name.g, Dd1Name.b, a), TextAnchor.MiddleCenter, heading: true);
+        if (_announce != null && !(Time.unscaledTime > _announceUntil))
+        {
+            float a = Mathf.Clamp01((_announceUntil - Time.unscaledTime) * 2f);
+            var frame = Art.Overlay("announcement_frame.png");
+            var r = new Rect(650f, middle - 68f, 620f, 136f);
+            var color = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, a);
+            if (frame != null) GUI.DrawTexture(r, frame);
+            else Fill(r, new Color(0f, 0f, 0f, 0.8f));
+            GUI.color = color;
+            Text(new Rect(r.x + 40f, r.y + 20f, r.width - 80f, r.height - 50f), _announce, 30f,
+                new Color(Dd1Name.r, Dd1Name.g, Dd1Name.b, a), TextAnchor.MiddleCenter, heading: true);
+        }
     }
 
     // ---- input blocker: a uGUI raycast target under IMGUI so clicks don't reach DD2's own UI ----

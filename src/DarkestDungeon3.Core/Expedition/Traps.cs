@@ -96,17 +96,9 @@ public sealed class CrawlContent
             curios = new CurioResolver(library, effects, loot, scopes);
         }
         else curios = new CurioResolver(library, effects, loot);
-        return new CrawlContent
-        {
-            Effects = effects,
-            Loot = loot,
-            Traps = TrapLibrary.Load(dd1),
-            Obstacles = ObstacleLibrary.Load(dd1),
-            Items = ItemCatalog.Load(dd1),
-            Camping = CampingSkills.Load(dd1),
-            Battles = BattleLoot.Load(dd1),
-            Buffs = Dd1Buffs.Load(dd1),
-            Curios = curios,
-        };
+        var buffs = Dd1Buffs.Load(dd1);
+        return new CrawlContent { Effects = effects, Loot = loot, Traps = TrapLibrary.Load(dd1),
+            Obstacles = ObstacleLibrary.Load(dd1), Items = ItemCatalog.Load(dd1), Camping = CampingSkills.Load(dd1, buffs),
+            Battles = BattleLoot.Load(dd1), Buffs = buffs, Curios = curios };
     }
 }

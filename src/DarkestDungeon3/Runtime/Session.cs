@@ -1,3 +1,6 @@
+using DarkestDungeon3.Core.Dd2Data; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Generic; // woven
 using System;
 using System.IO;
 using System.Linq;
@@ -57,52 +60,58 @@ internal sealed class Session
         Volatile.Write(ref _loadError, null);
         Volatile.Write(ref _loadStep, 0);
         Volatile.Write(ref _loadStage, "Finding Darkest Dungeon 1");
-        _loading = Task.Run(() =>
+        _loading = Task.Run(delegate 
         {
             try
             {
-                var dd1 = Dd1Install.Find(configuredDd1Path);
-                if (dd1 == null)
-                {
+                var dd1Install = Dd1Install.Find(configuredDd1Path);
+                if (dd1Install == null)
                     Volatile.Write(ref _loadError, "Darkest Dungeon 1 was not found. Set its folder in BepInEx/config/piral.darkestdungeon3.cfg, then retry.");
-                    return;
+                else
+                {
+                    Dd1Audio.Prepare(dd1Install);
+                    var session = new Session { Dd1 = dd1Install };
+                    Stage(0, "Reading campaign and quests");
+                    session.Campaign = Dd1Campaign.Load(dd1Install);
+                    Stage(1, "Reading Hamlet buildings");
+                    session.Buildings = Buildings.Load(dd1Install);
+                    Stage(2, "Reading expeditions and provisions");
+                    session.Content = CrawlContent.Load(dd1Install);
+                    Stage(3, "Reading trinkets");
+                    session.MemoryTrinkets = Dd1Trinkets.LoadBase(dd1Install);
+                    Stage(4, "Reading dungeon rules");
+                    session.Rules = CrawlRules.FromDd1(session.Campaign.Rules);
+                    session.ResolveRules = ResolveStress.Load(dd1Install, session.Campaign.Rules);
+                    Stage(5, "Reading names and campaign lore");
+                    session.Lore = Dd1Lore.Load(dd1Install);
+                    Dd1Text.Prepare(dd1Install);
+                    Stage(6, "Preparing the provisioner");
+                    session.Provisioner = Provisioner.Load(dd1Install, session.Content.Items);
+                    Stage(7, "Reading encounter mappings");
+                    session.Zones = ZoneEncounters.Load(Path.Combine(pluginDir, "data", "zones.json"));
+                    session.Bestiary = Dd1Bestiary.Load(Path.Combine(pluginDir, "data", "monsters.json"));
+                    Stage(8, "Reading DD2 heroes and equipment");
+                    session.Dd2Data = Dd2Tables.Load(Path.Combine(streamingAssetsPath, "Excel"));
+                    QuirkCompatibility.AllowCampaignEffects(session.Dd2Data,
+                        session.Buildings.Activities.SelectMany(a => a.ForbiddenQuirks));
+                    session.HeroPaths = HeroPathCatalog.Load(Path.Combine(streamingAssetsPath, "Excel"));
+                    Stage(9, "Reading the town layout");
+                    session.TownLayout = TownLayout.Load(dd1Install);
+                    try { session.TownArt = TownArtPack.Load(hamletArtPath); }
+                    catch (Exception ex)
+                    {
+                        Plugin.Log.LogWarning("[hamlet art] Private pack rejected; using DD1 town: " + ex.Message);
+                    }
+                    Volatile.Write(ref _current, session);
+                    Stage(10, "Campaign data ready");
+                    Plugin.Log.LogInfo($"[session] DD1 content loaded from {dd1Install.Root}: {session.Campaign.MapGen.All.Count} map configs, "
+                        + $"{session.Buildings.Activities.Count} activities, {session.Content.Camping.Skills.Count} camp skills, {session.Lore.HeroNames.Count} names");
                 }
-                var s = new Session { Dd1 = dd1 };
-                Stage(0, "Reading campaign and quests");
-                s.Campaign = Dd1Campaign.Load(dd1);
-                Stage(1, "Reading Hamlet buildings");
-                s.Buildings = Buildings.Load(dd1);
-                Stage(2, "Reading expeditions and provisions");
-                s.Content = CrawlContent.Load(dd1);
-                Stage(3, "Reading trinkets");
-                s.MemoryTrinkets = Dd1Trinkets.LoadBase(dd1);
-                Stage(4, "Reading dungeon rules");
-                s.Rules = CrawlRules.FromDd1(s.Campaign.Rules);
-                s.ResolveRules = ResolveStress.Load(dd1,s.Campaign.Rules);
-                Stage(5, "Reading names and campaign lore");
-                s.Lore = Dd1Lore.Load(dd1);
-                Stage(6, "Preparing the provisioner");
-                s.Provisioner = Provisioner.Load(dd1, s.Content.Items);
-                Stage(7, "Reading encounter mappings");
-                s.Zones = ZoneEncounters.Load(Path.Combine(pluginDir, "data", "zones.json"));
-                s.Bestiary = Dd1Bestiary.Load(Path.Combine(pluginDir, "data", "monsters.json"));
-                Stage(8, "Reading DD2 heroes and equipment");
-                s.Dd2Data = Core.Dd2Data.Dd2Tables.Load(Path.Combine(streamingAssetsPath, "Excel"));
-                Core.Dd2Data.QuirkCompatibility.AllowCampaignEffects(s.Dd2Data, s.Buildings.Activities.SelectMany(a => a.ForbiddenQuirks));
-                s.HeroPaths = Core.Dd2Data.HeroPathCatalog.Load(Path.Combine(streamingAssetsPath, "Excel"));
-                Stage(9, "Reading the town layout");
-                s.TownLayout = TownLayout.Load(dd1);
-                try { s.TownArt = TownArtPack.Load(hamletArtPath); }
-                catch (Exception e) { Plugin.Log.LogWarning("[hamlet art] Private pack rejected; using DD1 town: " + e.Message); }
-                Volatile.Write(ref _current, s);
-                Stage(10, "Campaign data ready");
-                Plugin.Log.LogInfo($"[session] DD1 content loaded from {dd1.Root}: {s.Campaign.MapGen.All.Count} map configs, " +
-                                   $"{s.Buildings.Activities.Count} activities, {s.Content.Camping.Skills.Count} camp skills, {s.Lore.HeroNames.Count} names");
             }
-            catch (Exception e)
+            catch (Exception ex2)
             {
-                Volatile.Write(ref _loadError, "Loading campaign content failed: " + e.Message);
-                Plugin.Log.LogError(e);
+                Volatile.Write(ref _loadError, "Loading campaign content failed: " + ex2.Message);
+                Plugin.Log.LogError(ex2);
             }
         });
     }

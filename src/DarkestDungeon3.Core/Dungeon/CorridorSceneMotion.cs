@@ -6,8 +6,10 @@ namespace DarkestDungeon3.Core.Dungeon;
 public sealed class CorridorSceneMotion
 {
     public const float StepSeconds = 1.2f;
-    public const float WalkingPixelsPerSecond = 320f;
+    public const float WalkingPixelsPerSecond = 640f;
+    public const float RunningLegs = 4.2f, BackingShare = 0.4f;
     public const float MaximumWalkingFrameSeconds = .1f;
+    private const float GainSeconds = 0.25f, StopSeconds = 0.18f, SlowestPixels = 60f;
 
     public static float StepDuration(float squarePixels,float speedLimit,bool forward)
     {
@@ -15,25 +17,41 @@ public sealed class CorridorSceneMotion
             || float.IsNaN(speedLimit) || float.IsInfinity(speedLimit) || speedLimit<=0) return StepSeconds;
         // Smoothstep's peak speed is 1.5 times its average. A discrete pan must
         // obey the same fitted walking limit as held movement, including reverse.
-        return Math.Max(StepSeconds,1.5f*squarePixels/(speedLimit*(forward ? 1 : .5f)));
+        return Math.Max(StepSeconds, 1.5f * squarePixels / (speedLimit * (forward ? 1f : 0.4f)));
     }
 
     // Keep a fitted short-legged hero at walking cadence, rather than making it
     // spend multiple gait cycles on one logical square. Very small model scales
     // also reduce camera speed. Native step arc/poses remain untouched.
-    public static float WalkingSpeedForLeg(float projectedLegPixels) =>
-        float.IsNaN(projectedLegPixels) || float.IsInfinity(projectedLegPixels) || Math.Abs(projectedLegPixels) < 1
-            ? WalkingPixelsPerSecond : Math.Min(WalkingPixelsPerSecond, Math.Abs(projectedLegPixels) * 1.8f);
-
-    public static float WalkingDelta(float seconds, float squarePixels, float speedLimit, bool forward)
+    public static float WalkingSpeedForLeg(float projectedLegPixels)
     {
-        if (float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds <= 0
-            || float.IsNaN(squarePixels) || float.IsInfinity(squarePixels) || squarePixels <= 0
-            || float.IsNaN(speedLimit) || float.IsInfinity(speedLimit) || speedLimit <= 0) return 0;
-        // A render/asset stall is not time spent walking unseen. Resume from the
-        // last visible position rather than catching up with a multi-stride jump.
-        return Math.Min(seconds, MaximumWalkingFrameSeconds) * speedLimit / squarePixels * (forward ? 1 : -.5f);
+        if (!float.IsNaN(projectedLegPixels) && !float.IsInfinity(projectedLegPixels)
+            && !(Math.Abs(projectedLegPixels) < 1f))
+            return Math.Min(640f, Math.Abs(projectedLegPixels) * RunningLegs);
+        return 640f;
     }
+
+    public static float Pace(float speed, int wanted, float limit, float left, float seconds, float carried = 0f)
+    {
+        if (!Finite(seconds) || seconds <= 0f || !Finite(limit) || limit <= 0f || !Finite(speed)) return 0f;
+        seconds = Math.Min(seconds, 0.1f);
+        float goal = wanted > 0 ? Math.Max(0f, limit - Math.Max(0f, carried)) : (wanted < 0 ? ((0f - limit) * 0.4f) : 0f);
+        bool gains = Math.Abs(goal) > Math.Abs(speed) && goal * speed >= 0f;
+        float change = limit / (gains ? GainSeconds : StopSeconds) * seconds;
+        speed = speed < goal ? Math.Min(goal, speed + change) : Math.Max(goal, speed - change);
+        if (float.IsNaN(left) || left <= 0f) return 0f;
+        float most = Math.Max(60f, (float)Math.Sqrt(2f * limit / StopSeconds * left));
+        return Math.Max(0f - most, Math.Min(most, speed));
+    }
+
+    public static float WalkingDelta(float seconds, float squarePixels, float speed)
+    {
+        if (!Finite(seconds) || seconds <= 0f || !Finite(squarePixels) || squarePixels <= 0f || !Finite(speed))
+            return 0f;
+        return Math.Min(seconds, 0.1f) * speed / squarePixels;
+    }
+
+    private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     private bool _sampled;
     private int _seed, _corridor, _heading, _width, _height;
     private string _art;

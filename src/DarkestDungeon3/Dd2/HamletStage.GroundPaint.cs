@@ -1,3 +1,17 @@
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Ui; // woven
+using Newtonsoft.Json.Linq; // woven
+using System.Collections.Generic; // woven
+using System.Collections; // woven
+using System.Diagnostics; // woven
+using System.IO; // woven
+using System.Reflection; // woven
+using System.Security.Cryptography; // woven
+using System; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.Rendering; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +28,10 @@ internal sealed partial class HamletStage
     private CancellationTokenSource _groundPaintCancellation;
     private HamletPaintBaker.Result _groundPaint;
     private int _groundUpload;
+
+    private const int TownLayer = 31, MaxTownPages = 24, MaxTownParts = 700;
+    private const long MaxTownBytes = 482344960L;
+    private const int TownVeils = 2501;
 
     private void AdvanceGroundPaint()
     {

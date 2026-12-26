@@ -1,3 +1,15 @@
+using BepInEx.Configuration; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Runtime; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Concurrent; // woven
+using System.Diagnostics; // woven
+using System.Linq; // woven
+using System.Reflection; // woven
+using System.Security.Cryptography; // woven
+using System.Threading.Tasks; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,14 +31,36 @@ internal sealed partial class ExpeditionViewStage
     internal bool TwoWayRoad => OnRoad && _twoWay;
     internal float RoadForward => _roadCamera != null && _roadRendered ? _roadCamera.transform.forward.z : 0;
     private static Vector3 RoadOrigin => Origin + Vector3.right * 400;
-    private readonly List<(Mesh Mesh, Material Material, Matrix4x4 Local)> _roadParts = new();
+    private readonly List<SceneMesh> _roadParts = new();
     private readonly NativeCameraTarget _roadScreen = new();
     private Camera _roadCamera;
     private RenderTexture _roadTarget;
     private bool _roadRendered, _roadFailed;
     private bool OnRoad => _roadParts.Count != 0 && !_roadFailed;
-    internal float ApproachTime => OnRoad ? 1.28f : ExpeditionPassage.ApproachSeconds;
-    private float ArrivalTime => OnRoad ? 1.12f : ExpeditionPassage.ArrivalSeconds;
+    internal float ApproachTime
+    {
+        get
+        {
+            if (!_throughGate)
+            {
+                if (!OnRoad) return 0.82f;
+                return 1.28f;
+            }
+            return GatePassage.LeaveSeconds(_way) + 0.05f;
+        }
+    }
+    private float ArrivalTime
+    {
+        get
+        {
+            if (!_throughGate)
+            {
+                if (!OnRoad) return 0.7f;
+                return 1.12f;
+            }
+            return 1f;
+        }
+    }
 
     private static bool HasRoad(string region)
     {
@@ -48,12 +82,11 @@ internal sealed partial class ExpeditionViewStage
     private void CacheRoad(SceneBytes model)
     {
         _twoWay = model.TwoWay;
+        _paintedRoad = model.Painted;
         var lamps = _twoWay && _region == "dd2_city" ? VaultLamps(model) : null;
-        var root = BuildGeometry(model, _gateAssets, null, lamps: lamps);
-        root.SetActive(false);
-        foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
-            _roadParts.Add((renderer.GetComponent<MeshFilter>().sharedMesh, renderer.sharedMaterial,
-                root.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix));
+        var obj = BuildGeometry(model, _gateAssets, null, null, lamps);
+        obj.SetActive(false);
+        CacheMeshes(obj, _roadParts);
     }
 
     // Use the physical centres of the bright lamp cores in the flat export.
@@ -120,6 +153,11 @@ internal sealed partial class ExpeditionViewStage
 
     private (Vector3 Eye, Vector3 Aim) RoadPose(string region, float t)
     {
+        if (_paintedRoad)
+        {
+            var(e, a) = PaintedScenery.Road(t, -6f, 12f);
+            return (Eye: new Vector3(e.Item1, e.Item2, e.Item3), Aim: new Vector3(a.Item1, a.Item2, a.Item3));
+        }
         var (start, end) = region switch
         {
             "dd2_city" => (-19f, 6.45f),
@@ -172,7 +210,7 @@ internal sealed partial class ExpeditionViewStage
                 ConfigureUrp(go);
                 _roadTarget = new RenderTexture(1, 1, 24) { name = "DD3 3D adjoining road" };
             }
-            if (_roadScreen.Match(_roadCamera, _roadTarget)) _roadRendered = false;
+            if (_roadScreen.Match(_roadCamera, _roadTarget, Detail)) _roadRendered = false;
             float t = Mathf.Clamp01((RoadSeconds - .22f) / (ApproachTime + ArrivalTime - .42f));
             var (eye, aim) = RoadPose(_region, t);
             _roadCamera.backgroundColor = RoadSky;
@@ -180,17 +218,17 @@ internal sealed partial class ExpeditionViewStage
             float w = Near * .78f, h = w * .375f;
             _roadCamera.projectionMatrix = Matrix4x4.Frustum(-w, w, -h, h, Near, Far);
             var origin = Matrix4x4.Translate(RoadOrigin);
-            foreach (var p in _roadParts)
-                Graphics.DrawMesh(p.Mesh, origin * p.Local, p.Material, Layer, _roadCamera, 0, null,
-                    ShadowCastingMode.Off, false, null, LightProbeUsage.Off, null);
+            foreach (var roadPart in _roadParts) DrawPart(roadPart, origin, _roadCamera);
             // Only turn the distant scenery and fog bands. Keep the actual
             // bridge, piers, arches and their light sources fixed on the route.
             float centre = _region == "dd2_farm" ? 10 : _region == "dd2_coast" ? 5 : 0;
             var horizon = !_reverseRoad ? origin : Matrix4x4.TRS(RoadOrigin + Vector3.forward * (2 * centre),
                 Quaternion.Euler(0, 180, 0), Vector3.one);
             foreach (var p in _horizonParts)
-                Graphics.DrawMesh(p.Mesh, horizon * p.Local, p.Material, Layer, _roadCamera, 0, null,
-                    ShadowCastingMode.Off, false, null, LightProbeUsage.Off, null);
+            {
+                Graphics.DrawMesh(p.Mesh, horizon * p.Local, p.Material, Layer, _roadCamera, 0, null, ShadowCastingMode.Off,
+                    receiveShadows: false, null, LightProbeUsage.Off, null);
+            }
             _roadCamera.enabled = true;
         }
         catch (Exception e)

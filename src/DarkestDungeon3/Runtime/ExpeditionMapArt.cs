@@ -1,3 +1,5 @@
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Dd2; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,6 +17,7 @@ internal static class ExpeditionMapArt
         "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast", "dd2_cave",
         "crypts", "warrens", "weald", "cove", "darkestdungeon"
     };
+    private static readonly Dictionary<string, Texture2D> Regions = new();
 
     public static Texture2D Background => Image("map.png");
 
@@ -23,6 +26,30 @@ internal static class ExpeditionMapArt
 
     public static Texture2D Preview(string zone) => zone != null && Zones.Contains(zone)
         ? Image("preview-" + zone + ".png") : null;
+
+    public static Texture2D Region(string zone)
+    {
+        if (zone == null) return null;
+        if (Regions.TryGetValue(zone, out var picture)) return picture;
+        try
+        {
+            string file = Path.Combine(ExpeditionViewStage.PaintedRoot, "estate", "preview-" + zone + ".jpg");
+            long num = PackFiles.Length(file);
+            if (num > 0 && num <= 4194304)
+            {
+                picture = new Texture2D(2, 2, TextureFormat.RGB24, mipChain: true) { name = "Region " + zone,
+                    wrapMode = TextureWrapMode.Clamp };
+                if (!picture.LoadImage(PackFiles.ReadAllBytes(file), markNonReadable: true))
+                {
+                    UnityEngine.Object.Destroy(picture);
+                    picture = null;
+                }
+            }
+            else if (!ZoneBase.IsExtra(zone)) picture = Art.EntranceWall(zone);
+        }
+        catch (Exception ex) { Plugin.Log.LogWarning("[embark-art] no picture of " + zone + ": " + ex.Message); }
+        return Regions[zone] = picture ?? Preview(zone);
+    }
 
     private static readonly Dictionary<string, ExpeditionMap3D> Layouts = new();
 

@@ -1,3 +1,4 @@
+using System.Security.Cryptography; // woven
 using System;
 using System.IO;
 using System.Linq;
@@ -176,7 +177,7 @@ internal static class CurioDesignPreview
                     Prop.Invoke(null, new object[] { "curios", Id, _used, 1040f, true });
                     Event.current = original;
                 }
-                GUI.DrawTexture(new Rect(0, 0, 1920, 720), HeroStage.Instance.Brightened ?? HeroStage.Instance.Texture);
+                GUI.DrawTexture(new Rect(0f, 0f, 1920f, 720f), HeroStage.Instance.Texture);
                 if (original.type == EventType.Repaint && !_done && Time.unscaledTime >= _next && _captureFrame != Time.frameCount)
                 {
                     if (_step == 1) { Capture("closed"); _step = 2; _next = Time.unscaledTime + 1; }

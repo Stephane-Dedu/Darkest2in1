@@ -1,3 +1,10 @@
+using Assets.Code.Stat; // woven
+using Assets.Code.Unlock; // woven
+using DarkestDungeon3.Core.Campaign.Town; // woven
+using DarkestDungeon3.Core.Dd2Data; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Text.RegularExpressions; // woven
+using System; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
@@ -18,6 +25,9 @@ namespace DarkestDungeon3.Dd2;
 internal static class HeroSkills
 {
     public const int EquipLimit = 5;   // every DD2 hero class: m_EquippedCombatSkillLimit 5
+
+    private static readonly Dictionary<string,
+        (object Resource, object Catalog, bool Complete, List<Skill> Skills)> Lists = new();
 
     public sealed class Skill
     {
@@ -43,6 +53,11 @@ internal static class HeroSkills
             return Dd1HeroClasses.Skills(classId).Select(s => new Skill { Id = s.Id, Icon = Dd1HeroClasses.SkillIcon(classId, s.Dd1Skill), Starting = true }).ToList();
         var res = ActorResources.Get(classId);
         if (res == null) return null;
+        var library = SingletonMonoBehaviour<Library<string, ActorDataSkill>>.Instance;
+        bool complete = library != null && library.IsInitializationFinished();
+        if (Lists.TryGetValue(classId, out (object, object, bool, List<Skill>) made) && made.Item1 == res
+            && made.Item2 == HeroPathBridge.Catalog && made.Item3 == complete)
+            return made.Item4;
         var list = new List<Skill>();
         void Add(IEnumerable<ResourceSkillBase> skills, bool starting)
         {
@@ -62,6 +77,7 @@ internal static class HeroSkills
         }
         Add(res.m_StartingCombatSkills, true);
         Add(res.m_AdditionalCombatSkills, false);
+        Lists[classId] = (res, HeroPathBridge.Catalog, complete, list);
         return list;
     }
 
@@ -79,6 +95,10 @@ internal static class HeroSkills
     }
 
     private static readonly System.Text.RegularExpressions.Regex Tags = new("<[^>]*>");
+
+    private static uint _damageOf;
+    private static float _damageUntil;
+    private static (float Low, float High) _damage;
 
     public static string Name(string id)
     {
@@ -109,6 +129,35 @@ internal static class HeroSkills
     public static IReadOnlyList<string> EquippedForCurrentMode(ActorInstance actor) => actor.GetEquippedCombatSkillIds(null,
         getBaseSkillIds: false, isModeValid: true, includeMoveSkills: false, includePassSkills: false,
         includeCombatSkillInventory: false, includeTokenSkills: false);
+
+    public static (float Low, float High) DamageRange(ActorInstance actor)
+    {
+        if (actor == null) return default;
+        if (actor.ActorGuid == _damageOf && Time.unscaledTime < _damageUntil) return _damage;
+        float low = float.MaxValue;
+        float high = 0f;
+        var library = SingletonMonoBehaviour<Library<string, ActorDataSkill>>.Instance;
+        foreach (var id in EquippedForCurrentMode(actor))
+        {
+            if (library == null || !library.GetHasLibraryKey(id)) continue;
+            var skill = library.GetLibraryElement(id);
+            var stats = !skill.GetIsDamaging() ? null : skill.GetDataContainerSum<ActorDataStats>()?.StatContainer;
+            if (stats != null)
+            {
+                float from = stats.GetStatTotal(ActorStatType.HEALTH_DAMAGE);
+                float to = from + stats.GetStatTotal(ActorStatType.HEALTH_DAMAGE_RANGE);
+                if (!(to <= 0f))
+                {
+                    low = Mathf.Min(low, from);
+                    high = Mathf.Max(high, to);
+                }
+            }
+        }
+        _damage = high <= 0f ? default((float, float)) : (Low: low, High: high);
+        _damageOf = actor.ActorGuid;
+        _damageUntil = Time.unscaledTime + 0.5f;
+        return _damage;
+    }
 
     /// <summary>Put the hero's Guild progress on a fresh actor.</summary>
     public static void Apply(HeroRecord hero, ActorInstance actor)

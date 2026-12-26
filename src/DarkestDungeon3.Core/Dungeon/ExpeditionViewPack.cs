@@ -1,3 +1,4 @@
+using DarkestDungeon3.Core.Presentation; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -13,9 +14,13 @@ public sealed class ExpeditionViewPack
     private static readonly string[] Roles = { "any", "battle", "boss", "entrance", "quiet", "treasure" };
     private readonly Scene[] _halls;
     private readonly Dictionary<string, Scene[]> _rooms;
+    public const float RoadFrom = -6f, RoadTo = 12f;
 
-    private ExpeditionViewPack(Scene[] halls, Scene[] rooms)
+    public bool Painted { get; }
+
+    private ExpeditionViewPack(Scene[] halls, Scene[] rooms, bool painted)
     {
+        Painted = painted;
         _halls = halls;
         _rooms = rooms.GroupBy(scene => scene.Role).ToDictionary(group => group.Key, group => group.ToArray());
     }
@@ -23,11 +28,48 @@ public sealed class ExpeditionViewPack
     public static ExpeditionViewPack Load(string sceneryFolder, string region)
     {
         if (string.IsNullOrWhiteSpace(sceneryFolder) || RegionalScenery.For(region) == null) return null;
-        string folder = Path.Combine(sceneryFolder, "Expedition3D", region);
-        var manifest = new FileInfo(Path.Combine(folder, Manifest));
-        if (!manifest.Exists) return null;
-        if (manifest.Length > MaxManifestBytes) throw new InvalidDataException("3D expedition manifest exceeds its size limit");
-        return Parse(File.ReadAllText(manifest.FullName), region, folder);
+        return Read(Path.Combine(sceneryFolder, "Expedition3D", region), region);
+    }
+
+    public static ExpeditionViewPack LoadPainted(string packs, string region)
+    {
+        if (string.IsNullOrWhiteSpace(packs) || RegionalScenery.For(region) == null) return null;
+        var pack = Read(Path.Combine(packs, region), region);
+        if (pack != null && !pack.Painted) throw new InvalidDataException("Not a painted scenery pack");
+        return pack;
+    }
+
+    public int ReadLight(string packs, string region)
+    {
+        string file = Path.Combine(packs, region, "light.json");
+        long length = PackFiles.Length(file);
+        if (length < 0) return 0;
+        if (length > 524288) throw new InvalidDataException("Scene light exceeds its size limit");
+        return AddLight(PackFiles.ReadAllText(file));
+    }
+
+    public int AddLight(string json)
+    {
+        var lights = SceneLight.Parse(json);
+        int known = 0;
+        foreach (var scene in _halls.Concat(_rooms.Values.SelectMany(rooms => rooms)))
+        {
+            if (lights.TryGetValue(Path.GetFileName(scene.File), out var light))
+            {
+                scene.Light = light;
+                known++;
+            }
+        }
+        return known;
+    }
+
+    private static ExpeditionViewPack Read(string folder, string region)
+    {
+        string manifest = Path.GetFullPath(Path.Combine(folder, Manifest));
+        long length = PackFiles.Length(manifest);
+        if (length < 0) return null;
+        if (length > MaxManifestBytes) throw new InvalidDataException("3D expedition manifest exceeds its size limit");
+        return Parse(PackFiles.ReadAllText(manifest), region, folder);
     }
 
     public static ExpeditionViewPack Parse(string json, string region, string folder)
@@ -35,6 +77,10 @@ public sealed class ExpeditionViewPack
         var doc = JObject.Parse(json, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
         if (RegionalScenery.For(region) == null || (int?)doc["version"] != 1 || (string)doc["region"] != region)
             throw new InvalidDataException("3D expedition manifest has the wrong version or region");
+        var mark = doc["painted"];
+        int painted = mark != null && mark.Type == JTokenType.Integer ? ((int)mark) : 0;
+        int num = painted;
+        if ((uint)num > 1u) throw new InvalidDataException("Unknown kind of painted scenery");
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Scene[] Read(string key, bool hall)
         {
@@ -46,10 +92,7 @@ public sealed class ExpeditionViewPack
             {
                 if (entry is not JObject row) throw new InvalidDataException("Invalid 3D expedition scene entry");
                 string file = (string)row["file"];
-                if (file == null || !file.EndsWith(".gltf", StringComparison.Ordinal) ||
-                    file.Length > 70 || file.Length <= 5 ||
-                    file.Take(file.Length - 5).Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-')) ||
-                    !names.Add(file))
+                if (!IsSceneFile(file) || !names.Add(file))
                     throw new InvalidDataException("3D scene requires a unique local glTF filename");
                 string role = hall ? null : (string)row["role"];
                 if (!hall && !Roles.Contains(role)) throw new InvalidDataException("Unknown 3D room role");
@@ -58,11 +101,69 @@ public sealed class ExpeditionViewPack
                 if (hall && end - start < 2) throw new InvalidDataException("3D corridor needs an increasing camera track");
                 float width = Coordinate(row, "width");
                 if (width < 12 || width > 30) throw new InvalidDataException("3D scene view width must be 12 to 30 units");
-                result.Add(new Scene(Path.Combine(folder, file), role, start, end, width, hall));
+                result.Add(new Scene(Path.Combine(folder, file), role, start, end, width, hall, painted == 1));
             }
             return result.OrderBy(scene => scene.File, StringComparer.Ordinal).ToArray();
         }
-        return new ExpeditionViewPack(Read("corridors", true), Read("rooms", false));
+        return new ExpeditionViewPack(Read("corridors", hall: true), Read("rooms", hall: false), painted == 1);
+    }
+
+    internal static bool IsSceneFile(string file)
+    {
+        if (file != null && file.EndsWith(".gltf", StringComparison.Ordinal))
+        {
+            int length = file.Length;
+            if (length > 5 && length <= 70)
+            {
+                return file.Take(file.Length - 5).All(c => 
+                {
+                    switch (c)
+                    {
+                        case '-':
+                        case '0':
+                        case '1':
+                        case '2':
+                        case '3':
+                        case '4':
+                        case '5':
+                        case '6':
+                        case '7':
+                        case '8':
+                        case '9':
+                        case '_':
+                        case 'a':
+                        case 'b':
+                        case 'c':
+                        case 'd':
+                        case 'e':
+                        case 'f':
+                        case 'g':
+                        case 'h':
+                        case 'i':
+                        case 'j':
+                        case 'k':
+                        case 'l':
+                        case 'm':
+                        case 'n':
+                        case 'o':
+                        case 'p':
+                        case 'q':
+                        case 'r':
+                        case 's':
+                        case 't':
+                        case 'u':
+                        case 'v':
+                        case 'w':
+                        case 'x':
+                        case 'y':
+                        case 'z':
+                            return true;
+                        default: return false;
+                    }
+                });
+            }
+        }
+        return false;
     }
 
     private static float Coordinate(JObject row, string key)
@@ -74,6 +175,18 @@ public sealed class ExpeditionViewPack
         if (float.IsNaN(value) || float.IsInfinity(value) || Math.Abs(value) > 200)
             throw new InvalidDataException($"3D scene {key} is out of range");
         return value;
+    }
+
+    public Scene Camp { get; set; }
+
+    public Scene Here(int seed, Room room, Corridor hall, bool atCamp)
+    {
+        if (!atCamp || Camp == null)
+        {
+            if (hall == null) return Room(seed, room);
+            return Hall(seed, hall.Id);
+        }
+        return Camp;
     }
 
     public Scene Hall(int seed, int corridorId) => Pick(_halls, seed ^ 0x43A91D27, corridorId);
@@ -100,24 +213,48 @@ public sealed class ExpeditionViewPack
     {
         public readonly string File, Role;
         public readonly float Start, End, Width;
-        public readonly bool IsHall;
-        public float AnchorX => IsHall ? CorridorSceneryLayout.Anchor : CorridorSceneryLayout.ViewWidth * .5f;
+        public readonly bool IsHall, Painted;
+        internal SceneLight Light;
 
-        internal Scene(string file, string role, float start, float end, float width, bool hall)
+        public float AnchorX
         {
-            File = file; Role = role; Start = start; End = end; Width = width; IsHall = hall;
+            get
+            {
+                if (!IsHall) return 960f;
+                return 600f;
+            }
+        }
+
+        public bool HasLight => Light != null;
+
+        internal Scene(string file, string role, float start, float end, float width, bool hall, bool painted = false)
+        {
+            Painted = painted;
+            File = file;
+            Role = role;
+            Start = start;
+            End = end;
+            Width = width;
+            IsHall = hall;
         }
 
         public float ViewX(int tile, int count, bool reverse, float slide)
         {
             if (!IsHall) return Start;
-            if (float.IsNaN(slide) || float.IsInfinity(slide)) slide = 0;
+            if (float.IsNaN(slide) || float.IsInfinity(slide)) slide = 0f;
             return Start + (End - Start) * CorridorPanoramaLayout.ViewProgress(tile, count, reverse, slide);
         }
 
-        // Neutral floor scale. Inspection changes the lens and eye, not the distance walked.
+        public HeroLight LightAt(float cameraX, float px, bool mirrored)
+        {
+            if (Light == null) return HeroLight.None;
+            float x = cameraX + (px - AnchorX) * Width / 1920f;
+            if (!mirrored) return Light.At(x);
+            return Light.At(ExpeditionPassage.SceneryX(x, Start, End, reverse: true)).Mirrored();
+        }
+
         public float TravelPixels(int tile, int count, bool reverse, float slide) =>
-            (ViewX(tile, count, reverse, slide) - Start) * (CorridorSceneryLayout.ViewWidth / Width);
+            (ViewX(tile, count, reverse, slide) - Start) * (1920f / Width);
     }
 
     public static (float X, float Y, float Z) EyeOffset(float focus)

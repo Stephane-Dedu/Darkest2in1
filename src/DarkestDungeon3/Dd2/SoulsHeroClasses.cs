@@ -1,3 +1,5 @@
+using BepInEx.Configuration; // woven
+using System.Reflection; // woven
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -28,6 +30,9 @@ internal static class SoulsHeroClasses
     internal static bool IsVilhelm(ActorBhv actor) => actor != null
         && Dd2Api.Actor(actor.GetActorGuid())?.ActorDataId == ExperimentalHeroes.Vilhelm;
     internal static ResourceActor Resource(string id) => id == ExperimentalHeroes.Vilhelm ? _resource : null;
+
+    internal static IEnumerable<string> BorrowedSkills =>
+        VilhelmKit.Skills.SelectMany(skill => new string[] { skill.Donor, skill.Donor + "_u" }).Distinct();
 
     internal static Sprite Portrait()
     {

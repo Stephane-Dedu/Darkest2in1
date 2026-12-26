@@ -1,3 +1,8 @@
+using Assets.Code.UI.Tooltips; // woven
+using Assets.Code.Utils; // woven
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Dd2; // woven
+using UnityEngine.InputSystem; // woven
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -433,7 +438,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         _pendingSlot = slot; _newName = newName; _enterFrame = Time.frameCount; _reportedReady = false; SetView(View.Loading);
         _loadTitle.text = newName != null ? "Your journey begins" : _selected?.Save?.Expedition != null ? "Returning to the expedition" : "Returning to the Hamlet";
         _loadMessage.text = ""; _retry.gameObject.SetActive(false); EventSystem.current?.SetSelectedGameObject(_back.gameObject);
-        CampaignAssets.Begin(estate);
+        CampaignAssets.Begin(estate, newName != null ? null : _selected?.Save?.Expedition);
         if (newName != null && Session.Current != null)
         {
             try { CinematicCache.Prepare(Session.Current.Dd1, Core.Dd1.Dd1Cinematic.Opening); }
@@ -442,10 +447,15 @@ internal sealed partial class CampaignMenu : MonoBehaviour
     }
     private void Retry()
     {
-        if (_view != View.Loading) return;
-        Dd2.HamletStage.Instance?.Retry();
-        Session.BeginLoad(Plugin.Dd1Path.Value, Path.GetDirectoryName(typeof(Plugin).Assembly.Location), Application.streamingAssetsPath);
-        CampaignAssets.Begin(_newName == null ? _selected?.Save?.Estate : null); _retry.gameObject.SetActive(false);
+        if (_view == View.Loading)
+        {
+            HamletStage.Instance?.Retry();
+            Session.BeginLoad(Plugin.Dd1Path.Value, Path.GetDirectoryName(typeof(Plugin).Assembly.Location),
+                Application.streamingAssetsPath);
+            CampaignAssets.Begin(_newName != null ? null : _selected?.Save?.Estate, _newName != null ? null
+                : _selected?.Save?.Expedition);
+            _retry.gameObject.SetActive(false);
+        }
     }
     private void Back()
     {

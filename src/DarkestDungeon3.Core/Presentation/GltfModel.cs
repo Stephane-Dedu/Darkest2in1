@@ -114,16 +114,17 @@ public sealed class GltfModel
     public List<MaterialInfo> Materials { get; } = new();
     public List<Clip> Animations { get; } = new();
     /// <summary>The skin's joints (node indices) and their inverse bind matrices (16 floats, column-major).</summary>
-    public int[] Joints { get; private set; } = new int[0];
-    public float[][] InverseBind { get; private set; } = new float[0][];
+    public int[] Joints { get; set; } = new int[0];
+    public float[][] InverseBind { get; set; } = new float[0][];
 
     public int TriangleCount => Primitives.Sum(p => p.Triangles.Length / 3);
 
     public static GltfModel Load(string path)
     {
-        var info = new FileInfo(path);
-        if (!info.Exists || info.Length > MaxBytes) throw new FileNotFoundException("Missing or oversized glTF", path);
-        var gltf = JObject.Parse(File.ReadAllText(path));
+        long num = PackFiles.Length(path);
+        if (num < 0 || num > 268435456 ? true : false)
+            throw new FileNotFoundException("Missing or oversized glTF", path);
+        var gltf = JObject.Parse(PackFiles.ReadAllText(path));
         string dir = Path.GetDirectoryName(Path.GetFullPath(path));
         var model = new GltfModel { Directory = dir };
 
@@ -132,7 +133,7 @@ public sealed class GltfModel
         {
             string uri = (string)b["uri"];
             if (uri == null || uri.StartsWith("data:", StringComparison.Ordinal)) throw new FormatException("Only external .bin buffers are read");
-            buffers.Add(File.ReadAllBytes(Inside(dir, uri)));
+            buffers.Add(PackFiles.ReadAllBytes(Inside(dir, uri)));
         }
         var views = ((JArray)gltf["bufferViews"] ?? new JArray()).Cast<JObject>().ToList();
         var accessors = ((JArray)gltf["accessors"] ?? new JArray()).Cast<JObject>().ToList();
@@ -202,23 +203,15 @@ public sealed class GltfModel
             int source = t >= 0 && t < textures.Count ? textures[t] : -1;
             return source >= 0 && source < images.Count && images[source] != null ? Inside(dir, images[source]) : null;
         }
-        foreach (var m in ((JArray)gltf["materials"] ?? new JArray()).Cast<JObject>())
-            model.Materials.Add(new MaterialInfo
+        foreach (var m2 in (((JArray)gltf["materials"]) ?? new JArray()).Cast<JObject>())
+        {
+            model.Materials.Add(new MaterialInfo { Name = (string)m2["name"], BaseColor = Image(m2["pbrMetallicRoughness"]?["baseColorTexture"]), Emissive = Image(m2["emissiveTexture"]), Normal = Image(m2["normalTexture"]), Mask = (string)m2["alphaMode"] == "MASK", Cutoff = m2["alphaCutoff"] != null ? ((float)m2["alphaCutoff"]) : 0.5f, DoubleSided = m2["doubleSided"] != null && (bool)m2["doubleSided"], BaseColorFactor = m2["pbrMetallicRoughness"]?["baseColorFactor"] is JArray colour ? colour.Select(v => (float)v).ToArray() : new[] { 1f, 1f, 1f, 1f }, EmissiveFactor = m2["emissiveFactor"] is JArray emission ? emission.Select(v => 
             {
-                Name = (string)m["name"],
-                BaseColor = Image(m["pbrMetallicRoughness"]?["baseColorTexture"]),
-                Emissive = Image(m["emissiveTexture"]),
-                Normal = Image(m["normalTexture"]),
-                Mask = (string)m["alphaMode"] == "MASK",
-                Cutoff = m["alphaCutoff"] != null ? (float)m["alphaCutoff"] : 0.5f,
-                DoubleSided = m["doubleSided"] != null && (bool)m["doubleSided"],
-                BaseColorFactor = m["pbrMetallicRoughness"]?["baseColorFactor"] is JArray colour
-                    ? colour.Select(v => (float)v).ToArray() : new float[] { 1, 1, 1, 1 },
-                EmissiveFactor = m["emissiveFactor"] is JArray emission
-                    ? emission.Select(v => (float)v * (m["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"] is { } strength ? (float)strength : 1)).ToArray()
-                    : new float[] { 0, 0, 0 },
-                Blend = (string)m["alphaMode"] == "BLEND",
-            });
+                float num2 = (float)v;
+                var jToken = m2["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"];
+                return num2 * (jToken != null ? ((float)jToken) : 1f);
+            }).ToArray() : new float[3], Blend = (string)m2["alphaMode"] == "BLEND" });
+        }
 
         var meshNodes = new Dictionary<int, int>();
         for (int i = 0; i < nodes.Count; i++)

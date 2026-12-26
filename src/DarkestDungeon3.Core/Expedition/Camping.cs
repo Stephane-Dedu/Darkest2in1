@@ -1,3 +1,4 @@
+using System.Globalization; // woven
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,22 @@ public sealed class CampEffect
     public string SubType;     // buff id for "buff"
     public float Amount;
     public float Chance = 1f;
+
+    public float From;
+    public List<string> Needs;
+
+    public string BuffId
+    {
+        get
+        {
+            if (!(Type != "buff") && !string.IsNullOrEmpty(SubType))
+            {
+                if (Amount != 0f) return Dd1Buffs.Strength(SubType, Amount);
+                return SubType;
+            }
+            return null;
+        }
+    }
 }
 
 public sealed class CampSkill
@@ -41,120 +58,176 @@ public sealed class CampingSkills
     /// <summary>DD1: a skill listed for this many classes or more counts as shared by everyone.</summary>
     public int SharedThreshold { get; private set; } = 4;
 
-    public static CampingSkills Load(Dd1Install dd1)
-    {
-        var lib = new CampingSkills();
-        var files = new List<string> { dd1.PathOf("raid", "camping", "default.camping_skills.json") };
-        var dlc = dd1.PathOf("dlc");
-        if (Directory.Exists(dlc)) files.AddRange(Directory.GetFiles(dlc, "*.camping_skills.json", SearchOption.AllDirectories));
+    public HashSet<string> Religious { get; } = new HashSet<string>();
 
-        foreach (var file in files.Where(File.Exists))
+    public static CampingSkills Load(Dd1Install dd1, Dd1Buffs buffs = null)
+    {
+        var lib = new CampingSkills { _buffs = buffs ?? Dd1Buffs.Load(dd1) };
+        var list = new List<string>();
+        list.Add(dd1.PathOf("raid", "camping", "default.camping_skills.json"));
+        var files = list;
+        string dlc = dd1.PathOf("dlc");
+        if (Directory.Exists(dlc))
+            files.AddRange(Directory.GetFiles(dlc, "*.camping_skills.json", SearchOption.AllDirectories));
+        foreach (var item in files.Where(File.Exists))
         {
-            var root = JToken.Parse(File.ReadAllText(file));
-            if (root["configuration"]?["class_specific_number_of_classes_threshold"] is JValue t) lib.SharedThreshold = (int)t;
-            foreach (var s in root["skills"] ?? new JArray())
+            var jToken = JToken.Parse(File.ReadAllText(item));
+            if (jToken["configuration"]?["class_specific_number_of_classes_threshold"] is JValue t)
+                lib.SharedThreshold = (int)(JToken)t;
+            foreach (var s in (IEnumerable<JToken>)(jToken["skills"] ?? new JArray()))
             {
                 string id = (string)s["id"];
                 if (!lib.Skills.TryGetValue(id, out var skill))
                 {
-                    skill = new CampSkill
-                    {
-                        Id = id,
-                        Cost = (int?)s["cost"] ?? 0,
-                        UseLimit = (int?)s["use_limit"] ?? 1,
-                        TeachCost = (int?)s["upgrade_requirements"]?.First?["currency_cost"]?.First?["amount"] ?? 1750,
-                        Effects = s["effects"].Select(e => new CampEffect
-                        {
-                            Selection = (string)e["selection"],
-                            Type = (string)e["type"],
-                            SubType = (string)e["sub_type"],
-                            Amount = (float?)e["amount"] ?? 0f,
-                            Chance = (float?)e["chance"]?["amount"] ?? 1f,
-                        }).ToList(),
-                    };
+                    skill = new CampSkill { Id = id, Cost = ((int?)s["cost"]).GetValueOrDefault(),
+                        UseLimit = ((int?)s["use_limit"]) ?? 1,
+                        TeachCost = ((int?)s["upgrade_requirements"]?.First?["currency_cost"]?.First?["amount"]) ?? 1750,
+                        Effects = s["effects"].Select(e => new CampEffect { Selection = (string)e["selection"],
+                        Type = (string)e["type"], SubType = (string)e["sub_type"], Amount = ((float?)e["amount"])
+                        .GetValueOrDefault(), Chance = ((float?)e["chance"]?["amount"]) ?? 1f,
+                        Needs = e["requirements"] is JArray { Count: > 0 } jArray ? jArray.Select(n => (string)n).ToList()
+                        : null }).ToList() };
+                    ShareRolls(skill.Effects);
                     lib.Skills[id] = skill;
                 }
-                // DLC files add classes to shared skills (e.g. the Flagellant to "encourage").
-                foreach (var c in s["hero_classes"] ?? new JArray())
+                foreach (var c in (IEnumerable<JToken>)(s["hero_classes"] ?? new JArray()))
                     if (!skill.Classes.Contains((string)c)) skill.Classes.Add((string)c);
             }
         }
-        lib.LoadBuffs(dd1);
+        foreach (var cls in lib.Skills.Values.SelectMany(campSkill => campSkill.Classes).Distinct())
+        {
+            string info = Dd1HeroArt.Candidates(dd1, cls).Select(d => Path.Combine(d, cls + ".info.darkest"))
+                .FirstOrDefault(File.Exists);
+            if (info != null && DarkestFile.Load(info).Any(r => r.Type == "tag" && r.Str("id") == "religious"))
+                lib.Religious.Add(cls);
+        }
         return lib;
+    }
+
+    private static void ShareRolls(List<CampEffect> effects)
+    {
+        for (int first = 0; first < effects.Count; first++)
+        {
+            float sum = 0f;
+            int next = first;
+            while (next < effects.Count && effects[next].Chance < 1f && sum < 0.999f) sum += effects[next++].Chance;
+            bool flag = next - first < 2;
+            if (!flag)
+            {
+                bool flag2 = sum < 0.999f || sum > 1.001f ? true : false;
+                flag = flag2;
+            }
+            if (!flag)
+            {
+                float from = 0f;
+                while (first < next)
+                {
+                    effects[first].From = from;
+                    from += effects[first++].Chance;
+                }
+                first--;
+            }
+        }
     }
 
     // ---- what the skills do, in words (DD1's camping buffs live in shared/buffs/*.json) ----
 
-    private readonly Dictionary<string, (string Stat, string Sub, float Amount, int Duration)> _buffs = new();
+    private Dd1Buffs _buffs;
 
-    private void LoadBuffs(Dd1Install dd1)
-    {
-        string dir = dd1.PathOf("shared", "buffs");
-        if (!Directory.Exists(dir)) return;
-        foreach (var file in Directory.GetFiles(dir, "*.json"))
-            foreach (var b in JToken.Parse(File.ReadAllText(file))["buffs"] ?? new JArray())
-            {
-                string id = (string)b["id"];
-                if (id == null || !id.StartsWith("camping", System.StringComparison.OrdinalIgnoreCase)) continue;
-                _buffs[id.ToLowerInvariant()] = ((string)b["stat_type"] ?? "", (string)b["stat_sub_type"] ?? "", (float?)b["amount"] ?? 0f, (int?)b["duration"] ?? 0);
-            }
-    }
+    private const string Idle = "(no effect here)";
+    public const string AtDeathsDoor = "has_deaths_door_recovery_buffs";
 
     private static string Pct(float f) => (f >= 0 ? "+" : "") + (f * 100f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
     private static string Num(float f) => f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>A DD1 camping buff in words ("+20% damage (ranged)"), or null if unknown.</summary>
-    public string BuffText(string buffId)
+    private static string Say(float amount, string what) =>
+        what.EndsWith(Idle) ? what : (what.StartsWith("speed") ? ((amount >= 0f ? "+" : "") + Num(amount)) : Pct(amount))
+            + " " + what;
+
+    private (float Amount, string What)? Bonus(CampEffect e)
     {
-        if (buffId == null || !_buffs.TryGetValue(buffId.ToLowerInvariant(), out var b)) return null;
-        string what = (b.Stat, b.Sub) switch
+        var b = _buffs?.Get(e.BuffId);
+        if (b == null) return null;
+        (float Amount, string What) bonus = (b.Stat, b.Sub) switch
         {
-            ("combat_stat_add", "attack_rating") => $"{Pct(b.Amount)} accuracy",
-            ("combat_stat_multiply", "damage_low") or ("combat_stat_multiply", "damage_high") => $"{Pct(b.Amount)} damage",
-            ("combat_stat_add", "crit_chance") => $"{Pct(b.Amount)} crit",
-            ("combat_stat_add", "defense_rating") => $"{Pct(b.Amount)} dodge",
-            ("combat_stat_add", "protection_rating") => $"{Pct(b.Amount)} protection",
-            ("combat_stat_multiply", "max_hp") => $"{Pct(b.Amount)} max HP",
-            ("combat_stat_add", "speed_rating") => $"{(b.Amount >= 0 ? "+" : "")}{Num(b.Amount)} speed",
-            ("stress_dmg_received_percent", _) => $"{Pct(b.Amount)} stress taken",
-            ("hp_heal_received_percent", _) => $"{Pct(b.Amount)} healing received",
-            ("scouting_chance", _) => $"{Pct(b.Amount)} scouting",
-            ("party_surprise_chance", _) => $"{Pct(b.Amount)} chance the party is surprised",
-            ("monsters_surprise_chance", _) => $"{Pct(b.Amount)} chance to surprise monsters",
-            ("resistance", "poison") => $"{Pct(b.Amount)} blight resist",
-            ("resistance", _) => $"{Pct(b.Amount)} {b.Sub} resist",
-            _ => null,
+            ("combat_stat_add", "attack_rating") => (b.Amount / 3f, "crit"),
+            ("combat_stat_add", "crit_chance") => (b.Amount, "crit"),
+            ("combat_stat_add", "defense_rating" or "protection_rating") => (-b.Amount, "damage taken"),
+            ("combat_stat_add", "speed_rating") => (b.Amount, "speed"),
+            ("combat_stat_multiply", "damage_low" or "damage_high") => (b.Amount, "damage"),
+            ("combat_stat_multiply", "max_hp") => (b.Amount, "max HP"),
+            ("resistance", "poison") => (b.Amount, "blight resist"),
+            ("resistance", _) => (b.Amount, b.Sub + " resist"),
+            ("damage_received_percent", _) => (b.Amount, "damage taken"),
+            ("stress_dmg_received_percent", _) => (b.Amount, "stress taken"),
+            ("hp_heal_received_percent", _) => (b.Amount, "healing received"),
+            ("scouting_chance", _) => (b.Amount, "scouting"),
+            ("party_surprise_chance", _) => (b.Amount, "chance the party is surprised"),
+            ("monsters_surprise_chance", _) => (b.Amount, "chance to surprise monsters"),
+            ("poison_chance", _) => (b.Amount, "blight resist piercing"),
+            _ => (b.Amount, b.Stat.Replace('_', ' ') + " " + Idle),
         };
-        if (what == null) return null;
-        string id = buffId.ToLowerInvariant();
-        if (id.EndsWith("largemonsters")) what += " vs large foes";
-        else if (id.EndsWith("notfrontrank")) what += " if not in front";
-        else if (id.EndsWith("frontrank")) what += " in the front rank";
-        else if (id.EndsWith("ranged")) what += " (ranged)";
-        else if (id.EndsWith("melee")) what += " (melee)";
-        return what;
+        bonus.What += b.Rule switch
+        {
+            "monsterSize" => " vs large foes",
+            "in_rank" when b.RuleNumber == 0 => b.Unless ? " if not in front" : " in the front rank",
+            "rangedonly" => " (ranged)",
+            "meleeonly" => " (melee)",
+            "firstroundonly" => " in the first round",
+            "has_buff" => " while riposting",
+            _ => "",
+        };
+        return bonus;
     }
 
     /// <summary>One effect in words: "-1.5 stress (ally)", "+20% damage (self)". DD1 stress counts in tenths here.</summary>
     public string Describe(CampEffect e)
     {
-        string what = e.Type switch
+        var tuple = Bonus(e);
+        object buff;
+        if (tuple.HasValue)
         {
-            "stress_heal_amount" => $"-{Num(e.Amount / 10f)} stress",
-            "stress_damage_amount" => $"+{Num(e.Amount / 10f)} stress",
-            "health_heal_max_health_percent" => $"heal {Num(e.Amount * 100f)}% HP",
-            "buff" => BuffText(e.SubType) ?? e.SubType,
-            "remove_bleeding" or "remove_bleed" => "cure bleeding",
-            "remove_poison" => "cure blight",
-            "remove_disease" => "cure a disease",
-            "remove_deaths_door_recovery_buffs" => "shake off death's door",
-            "reduce_ambush_chance" => "no ambush tonight",
-            "loot" => "find supplies",
-            "reduce_torch" => "the torch burns down",
-            _ => e.Type.Replace('_', ' '),
-        };
-        string who = e.Selection switch { "self" => "self", "individual" => "ally", "party" => "party", "party_other" => "others", _ => e.Selection };
-        return (e.Chance < 1f ? $"{Num(e.Chance * 100f)}%: " : "") + what + $" ({who})";
+            var b = tuple.GetValueOrDefault();
+            buff = Say(b.Item1, b.Item2);
+        }
+        else buff = null;
+        return Describe(e, (string)buff);
+    }
+
+    private static string Describe(CampEffect e, string buff)
+    {
+        string text;
+        switch (e.Type)
+        {
+            case "stress_heal_amount": text = "-" + Num(e.Amount) + " stress"; break;
+            case "stress_damage_amount": text = "+" + Num(e.Amount) + " stress"; break;
+            case "health_heal_max_health_percent": text = "heal " + Num(e.Amount * 100f) + "% HP"; break;
+            case "health_damage_max_health_percent": text = "lose " + Num(e.Amount * 100f) + "% HP"; break;
+            case "buff": text = buff ?? e.SubType; break;
+            case "remove_bleed":
+            case "remove_bleeding":
+                text = "cure bleeding";
+                break;
+            case "remove_poison": text = "cure blight"; break;
+            case "remove_disease": text = "cure a disease"; break;
+            case "remove_deaths_door_recovery_buffs": text = null; break;
+            case "refresh_camp_skill_uses": text = "camp skills can be used again"; break;
+            case "reduce_ambush_chance": text = "no ambush tonight"; break;
+            case "reduce_torch": text = "the torch burns down"; break;
+            case "loot": text = "find supplies"; break;
+            default: text = e.Type.Replace('_', ' '); break;
+        }
+        string what = text;
+        if (what == null) return null;
+        string who = e.Selection switch { "self" => "self", "individual" => "ally", "party" => "party",
+            "party_other" => "others", _ => e.Selection };
+        foreach (var need in e.Needs ?? new List<string>())
+        {
+            text = who;
+            who = text + need switch { "religious" => ", if religious", "not_religious" => ", if not religious",
+                "afflicted" => ", if afflicted", AtDeathsDoor => ", if at Death's Door", _ => "" };
+        }
+        return (e.Chance < 1f ? (Num(e.Chance * 100f) + "%: ") : "") + what + " (" + who + ")";
     }
 
     /// <summary>All of a skill's effects in words, paired damage-low/high buffs merged, plus how long buffs last.</summary>
@@ -162,15 +235,31 @@ public sealed class CampingSkills
     {
         var lines = new List<string>();
         if (skill == null) return lines;
+        var bonuses = skill.Effects.Where(campEffect => 
+        {
+            var dd1Buff = _buffs?.Get(campEffect.BuffId);
+            return dd1Buff != null && dd1Buff.Sub != "damage_high";
+        }).Select(e2 => (Whose: For(e2), Bonus: Bonus(e2).Value)).ToList();
+        var said = new HashSet<string>();
         foreach (var e in skill.Effects)
         {
-            string line = Describe(e);
-            if (!lines.Contains(line)) lines.Add(line);
+            string sum = null;
+            var tuple = Bonus(e);
+            if (tuple.HasValue)
+            {
+                var b = tuple.GetValueOrDefault();
+                if (!said.Add(b.What + For(e))) continue;
+                sum = Say(bonuses.Where(o => o.Whose == For(e) && o.Bonus.What == b.What).Sum(o => o.Bonus.Amount), b.What);
+            }
+            string line = Describe(e, sum);
+            if (line != null && !lines.Contains(line)) lines.Add(line);
         }
-        int battles = skill.Effects.Where(e => e.Type == "buff" && e.SubType != null && _buffs.ContainsKey(e.SubType.ToLowerInvariant()))
-                                   .Select(e => _buffs[e.SubType.ToLowerInvariant()].Duration).DefaultIfEmpty(0).Max();
+        int battles = skill.Effects.Select(campEffect => (_buffs?.Get(campEffect.BuffId)?.Battles).GetValueOrDefault())
+            .DefaultIfEmpty(0).Max();
         if (battles > 0) lines.Add($"(buffs last {battles} battles)");
         return lines;
+        static string For(CampEffect campEffect) =>
+            campEffect.Selection + campEffect.Chance + string.Join(",", campEffect.Needs ?? new List<string>());
     }
 
     public CampSkill Get(string id) => id != null && Skills.TryGetValue(id, out var s) ? s : null;

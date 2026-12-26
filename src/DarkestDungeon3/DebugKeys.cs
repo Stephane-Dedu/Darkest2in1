@@ -1,3 +1,15 @@
+using Assets.Code.Actor; // woven
+using Assets.Code.Combat.Presentation; // woven
+using Assets.Code.Source; // woven
+using DarkestDungeon3.Core.Campaign; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Core; // woven
+using DarkestDungeon3.Dd2; // woven
+using DarkestDungeon3.Runtime; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Generic; // woven
+using System.IO; // woven
 using System;
 using System.Linq;
 using Assets.Code.Combat;
@@ -34,6 +46,11 @@ public class DebugKeys : MonoBehaviour
             {
                 Plugin.Log.LogInfo("[F2] opening test estate 2 directly");
                 Runtime.Driver.Instance.EnterHamlet(2);
+            }
+            if (kb.f7Key.wasPressedThisFrame && kb.ctrlKey.isPressed)
+            {
+                Plugin.PaintedScenery.Value = !Plugin.PaintedScenery.Value;
+                Plugin.Log.LogInfo("[F7] repainted scenery " + (Plugin.PaintedScenery.Value ? "on" : "off"));
             }
             if (kb.f8Key.wasPressedThisFrame) DumpState();
             if (kb.f9Key.wasPressedThisFrame) StartTestCombat();
@@ -129,7 +146,7 @@ public class DebugKeys : MonoBehaviour
                 else Ui.CrawlUi.PreviewCurio = all[(all.IndexOf(Ui.CrawlUi.PreviewCurio ?? "") + 1) % all.Count];
                 Plugin.Log.LogInfo("[F6] curio preview: " + (Ui.CrawlUi.PreviewCurio ?? "off"));
             }
-            if (kb.f7Key.wasPressedThisFrame)
+            if (kb.f7Key.wasPressedThisFrame && !kb.ctrlKey.isPressed)
                 Plugin.Log.LogInfo("[F7] " + (DarkestDungeon3.Dd2.HeroStage.Instance?.Dump(System.IO.Path.Combine(UnityEngine.Application.persistentDataPath, "DarkestDungeon3", "herostage.png")) ?? "no stage"));
             if (kb.f11Key.wasPressedThisFrame)
             {
@@ -156,6 +173,7 @@ public class DebugKeys : MonoBehaviour
             foreach (DarkestDungeon3.Runtime.Art.LargeArt k in System.Enum.GetValues(typeof(DarkestDungeon3.Runtime.Art.LargeArt)))
                 DarkestDungeon3.Runtime.Art.LargePortrait(cls, k);   // sizes are logged as they load
         Plugin.Log.LogInfo($"[F8] mode={GameModeMgr.CurrentMode?.GetName()} changing={Singleton<GameModeMgr>.Instance.IsChangingState()}");
+        foreach (var line in FightState.Describe()) Plugin.Log.LogInfo("[F8] " + line);
         var roster = Singleton<GameTypeMgr>.Instance?.RosterManager;
         if (roster != null)
             Plugin.Log.LogInfo($"[F8] party guids: {string.Join(",", roster.GetActorGuids(RosterStatusType.PARTY))}");

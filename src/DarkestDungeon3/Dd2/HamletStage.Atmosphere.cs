@@ -1,3 +1,20 @@
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Runtime; // woven
+using DarkestDungeon3.Ui; // woven
+using Newtonsoft.Json.Linq; // woven
+using System.Collections.Generic; // woven
+using System.Collections; // woven
+using System.Diagnostics; // woven
+using System.IO; // woven
+using System.Linq; // woven
+using System.Reflection; // woven
+using System.Security.Cryptography; // woven
+using System.Threading.Tasks; // woven
+using System.Threading; // woven
+using System; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
 using DarkestDungeon3.Core.Presentation;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -38,55 +55,80 @@ internal sealed partial class HamletStage
         }
     }
 
-    private void AddChimneySmoke(Transform building,Vector3 localTop)
+    private void AddChimneySmoke(Transform building, Vector3 localTop, int layer = 0, Color? tint = null)
     {
-        if (_smokeMaterial==null)
+        if (_smokeMaterial == null)
         {
-            const int size=64;
-            var texture=new Texture2D(size,size,TextureFormat.RGBA32,false)
-            { name="Hamlet soft smoke",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear };
-            var pixels=new Color32[size*size];
-            for (int y=0;y<size;y++) for (int x=0;x<size;x++)
+            var texture = new Texture2D(64, 64, TextureFormat.RGBA32, mipChain: false) { name = "Hamlet soft smoke",
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var pixels = new Color32[4096];
+            for (int y = 0; y < 64; y++)
             {
-                float u=(x+.5f)/size*2-1,v=(y+.5f)/size*2-1;
-                float radius=Mathf.Sqrt(u*u+v*v);
-                float edge=Mathf.Clamp01((1-radius)*2.5f);
-                float grain=.78f+.12f*Mathf.Sin(u*17+v*7)+.1f*Mathf.Sin(u*9-v*13);
-                pixels[y*size+x]=new Color32(255,255,255,(byte)(190*edge*edge*grain));
+                for (int x = 0; x < 64; x++)
+                {
+                    float u = ((float)x + 0.5f) / 64f * 2f - 1f;
+                    float v = ((float)y + 0.5f) / 64f * 2f - 1f;
+                    float radius = Mathf.Sqrt(u * u + v * v);
+                    float edge = Mathf.Clamp01((1f - radius) * 2.5f);
+                    float grain = 0.78f + 0.12f * Mathf.Sin(u * 17f + v * 7f) + 0.1f * Mathf.Sin(u * 9f - v * 13f);
+                    pixels[y * 64 + x] = new Color32(byte.MaxValue, byte.MaxValue, byte.MaxValue,
+                        (byte)(190f * edge * edge * grain));
+                }
             }
-            texture.SetPixels32(pixels); texture.Apply(false,true); _details.Add(texture);
-            _smokeMaterial=new Material(Shader.Find("Sprites/Default"))
-            { name="Hamlet chimney smoke",mainTexture=texture };
+            texture.SetPixels32(pixels);
+            texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+            _details.Add(texture);
+            _smokeMaterial = new Material(Shader.Find("Sprites/Default")) { name = "Hamlet chimney smoke",
+                mainTexture = texture };
             _details.Add(_smokeMaterial);
         }
-        var chimney=new GameObject("Hamlet chimney smoke");
-        chimney.transform.SetParent(_root,false);
-        chimney.transform.position=building.TransformPoint(localTop)+Vector3.up*.12f;
-        var particles=chimney.AddComponent<ParticleSystem>();
-        particles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-        var main=particles.main;
-        main.loop=true; main.prewarm=true; main.duration=6; main.maxParticles=20;
-        main.simulationSpace=ParticleSystemSimulationSpace.World; main.useUnscaledTime=true;
-        main.startLifetime=new ParticleSystem.MinMaxCurve(3.5f,5);
-        main.startSpeed=new ParticleSystem.MinMaxCurve(.55f,.8f);
-        main.startSize=new ParticleSystem.MinMaxCurve(.4f,.75f);
-        main.startRotation=new ParticleSystem.MinMaxCurve(0,Mathf.PI*2);
-        main.startColor=new Color(.46f,.48f,.52f,.2f);
-        var emission=particles.emission; emission.rateOverTime=2;
-        var shape=particles.shape; shape.shapeType=ParticleSystemShapeType.Cone; shape.angle=8;
-        shape.radius=.08f; shape.rotation=new Vector3(-90,0,0);
-        var wind=particles.velocityOverLifetime; wind.enabled=true; wind.space=ParticleSystemSimulationSpace.World;
-        wind.x=.16f; wind.y=0; wind.z=.025f;
-        var growth=particles.sizeOverLifetime; growth.enabled=true;
-        growth.size=new ParticleSystem.MinMaxCurve(1,new AnimationCurve(new Keyframe(0,.5f),new Keyframe(1,2.8f)));
-        var fade=particles.colorOverLifetime; fade.enabled=true;
-        var gradient=new Gradient();
-        gradient.SetKeys(new[] { new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1) },
-            new[] { new GradientAlphaKey(0,0),new GradientAlphaKey(.8f,.15f),new GradientAlphaKey(.5f,.5f),new GradientAlphaKey(0,1) });
-        fade.color=new ParticleSystem.MinMaxGradient(gradient);
-        var renderer=particles.GetComponent<ParticleSystemRenderer>();
-        renderer.sharedMaterial=_smokeMaterial; renderer.renderMode=ParticleSystemRenderMode.Billboard;
-        renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
+        var obj = new GameObject("Hamlet chimney smoke");
+        obj.layer = layer;
+        obj.transform.SetParent(_root, worldPositionStays: false);
+        obj.transform.position = building.TransformPoint(localTop) + Vector3.up * 0.12f;
+        var particles = obj.AddComponent<ParticleSystem>();
+        particles.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = particles.main;
+        main.loop = true;
+        main.prewarm = true;
+        main.duration = 6f;
+        main.maxParticles = 20;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.useUnscaledTime = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 5f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 0.8f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.4f, 0.75f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, (float)Math.PI * 2f);
+        main.startColor = tint ?? new Color(0.46f, 0.48f, 0.52f, 0.2f);
+        var emission = particles.emission;
+        emission.rateOverTime = 2f;
+        var shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 8f;
+        shape.radius = 0.08f;
+        shape.rotation = new Vector3(-90f, 0f, 0f);
+        var wind = particles.velocityOverLifetime;
+        wind.enabled = true;
+        wind.space = ParticleSystemSimulationSpace.World;
+        wind.x = 0.16f;
+        wind.y = 0f;
+        wind.z = 0.025f;
+        var growth = particles.sizeOverLifetime;
+        growth.enabled = true;
+        growth.size = new ParticleSystem.MinMaxCurve(1f,
+            new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, 2.8f)));
+        var fade = particles.colorOverLifetime;
+        fade.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.8f, 0.15f), new GradientAlphaKey(0.5f, 0.5f),
+            new GradientAlphaKey(0f, 1f) });
+        fade.color = new ParticleSystem.MinMaxGradient(gradient);
+        var component = particles.GetComponent<ParticleSystemRenderer>();
+        component.sharedMaterial = _smokeMaterial;
+        component.renderMode = ParticleSystemRenderMode.Billboard;
+        component.shadowCastingMode = ShadowCastingMode.Off;
+        component.receiveShadows = false;
         if (MotionEnabled) particles.Play();
     }
 

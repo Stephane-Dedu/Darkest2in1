@@ -1,3 +1,7 @@
+using Assets.Code.UI.Transitions; // woven
+using System.Collections.Generic; // woven
+using System.Runtime.CompilerServices; // woven
+using UnityEngine; // woven
 using System;
 using Assets.Code.Game;
 using Assets.Code.Run;
@@ -106,6 +110,16 @@ internal static class Dd2Run
         _waitingSince = null; _waitFailed = null; _roadReady = null;
         try { ready(); }
         catch (Exception e) { Plugin.Log.LogError("[run] party setup failed: " + e); failed?.Invoke(); }
+    }
+
+    public static void Abandoned()
+    {
+        _generation++;
+        _waitingSince = null;
+        _waitFailed = null;
+        _roadReady = null;
+        Configure(hosting: false);
+        Hosting = false;
     }
 
     /// <summary>End the host run without DD2's end-of-run screens and return to the main menu.</summary>

@@ -1,3 +1,13 @@
+using Assets.Code.Locale; // woven
+using Assets.Code.Utils; // woven
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dd2Data; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Core; // woven
+using DarkestDungeon3.Dd2; // woven
+using System.Globalization; // woven
+using System.Text.RegularExpressions; // woven
+using System; // woven
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
@@ -743,7 +753,6 @@ internal sealed partial class HamletUi
         string dd1Class = S.Campaign.HeroUpgrades.Dd1Class(hero.ClassId);
         var own = all.Where(id => S.Content.Camping.Get(id)?.Classes.Contains(dd1Class) == true && S.Content.Camping.Get(id).Classes.Count == 1).ToList();
         var shared = all.Except(own).ToList();
-        string tip = null;
         void Grid(List<string> ids, float x0, float y0, string title)
         {
             Gui.Text(new Rect(x0, y0 - 34, 400, 30), title, 22, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
@@ -762,25 +771,18 @@ internal sealed partial class HamletUi
                 if (known) Gui.Fill(new Rect(r.x + 4, r.yMax + 3, r.width - 8, 3), Gui.Gold);
                 else Gui.Text(new Rect(r.x - 10, r.yMax + 2, r.width + 20, 20), Gui.Num(hamlet.CampSkillCost(skill), "#,0"), 15, why == null ? Gui.Gold : Gui.Dim, TextAnchor.MiddleCenter);
                 if (r.Contains(Event.current.mousePosition))
-                    tip = $"{Dd1Text.CampSkillName(skill.Id)} ({skill.Cost} respite)" + (known ? " - known" : why != null ? " - " + why : " - click to learn") +
-                          " | " + string.Join(", ", S.Content.Camping.DescribeAll(skill));
+                    Gui.Tip($"{Dd1Text.CampSkillName(skill.Id)}\nCosts {skill.Cost} respite\n" + string.Join("\n", S.Content.Camping.DescribeAll(skill))
+                        + "\n" + (known ? "Known" : why ?? "Click to learn"));
                 if (!known && why == null && Gui.Hotspot(r))
                 {
                     hamlet.LearnCampSkill(hero.Id, skill.Id);
-                    Runtime.Dd1Audio.Play("/town/trainer_purchase_skill");
+                    Dd1Audio.Play("/town/trainer_purchase_skill");
                     S.Persist();
                 }
             }
         }
         Grid(own, 656, 270, Pretty(dd1Class) + " skills");
         Grid(shared, 656, 270 + 110 * System.Math.Max(1, (own.Count + 3) / 4) + 60, "Skills any hero can learn");
-        if (tip != null)
-        {
-            var m = Event.current.mousePosition;
-            var tr = new Rect(Mathf.Min(m.x + 18, 1500), m.y + 10, 400, 70);
-            Gui.Fill(tr, new Color(0.03f, 0.025f, 0.02f, 0.95f));
-            Gui.Text(new Rect(tr.x + 10, tr.y + 6, tr.width - 20, tr.height - 10), tip, 16, Gui.Dd1Text);
-        }
     }
 
     /// <summary>
@@ -1202,13 +1204,7 @@ internal sealed partial class HamletUi
             }
             if (divider != null && i < trees.Count - 1) GUI.DrawTexture(new Rect(basePos.x, y + 118, 400, 6), divider);
         }
-        if (tip != null)
-        {
-            var m = Event.current.mousePosition;
-            var tr = new Rect(m.x + 18, m.y + 10, 380, 30 + 24 * (tip.Count(c => c == '\n') + 1));
-            Gui.Fill(tr, new Color(0.03f, 0.025f, 0.02f, 0.95f));
-            Gui.Text(new Rect(tr.x + 10, tr.y + 6, tr.width - 20, tr.height - 10), tip, 17, Gui.Dd1Text);
-        }
+        if (tip != null) Gui.Tip(tip);
     }
 
     private static Texture2D UpgradeArt(string file) => Art.Dd1("campaign", "town", "buildings", "upgrade", file);

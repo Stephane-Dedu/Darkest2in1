@@ -1,3 +1,9 @@
+using Assets.Code.Actor.ActorContainer; // woven
+using Assets.Code.Actor.ActorController; // woven
+using Assets.Code.Combat.Events; // woven
+using Assets.Code.Combat; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Globalization; // woven
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,6 +57,8 @@ internal static partial class Dd1Stress
     internal static string DeathCause(ActorInstance actor) => Owns(actor) ? Actors[actor.ActorGuid].Death : null;
     internal static string DeathCause(uint guid) => Actors.TryGetValue(guid,out var binding) ? binding.Death : null;
     internal static string Trait(ActorInstance actor) => Owns(actor) ? Actors[actor.ActorGuid].State.TraitId : null;
+
+    internal static bool Afflicted(ActorInstance actor) => Trait(actor) != null && !Actors[actor.ActorGuid].State.Virtuous;
     internal static string Name(string id) => id == "depressed" ? "Hopeless" : id == "toxic" ? "Toxic" : Ui.HamletUi.Pretty(id);
     internal static string Description(ActorInstance actor) => $"Stress {ResolveStress.Dd1(actor.Stress):0.#}/200\n"
         +(Trait(actor) is { } id ? Name(id)+"\n" : "Resolve test at 100\n")
@@ -152,14 +160,7 @@ internal static partial class Dd1Stress
         foreach (var effect in TraitBuffs(actor).Select(Dd1TrinketEffect.Adapt).Where(e=>e?.Stats!=null))
         {
             string id="dd3_resolve_"+state.TraitId+"_"+index++;
-            var library=SingletonMonoBehaviour<Library<string,BuffDefinition>>.Instance;
-            if (!library.GetHasLibraryKey(id))
-            {
-                var stats=new ActorDataStats(id,effect.Stats);stats.Init(id);
-                SingletonMonoBehaviour<Library<string,ActorDataStats>>.Instance.AddLibraryElement(stats,overrideCSV:true);
-                var definition=new BuffDefinition(id,"m_DurationType,infinite,\nm_IsVisible,False,\nm_showPopText,False,\n");definition.Init();
-                library.AddLibraryElement(definition,overrideCSV:true);
-            }
+            Dd1NativeBuffs.Define(id, effect, "m_DurationType,infinite,\nm_showPopText,False,\nm_IsVisible,False,\n");
             AddBuff(id,1);
         }
         actor.BuffContainer.RefreshActiveBuffs();actor.RefreshStats();actor.ClampHealthToMax();

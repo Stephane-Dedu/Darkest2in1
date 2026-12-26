@@ -1,3 +1,8 @@
+using Assets.Code.Quirk; // woven
+using DarkestDungeon3.Core.Campaign; // woven
+using DarkestDungeon3.Core; // woven
+using DarkestDungeon3.Runtime; // woven
+using System; // woven
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
@@ -34,8 +39,13 @@ internal sealed class Dd2Party : IParty, ITravelResistance, IResolveParty
 
     public float HpFraction(string heroId) => Dd2Api.HpFraction(Dd2Api.Actor(Guid(heroId)));
 
-    public float Resistance(string heroId, string kind) => Dd2Api.Actor(Guid(heroId))?.ActorData
-        .GetDataContainerSum<ActorDataStats>().StatContainer.GetStatTotal(ActorStatType.RESISTANCE, kind) ?? 0f;
+    public float Resistance(string heroId, string kind) =>
+        (Dd2Api.Actor(Guid(heroId))?.ActorData.GetDataContainerSum<ActorDataStats>()
+            .StatContainer.GetStatTotal(ActorStatType.RESISTANCE, kind) ?? 0f)
+            + Bonus(heroId, "resistance", kind == "blight" ? "poison" : kind);
+
+    private static float Bonus(string heroId, string stat, string sub = "") =>
+        (Driver.Instance?.Crawl?.Bonus(heroId, stat, sub)).GetValueOrDefault();
 
     public void Damage(string heroId, float maxHpFraction, string cause)
     {
@@ -56,8 +66,13 @@ internal sealed class Dd2Party : IParty, ITravelResistance, IResolveParty
     {
         var a = Dd2Api.Actor(Guid(heroId));
         if (a == null || points == 0) return;
-        if (points > 0) a.ApplyStressDamage(points, canResist: true, SourceType.DRIVING, cause, 0u);
-        else a.ApplyStressHeal(-points, SourceType.DRIVING);
+        if (a == null || points == 0f) return;
+        if (points > 0f) points = Math.Max(0f, points * (1f + Bonus(heroId, "stress_dmg_received_percent")));
+        if (points != 0f)
+        {
+            if (points > 0f) a.ApplyStressDamage(points, canResist: true, SourceType.DRIVING, cause, 0u);
+            else a.ApplyStressHeal(0f - points, SourceType.DRIVING);
+        }
     }
 
     public string AddDd1Quirk(string heroId, string dd1QuirkId)

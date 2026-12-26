@@ -1,3 +1,22 @@
+using Assets.Code.Game; // woven
+using Assets.Code.Inputs; // woven
+using Assets.Code.Item; // woven
+using Assets.Code.Library; // woven
+using Assets.Code.Quirk; // woven
+using Assets.Code.Utils; // woven
+using DarkestDungeon3.Core.Campaign; // woven
+using DarkestDungeon3.Core.Dd1; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Core; // woven
+using DarkestDungeon3.Ui; // woven
+using System.Collections.Generic; // woven
+using System.Collections; // woven
+using System.IO; // woven
+using System.Linq; // woven
+using System; // woven
+using UnityEngine.InputSystem; // woven
 using DarkestDungeon3.Dd2;
 using UnityEngine;
 
@@ -16,9 +35,24 @@ internal sealed partial class Driver
 
     public bool EnterDoor(int roomId)
     {
-        if (DoorTransitioning || ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true || Crawl?.CanEnterDoor(roomId)!=true) return false;
-        ExpeditionViewStage.Instance?.BeginPassage(Expedition, Expedition.CorridorId, roomId);
-        StopWalking();_doorTo=roomId;_doorFrom=Time.unscaledTime;_doorCrawl=Crawl;
+        if (!DoorTransitioning)
+        {
+            var instance = ExpeditionViewStage.Instance;
+            if ((object)instance == null || !instance.IsCrossing(Expedition))
+            {
+                Crawl crawl = Crawl;
+                if (crawl != null && crawl.CanEnterDoor(roomId))
+                {
+                    ExpeditionViewStage.Instance?.BeginPassage(Expedition, Expedition.CorridorId, roomId, _pace);
+                    StopWalking();
+                    _pace = 0f;
+                    _doorTo = roomId;
+                    _doorFrom = Time.unscaledTime;
+                    _doorCrawl = Crawl;
+                    return true;
+                }
+            }
+        }
         return true;
     }
 
@@ -84,5 +118,4 @@ internal sealed partial class Driver
         // Held-key walking scrolls continuously (WalkProgress); only discrete steps get the slide animation.
         LastStepTime = _continuousStep ? -10f : Time.unscaledTime;
     }
-
 }

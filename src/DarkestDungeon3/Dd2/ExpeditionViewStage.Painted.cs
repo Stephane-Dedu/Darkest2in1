@@ -1,0 +1,398 @@
+using System; // woven
+using System.Collections.Concurrent; // woven
+using System.Collections.Generic; // woven
+using System.Diagnostics; // woven
+using System.IO; // woven
+using System.Linq; // woven
+using System.Reflection; // woven
+using System.Security.Cryptography; // woven
+using System.Threading.Tasks; // woven
+using BepInEx.Configuration; // woven
+using DarkestDungeon3.Core.Dungeon; // woven
+using DarkestDungeon3.Core.Expedition; // woven
+using DarkestDungeon3.Core.Presentation; // woven
+using DarkestDungeon3.Runtime; // woven
+using DarkestDungeon3.Ui; // woven
+using UnityEngine; // woven
+using UnityEngine.AddressableAssets; // woven
+using UnityEngine.Rendering; // woven
+using UnityEngine.ResourceManagement.AsyncOperations; // woven
+
+namespace DarkestDungeon3.Dd2;
+
+internal sealed partial class ExpeditionViewStage
+{
+    private static readonly ConcurrentDictionary<int, ConcurrentBag<byte[]>> Pages = new();
+    private MaterialPropertyBlock _partTint;
+    private static (string Region, bool Wanted, bool Has) _paints;
+    private MaterialPropertyBlock _paintTint;
+
+    private readonly struct SceneMesh
+    {
+        public readonly Mesh Mesh;
+        public readonly Material Paint;
+        public readonly Matrix4x4 Local;
+        public readonly PaintedScenery.Part Part;
+        public readonly int Index, Drawings;
+        public readonly IPaintedMotion Motion;
+
+        public SceneMesh(Mesh mesh, Material paint, Matrix4x4 local, PaintedScenery.Part part, int index, int drawings,
+            IPaintedMotion motion)
+        {
+            Mesh = mesh;
+            Paint = paint;
+            Local = local;
+            Part = part;
+            Index = index;
+            Drawings = drawings;
+            Motion = motion;
+        }
+    }
+
+    internal static string PaintedRoot
+    {
+        get
+        {
+            string chosen = Plugin.PaintedSceneryPath?.Value;
+            if (chosen == null || chosen.Length <= 0)
+                return Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".", "data", PaintedFolder);
+            return chosen;
+        }
+    }
+
+    internal static bool Paints(string region)
+    {
+        var paintedScenery = Plugin.PaintedScenery;
+        int num;
+        if (paintedScenery != null && paintedScenery.Value)
+        {
+            var expedition3D = Plugin.Expedition3D;
+            if (expedition3D != null && expedition3D.Value)
+            {
+                num = !CrawlSceneryCheck.UsesPaintings ? 1 : 0;
+                goto IL_0031;
+            }
+        }
+        num = 0;
+        goto IL_0031;
+    IL_0031:
+        bool wanted = (byte)num != 0;
+        if (_paints.Region != region || _paints.Wanted != wanted)
+            _paints = (Region: region, Wanted: wanted, Has: wanted && HasPainted(region));
+        return _paints.Has;
+    }
+
+    private static bool HasPainted(string region)
+    {
+        var paintedScenery = Plugin.PaintedScenery;
+        if (paintedScenery == null || !paintedScenery.Value || region == null
+            || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7))
+            return false;
+        try { return PackFiles.Exists(Path.Combine(PaintedRoot, region, "view.json")); }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] " + region + " painted pack: " + ex.Message
+                + "; using the earlier scenery");
+            return false;
+        }
+    }
+
+    private float Detail => _painted ? Mathf.Clamp(Plugin.SceneryDetail?.Value ?? 2f, 1f, 3f) : 0f;
+
+    private static ExpeditionViewPack ReadCatalog(string folder, string region, bool painted)
+    {
+        if (painted)
+        {
+            try
+            {
+                var pack = ExpeditionViewPack.LoadPainted(PaintedRoot, region);
+                if (pack != null)
+                {
+                    ReadLight(pack, region);
+                    ReadCamp(pack, region);
+                    return pack;
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning("[expedition3d] " + region + " painted pack: " + ex.Message
+                    + "; using the earlier scenery");
+            }
+        }
+        return ExpeditionViewPack.Load(folder, region);
+    }
+
+    private static void ReadLight(ExpeditionViewPack pack, string region)
+    {
+        try
+        {
+            Plugin.Log.LogInfo($"[expedition3d] {region}: {pack.ReadLight(PaintedRoot, region)} scenes light the party");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] " + region + " light: " + ex.Message + "; the party keeps its own light");
+        }
+    }
+
+    private static void ReadCamp(ExpeditionViewPack pack, string region)
+    {
+        try
+        {
+            pack.Camp = PaintedCamps.Load(PaintedRoot, region);
+            if (pack.Camp != null) Plugin.Log.LogInfo("[expedition3d] " + region + ": a painted camp");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] " + region + " camp: " + ex.Message + "; the party camps in its room");
+        }
+    }
+
+    private static GateData ReadPaintedGates(string region)
+    {
+        try
+        {
+            var gate = PaintedGates.Load(PaintedRoot, region);
+            if (gate != null)
+            {
+                return new GateData { Gate = ReadPainted(gate.Gate), Post = gate.Post != null ? ReadPainted(gate.Post)
+                    : null, Board = gate.Board != null ? ReadPainted(gate.Board) : null, Passing = gate.Passing != null
+                    ? ReadPainted(gate.Passing) : null };
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] " + region + " gate: " + ex.Message + "; using the way posts");
+        }
+        try
+        {
+            string folder = Path.Combine(PaintedRoot, region);
+            string road = Path.Combine(folder, "travel.gltf");
+            return new GateData { Trail = ReadPainted(Path.Combine(folder, "entry.gltf")), Road = PackFiles.Exists(road)
+                ? ReadPainted(road) : null };
+        }
+        catch (Exception ex2)
+        {
+            Plugin.Log.LogWarning("[expedition3d] " + region + " painted exits: " + ex2.Message
+                + "; using the earlier ones");
+            return null;
+        }
+    }
+
+    private static SceneBytes ReadPainted(string file)
+    {
+        var model = GltfModel.Load(file);
+        CheckStatic(model);
+        var pictures = new Dictionary<string, PaintedPicture>(StringComparer.Ordinal);
+        long unpacked = 0L;
+        foreach (var material in model.Materials)
+        {
+            if (material.BaseColor == null || pictures.ContainsKey(material.BaseColor)) continue;
+            long num = PackFiles.Length(material.BaseColor);
+            bool flag = num < 0 || num > 33554432 ? true : false;
+            if (flag || pictures.Count >= 20)
+            {
+                throw new InvalidDataException("Painted picture missing or over budget: "
+                    + Path.GetFileName(material.BaseColor));
+            }
+            using var stream = new BufferedStream(PackFiles.OpenRead(material.BaseColor), 1048576);
+            var picture = PaintedPicture.Read(stream, Lend);
+            if ((unpacked += picture.Blocks.Length) > 419430400)
+                throw new InvalidDataException("Painted scene exceeds its texture budget");
+            pictures.Add(material.BaseColor, picture);
+        }
+        var shapes = new List<(Vector3[], Vector2[])>(model.Primitives.Count);
+        foreach (var part in model.Primitives)
+        {
+            if (part.VertexCount == 0 || part.Triangles.Length == 0 || part.Uv == null || part.Node < 0 || part.Material < 0
+                || part.Material >= model.Materials.Count)
+                throw new InvalidDataException("A painted part needs geometry, paint and a node");
+            var points = new Vector3[part.VertexCount];
+            var uv = new Vector2[part.VertexCount];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = new Vector3(part.Positions[i * 3], part.Positions[i * 3 + 1], part.Positions[i * 3 + 2]);
+                uv[i] = new Vector2(part.Uv[i * 2], part.Uv[i * 2 + 1]);
+            }
+            shapes.Add((points, uv));
+        }
+        return new SceneBytes { Model = model, Pictures = pictures, Shapes = shapes, Textures = new Dictionary<string,
+            byte[]>() };
+    }
+
+    internal static byte[] Lend(int length) =>
+        !Pages.TryGetValue(length, out var bag) || !bag.TryTake(out var page) ? new byte[length] : page;
+
+    internal static void TakeBack(byte[] page)
+    {
+        if (page.Length >= 1048576) Pages.GetOrAdd(page.Length, _ => new ConcurrentBag<byte[]>()).Add(page);
+    }
+
+    private static bool UploadPicture(SceneBytes content, List<UnityEngine.Object> owned)
+    {
+        if (content?.Pictures == null || content.Pictures.Count == 0) return true;
+        var(path, picture) = content.Pictures.Select(p => (Key: p.Key, Value: p.Value)).First();
+        content.Pictures.Remove(path);
+        var texture = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips,
+            linear: false) { name = Path.GetFileName(path), wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+        owned.Add(texture);
+        texture.LoadRawTextureData(picture.Blocks);
+        texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+        (content.Uploaded ?? (content.Uploaded = new Dictionary<string, Texture2D>(StringComparer.Ordinal)))
+            .Add(path, texture);
+        TakeBack(picture.Blocks);
+        return content.Pictures.Count == 0;
+    }
+
+    private static GameObject NewPainted(List<UnityEngine.Object> owned, Transform parent)
+    {
+        var geometry = new GameObject("DD3 painted expedition scene");
+        owned.Add(geometry);
+        geometry.transform.SetParent(parent, worldPositionStays: false);
+        return geometry;
+    }
+
+    private GameObject BuildPainted(SceneBytes content, List<UnityEngine.Object> owned, Transform parent)
+    {
+        while (!UploadPicture(content, owned))
+        {
+        }
+        var geometry = NewPainted(owned, parent);
+        int order = 0;
+        for (int i = 0; i < content.Model.Primitives.Count; i++)
+            BuildPart(content, i, owned, geometry.transform, ref order);
+        return geometry;
+    }
+
+    private void BuildPart(SceneBytes content, int index, List<UnityEngine.Object> owned, Transform parent, ref int order)
+    {
+        var veil = Shader.Find("Sprites/Default");
+        if (veil == null || !veil.isSupported)
+            throw new InvalidOperationException("DD2's sprite shader is unavailable");
+        var part = content.Model.Primitives[index];
+        var info = content.Model.Materials[part.Material];
+        var paint = new Material(info.Blend ? veil : _paintShader) { name = info.Name };
+        owned.Add(paint);
+        var c = info.BaseColorFactor;
+        if (c.Length != 4) throw new InvalidDataException("Invalid 3D material color");
+        paint.SetColor(info.Blend ? "_Color" : "_BaseColor", new Color(c[0], c[1], c[2], c[3]));
+        if (info.BaseColor != null)
+            paint.SetTexture(info.Blend ? "_MainTex" : "_BaseMap", content.Uploaded[info.BaseColor]);
+        var mesh = new Mesh { name = part.Mesh, indexFormat = part.VertexCount > 65535 ? IndexFormat.UInt32
+            : IndexFormat.UInt16 };
+        owned.Add(mesh);
+        var tuple = content.Shapes[index];
+        var points = tuple.Points;
+        var uv = tuple.Uv;
+        mesh.vertices = points;
+        mesh.uv = uv;
+        mesh.triangles = part.Triangles;
+        if (info.Blend)
+        {
+            if (info.BaseColor == null) PaintVeil(mesh, uv);
+            else
+            {
+                mesh.colors32 = Enumerable.Repeat(new Color32(byte.MaxValue, byte.MaxValue, byte.MaxValue, byte.MaxValue),
+                    uv.Length).ToArray();
+            }
+        }
+        mesh.RecalculateBounds();
+        if (info.Blend)
+            paint.renderQueue = (mesh.bounds.max.z < -0.5f ? AtTheLens : SeeThrough) + Math.Min(order++, 299);
+        var live = PaintedScenery.Read(info.Name);
+        var place = new GameObject(part.Mesh) { layer = Layer };
+        place.transform.SetParent(parent, worldPositionStays: false);
+        place.AddComponent<MeshFilter>().sharedMesh = mesh;
+        if (live.Kind == PaintedScenery.Kind.Fire) place.AddComponent<PaintedFire>().Light(mesh, uv, live);
+        else if (live.Kind == PaintedScenery.Kind.Sparks)
+            place.AddComponent<PaintedSparks>().Light(mesh, points, live.Clump);
+        else mesh.UploadMeshData(markNoLongerReadable: true);
+        var meshRenderer = place.AddComponent<MeshRenderer>();
+        meshRenderer.sharedMaterial = paint;
+        meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        meshRenderer.receiveShadows = false;
+        if (live.Kind == PaintedScenery.Kind.Flame && live.Drawing > 0) place.SetActive(false);
+    }
+
+    private static void CacheMeshes(GameObject root, List<SceneMesh> into)
+    {
+        var toRoot = root.transform.worldToLocalMatrix;
+        var list = root.GetComponentsInChildren<MeshFilter>(true)
+            .Select(f => (Filter: f, Paint: f.GetComponent<MeshRenderer>().sharedMaterial))
+            .Select(p => (Filter: p.Filter, Paint: p.Paint, Part: PaintedScenery.Read(p.Paint.name))).ToList();
+        var drawings = list.Where(p => p.Part.Kind == PaintedScenery.Kind.Flame).GroupBy(p => p.Part.Clump)
+            .ToDictionary(g => g.Key, g => g.Max(p => p.Part.Drawing) + 1);
+        foreach (var(filter, paint, part) in list)
+        {
+            into.Add(new SceneMesh(filter.sharedMesh, paint, toRoot * filter.transform.localToWorldMatrix, part, into.Count,
+                part.Kind == PaintedScenery.Kind.Flame ? drawings[part.Clump] : 0, filter.GetComponent<IPaintedMotion>()));
+        }
+    }
+
+    private void DrawPart(in SceneMesh part, Matrix4x4 space, Camera cam)
+    {
+        float now = Time.unscaledTime;
+        var pose = space * part.Local;
+        MaterialPropertyBlock tint = null;
+        switch (part.Part.Kind)
+        {
+            case PaintedScenery.Kind.Fire:
+            case PaintedScenery.Kind.Sparks:
+                part.Motion.Show(now);
+                break;
+            case PaintedScenery.Kind.Hearth:
+                tint = Brightness(part.Paint, PaintedScenery.Hearth(now, part.Part.Clump));
+                break;
+            case PaintedScenery.Kind.Flame:
+                if (PaintedScenery.Drawing(now, part.Part.Clump, part.Drawings) != part.Part.Drawing) return;
+                break;
+            case PaintedScenery.Kind.Glow:
+            {
+                var colour = part.Paint.GetColor("_Color");
+                tint = Strength(colour, PaintedScenery.Glow(now, part.Index, colour.b > colour.r));
+                break;
+            }
+            case PaintedScenery.Kind.Mist:
+                var(x, thickness) = PaintedScenery.Drift(now, part.Index);
+                pose *= Matrix4x4.Translate(new Vector3(x, 0f, 0f));
+                tint = Strength(part.Paint.GetColor("_Color"), thickness);
+                break;
+            case PaintedScenery.Kind.Shaft:
+                tint = Strength(part.Paint.GetColor("_Color"), PaintedScenery.Shaft(now, part.Index));
+                break;
+        }
+        Graphics.DrawMesh(part.Mesh, pose, part.Paint, Layer, cam, 0, tint, ShadowCastingMode.Off, receiveShadows: false,
+            null, LightProbeUsage.Off, null);
+    }
+
+    private MaterialPropertyBlock Brightness(Material paint, float light)
+    {
+        bool solid = paint.HasProperty("_BaseColor");
+        var colour = paint.GetColor(solid ? "_BaseColor" : "_Color");
+        colour.r *= light;
+        colour.g *= light;
+        colour.b *= light;
+        if (!solid)
+        {
+            if (_partTint == null) _partTint = new MaterialPropertyBlock();
+            _partTint.SetColor("_Color", colour);
+            return _partTint;
+        }
+        if (_paintTint == null) _paintTint = new MaterialPropertyBlock();
+        _paintTint.SetColor("_BaseColor", colour);
+        return _paintTint;
+    }
+
+    private MaterialPropertyBlock Strength(Color colour, float strength)
+    {
+        colour.a *= strength;
+        if (_partTint == null) _partTint = new MaterialPropertyBlock();
+        _partTint.SetColor("_Color", colour);
+        return _partTint;
+    }
+}
+
+internal interface IPaintedMotion
+{
+    void Show(float seconds);
+}
