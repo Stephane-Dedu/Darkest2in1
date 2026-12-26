@@ -48,12 +48,13 @@ internal sealed partial class ExpeditionViewStage
         CacheMeshes(_geometry, _sceneMeshes);
     }
 
-    private void DrawPartyInScene(ExpeditionState exp, ExpeditionViewPack.Scene scene, float x, float view)
+    /// <summary>The place with the party standing in it, in one picture. False: it isn't drawn this frame.</summary>
+    private bool DrawPartyInScene(ExpeditionState exp, ExpeditionViewPack.Scene scene, float x, float view)
     {
         var heroes = HeroStage.Instance;
         if (_partyCameraFailed || !Plugin.HeroModels.Value || !HeroStage.Lit || heroes?.Texture == null
             || CrawlUi.PreviewCurio != null)
-            return;
+            return false;
         try
         {
             if (PartyCamera == null)
@@ -94,12 +95,14 @@ internal sealed partial class ExpeditionViewStage
             DrawRun(exp, scene, x, view, regionToParty);
             _partyFrames.Request(exp, view, _focus);
             PartyCamera.enabled = true;
+            return true;
         }
         catch (Exception ex)
         {
             _partyCameraFailed = true;
             ReleasePartyCamera();
             Plugin.Log.LogWarning("[expedition3d] Native party camera: " + ex.Message);
+            return false;
         }
     }
 

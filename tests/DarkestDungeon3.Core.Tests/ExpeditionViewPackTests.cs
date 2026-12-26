@@ -54,6 +54,37 @@ public class ExpeditionViewPackTests
         Assert.True(view.Request(second, 0, 0));
     }
 
+    /// <summary>A walking party's own picture shows the place. The one without the party stays as it was, lays the
+    /// page's marks where the party's picture has them, and never serves a fight before it is drawn again.</summary>
+    [Fact]
+    public void APictureLeftBehindIsNeverFrozenForAFight()
+    {
+        const int count = 6;
+        var scene = Pack().Halls[1];
+        var view = new ExpeditionViewFrames();
+        var exp = new ExpeditionState { RoomId = -1, CorridorId = 4, TileIndex = 2 };
+        float settled = scene.ViewX(2, count, false, 0);
+        view.Request(exp, scene.ViewX(1, count, false, 0), 0);
+        view.Complete();
+        Assert.False(view.Behind);
+
+        Assert.True(view.Request(exp, settled, 0));
+        view.CompleteElsewhere();
+        Assert.True(view.Behind);
+        Assert.True(view.CanPresent(exp));
+        Assert.True(view.TryGetCompletedCamera(exp, out float x, out _));
+        Assert.Equal(settled, x);
+        Assert.False(view.Request(exp, settled, 0));
+        Assert.False(view.ShowsSettledView(exp, scene, count, false, 0));
+
+        view.Complete();
+        Assert.False(view.Behind);
+        Assert.True(view.ShowsSettledView(exp, scene, count, false, 0));
+        view.CompleteElsewhere();
+        view.Clear();
+        Assert.False(view.Behind);
+    }
+
     private static JObject Manifest(string region) => JObject.Parse($$"""
         {
           "version": 1, "region": "{{region}}",

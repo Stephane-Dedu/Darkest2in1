@@ -38,18 +38,34 @@ public sealed class ExpeditionViewFrames
     public bool ShowsSettledView(ExpeditionState expedition, ExpeditionViewPack.Scene scene, int tileCount, bool reverse,
         float settledSlide)
     {
-        if (!CanPresent(expedition) || scene == null) return false;
+        if (!CanPresent(expedition) || Behind || scene == null) return false;
         if (expedition.InRoom || !scene.IsHall) return true;
         var done = _finished.Value;
         return done.Focus == 0 && done.X == scene.ViewX(expedition.TileIndex, tileCount, reverse, settledSlide);
     }
 
-    public void Complete() => _finished = _request;
+    public void Complete()
+    {
+        _finished = _request;
+        Behind = false;
+    }
+
+    /// <summary>Another picture of the same view showed this request (the party's own, which holds the whole place),
+    /// and this texture was left as it was: the page lays its marks by the request, the texture is behind.</summary>
+    public void CompleteElsewhere()
+    {
+        _finished = _request;
+        Behind = true;
+    }
+
+    /// <summary>The texture shows an earlier view than the last completed one: draw it before anybody uses it.</summary>
+    public bool Behind { get; private set; }
 
     public void Clear()
     {
         _request = null;
         _finished = null;
+        Behind = false;
     }
 
     private bool Matches((ExpeditionState Expedition, bool Room, int Id, float X, float Focus, int SurfaceFrame)? frame,

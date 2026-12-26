@@ -40,6 +40,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private AsyncOperationHandle<Shader> _paintHandle;
     private Camera _camera;
     private RenderTexture _target;
+    private bool _partyAlone;
     private readonly SceneColours _colours = new();
     private GameObject _root, _geometry;
     private int _inspectFrame = -100;
@@ -233,6 +234,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         {
             _partyClip = camera.projectionMatrix * camera.worldToCameraMatrix;
             _partyFrames.Complete();
+            if (_partyAlone) _frames.CompleteElsewhere();
+            _partyAlone = false;
             (_drawnCurios, _nextCurios) = (_nextCurios, _drawnCurios);
             _partyRenderedAt = Time.frameCount;
         }
@@ -406,9 +409,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             Mathf.Min(.1f, Time.unscaledDeltaTime) / .32f);
         _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
-        bool redraw = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged;
+        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged;
         _gatesChanged = false;
-        if (redraw)
+        if (moved)
         {
             SetCamera(scene, x);
             if (_waterMaterials.Count > 0)
@@ -418,9 +421,15 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
                     material.SetTextureOffset("_BaseMap", new Vector2(offset.U, offset.V));
             }
         }
+        // The party's own picture shows the whole place. While the view moves with a walking party, the picture without
+        // it would only be drawn to be covered: it waits until the view rests, or until somebody asks for it (a fight,
+        // a gate the party disappears in).
+        bool covers = !battleSnapshot && (!IsCrossing(exp) || CameOut) && PartyTextureFor(exp) != null;
+        bool withParty = !battleSnapshot && DrawPartyInScene(exp, scene, party, x);
+        _partyAlone = moved && covers && withParty;
+        bool redraw = !_partyAlone && (moved || _frames.Behind);
         if (redraw) DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
         _camera.enabled = redraw;
-        if (!battleSnapshot) DrawPartyInScene(exp, scene, party, x);
     }
 
     private static Task<T> Load<T>(Func<T> reader, string label) where T : class => Task.Run(() =>

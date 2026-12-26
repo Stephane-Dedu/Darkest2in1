@@ -300,6 +300,9 @@ _arrivedAt = -1;
         return (_arriving ? (!(_arrivedAt < 0f)) : (LeftFor < GatePassage.LeaveSeconds(_way))) ? 1 : 0;
     }
 
+    /// <summary>The party has come out of a gate and walks into its new place, whole and in view.</summary>
+    private bool CameOut => _throughGate && _arriving && _arrivedAt >= 0f;
+
     // Keep the projecting Sprawl lamps behind the actors in the shared depth buffer.
     private float GateDepth => _outdoors ? 2.15f : _doubleGate ? 1.79f : _region == "dd2_city" ? 2.35f : 1.1f;
 
