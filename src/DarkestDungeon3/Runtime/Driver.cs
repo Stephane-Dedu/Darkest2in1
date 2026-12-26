@@ -802,7 +802,7 @@ internal sealed partial class Driver : MonoBehaviour
             return;
         }
         var report = Crawl.InteractCurio(heroId, itemId, out var overflow);
-        if (report != null) Dd1Audio.Play("/props/curios/" + report.CurioId, ("item_index", report.ItemNumber), ("result_category", report.Category(S.Catalog.IsPositive)));
+        if (report != null) Dd1Audio.Play("/props/curios/" + S.Content.Curios.SoundOf(report.CurioId), ("item_index", report.ItemNumber), ("result_category", report.Category(S.Catalog.IsPositive)));
         if (report?.Summoned != null && Crawl.FightWaiting)
         {
             // The Shambler's Altar: no scroll, he is there.

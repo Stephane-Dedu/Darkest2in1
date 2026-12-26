@@ -52,7 +52,8 @@ internal sealed partial class CrawlUi
     private static Texture2D Scroll(string file) => Art.Dd1("scrolls", file);
     private static string CurioWords(string id, string otherwise = null) => Dd1Text.Get("curios", id) ?? otherwise;
     private static string CurioName(string curio) =>
-        NativeCurioArt.DisplayName(curio) ?? CurioWords("str_curio_title_" + curio, HamletUi.Pretty(curio));
+        NativeCurioArt.DisplayName(curio) ?? CurioWords("str_curio_title_" + curio)
+            ?? CurioWords("str_curio_title_" + Session.Current.Content.Curios.WordsOf(curio), HamletUi.Pretty(curio));
 
     // ---------------- something to deal with ----------------
 
@@ -102,7 +103,7 @@ internal sealed partial class CrawlUi
         }
         bool quest = crawl.QuestItemNeededHere != null;
         string what = quest ? CurioWords($"str_curio_tooltip_investigate_{curio}_with_quest_item") ?? CurioWords("str_curio_content_" + curio)
-            : CurioWords("str_curio_content_" + curio);
+            : CurioWords("str_curio_content_" + curio) ?? CurioWords("str_curio_content_" + S.Content.Curios.WordsOf(curio));
         page.Say(what ?? $"{SelectedName} will investigate.");
         string how = CurioWords("str_curio_tooltip_investigate_" + curio, "Investigate")
             + $"\n{SelectedName} will do it. Select another hero to send them instead.";

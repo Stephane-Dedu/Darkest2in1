@@ -39,7 +39,7 @@ public class FmodEventsTests
         Assert.Empty(FmodEvents.Load(Strings, new[] { Path.Combine(Path.GetTempPath(), "no such.bank") }, Recordings));
     }
 
-    private static readonly string[] Banks = new[] { "general", "ui_dungeon", "ui_shared", "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove" }
+    private static readonly string[] Banks = new[] { "general", "ui_dungeon", "ui_shared", "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "ui_town", "town", "title_screen", "ambience" }
         .Select(b => Install.PathOf("audio", "secondary_banks", b + ".bank")).ToArray();
     private static readonly Fsb5Index Sounds = Fsb5Index.Load(Banks);
     private static readonly System.Collections.Generic.Dictionary<string, FmodEvent> Events = FmodEvents.Load(Strings, Banks, Sounds);
@@ -69,6 +69,24 @@ public class FmodEventsTests
         Assert.Equal(1.84, surprised[1].At, 2);
         Assert.Equal(2, Assert.Single(Events["/general/map/scout_room"].Layers).Samples.Count);     // either of two takes
         Assert.All(Events.Values, e => Assert.All(e.Samples, s => Assert.True(Sounds.Has(s), s)));
+    }
+
+    [Fact]
+    public void OnlyWhatBelongsToAPlaceGoesRound()
+    {
+        // Nearly every sound may repeat without end if it is told to; only these are.
+        foreach (string once in new[] { "/ui/town/button_click", "/general/map/camp_start", "/props/curios/altar_of_light", "/general/combat/start" })
+            Assert.All(Events[once].Layers, l => Assert.False(l.Round, once));
+        Assert.Contains(Events["/ambience/local/campfire"].Layers, l => l.Round);
+        Assert.Contains(Events["/ambience/town/tavern"].Layers, l => l.Round);
+    }
+
+    [Fact]
+    public void ARecordingCanBePlayedLowerThanItWasMade()
+    {
+        var embark = Events["/ui/town/embark_button"].Layers.OrderBy(l => l.Speed).ToList();
+        Assert.Equal(new[] { "gen_title_startgame", "ui_town_button_embark" }, embark.Select(l => l.Samples[0]));
+        Assert.Equal(new[] { .667, 1 }, embark.Select(l => System.Math.Round(l.Speed, 3)));   // seven semitones down
     }
 
     [Fact]

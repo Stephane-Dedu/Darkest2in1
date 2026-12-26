@@ -17,7 +17,7 @@ internal static class ExpeditionPartyCheck
     {
         if (!Enabled || _done || Event.current.type != EventType.Repaint || Time.unscaledTime < _next) return null;
         _next = Time.unscaledTime + .12f;
-        Vector2 Rank(int rank) => new(754 + 22 + (3 - rank) * 93 + 40, 900 + 16 + 40);
+        Vector2 Rank(int rank) => EmbarkUi.PartyPlate + new Vector2(22 + (3 - rank) * 93 + 40, 16 + 40);
         Vector2 Roster(int index) => new(1700, RosterColumn.FirstY + index * RosterColumn.Spacing + 46);
         Event Mouse(EventType type, Vector2 at) => new() { type = type, button = 0, mousePosition = at };
         return _step switch

@@ -130,7 +130,7 @@ internal sealed partial class EmbarkUi
 
         if (_quest != null) DrawQuestScroll(_quest); else DrawEmptyQuestPanel();
 
-        DrawPartySlots(new Vector2(754, 900));
+        DrawPartySlots(PartyPlate);
 
         var clicked = RosterColumn.Draw(E, S.Buildings.RosterSize(E), h =>
         {
@@ -385,6 +385,9 @@ internal sealed partial class EmbarkUi
 
     private static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
+    /// <summary>The four places of the party, between the lowest quests and the Ancestor's words.</summary>
+    internal static readonly Vector2 PartyPlate = new(754f, 878f);
+
     private string _partyName;
     private float _namedAt;
 
@@ -416,7 +419,7 @@ internal sealed partial class EmbarkUi
         var plate = Art.Dd1("campaign", "town", "embark_party", "embark_party.background.png");
         if (plate != null) GUI.DrawTexture(new Rect(at.x, at.y, 412, 113), plate);
         else Gui.Fill(new Rect(at.x, at.y, 412, 113), new Color(0, 0, 0, 0.8f));
-        DrawPartyName(new Rect(at.x - 60f, at.y - 66f, 532f, 36f));
+        DrawPartyName(new Rect(at.x - 60f, at.y - 62f, 532f, 48f));
         var slotBg = Art.Dd1("campaign", "town", "hero_slot", "hero_slot.background.png");
         // DD1 lines the party up facing right: rank 4 on the left, rank 1 on the right.
         for (int s = 0; s < 4; s++)

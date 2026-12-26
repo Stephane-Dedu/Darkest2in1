@@ -39,7 +39,7 @@ internal static partial class Dd1Audio
         }
         foreach (var layer in sound.Sounding(values))
             if (!layer.Round)   // what goes round belongs to a place, and is one of its beds
-                PlaySample(layer.Samples[Rng.Next(layer.Samples.Count)], level * layer.Loudness, pan, after + layer.At);
+                PlaySample(layer.Samples[Rng.Next(layer.Samples.Count)], level * layer.Loudness, pan, after + layer.At, layer.Speed);
     }
 
     /// <summary>The banks these events play from are opened in the background, so that the first of them is not late.</summary>
@@ -66,7 +66,7 @@ internal static partial class Dd1Audio
         _torch = inside ? light : 0f;
     }
 
-    private static void PlaySample(string sample, float loudness, float pan, float after)
+    private static void PlaySample(string sample, float loudness, float pan, float after, float speed)
     {
         if (loudness < .001f || !_index.TryGet(sample, out var chunk, out int place)) return;   // some layers are turned all the way down
         try
@@ -77,6 +77,7 @@ internal static partial class Dd1Audio
             if (core.playSound(sound, master, paused: true, out var channel) != RESULT.OK) return;
             channel.setVolume(Plugin.Dd1SoundVolume.Value * SfxGain() * loudness);
             if (pan != 0f) channel.setPan(Mathf.Clamp(pan, -1f, 1f));
+            if (speed != 1f) channel.setPitch(speed);
             if (after > 0f)
             {
                 core.getSoftwareFormat(out int rate, out _, out _);

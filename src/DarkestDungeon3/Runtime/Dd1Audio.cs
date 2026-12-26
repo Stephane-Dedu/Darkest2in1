@@ -31,14 +31,6 @@ internal static partial class Dd1Audio
     private static readonly Dictionary<Fsb5Index.Chunk, Sound> Samples = new();
     private static readonly System.Random Rng = new();
 
-    /// <summary>What we play from. The heroes' own banks are here for their camp skills.</summary>
-    private static readonly string[] Banks =
-    {
-        "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
-        "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
-        "hero_abomination", "hero_antiquarian", "hero_arbalest", "hero_bounty_hunter", "hero_crusader", "hero_grave_robber", "hero_hellion",
-        "hero_highwayman", "hero_houndmaster", "hero_jester", "hero_leper", "hero_man_at_arms", "hero_occultist", "hero_plague_doctor", "hero_vestal",
-    };
     /// <summary>DD2's own, with the sounds of its regions. DD2 only ever plays the one it drives through, and never on our pages.</summary>
     private static readonly string[] RegionBanks = { "biome_city", "biome_farm", "biome_forest", "biome_coast" };
     private static Fsb5Index _regions;
@@ -61,8 +53,8 @@ internal static partial class Dd1Audio
         {
             try
             {
-                string names = dd1.PathOf("audio", "master_banks", "master_bank.strings.bank");
-                var banks = Banks.Select(b => dd1.PathOf("audio", "secondary_banks", b + ".bank")).ToList();
+                string names = FmodEvents.StringsBank(dd1);
+                var banks = FmodEvents.Banks(dd1);
                 _index = Fsb5Index.Load(banks);
                 _events = FmodEvents.Load(names, banks, _index);
                 FindVoices(dd1, names);

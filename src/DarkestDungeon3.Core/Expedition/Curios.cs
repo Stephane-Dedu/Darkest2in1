@@ -42,12 +42,19 @@ public sealed class CurioDef
 public sealed class CurioLibrary
 {
     public Dictionary<string, CurioDef> Curios { get; } = new();
-    private IReadOnlyDictionary<string, string> _propSprites = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, string> _propSprites = new Dictionary<string, string>(), _propWords = new Dictionary<string, string>(),
+        _propSounds = new Dictionary<string, string>();
     private readonly Dictionary<string, string> _contentSources = new();
 
     public CurioDef Get(string id) => id != null && Curios.TryGetValue(id, out var c) ? c : null;
 
     public string SpriteOf(string propId) => propId != null && _propSprites.TryGetValue(propId, out var sprite) ? sprite : propId;
+
+    /// <summary>Whose words DD1 shows for it: the first quest's chests are called what any other chest is called.</summary>
+    public string WordsOf(string propId) => propId != null && _propWords.TryGetValue(propId, out var words) ? words : propId;
+
+    /// <summary>Whose sound it has ("/props/curios/&lt;this&gt;").</summary>
+    public string SoundOf(string propId) => propId != null && _propSounds.TryGetValue(propId, out var sound) ? sound : propId;
 
     /// <summary>Loaded data owner: "base", a DLC folder name, or null for unknown/unannotated data.</summary>
     public string ContentSourceOf(string id) => id != null && _contentSources.TryGetValue(id, out var source) ? source : null;
@@ -69,19 +76,24 @@ public sealed class CurioLibrary
                         library._contentSources.Add(entry.Key, file.Source);
                     }
         library._propSprites = LoadPropSprites(dd1, includeDlc);
+        library._propWords = LoadProps(dd1, includeDlc, 3);
+        library._propSounds = LoadProps(dd1, includeDlc, 4);
         return library;
     }
 
     /// <summary>Native prop IDs can share art without sharing effects (e.g. the Thanks Chest).</summary>
     public static IReadOnlyDictionary<string, string> LoadPropSprites(Dd1Install dd1) => LoadPropSprites(dd1, includeDlc: false);
 
-    public static IReadOnlyDictionary<string, string> LoadPropSprites(Dd1Install dd1, bool includeDlc)
+    public static IReadOnlyDictionary<string, string> LoadPropSprites(Dd1Install dd1, bool includeDlc) => LoadProps(dd1, includeDlc, 1);
+
+    /// <summary>A column of <c>curio_props.csv</c>, by prop: 1 the sprite it is drawn with, 3 whose words and 4 whose sound it has.</summary>
+    private static IReadOnlyDictionary<string, string> LoadProps(Dd1Install dd1, bool includeDlc, int column)
     {
-        var sprites = new Dictionary<string, string>();
+        var props = new Dictionary<string, string>();
         Read(dd1.PathOf("curios", "curio_props.csv"), overwrite: true);
         if (includeDlc)
             foreach (var file in DlcCurioFiles(dd1, "*curio_props.csv")) Read(file.Path, overwrite: false);
-        return sprites;
+        return props;
 
         void Read(string path, bool overwrite)
         {
@@ -89,9 +101,9 @@ public sealed class CurioLibrary
             foreach (var line in File.ReadLines(path).Skip(1))
             {
                 var cells = Csv(line);
-                if (cells.Count >= 2 && !string.IsNullOrWhiteSpace(cells[0]) && !string.IsNullOrWhiteSpace(cells[1])
-                    && (overwrite || !sprites.ContainsKey(cells[0].Trim())))
-                    sprites[cells[0].Trim()] = cells[1].Trim();
+                if (cells.Count > column && !string.IsNullOrWhiteSpace(cells[0]) && !string.IsNullOrWhiteSpace(cells[column])
+                    && (overwrite || !props.ContainsKey(cells[0].Trim())))
+                    props[cells[0].Trim()] = cells[column].Trim();
             }
         }
     }

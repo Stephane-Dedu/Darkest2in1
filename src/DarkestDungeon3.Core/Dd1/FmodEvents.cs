@@ -18,6 +18,8 @@ public sealed class FmodEvent
         public float At;
         /// <summary>How loud its composer set it against the other sounds: 1 is the recording as it is.</summary>
         public float Loudness = 1f;
+        /// <summary>How much faster it runs, and so how much higher it sounds, than it was recorded.</summary>
+        public float Speed = 1f;
         /// <summary>It goes round until the event ends.</summary>
         public bool Round;
         /// <summary>The values it wants (DD1's "item_index", "result_category"): all of them, or it stays silent.</summary>
@@ -47,6 +49,29 @@ public sealed class FmodEvent
 /// </summary>
 public static class FmodEvents
 {
+    /// <summary>What the mod plays from. The heroes' own banks are here for their camp skills.</summary>
+    private static readonly string[] Wanted =
+    {
+        "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
+        "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
+        "hero_abomination", "hero_antiquarian", "hero_arbalest", "hero_bounty_hunter", "hero_crusader", "hero_grave_robber", "hero_hellion",
+        "hero_highwayman", "hero_houndmaster", "hero_jester", "hero_leper", "hero_man_at_arms", "hero_occultist", "hero_plague_doctor", "hero_vestal",
+    };
+
+    /// <summary>The names of DD1's events, for all of its banks and those of its DLCs.</summary>
+    public static string StringsBank(Dd1Install dd1) => dd1.PathOf("audio", "master_banks", "master_bank.strings.bank");
+
+    /// <summary>The banks the mod plays from, and those of the DLC heroes there are (Flagellant, Shieldbreaker, Musketeer, Runaway, Duelist).</summary>
+    public static List<string> Banks(Dd1Install dd1)
+    {
+        var banks = Wanted.Select(b => dd1.PathOf("audio", "secondary_banks", b + ".bank")).Where(File.Exists).ToList();
+        string dlc = dd1.PathOf("dlc");
+        if (Directory.Exists(dlc))
+            banks.AddRange(Directory.GetFiles(dlc, "hero_*.bank", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal)
+                .GroupBy(Path.GetFileName).Select(same => same.First()));   // the Butcher's Circus has some of them again
+        return banks;
+    }
+
     private const float Rate = 48000f;   // timelines count in 48 kHz samples, whatever the recordings are
 
     /// <summary>The events of these banks; <paramref name="recordings"/> is their index. An event that several banks hold
@@ -84,6 +109,7 @@ public static class FmodEvents
         var timelines = new Dictionary<Guid, (List<(Guid Instrument, float At)> Instruments, List<float> Marks)>();
         var found = new List<(Guid Event, Guid Timeline)>();
         var levels = new Dictionary<Guid, (float Decibels, Guid Bus)>();   // of an instrument, or of a bus: and the bus it runs into
+        var speeds = new Dictionary<Guid, float>();
         var round = new HashSet<Guid>();
         Guid instrument = Guid.Empty, bus = Guid.Empty, output = Guid.Empty;
         foreach (var (kind, start, _) in Records(head))
@@ -106,10 +132,11 @@ public static class FmodEvents
                 case "EVIB": nested[instrument = record.Id()] = record.Id(); break;
                 case "INST":   // what every instrument has, right after it
                     record.Skip(16);
-                    float decibels = record.Float();
-                    record.Skip(4);
-                    if (record.Int() < 0) round.Add(instrument);
-                    record.Skip(55);
+                    float decibels = record.Float(), semitones = record.Float();
+                    if (semitones != 0f) speeds[instrument] = (float)Math.Pow(2d, semitones / 12d);
+                    record.Skip(4);   // how often it would go round
+                    if (record.Byte() == 1) round.Add(instrument);
+                    record.Skip(54);
                     levels[instrument] = (decibels, record.Id());
                     break;
                 case "MBSB" or "GBSB" or "IBSB" or "RBSB":
@@ -166,13 +193,14 @@ public static class FmodEvents
             foreach (var (player, at) in timeline.Instruments)
             {
                 var asked = wants[(id, player)].ToList();
-                float loudness = Loudness(player);
+                float loudness = Loudness(player), speed = speeds.TryGetValue(player, out float set) ? set : 1f;
                 if (nested.TryGetValue(player, out var inner))
                     foreach (var layer in Layers(inner, depth + 1))
                         yield return new FmodEvent.Layer { Samples = layer.Samples, At = at + layer.At, Loudness = loudness * layer.Loudness,
-                            Round = layer.Round, Wants = asked.Concat(layer.Wants).ToList() };
+                            Speed = speed * layer.Speed, Round = layer.Round || round.Contains(player), Wants = asked.Concat(layer.Wants).ToList() };
                 else if (Played(player, 0).ToList() is { Count: > 0 } samples)
-                    yield return new FmodEvent.Layer { Samples = samples, At = at, Loudness = loudness, Round = round.Contains(player), Wants = asked };
+                    yield return new FmodEvent.Layer { Samples = samples, At = at, Loudness = loudness, Speed = speed,
+                        Round = round.Contains(player), Wants = asked };
             }
         }
 
@@ -262,6 +290,7 @@ public static class FmodEvents
         }
 
         public void Skip(int bytes) => At += bytes;
+        public int Byte() => _bytes[At++];
         public int Int() { At += 4; return BitConverter.ToInt32(_bytes, At - 4); }
         public float Float() { At += 4; return BitConverter.ToSingle(_bytes, At - 4); }
         public int Short() { At += 2; return BitConverter.ToUInt16(_bytes, At - 2); }
