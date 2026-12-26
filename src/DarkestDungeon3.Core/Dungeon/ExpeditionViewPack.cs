@@ -179,34 +179,30 @@ public sealed class ExpeditionViewPack
 
     public Scene Camp { get; set; }
 
-    public Scene Here(int seed, Room room, Corridor hall, bool atCamp)
-    {
-        if (!atCamp || Camp == null)
-        {
-            if (hall == null) return Room(seed, room);
-            return Hall(seed, hall.Id);
-        }
-        return Camp;
-    }
+    public IReadOnlyList<Scene> Halls => _halls;
 
-    public Scene Hall(int seed, int corridorId) => Pick(_halls, seed ^ 0x43A91D27, corridorId);
-
-    public Scene Room(int seed, Room room)
+    /// <summary>The places a room can show, and whether each was made for another kind of room.</summary>
+    internal IEnumerable<(Scene Place, bool Borrowed)> PlacesFor(Room room)
     {
-        if (room == null || room.Id < 0) return null;
         string role = PrivateRoomScenery.Role(room);
-        if (_rooms.TryGetValue(role, out var matches) ||
-            role == "boss" && _rooms.TryGetValue("battle", out matches) ||
-            _rooms.TryGetValue("any", out matches))
-            return Pick(matches, seed, room.Id);
-        return null;
+        string made = _rooms.ContainsKey(role) ? role : role == "boss" ? "battle" : "any";
+        foreach (var place in Made(made)) yield return (place, false);
+        if (role is "entrance" or "boss" && _rooms.ContainsKey(made)) yield break;
+        foreach (string other in new[] { "any", "battle" })
+            if (other != made)
+                foreach (var place in Made(other)) yield return (place, true);
     }
 
-    private static Scene Pick(IReadOnlyList<Scene> scenes, int seed, int id)
+    private Scene[] Made(string role) => _rooms.TryGetValue(role, out var places) ? places : Array.Empty<Scene>();
+
+    private SceneCast _cast;
+
+    /// <summary>How this region's places are dealt out over a map. Kept for the map the party is on.</summary>
+    public SceneCast Cast(DungeonMap map, int seed)
     {
-        if (id < 0 || scenes.Count == 0) return null;
-        uint slot = (unchecked((uint)seed) % (uint)scenes.Count + (uint)id) % (uint)scenes.Count;
-        return scenes[(int)slot];
+        if (map == null) return null;
+        if (_cast == null || !_cast.IsFor(map, seed)) _cast = new SceneCast(this, map, seed);
+        return _cast;
     }
 
     public sealed class Scene

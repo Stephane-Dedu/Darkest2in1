@@ -72,20 +72,26 @@ public class ExpeditionViewPackTests
     private static ExpeditionViewPack Pack(string region = "dd2_city") =>
         ExpeditionViewPack.Parse(Manifest(region).ToString(), region, "private-art");
 
+    private static ExpeditionViewPack.Scene Shown(ExpeditionViewPack pack, Room room, int seed = 59601)
+    {
+        room.Id = 0;
+        return pack.Cast(new DungeonMap { Rooms = { room } }, seed).Room(0).Place;
+    }
+
     [Fact]
     public void SamePackContractWorksForFourRegionsAndRoomRoleSurvivesRevisits()
     {
         foreach (string region in CampaignRegions.Primary)
         {
             var pack = Pack(region);
-            var room = new Room { Id = 2, Content = RoomContent.GuardedCurio };
-            var arrival = pack.Room(59601, room);
+            var room = new Room { Content = RoomContent.GuardedCurio };
+            var arrival = Shown(pack, room);
             Assert.Equal("vault.gltf", Path.GetFileName(arrival.File));
             room.Visited = room.Cleared = room.CurioTaken = true;
-            Assert.Same(arrival, pack.Room(59601, room));
-            Assert.Same(arrival, pack.Room(59601, new Room { Id = 2, Content = RoomContent.Boss }));
-            Assert.Equal("arrival.gltf", Path.GetFileName(pack.Room(59601, new Room { Content = RoomContent.Entrance }).File));
-            Assert.Equal("chamber.gltf", Path.GetFileName(pack.Room(59601, new Room { IsSecret = true }).File));
+            Assert.Same(arrival, Shown(pack, room));
+            Assert.Same(arrival, Shown(pack, new Room { Content = RoomContent.Boss }));
+            Assert.Equal("arrival.gltf", Path.GetFileName(Shown(pack, new Room { Content = RoomContent.Entrance }).File));
+            Assert.Equal("chamber.gltf", Path.GetFileName(Shown(pack, new Room { IsSecret = true }).File));
         }
     }
 
@@ -93,9 +99,7 @@ public class ExpeditionViewPackTests
     public void CorridorCameraTravelsSmoothlyAndReversesWithoutReselectingTheMesh()
     {
         var pack = Pack();
-        var hall = pack.Hall(-98, 4);
-        Assert.Same(hall, pack.Hall(-98, 4));
-        Assert.NotSame(hall, pack.Hall(-98, 5));
+        var hall = pack.Halls[0];
         for (int tile = 0; tile < 6; tile++)
         {
             Assert.Equal(hall.ViewX(tile, 6, false, 0), hall.ViewX(5 - tile, 6, true, 0));
@@ -103,7 +107,7 @@ public class ExpeditionViewPackTests
             Assert.True(hall.ViewX(tile, 6, false, 200) < hall.ViewX(tile, 6, false, 0));
         }
         Assert.Equal(hall.ViewX(2, 6, false, 0), hall.ViewX(2, 6, false, float.NaN));
-        Assert.Equal(0, pack.Room(0, new Room()).ViewX(4, 6, true, 8000));
+        Assert.Equal(0, Shown(pack, new Room()).ViewX(4, 6, true, 8000));
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public class ExpeditionViewPackTests
             entry["end"] = 14;
         }
         var pack = ExpeditionViewPack.Parse(manifest.ToString(), "dd2_city", "private-art");
-        var scene = pack.Hall(seed, corridor);
+        var scene = pack.Halls[1];
         var motion = new CorridorSceneMotion();
         float Painted(int tile) => CorridorSceneMotion.Camera(paintedWidth, paintedHeight, tile, count, false, 0);
         float Travel3D(int tile, float slide = 0) => scene.TravelPixels(tile, count, false, slide);
@@ -134,14 +138,14 @@ public class ExpeditionViewPackTests
         Assert.InRange(motion.Sample(seed, corridor, heading, scene.File, 0, 0, Travel3D(2)), -466.8f, -466.5f);
         Assert.Equal(Travel3D(3), scene.TravelPixels(2, count, true, 0));
         Assert.Equal(0, motion.Sample(seed, corridor, heading, "paint.png", paintedWidth, paintedHeight, Painted(2)));
-        Assert.Equal(0, pack.Room(seed, new Room()).TravelPixels(3, count, false, 720));
+        Assert.Equal(0, Shown(pack, new Room()).TravelPixels(3, count, false, 720));
     }
 
     [Fact]
     public void HallAnchorsUseRenderedCameraUntilTheNextFrameCompletes()
     {
         const int count = 6;
-        var scene = Pack().Hall(91, 4);
+        var scene = Pack().Halls[1];
         var view = new ExpeditionViewFrames();
         var exp = new ExpeditionState { RoomId = -1, CorridorId = 4 };
         float start = scene.ViewX(1, count, false, 0);
@@ -175,7 +179,7 @@ public class ExpeditionViewPackTests
     public void HallFightWaitsForTheEncounterSquaresSettledFrame()
     {
         const int count = 6;
-        var scene = Pack().Hall(91, 4);
+        var scene = Pack().Halls[1];
         var view = new ExpeditionViewFrames();
         var exp = new ExpeditionState { RoomId = -1, CorridorId = 4, TileIndex = 1 };
         view.Request(exp, scene.ViewX(1, count, false, 0), 0);
@@ -217,7 +221,7 @@ public class ExpeditionViewPackTests
     public void HallProjectionKeepsDoorEndpointsAndAppliesInspectionPerspective()
     {
         const int count = 6;
-        var scene = Pack().Hall(91, 4);
+        var scene = Pack().Halls[1];
         float farX = scene.ViewX(count - 1, count, false, 0);
         float reverseFarX = scene.ViewX(0, count, true, 0);
         var neutral = new ExpeditionViewPack.FloorFrame(scene, count, false, farX, 0);
@@ -244,7 +248,7 @@ public class ExpeditionViewPackTests
     {
         const int count = 6, currentTile = 2;
         const float origin = CorridorSceneryLayout.Anchor;
-        var scene = Pack().Hall(91, 4);
+        var scene = Pack().Halls[1];
         float cameraX = scene.ViewX(currentTile, count, false, 190);
         var frame = new ExpeditionViewPack.FloorFrame(scene, count, false, cameraX, focus);
         var offset = ExpeditionViewPack.EyeOffset(focus);
@@ -273,7 +277,7 @@ public class ExpeditionViewPackTests
             var manifest = Manifest(region);
             manifest["rooms"]![0]!["start"] = 7.5f;
             var pack = ExpeditionViewPack.Parse(manifest.ToString(), region, "private-art");
-            var scene = pack.Room(91, new Room { Id = 2, Content = RoomContent.GuardedCurio });
+            var scene = Shown(pack, new Room { Content = RoomContent.GuardedCurio });
             var exp = new ExpeditionState { RoomId = 2 };
             var frames = new ExpeditionViewFrames();
             Assert.Equal(960f, scene.AnchorX);
@@ -304,9 +308,9 @@ public class ExpeditionViewPackTests
     public void SceneReadsSkipIntermediateRequestsDuringRapidTravel()
     {
         var pack = Pack();
-        var first = pack.Hall(90, 4);
-        var passedRoom = pack.Room(90, new Room());
-        var latest = pack.Hall(90, 5);
+        var first = pack.Halls[0];
+        var passedRoom = Shown(pack, new Room());
+        var latest = pack.Halls[1];
         var readFirst = new TaskCompletionSource<string>();
         var readLatest = new TaskCompletionSource<string>();
         var started = new List<ExpeditionViewPack.Scene>();
@@ -337,8 +341,8 @@ public class ExpeditionViewPackTests
     [Fact]
     public void ResetDropsTheOldReadAndReloadsTheSameFileFromTheNewCatalog()
     {
-        var expired = Pack().Hall(90, 4);
-        var current = Pack().Hall(90, 4);
+        var expired = Pack().Halls[0];
+        var current = Pack().Halls[0];
         Assert.Equal(expired.File, current.File);
         var oldRead = new TaskCompletionSource<string>();
         int calls = 0;
@@ -415,7 +419,10 @@ public class ExpeditionViewPackTests
         var manifest = Manifest("dd2_city");
         ((JArray)manifest["rooms"]!).RemoveAt(2);
         var pack = ExpeditionViewPack.Parse(manifest.ToString(), "dd2_city", "private-art");
-        Assert.Null(pack.Room(75, new Room { Content = RoomContent.Treasure }));
+        Assert.Equal("vault.gltf", Path.GetFileName(Shown(pack, new Room { Content = RoomContent.Treasure }).File));
+        ((JArray)manifest["rooms"]!).RemoveAt(0);
+        pack = ExpeditionViewPack.Parse(manifest.ToString(), "dd2_city", "private-art");
+        Assert.Null(Shown(pack, new Room { Content = RoomContent.Treasure }));
     }
 
     [Theory]

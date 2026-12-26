@@ -31,7 +31,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private Texture2D _plate;
     private ExpeditionPanorama _panorama;
     private int _plateTiles;
-    private bool _plateMirror, _plateFailed, _mirrorHall;
+    private bool _plateMirror, _plateFailed, _mirrored;
     private readonly ExpeditionSceneRead<SceneBytes> _sceneRead =
         new(scene => Load(() => ReadStage(scene.File), Path.GetFileName(scene.File)));
     private SceneBytes _pendingUpload;
@@ -109,7 +109,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             }
             return false;
         }
-        var scene = SceneHere(driver, exp);
+        var scene = SceneHere(exp);
         return scene != null && (scene != _choice || !_plateFailed);
     }
 
@@ -140,7 +140,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             return false;
         }
         if (_painted && _gateRead != null && !_plateFailed) return true;
-        var scene = SceneHere(driver, exp);
+        var scene = SceneHere(exp);
         if (scene != null)
         {
             if (scene == _choice)
@@ -171,8 +171,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             var choice = _choice;
             if (choice != null && choice.HasLight)
             {
-                return (_atCamp ? _choice.LightAt(_viewX, px, _mirrorHall).Burning(HeroLight.Flicker(Time.unscaledTime))
-                    : _choice.LightAt(_viewX, px, _mirrorHall)).Scaled(LightStrength);
+                return (_atCamp ? _choice.LightAt(_viewX, px, _mirrored).Burning(HeroLight.Flicker(Time.unscaledTime))
+                    : _choice.LightAt(_viewX, px, _mirrored)).Scaled(LightStrength);
             }
         }
         return HeroLight.None;
@@ -294,7 +294,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
         TickCamp(driver, exp);
         var corridor = exp.InRoom ? null : driver.Crawl.CurrentCorridor;
-        var scene = SceneHere(driver, exp);
+        var look = LookHere(exp, _atCamp);
+        var scene = look.Place;
         Texture2D plate = null;
         if (scene == null)
         {
@@ -389,9 +390,10 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
         if (!_frames.Tracks(exp)) { _focus = 0; _inspectFrame = -100; }
         bool reverse = corridor != null && exp.HeadingRoomId != corridor.RoomB;
-        bool mirror = reverse && scene.IsHall && plate == null;
-        bool directionChanged = _mirrorHall != mirror;
-        _mirrorHall = mirror;
+        // Walking back through a hall turns it round, and so does the deal of the region's places over the map.
+        bool mirror = plate == null && (reverse && scene.IsHall) != look.Turned;
+        bool directionChanged = _mirrored != mirror;
+        _mirrored = mirror;
         _geometry.transform.localScale = new Vector3(mirror ? -1 : 1, 1, 1);
         _geometry.transform.localPosition = Vector3.right * ExpeditionPassage.SceneryX(0, scene.Start, scene.End, mirror);
         // Combat can start during a step. Render the encounter square on the very first snapshot frame,

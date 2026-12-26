@@ -42,9 +42,13 @@ internal sealed partial class ExpeditionViewStage
         Shade = 1f;
     }
 
-    private ExpeditionViewPack.Scene SceneHere(Driver driver, ExpeditionState exp) =>
-        _catalog?.Here(exp.Seed, exp.InRoom ? driver.Crawl.CurrentRoom : null, exp.InRoom ? null
-            : driver.Crawl.CurrentCorridor, _atCamp);
+    private SceneCast.Look LookHere(ExpeditionState exp, bool camp)
+    {
+        if (camp && _catalog?.Camp != null) return new SceneCast.Look(_catalog.Camp, false);
+        return _catalog?.Cast(exp.Map, exp.Seed)?.Here(exp) ?? default;
+    }
+
+    private ExpeditionViewPack.Scene SceneHere(ExpeditionState exp) => LookHere(exp, _atCamp).Place;
 
     private void TickCamp(Driver driver, ExpeditionState exp)
     {
@@ -55,8 +59,7 @@ internal sealed partial class ExpeditionViewStage
             if (!_nightfall)
             {
                 _nightfall = true;
-                _next = _catalog.Here(exp.Seed, exp.InRoom ? driver.Crawl.CurrentRoom : null, exp.InRoom ? null
-                    : driver.Crawl.CurrentCorridor, camp);
+                _next = LookHere(exp, camp).Place;
             }
         }
         else

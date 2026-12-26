@@ -143,23 +143,24 @@ public static class ScenePlan
     {
         var found = new List<ExpeditionViewPack.Scene>();
         if (pack == null || exp?.Map == null) return found;
+        var cast = pack.Cast(exp.Map, exp.Seed);
         if (atCamp) Add(pack.Camp);
         var rooms = new Queue<int>();
         var seen = new HashSet<int>();
         if (!exp.InRoom) Walk(exp.CorridorId, exp.HeadingRoomId);
         else
         {
-            Add(pack.Room(exp.Seed, exp.Map.Room(exp.RoomId)));
+            Add(cast.Room(exp.RoomId).Place);
             if (exp.Map.Room(exp.RoomId).IsSecret) Walk(exp.SecretReturnCorridorId, exp.SecretReturnHeadingRoomId);
             else See(exp.RoomId);
         }
         while (rooms.Count > 0)
         {
             var room = exp.Map.Room(rooms.Dequeue());
-            Add(pack.Room(exp.Seed, room));
+            Add(cast.Room(room.Id).Place);
             foreach (var id in room.CorridorIds.OrderBy(num => num == exp.CameFromCorridorId))
             {
-                Add(pack.Hall(exp.Seed, id));
+                Add(cast.Hall(id).Place);
                 See(exp.Map.Corridor(id).Other(room.Id));
             }
         }
@@ -176,10 +177,10 @@ public static class ScenePlan
         void Walk(int num, int towards)
         {
             if (num < 0 || num >= exp.Map.Corridors.Count) return;
-            Add(pack.Hall(exp.Seed, num));
+            Add(cast.Hall(num).Place);
             See(towards);
             See(exp.Map.Corridor(num).Other(towards));
-            foreach (var end in rooms) Add(pack.Room(exp.Seed, exp.Map.Room(end)));
+            foreach (var end in rooms) Add(cast.Room(end).Place);
         }
     }
 }

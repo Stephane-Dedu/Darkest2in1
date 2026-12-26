@@ -197,7 +197,8 @@ internal sealed partial class ExpeditionViewStage
     }
 
     private ExpeditionViewPack.Scene BehindTheGate(ExpeditionState exp) =>
-        _fromRoom ? _catalog?.Hall(exp.Seed, _crossHall) : _catalog?.Room(exp.Seed, exp.Map.Room(_crossRoom));
+        _fromRoom ? _catalog?.Cast(exp.Map, exp.Seed)?.Hall(_crossHall).Place
+            : _catalog?.Cast(exp.Map, exp.Seed)?.Room(_crossRoom).Place;
 
     internal bool IsCrossing(ExpeditionState exp) => ReferenceEquals(_crossing, exp) && exp != null;
     internal bool Arriving(ExpeditionState exp) => IsCrossing(exp) && _arriving;

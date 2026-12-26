@@ -40,7 +40,7 @@ public class ExpeditionPassageTests
             {"version":1,"region":"dd2_city","corridors":[{"file":"hall.gltf","start":-12,"end":17,"width":19.2}],
              "rooms":[{"file":"room.gltf","role":"any","start":0,"width":19.2}]}
             """;
-        var scene = ExpeditionViewPack.Parse(manifest, "dd2_city", ".").Hall(7, 0);
+        var scene = ExpeditionViewPack.Parse(manifest, "dd2_city", ".").Halls[0];
         float normal = scene.ViewX(tile, count, false, 0);
         float reversed = scene.ViewX(tile, count, true, 0);
         Assert.InRange(Math.Abs(ExpeditionPassage.SceneryX(normal, scene.Start, scene.End, true) - reversed), 0, .0001f);
