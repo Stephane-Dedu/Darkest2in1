@@ -15,7 +15,7 @@ internal sealed class HeroGait
     private readonly Quaternion[] _base = new Quaternion[4];
     private readonly bool _fixedBase;
     private HumanoidGait _gait;
-    private float _phase, _pace;
+    private float _phase, _pace, _sink;
     private static ExportedHeroes.Pack _pack;
     private static Task<HumanoidGait> _reading;
     private static bool _failed;
@@ -53,18 +53,15 @@ internal sealed class HeroGait
     internal float LegLength { get; }
     internal float ContactError { get; private set; }
 
+    /// <summary>A leg's length along the way the hero goes, in screen px; negative to the left. It leaves out how far the
+    /// hero has turned into the walk, so that a step keeps its length.</summary>
     internal float LegPixels
     {
         get
         {
-            var leg = _slot.TransformVector(_forward * LegLength) * 100f;
-            float least = leg.magnitude * 0.6f;
-            if (!(Mathf.Abs(leg.x) >= least))
-            {
-                if (!(leg.x < 0f)) return least;
-                return -least;
-            }
-            return leg.x;
+            float length = _slot.TransformVector(_forward * LegLength).magnitude * 100f;
+            float along = CorridorHeroMotion.Way(HeroStage.TurnedBack).x * length, least = length * 0.6f;
+            return Mathf.Abs(along) >= least ? along : along < 0f ? -least : least;
         }
     }
 
@@ -94,6 +91,7 @@ internal sealed class HeroGait
     {
         _gait = Best();
         _pace = Speed(distancePixels, deltaTime);
+        _sink = 0f;
         _left.Contact.Reset();
         _right.Contact.Reset();
         if (!_fixedBase)
@@ -129,7 +127,7 @@ internal sealed class HeroGait
         ContactError = 0f;
         if (_gait == null) Begin(distancePixels, deltaTime);
         bool moving = Mathf.Abs(distancePixels) > 1E-06f;
-        if (moving) _pace = Mathf.MoveTowards(_pace, Speed(distancePixels, deltaTime), 24f * deltaTime);
+        if (moving) _pace = HumanoidGait.Follow(_pace, Speed(distancePixels, deltaTime), deltaTime);
         float distance = distancePixels / LegPixels;
         float advance = distance / _gait.StrideLength(_pace);
         int landing = moving ? _gait.Landing(_phase, advance, _pace) : -1;
@@ -152,8 +150,9 @@ internal sealed class HeroGait
         var rightRotation = Quaternion.Slerp(_right.Ankle.rotation, FootRotation(_right, pose.Right, basis), weight);
         var leftTarget = Target(_left, pose.Left, leftRotation, weight, distance, advance, apart);
         var rightTarget = Target(_right, pose.Right, rightRotation, weight, distance, advance, apart);
-        _carrier.position -= Vector3.up
-            * Mathf.Max(Drop(_left, leftTarget, pose.Left), Drop(_right, rightTarget, pose.Right));
+        float sink = Mathf.Max(Sink(_left, leftTarget, pose.Left), Sink(_right, rightTarget, pose.Right));
+        _sink = Mathf.Lerp(sink, _sink, Mathf.Exp(-Mathf.Max(0f, deltaTime) / 0.06f));
+        _carrier.position -= Vector3.up * (_sink * weight);
         PoseLeg(_left, pose.Left, leftTarget, leftRotation, _gait.LeftHipSide, moving, apart);
         PoseLeg(_right, pose.Right, rightTarget, rightRotation, _gait.RightHipSide, moving, apart);
         if (landing >= 0 && weight > 0.5f)
@@ -232,13 +231,13 @@ internal sealed class HeroGait
         return target;
     }
 
-    private static float Drop(Leg leg, Vector3 target, HumanoidWalk.Foot foot)
+    private static float Sink(Leg leg, Vector3 target, HumanoidWalk.Foot foot)
     {
         float reach = Vector3.Distance(leg.Hip.position, leg.Knee.position)
             + Vector3.Distance(leg.Knee.position, leg.Ankle.position);
         var d = leg.Hip.position - target;
         return (foot.Planted ? 1f : Mathf.SmoothStep(1f, 0f, Mathf.Clamp01(foot.Clearance / 0.06f)))
-            * Mathf.Max(0f, d.y - Mathf.Sqrt(Mathf.Max(0f, reach * reach * 0.98f * 0.98f - d.x * d.x - d.z * d.z)));
+            * reach * HumanoidGait.Sink(new Vector2(d.x, d.z).magnitude / Mathf.Max(0.001f, reach), d.y / Mathf.Max(0.001f, reach));
     }
 
     private void PoseLeg(Leg leg, HumanoidWalk.Foot foot, Vector3 target, Quaternion rotation, float sourceHipSide,

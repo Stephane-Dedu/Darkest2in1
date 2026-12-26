@@ -159,6 +159,7 @@ internal static class Dd2Combat
             if (InPlace && SingletonMonoBehaviour<CombatBhv>.Instance is not { IsBattleRunning: true }) return false;
             _revealStart = Now;
             _readyClock = _clock;
+            if (InPlace) Dd1Backdrop.MatchIdle(stageLeads: true);
             string presentation = Dd1Backdrop.Ready ? _nativePresentation ? "in place" : "DD1" : _nativePresentation ? "native" : "fallback";
             Plugin.Log.LogInfo($"[combat timing] reveal ready after {(_revealStart - _requestedAt) * 1000f:0} ms, presentation {presentation}");
         }
@@ -205,6 +206,7 @@ internal static class Dd2Combat
     internal static void ReturnInPlace()
     {
         Dd1Backdrop.RefreshHeroTargets();
+        Dd1Backdrop.MatchIdle(stageLeads: false);
         _returnStart = Now;
         _returnClock = _clock;
         _returnPending = true;

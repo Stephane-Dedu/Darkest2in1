@@ -86,8 +86,6 @@ internal sealed partial class CorridorHeroMotion
                 leg.FlatToeY = offset.y;
             }
         }
-        var unturned = slot.localRotation;
-        slot.localRotation *= Quaternion.FromToRotation(currentForward, CorridorFacing);
         animator.applyRootMotion = false;
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -99,7 +97,7 @@ internal sealed partial class CorridorHeroMotion
             slot.InverseTransformPoint((left.Hip.position + right.Hip.position) * 0.5f), sword, hand);
         var result = new CorridorHeroMotion(slot, animator, gait,
             torso.Concat(new Transform[] { left.Hip, left.Knee, left.Ankle, right.Hip, right.Knee, right.Ankle, sword }),
-            unturned, currentForward, bindForward);
+            currentForward, bindForward);
         Plugin.Log.LogInfo($"[stage-walk] {actor.GetActorGuid()}: native rig ready, leg {gait.LegLength:0.00}, camera-facing corridor gait");
         return result;
         Transform Find(string suffix) => transforms.FirstOrDefault(t => t.name.EndsWith(suffix, StringComparison.Ordinal));
@@ -107,44 +105,65 @@ internal sealed partial class CorridorHeroMotion
         Vector3 Position(Transform t) => bind[t].MultiplyPoint3x4(Vector3.zero);
     }
 
-    private void Face(Vector3 facing) => _slot.localRotation = _unturned * Quaternion.FromToRotation(_modelForward, facing);
-
-    // Walking the corridor, heroes show their front as well as their right-facing profile; in a fight DD2 shows them
-    // nearly in profile, facing the enemy.
+    // DD2's arena stands its heroes a quarter turn from the way their models were made (TeamPositions/Team 0), which
+    // opens their fighting stance to the player. DD1's party stands like that too wherever it stops. A walking hero's
+    // hips point the way it goes, opened a little to the player.
+    internal const float StandingYaw = 90f;
+    private const float TurnSeconds = 0.25f;
     private static readonly Vector3 CorridorFacing = new Vector3(1, 0, -0.48f).normalized;
     private static readonly Vector3 BackFacing = new Vector3(-1f, 0f, -0.48f).normalized;
-    private static readonly Vector3 BattleFacing = new Vector3(1, 0, -0.18f).normalized;
-    private readonly Quaternion _unturned;
-    private readonly Vector3 _modelForward;
 
-    private readonly Vector3 _seatForward;
-    private float _back;
+    /// <summary>The way a hero walks on the stage: to the right, or as far <paramref name="back"/> (0..1) round to the
+    /// left.</summary>
+    internal static Vector3 Way(float back) => Vector3.Slerp(CorridorFacing, BackFacing, Mathf.Clamp01(back));
+
+    /// <summary>Degrees round from the stage camera's own direction: 90 looks to the right, 180 at the player.</summary>
+    internal static float Yaw(Vector3 facing) => Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+
+    /// <summary>A hero as DD2's fights stand it, before anything is known of its rig.</summary>
+    internal static Quaternion Standing => Quaternion.Euler(0f, StandingYaw, 0f);
+
+    private readonly Vector3 _modelForward;   // the way the hips point in the fighting stance, before the slot turns
+    private readonly Vector3 _seatForward;    // and in the pose the model was made in
+    private float _stride;   // 0 stands, 1 walks
 
     private CorridorHeroMotion(Transform slot, Animator animator, HeroGait gait, IEnumerable<Transform> driven,
-        Quaternion unturned, Vector3 modelForward, Vector3 seatForward)
+        Vector3 modelForward, Vector3 seatForward)
     {
         _slot = slot;
         _animator = animator;
         _gait = gait;
-        _unturned = unturned;
         _modelForward = modelForward;
         _seatForward = seatForward;
         _driven = driven.Where(t => t != null).Distinct().ToArray();
     }
 
-    /// <summary>DD1's battle start: 0 faces the corridor camera, 1 faces the enemy as DD2's fight shows the hero.</summary>
-    internal void Turn(float toBattle)
+    /// <summary>Turn the hero for this frame: standing in DD2's own stance, or walking its way.</summary>
+    internal void Face(bool walking, float back, float deltaTime)
     {
-        if (_slot != null) Face(Vector3.Slerp(CorridorFacing, BattleFacing, Mathf.Clamp01(toBattle)));
+        _stride = Mathf.MoveTowards(_stride, walking ? 1f : 0f, Mathf.Max(0f, deltaTime) / TurnSeconds);
+        TurnTo(CrawlYaw(back));
     }
 
-    internal void TurnBack(float back)
+    /// <summary>Under a fight's cover: 0 as the crawl showed the hero (its camera saw it <paramref name="aside"/>
+    /// degrees further round), 1 at <paramref name="inFight"/>, as DD2's fight shows it.</summary>
+    internal void Turn(float toBattle, float aside, float inFight, float deltaTime)
     {
-        if (!(_slot == null) && back != _back)
-        {
-            _back = back;
-            Face(Vector3.Slerp(CorridorFacing, BackFacing, Mathf.Clamp01(back)));
-        }
+        _stride = Mathf.MoveTowards(_stride, 0f, Mathf.Max(0f, deltaTime) / TurnSeconds);
+        TurnTo(Mathf.Lerp(CrawlYaw(0f) + aside, inFight, toBattle));
+    }
+
+    internal void TurnTo(float yaw)
+    {
+        if (_slot != null) _slot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+    }
+
+    private float CrawlYaw(float back)
+    {
+        float walking = StandingYaw
+            + Mathf.DeltaAngle(StandingYaw, Yaw(CorridorFacing) - Yaw(_modelForward))
+            + Mathf.Clamp01(back) * Vector3.Angle(CorridorFacing, BackFacing);
+        return Mathf.Lerp(StandingYaw, walking, Mathf.SmoothStep(0f, 1f, _stride));
     }
 
     internal void SetCampFacing(bool rightOfFire, bool innPose)
@@ -152,16 +171,14 @@ internal sealed partial class CorridorHeroMotion
         if (!(_slot == null))
         {
             var(x, z) = SeatedPose.Facing(rightOfFire);
-            _slot.localRotation = _unturned
-                * Quaternion.FromToRotation(innPose ? _seatForward : _modelForward, new Vector3(x, 0f, z));
-            _back = 0f;
+            _slot.localRotation = Quaternion.FromToRotation(innPose ? _seatForward : _modelForward, new Vector3(x, 0f, z));
         }
     }
 
     internal void Release()
     {
         Restore();
-        if (_slot != null) _slot.localRotation = _unturned;
+        if (_slot != null) _slot.localRotation = Standing;
     }
 
     // Run before Animator evaluation. This also restores unkeyed transforms, preventing accumulated offsets.

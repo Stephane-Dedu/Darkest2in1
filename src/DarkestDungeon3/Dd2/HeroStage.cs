@@ -343,6 +343,7 @@ internal sealed class HeroStage : MonoBehaviour
             var slot = new GameObject("DD3HeroSlot" + i).transform;
             slot.SetParent(_root, false);
             slot.localPosition = new Vector3(rankX[i] / PixelsPerUnit, (720f - FeetY) / PixelsPerUnit, 0f);
+            slot.localRotation = CorridorHeroMotion.Standing;
             slot.localScale = Vector3.one * HeroScale;
             ActorBhv actor = null;
             try
@@ -404,7 +405,7 @@ internal sealed class HeroStage : MonoBehaviour
             foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true)) _fallbackVisibility.Remove(renderer);
         }
         if (slot == null) return;
-        _corridorPlaces.Remove(slot);
+        _steps.Remove(slot);
         _feet.Remove(slot);
         Destroy(slot.gameObject);
     }
@@ -430,7 +431,7 @@ internal sealed class HeroStage : MonoBehaviour
             if (slot != null) Destroy(slot.gameObject);
         _heroes.Clear();
         _keyLights.Clear();
-        _corridorPlaces.Clear();
+        _steps.Clear();
         _feet.Clear();
         _blending = false;
         _party.Clear();
@@ -444,75 +445,91 @@ internal sealed class HeroStage : MonoBehaviour
         var driver = Runtime.Driver.Instance;
         bool combined = visible && driver?.Phase == Runtime.Phase.Crawling && Ui.CrawlUi.PreviewCurio == null &&
             ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null;
+        if (driver?.Phase == Runtime.Phase.Crawling) _crawlCamera = combined ? ExpeditionViewStage.Instance.PartyCamera : null;
         if (_camera != null) _camera.enabled = visible && !combined;
         UpdatePaletteLighting();
     }
 
-    // Each hero's corridor place, measured on the first frame it glides: slot x (units) and scale, and where its pelvis,
-    // lower ankle and head top are on the stage (virtual px), so it can land on the same bones in DD2's fight.
-    private readonly Dictionary<Transform, (float X, float Scale, float RootX, float AnkleY, float Height)> _corridorPlaces = new();
-    private readonly Dictionary<Transform, float> _feet = new();
-    private bool _blending;
-
-    /// <summary>
-    /// DD1's battle start where the party stands: the heroes turn to the enemy (<paramref name="turn"/> 0..1) and glide
-    /// onto the places DD2's fight shows them (<paramref name="move"/> 0..1; Dd1Backdrop.HeroTargets), pelvis, ankle and
-    /// head on DD2's. The fight then shows through with nothing jumping. 0, 0 is the corridor layout again.
-    /// </summary>
-    public void SetBattleBlend(IReadOnlyDictionary<uint, Vector3> targets, float move, float turn)
+    /// <summary>What a fight in place needs to know of a stage hero.</summary>
+    private sealed class BattleStep
     {
-        if (move <= 0f && turn <= 0f)
-        {
-            if (!_blending) return;
-            _blending = false;
-            foreach (var (_, slot, actor) in _heroes)
-            {
-                if (slot == null) continue;
-                if (_corridorPlaces.TryGetValue(slot, out var home))
-                {
-                    slot.localPosition = new Vector3(home.X, slot.localPosition.y, slot.localPosition.z);
-                    slot.localScale = Vector3.one * home.Scale;
-                }
-                if (actor != null && _motion.TryGetValue(actor, out var motion)) motion.Turn(0f);
-            }
-            _corridorPlaces.Clear();
-            _feet.Clear();
-            return;
-        }
-        _blending = true;
-        foreach (var (guid, slot, actor) in _heroes)
-        {
-            if (slot == null) continue;
-            if (actor != null && _motion.TryGetValue(actor, out var motion)) motion.Turn(turn);
-            if (!_corridorPlaces.TryGetValue(slot, out var home))
-            {
-                if (move <= 0f) continue;
-                _corridorPlaces[slot] = home = Measure(slot, actor);
-            }
-            if (home.Height <= 1f || targets == null || !targets.TryGetValue(guid, out var target) || target.z <= 1f) continue;
-            var (x, feet, grow) = FightTransition.Land(home.X * PixelsPerUnit, FeetY, home.RootX, home.AnkleY, home.Height,
-                                                        target.x, target.y, target.z);
-            slot.localPosition = new Vector3(Mathf.Lerp(home.X, x / PixelsPerUnit, move), slot.localPosition.y, slot.localPosition.z);
-            slot.localScale = Vector3.one * home.Scale * Mathf.Lerp(1f, grow, move);
-            _feet[slot] = Mathf.Lerp(FeetY, feet, move);
-        }
+        public float X, Scale;                       // its corridor place: slot x (units) and scale
+        public float Aside;                          // how much further round the crawl's camera saw it than this stage's
+        public float Yaw;                            // how far round the fight shows it
     }
 
-    /// <summary>A stage hero's place now: slot x and scale, and its pelvis x, lower ankle y and ankle-to-head height in
-    /// virtual px (the stage camera shows 1920x720 virtual px as 19.2 x 7.2 units). Height 0 if its rig is unknown.</summary>
-    private (float X, float Scale, float RootX, float AnkleY, float Height) Measure(Transform slot, ActorBhv actor)
+    private readonly Dictionary<Transform, BattleStep> _steps = new();
+    private readonly Dictionary<Transform, float> _feet = new();
+    private bool _blending;
+    private float _battleTurn;
+    private Camera _crawlCamera;   // the camera that drew the party into the crawl's last picture, if it wasn't ours
+
+    // How far round DD2's fight shows its ranks, front first, until this fight has been measured: its camera stands
+    // before the middle of the field, so it sees the back ranks more from the front.
+    private static readonly float[] UsualYaws = { 94f, 100f, 107f, 112f };
+
+    /// <summary>
+    /// DD1's battle start where the party stands: the heroes take up the fight's stance (<paramref name="turn"/> 0..1)
+    /// and glide onto the places DD2's fight shows them (<paramref name="move"/> 0..1; Dd1Backdrop.HeroTargets), as large
+    /// and turned as far as there. The fight then shows through with nothing jumping. 0, 0 is the corridor layout as the
+    /// crawl's last picture showed it.
+    /// </summary>
+    internal void SetBattleBlend(IReadOnlyDictionary<uint, Dd1Backdrop.HeroPlace> targets, float move, float turn)
     {
-        var place = (slot.localPosition.x, slot.localScale.x, 0f, 0f, 0f);
-        var points = actor != null && _root != null ? HeroBones.Find(actor.GetComponentsInChildren<Transform>()) : null;
-        if (points == null) return place;
-        Vector2 Virtual(Vector3 world)
+        _battleTurn = turn;
+        for (int rank = 0; rank < _heroes.Count; rank++)
         {
-            var local = _root.InverseTransformPoint(world);
-            return new Vector2(local.x * PixelsPerUnit, 720f - local.y * PixelsPerUnit);
+            var (guid, slot, actor) = _heroes[rank];
+            if (slot == null) continue;
+            if (!_steps.TryGetValue(slot, out var step))
+            {
+                _steps[slot] = step = new BattleStep { X = slot.localPosition.x, Scale = slot.localScale.x };
+                if (_crawlCamera != null)
+                    step.Aside = -CorridorHeroMotion.Yaw(slot.position - _crawlCamera.transform.position);
+            }
+            step.Yaw = UsualYaws[Mathf.Min(rank, UsualYaws.Length - 1)];
+            if (targets == null || actor == null || !targets.TryGetValue(guid, out var target) || target.Size <= 1f) continue;
+            var own = actor.transform;
+            step.Yaw = Mathf.Lerp(step.Yaw, Mathf.DeltaAngle(own.localEulerAngles.y, target.Yaw), move);
+            float size = target.Size / (PixelsPerUnit * Mathf.Max(0.001f, own.localScale.y));
+            slot.localPosition = new Vector3(Mathf.Lerp(step.X, target.X / PixelsPerUnit, move), slot.localPosition.y, slot.localPosition.z);
+            slot.localScale = Vector3.one * Mathf.Lerp(step.Scale, size, move);
+            _feet[slot] = Mathf.Lerp(FeetY, target.Feet, move);
         }
-        var (root, head, leftAnkle, rightAnkle) = points.Value;
-        float ankle = Mathf.Max(Virtual(leftAnkle.position).y, Virtual(rightAnkle.position).y);
-        return (slot.localPosition.x, slot.localScale.x, Virtual(root.position).x, ankle, ankle - Virtual(head.position).y);
+        _blending = true;
+    }
+
+    /// <summary>The fight is over: the heroes are back in the corridor layout.</summary>
+    internal void EndBattleBlend()
+    {
+        if (!_blending) return;
+        _blending = false;
+        foreach (var (_, slot, _) in _heroes)
+        {
+            if (slot == null || !_steps.TryGetValue(slot, out var step)) continue;
+            slot.localPosition = new Vector3(step.X, slot.localPosition.y, slot.localPosition.z);
+            slot.localScale = Vector3.one * step.Scale;
+        }
+        _steps.Clear();
+        _feet.Clear();
+    }
+
+    /// <summary>The same hero stands on this stage and in DD2's fight. The one still hidden takes up the other's idle
+    /// where it is, so that the change from one picture to the other doesn't show.</summary>
+    internal void MatchIdle(IEnumerable<ActorBhv> fighters, bool stageLeads)
+    {
+        foreach (var fighter in fighters)
+        {
+            var own = fighter == null ? null : _heroes.FirstOrDefault(h => h.guid == fighter.GetActorGuid()).actor;
+            if (own == null || own.IsLoading || own.IsTimelinePlaying || fighter.IsTimelinePlaying) continue;
+            Animator mine = own.GetCurrentAnimator(), theirs = fighter.GetCurrentAnimator();
+            var (lead, follow) = stageLeads ? (mine, theirs) : (theirs, mine);
+            if (lead == null || follow == null || !lead.isInitialized || !follow.isInitialized
+                || lead.IsInTransition(0) || follow.IsInTransition(0)) continue;
+            var idle = lead.GetCurrentAnimatorStateInfo(0);
+            if (follow.GetCurrentAnimatorStateInfo(0).fullPathHash == idle.fullPathHash)
+                follow.Play(idle.fullPathHash, 0, Mathf.Repeat(idle.normalizedTime, 1f));
+        }
     }
 
     internal static bool Fresh => Instance != null && Time.frameCount - Instance._lastHeroFrame <= 1;
@@ -643,7 +660,7 @@ internal sealed class HeroStage : MonoBehaviour
                 }
             }
             UpdateCampPose(actor, slot, motion);
-            if (!_camping && !_blending) motion?.TurnBack(TurnedBack);
+            if (!_camping) TurnHero(slot, motion);
             if (!_camping) motion?.Apply(WalkDistancePixels, Time.unscaledDeltaTime, _presentingHeroes);
             if (motion != null && actor.GetComponent<ExportedHeroModel>() == null)
                 WalkContactErrorPixels = Mathf.Max(WalkContactErrorPixels,motion.ContactErrorPixels);
@@ -656,6 +673,17 @@ internal sealed class HeroStage : MonoBehaviour
             if (slot != null)
                 foreach (var t in slot.GetComponentsInChildren<Transform>(includeInactive: true))
                     if (t.gameObject.layer != Layer) t.gameObject.layer = Layer;
+    }
+
+    private void TurnHero(Transform slot, CorridorHeroMotion motion)
+    {
+        if (_blending && _steps.TryGetValue(slot, out var step))
+        {
+            if (motion != null) motion.Turn(_battleTurn, step.Aside, step.Yaw, Time.unscaledDeltaTime);
+            else slot.localRotation = Quaternion.Euler(0f,
+                Mathf.Lerp(CorridorHeroMotion.StandingYaw + step.Aside, step.Yaw, _battleTurn), 0f);
+        }
+        else motion?.Face(Mathf.Abs(WalkDistancePixels) > .000001f, TurnedBack, Time.unscaledDeltaTime);
     }
 
     private void LightHero(Transform slot, ActorBhv actor)
@@ -733,10 +761,11 @@ internal sealed class HeroStage : MonoBehaviour
             _campPoses[actor] = _camping;
         }
         if (_camping) motion?.SetCampFacing(slot.localPosition.x * 100f > 960f, !SoulsHeroClasses.IsVilhelm(actor));
-        else if (wasCamping && !_blending) motion?.Turn(0f);
     }
 
-    private const float FittedHeight = 4f;
+    // DD1's heroes stand about 400 px tall in the 720 px scene. DD2's models are all made to one scale, and their bodies
+    // are about this tall in its units: one size for all of them keeps the Leper larger than the Grave Robber, as in DD2.
+    private const float FittedHeight = 4f, NativeHeight = 1.72f;
 
     /// <summary>DD1 heroes stand about 400 px tall in the 720 px scene: scale each model's body to that.</summary>
     private void FitToDd1()
@@ -748,18 +777,15 @@ internal sealed class HeroStage : MonoBehaviour
     private void FitHero(Transform slot, ActorBhv actor)
     {
         if (_blending || slot == null || !PresentationReady(actor) || _fitted.Contains(actor)) return;
-        var body = actor.GetComponentsInChildren<Renderer>().Where(r => r is SkinnedMeshRenderer)
-            .OrderByDescending(r => r.bounds.size.x * r.bounds.size.y).FirstOrDefault();
-        if (body == null) return;
         var shieldbreaker = actor.GetComponent<ShieldbreakerModel>();
         var exported = actor.GetComponent<ExportedHeroModel>();
-        float height = exported is { Ready: true } ? exported.BodyHeight
-            : shieldbreaker is { Ready: true } ? shieldbreaker.BodyHeight : body.bounds.size.y;
-        float unscaled = height / Mathf.Max(0.01f, slot.lossyScale.y);
-        float fit = Mathf.Clamp(4.0f / Mathf.Max(0.1f, unscaled), 0.5f, 6f);
+        float scale = Mathf.Max(0.01f, slot.lossyScale.y);
+        float height = exported is { Ready: true } ? exported.BodyHeight / scale
+            : shieldbreaker is { Ready: true } ? shieldbreaker.BodyHeight / scale : NativeHeight;
+        float fit = Mathf.Clamp(FittedHeight / Mathf.Max(0.1f, height), 0.5f, 6f);
         slot.localScale = Vector3.one * HeroScale * fit;
         _fitted.Add(actor);
-        Plugin.Log.LogInfo($"[stage] hero {actor.GetActorGuid()}: body {unscaled:0.00} units -> scale {fit:0.00}");
+        Plugin.Log.LogInfo($"[stage] hero {actor.GetActorGuid()}: body {height:0.00} units -> scale {fit:0.00}");
     }
 
     private readonly List<Light> _keyLights = new();

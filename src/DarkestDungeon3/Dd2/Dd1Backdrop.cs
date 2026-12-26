@@ -77,24 +77,49 @@ internal static class Dd1Backdrop
     /// <summary>How far down (virtual px) the fight shows the crawl's scene: its floor sits at DD2's heroes' feet.</summary>
     public static float SceneShift { get; private set; }
 
-    private static readonly Dictionary<uint, Vector3> Targets = new();
+    /// <summary>How DD2's fight shows a hero: where it stands, in virtual px, how many px a unit of its model is high, and
+    /// how far round the fight's camera sees it, in degrees (see CorridorHeroMotion.Yaw). It is read from the actor
+    /// itself, not from its bones, which are anywhere in an animation at that moment.</summary>
+    internal readonly struct HeroPlace
+    {
+        public readonly float X, Feet, Size, Yaw;
+        public HeroPlace(float x, float feet, float size, float yaw)
+        {
+            X = x;
+            Feet = feet;
+            Size = size;
+            Yaw = yaw;
+        }
+    }
 
-    /// <summary>Where DD2's fight shows each hero (by actor guid), in virtual px: the pelvis's x, the lower ankle's y
-    /// from the top, and the height from that ankle to the top of the head (see HeroBones). The corridor heroes glide
-    /// there before the fight shows (HeroStage.SetBattleBlend).</summary>
-    public static IReadOnlyDictionary<uint, Vector3> HeroTargets => Targets;
+    private static readonly Dictionary<uint, HeroPlace> Targets = new();
+
+    /// <summary>Each hero's place in the fight, by actor guid. The corridor heroes glide there before the fight shows
+    /// (HeroStage.SetBattleBlend).</summary>
+    internal static IReadOnlyDictionary<uint, HeroPlace> HeroTargets => Targets;
 
     /// <summary>Measure the heroes where DD2's fight shows them now (they move during a fight; see HeroTargets).</summary>
     public static void RefreshHeroTargets()
     {
         if (!Ready || _sceneryCamera == null) return;
-        try
-        {
-            var heroes = Driver.Instance?.Party?.Guids?.ToHashSet() ?? new HashSet<uint>();
-            MeasureHeroes(_sceneryCamera, UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
-                .Where(a => a != null && a.ActorInstance != null && heroes.Contains(a.GetActorGuid())));
-        }
+        try { MeasureHeroes(_sceneryCamera, HeroesInFight()); }
         catch (Exception e) { Plugin.Log.LogWarning("[backdrop] hero places: " + e.Message); }
+    }
+
+    private static List<CombatActorBhv> HeroesInFight()
+    {
+        var heroes = Driver.Instance?.Party?.Guids?.ToHashSet() ?? new HashSet<uint>();
+        return UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
+            .Where(a => a != null && a.ActorInstance != null && heroes.Contains(a.GetActorGuid())).ToList();
+    }
+
+    /// <summary>The party stands on the stage and in DD2's fight: the hidden one of the two takes up the other's idle
+    /// (see HeroStage.MatchIdle).</summary>
+    internal static void MatchIdle(bool stageLeads)
+    {
+        if (HeroStage.Instance == null) return;
+        try { HeroStage.Instance.MatchIdle(HeroesInFight().Select(a => a.CachedActorBhv), stageLeads); }
+        catch (Exception e) { Plugin.Log.LogWarning("[backdrop] idle: " + e.Message); }
     }
 
     private static void MeasureHeroes(Camera cam, IEnumerable<CombatActorBhv> heroes)
@@ -102,23 +127,21 @@ internal static class Dd1Backdrop
         Targets.Clear();
         float s = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
         float ox = (Screen.width - 1920f * s) / 2f, oy = (Screen.height - 1080f * s) / 2f;
+        Vector3 OnScreen(Vector3 world)
+        {
+            var p = cam.WorldToScreenPoint(world);
+            return new Vector3((p.x - ox) / s, (Screen.height - p.y - oy) / s, p.z);
+        }
         foreach (var hero in heroes)
         {
-            // The same bones HeroStage measures on its models: pelvis, lower ankle and top of the head.
-            var points = HeroBones.Find(hero.GetComponentsInChildren<Transform>());
-            if (points == null) continue;
-            Vector3 Screen(Vector3 world)
-            {
-                var p = cam.WorldToScreenPoint(world);
-                return new Vector3((p.x - ox) / s, (UnityEngine.Screen.height - p.y - oy) / s, p.z);
-            }
-            var (root, head, leftAnkle, rightAnkle) = points.Value;
-            Vector3 r = Screen(root.position), h = Screen(head.position), a = Screen(leftAnkle.position), b = Screen(rightAnkle.position);
-            if (r.z <= 0 || h.z <= 0) continue;
-            float ankle = Mathf.Max(a.y, b.y);
-            Targets[hero.GetActorGuid()] = new Vector3(r.x, ankle, ankle - h.y);
+            var stands = hero.transform.position;
+            Vector3 feet = OnScreen(stands), above = OnScreen(stands + cam.transform.up);
+            if (feet.z <= 0) continue;
+            Targets[hero.GetActorGuid()] = new HeroPlace(feet.x, feet.y, (feet.y - above.y) * hero.transform.lossyScale.y,
+                Mathf.DeltaAngle(CorridorHeroMotion.Yaw(stands - cam.transform.position), hero.transform.eulerAngles.y));
         }
-        Plugin.Log.LogInfo("[backdrop] heroes in the fight: " + string.Join(", ", Targets.Select(t => $"{t.Key}@{t.Value.x:0},{t.Value.y:0} h{t.Value.z:0}")));
+        Plugin.Log.LogInfo("[backdrop] heroes in the fight: " + string.Join(", ",
+            Targets.Select(t => $"{t.Key}@{t.Value.X:0},{t.Value.Feet:0} size {t.Value.Size:0} turned {t.Value.Yaw:0}")));
     }
 
     /// <summary>The crawl's scene at the moment the fight started (screen-sized, drawn on the letterboxed

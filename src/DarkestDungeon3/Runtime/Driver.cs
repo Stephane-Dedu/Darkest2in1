@@ -118,7 +118,9 @@ internal sealed partial class Driver : MonoBehaviour
         bool fightCover = fighting && Dd2Combat.InPlace && Dd2Combat.CoverAlpha > 0f;
         if (fighting) HeroStage.WalkSpeed = 0f;
         stage?.SetVisible((Phase == Phase.Crawling || fightCover) && Plugin.HeroModels.Value && !HeroStage.RendersBlack);
-        stage?.SetBattleBlend(Dd1Backdrop.HeroTargets, fighting ? Dd2Combat.LayoutBlend : 0f, fighting ? Dd2Combat.TurnBlend : 0f);
+        if (fighting && Dd2Combat.InFight && Dd2Combat.InPlace)
+            stage?.SetBattleBlend(Dd1Backdrop.HeroTargets, Dd2Combat.LayoutBlend, Dd2Combat.TurnBlend);
+        else stage?.EndBattleBlend();
         if (Phase != Phase.Crawling || Crawl == null) { Arriving = false; _sceneMotion.Reset(); _comingFight = null; _pace = 0f; return; }
         if (FinishExplorationDefeat()) return;
         LockRoadInput();

@@ -49,6 +49,34 @@ public class HumanoidWalkTests
     }
 
     [Fact]
+    public void AHeroNeverSinksIntoTheGroundForAFootLeftBehind()
+    {
+        Assert.Equal(0f,HumanoidGait.Sink(0,.9f));                      // Standing over it.
+        Assert.InRange(HumanoidGait.Sink(.45f,.94f),.05f,.09f);         // A long step lowers the hips a little.
+        float last=0;
+        for (float aside=0;aside<2f;aside+=.01f)
+        {
+            float sink=HumanoidGait.Sink(aside,.94f);
+            Assert.InRange(sink-last,0f,.02f);                          // Without a jump, however far the foot is.
+            Assert.InRange(sink,0f,.12f);
+            last=sink;
+        }
+        Assert.Equal(.12f,last,4);
+    }
+
+    [Fact]
+    public void TheLegsTakeUpSpeedAtOnceAndLetItOutOverAFewSteps()
+    {
+        Assert.Equal(4.2f,HumanoidGait.Follow(1f,4.2f,.2f),4);
+        Assert.Equal(1.8f,HumanoidGait.Follow(1f,4.2f,1f/30f),4);
+        float pace=4.2f;int frames=0;
+        while (pace>.01f) { pace=HumanoidGait.Follow(pace,0,1f/30f);frames++; }
+        Assert.InRange(frames/30f,.7f,1f);
+        Assert.Equal(2f,HumanoidGait.Follow(2.05f,2f,.1f),4);
+        Assert.Equal(3f,HumanoidGait.Follow(3f,0,float.NaN),4);
+    }
+
+    [Fact]
     public void OwnedWalkRetainsBodySwayAndRollingSupportBeforeRecovery()
     {
         var walk=PrivateWalk();if(walk==null)return;

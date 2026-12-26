@@ -39,17 +39,5 @@ internal static class FightTransition
     /// <summary>The scene covers the fight and the corridor layout is back: DD2 may return to the road.</summary>
     public static bool ReturnDone(float sinceEnd) => sinceEnd >= ReturnFade + ReturnMove;
 
-    /// <summary>
-    /// Where a stage hero's slot must stand (virtual x, feet line y) and how much it must grow so that its pelvis
-    /// (x), lower ankle (y) and ankle-to-head height land on the same hero's in DD2's fight. The slot scales around
-    /// its own origin: its x on the feet line.
-    /// </summary>
-    public static (float X, float Feet, float Grow) Land(float slotX, float slotFeet, float rootX, float ankleY, float height,
-        float targetX, float targetAnkle, float targetHeight)
-    {
-        float grow = targetHeight / height;
-        return (targetX - grow * (rootX - slotX), targetAnkle - grow * (ankleY - slotFeet), grow);
-    }
-
     private static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
 }

@@ -38,6 +38,25 @@ public sealed class HumanoidGait
         return t * t * (3f - 2f * t);
     }
 
+    /// <summary>The pace of the legs, in leg lengths a second. They take up the party's speed at once but let it out over a
+    /// few steps: a foot put down in a run and lifted in a walk would stay on the ground far behind its hero.</summary>
+    public static float Follow(float pace, float speed, float deltaTime)
+    {
+        float time = float.IsNaN(deltaTime) ? 0f : Math.Max(0f, deltaTime);
+        return speed > pace ? Math.Min(speed, pace + 24f * time) : Math.Max(speed, pace - 5f * time);
+    }
+
+    /// <summary>How far the hips go down for a foot on the ground to stay within the leg's reach. All in leg lengths:
+    /// <paramref name="aside"/> how far the foot is from under the hip, <paramref name="below"/> how far down. It is
+    /// never more than a deep step: a foot still further off comes up from the ground instead.</summary>
+    public static float Sink(float aside, float below)
+    {
+        double reach = Math.Sqrt(Math.Max(0.0, 0.9604 - (double)aside * aside));
+        return (float)Math.Max(0.0, Math.Min(DeepStep, below - reach));
+    }
+
+    private const double DeepStep = 0.12;
+
     public float StrideLength(float pace)
     {
         var(cover, stance) = Contact(pace);
