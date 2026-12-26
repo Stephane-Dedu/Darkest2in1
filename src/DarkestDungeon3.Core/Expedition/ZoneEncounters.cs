@@ -20,6 +20,15 @@ public sealed class FightPlan
     /// battle and <see cref="Battle"/> is only the fallback.</summary>
     public List<string> Enemies;
 
+    /// <summary>DD2's emptiest arena, from the Occultist's story: five pieces of scenery and a neutral light.</summary>
+    public const string BareArena = "combat_arena_hero_story_occultist_origin_2";
+
+    /// <summary>The arenas to try, in order. A fight where the party stands hides its arena behind the party's own scene,
+    /// so it takes the emptiest one: a full arena's hundred pieces of scenery only made the fight start late. A boss
+    /// keeps its lair, which may hold more than scenery.</summary>
+    public IEnumerable<string> ArenasToLoad(bool inPlace) =>
+        inPlace && Kind != FightKind.Boss ? new[] { BareArena }.Concat(Arenas) : Arenas;
+
     public bool IsTable => Battle != null && Battle.StartsWith("table:", StringComparison.Ordinal);
     public string BattleId => Battle?.Substring(Battle.IndexOf(':') + 1);
 

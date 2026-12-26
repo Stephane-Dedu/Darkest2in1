@@ -50,6 +50,21 @@ public class BattleAssetPrewarmTests
     }
 
     [Fact]
+    public void AFightWhereThePartyStandsTakesTheBareArenaAndABossKeepsItsLair()
+    {
+        foreach (var plan in Zones.PrewarmPlans("test", 1, "boss_A"))
+        {
+            Assert.Equal(plan.Arenas, plan.ArenasToLoad(inPlace: false));
+            if (plan.Kind == FightKind.Boss) Assert.Equal("lair", plan.ArenasToLoad(inPlace: true).First());
+            else
+            {
+                Assert.Equal(FightPlan.BareArena, plan.ArenasToLoad(inPlace: true).First());
+                Assert.Equal(plan.Arenas, plan.ArenasToLoad(inPlace: true).Skip(1));   // should the bare one be missing
+            }
+        }
+    }
+
+    [Fact]
     public void RepeatedWarmupCannotChangeTheLaterSeededEncounterOrArenaOrder()
     {
         var actual = new Rng(4827);

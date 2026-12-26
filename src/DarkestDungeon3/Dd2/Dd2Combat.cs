@@ -254,7 +254,7 @@ internal static class Dd2Combat
             Plugin.Log.LogError($"[combat] unknown battle '{battle}' from {plan}");
             return false;
         }
-        string arena = plan.Arenas.FirstOrDefault(ArenaExists);
+        string arena = plan.ArenasToLoad(Plugin.FightInPlace.Value).FirstOrDefault(ArenaExists);
 
         // Not CAMP_AMBUSH: after its results DD2 goes to the Inn or the Embark screen instead of back to the road.
         var source = plan.Kind == FightKind.CampAmbush || heroesSurprised ? CombatSource.AMBUSH : CombatSource.DUNGEON;
@@ -422,18 +422,36 @@ internal static class NoDd2BattleIntroInPlace
 }
 
 /// <summary>
-/// DD2 runs Resources.UnloadUnusedAssets and a full GC.Collect on every mode change (GameModeMgr.MemoryCleanup), a
-/// visible part of a fight's start. A fight that starts in place skips it on the way in; the way back to the road,
-/// hidden under the party's scene, still runs it, so nothing piles up between fights.
+/// DD2 runs Resources.UnloadUnusedAssets and a full GC.Collect on every mode change (GameModeMgr.MemoryCleanup), which
+/// stops the game for 200 to 450 ms. A fight that starts in place leaves both of its changes without one (see
+/// FightMemory for when it can't wait); the changes at the quest's end, under a loading page, still run it.
 /// </summary>
 [HarmonyPatch(typeof(GameModeMgr), nameof(GameModeMgr.MemoryCleanup))]
-internal static class NoMemoryCleanupIntoAFightInPlace
+internal static class NoMemoryCleanupAroundAFightInPlace
 {
+    private static long _afterLast = -1;
+
+    private static long InUse => UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() + GC.GetTotalMemory(false);
+
     private static bool Prefix(ref System.Collections.IEnumerator __result)
     {
-        if (!Dd2Combat.InFight || !Dd2Combat.InPlace || GameModeMgr.CurrentMode != GameModeType.COMBAT) return true;
+        var mode = GameModeMgr.CurrentMode;
+        bool entering = mode == GameModeType.COMBAT;
+        if (!Dd2Combat.InFight || !Dd2Combat.InPlace || !entering && mode != GameModeType.DRIVING)
+        {
+            _afterLast = -1;
+            return true;
+        }
+        long now = InUse;
+        if (_afterLast < 0) _afterLast = now;
+        if (!entering && Core.Expedition.FightMemory.NeedsCleanUp(now, _afterLast))
+        {
+            Plugin.Log.LogInfo($"[combat timing] memory cleanup between fights: {(now - _afterLast) >> 20} MB more in use than after the last");
+            _afterLast = -1;
+            return true;
+        }
         __result = Nothing();
-        Plugin.Log.LogInfo("[combat timing] memory cleanup left to the return");
+        Plugin.Log.LogInfo($"[combat timing] memory cleanup left to the quest's end ({(now - _afterLast) >> 20} MB grown)");
         return false;
     }
 

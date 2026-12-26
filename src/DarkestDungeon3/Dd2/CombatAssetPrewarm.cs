@@ -100,14 +100,14 @@ internal static class CombatAssetPrewarm
             var saved = ExpeditionFight.Current(expedition);
             if (saved != null)
             {
-                QueueScene(saved.Arena);
+                QueueArena(saved.Plan());
                 _battles.Add("config:" + saved.BattleId);
                 if (saved.Enemies != null) _enemies.AddRange(saved.Enemies);
             }
             if (obj == null) obj = new List<FightPlan>();
             foreach (var plan in (List<FightPlan>)obj)
             {
-                foreach (var arena in plan.Arenas) QueueScene(arena);
+                QueueArena(plan);
                 _battles.Add(plan.Battle);
             }
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
@@ -290,6 +290,10 @@ internal static class CombatAssetPrewarm
         _limited = true;
         Plugin.Log.LogWarning("[combat warmup] asset limit reached; remaining assets load normally at the fight");
     }
+
+    /// <summary>The arena this fight in place will take (see Dd2Combat.Start).</summary>
+    private static void QueueArena(FightPlan plan) =>
+        QueueScene(plan.ArenasToLoad(inPlace: true).FirstOrDefault(Dd2Combat.ArenaExists));
 
     private static void QueueScene(string key)
     {

@@ -30,11 +30,16 @@ internal static class Dd1SkillData
             byId = new Dictionary<string, string>();
             if (SingletonMonoBehaviour<Library<string, T>>.Instance is LibraryDataContainerCsv<T> library
                 && library.GetResourceDatabase() is ResourceDatabaseText db)
-                for (int i = 0; i < db.GetNumberOfResources(); i++)
+            {
+                // Asking DD2's text database for its size makes it read every one of its files again: ask once. Asked at
+                // every step of this loop it stopped the game for 3.7 s at the first fight against DD1's monsters.
+                int count = db.GetNumberOfResources();
+                for (int i = 0; i < count; i++)
                 {
                     var r = db.GetResourceAtIndex(i);
                     if (r?.m_Name != null && !byId.ContainsKey(r.m_Name)) byId[r.m_Name] = r.m_Data ?? "";
                 }
+            }
             Texts[typeof(T)] = byId;
         }
         return byId.TryGetValue(id, out var text) ? text : "";
