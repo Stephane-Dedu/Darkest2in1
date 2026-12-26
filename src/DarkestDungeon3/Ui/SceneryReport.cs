@@ -9,15 +9,16 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
+/// <summary>For playtests: one small picture of every place, and strips of the fights' starts and ends and of the gates.</summary>
 internal sealed class SceneryReport : MonoBehaviour
 {
     private const int MostPictures = 60;
-    private const float Watched = 12f, Hitch = 0.12f;
+    private const float Watched = 12f;
     private readonly HashSet<string> _pictures = new();
     private readonly HashSet<string> _timed = new();
     private string _place;
     private float _since, _spent, _worst;
-    private int _frames, _collections;
+    private int _frames;
     private static readonly float[] FightStarts = { 0f, 0.02f, 0.06f, 0.15f, 0.4f, 0.8f, 1.3f, 1.8f, 2.3f, 3f, 4f, 6f };
     private static readonly float[] FightEnds = { 0f, 0.02f, 0.06f, 0.15f, 0.3f, 0.6f, 1f, 1.5f, 2f, 2.6f, 3.3f, 5f };
     private static readonly float[] Gates = { 0.05f, 0.3f, 0.55f, 0.75f, 0.9f, 1f, 1.12f, 1.24f, 1.4f, 1.6f, 1.85f, 2.2f };
@@ -25,7 +26,7 @@ internal sealed class SceneryReport : MonoBehaviour
     private int _starts, _ends, _gates;
     private bool _atGate;
     private Phase _phase;
-    private bool _returning, _switched;
+    private bool _returning;
 
     private static IEnumerator Strip(string name, float[] times, int number)
     {
@@ -101,22 +102,10 @@ internal sealed class SceneryReport : MonoBehaviour
         }
     }
 
-    private void OnApplicationFocus(bool focused) => _switched = true;
-
     private void LateUpdate()
     {
         var sceneryReport = Plugin.SceneryReport;
         if (sceneryReport == null || !sceneryReport.Value) return;
-        FrameParts.Begin();
-        int collections = GC.CollectionCount(0);
-        if (Time.unscaledDeltaTime >= Hitch)
-        {
-            Plugin.Log.LogInfo($"[hitch] the frame before this took {Time.unscaledDeltaTime * 1000f:0} ms while {Driver.Instance?.Phase}, "
-                + (collections > _collections ? $"{collections - _collections} memory collections" : "no memory collection")
-                + (_switched ? ", the player switched windows" : "") + FrameParts.Last);
-        }
-        _collections = collections;
-        _switched = false;
         var phase = Driver.Instance?.Phase ?? Phase.Off;
         bool returning = Dd2Combat.Returning;
         if (phase == Phase.Fighting && _phase == Phase.Crawling && _starts < 4)

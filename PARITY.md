@@ -1311,6 +1311,7 @@ Nothing here has been seen in the running game since the build of 25 December: t
 pictures of the mod's own code (`tools/standin`) and by tests.
 
 - [?] Four regions as painted 3D places: entrance, two halls and five rooms each, all living parts (fire, halo, mist, shafts, smoke). `SceneCast` deals them over the map, mirrored in turn, so no room looks like the one behind the next door; the lair is seen nowhere else.
+- [?] Speed: DD2's hidden world is left out behind the pages, a place is drawn once while the party walks, the pages use a fifth of the memory per frame and run once a frame. `scenery-check/speed.txt` keeps the last ten sessions' figures: read it after the owner has played.
 - [?] Gates that swing open and swallow the party, the same place on the way back; loading page until place and heroes can both be seen; the dark holds until a place is drawn.
 - [?] Heroes on the road in DD2's fighting stance, at the fight's own size, places, light and colour table; they turn into the walk in a quarter of a second; planted feet no longer pull them into the ground (all twelve classes measured).
 - [?] Fights in place start and end without a jump in size, place, light, colour, mist or interface (four regions, picture by picture).

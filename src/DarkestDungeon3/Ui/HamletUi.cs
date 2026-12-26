@@ -16,6 +16,7 @@ internal sealed partial class HamletUi
     private enum Panel { Town, StageCoach, Abbey, Tavern, Sanitarium, Wagon, Graveyard, Memorial, Upgrades, Hero, Log, Guild, Blacksmith, Survivalist }
 
     private Panel _panel = Panel.Town;
+    internal bool InTown => _panel == Panel.Town;
     private string _building;          // the building whose window is open
     private string _heroId;
     private Vector2 _panelScroll, _logScroll;
@@ -1244,7 +1245,14 @@ internal sealed partial class HamletUi
         return Pretty(s);
     }
 
-    public static string Pretty(string id) =>
-        string.IsNullOrEmpty(id) ? "" : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
-            (id.StartsWith("quest_item+", System.StringComparison.Ordinal) ? id.Substring(11) : id).Replace('_', ' ').Replace('.', ' '));
+    private static readonly Dictionary<string, string> PrettyNames = new();
+
+    public static string Pretty(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return "";
+        if (!PrettyNames.TryGetValue(id, out string name))
+            PrettyNames[id] = name = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+                (id.StartsWith("quest_item+", System.StringComparison.Ordinal) ? id.Substring(11) : id).Replace('_', ' ').Replace('.', ' '));
+        return name;
+    }
 }

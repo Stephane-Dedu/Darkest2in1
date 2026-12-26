@@ -12903,3 +12903,19 @@ mist, and what of the interface is there.
 - `NativeAssets.Load<Texture2D>` builds an index over DD2's whole catalogue the first time.
 - The owner's session of 26 Dec ended twice about 15 s after opening estate 2 with a saved Foetor expedition. Unknown whether
   the owner closed it. Look for a crash there in the next log.
+
+## 2026-12-26 (evening): what a page costs in every frame
+Measured in the stand-in with `prof.sh` (memory the mod's own code used up in one frame, engine left out):
+Hamlet 54 KB before, 10 KB after; party at rest 37 KB before, 2 KB after. Less of it means fewer of Mono's clean-ups, which
+stop the game for a moment.
+- **`useGUILayout = false`** on `UiRoot`: the pages draw by rectangles, so Unity's layout pass ran all their code a second
+  time for nothing. Any new page must stay off `GUILayout` and `GUI.Window`; an `EventType.Layout` never comes.
+- `Dd1Install.PathOf` joins each path once and finds it again by its parts; `Art.Dd1` has versions without an array.
+- `CampaignPanelSkin.Text` fits a text once per (text, size, place) and draws on Repaint only.
+- `HeroRecord.BusyIn`, `HamletUi.Pretty` and the folder settings remember their answer.
+- **`SpeedReport`** always runs and keeps the last ten sessions in `scenery-check/speed.txt` beside the estates: for the
+  Hamlet, quest map, provisions, and per region standing, walking, gate, camp, start of a fight, fight, end of a fight:
+  frames, average, waiting for the screen, one in a hundred, worst, clean-ups, Unity's longest parts, each camera and "our
+  pages"; then the twelve longest frames with their cause. The same lines go to the log at the end (`[speed]`), long frames
+  at once (`[hitch]`). Read this file first after the owner has played. A large "waiting" with more than 16.7 ms a frame means
+  the graphics card is the limit; a small one means the processor is.

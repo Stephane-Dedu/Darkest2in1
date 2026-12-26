@@ -18,12 +18,14 @@ internal static partial class Art
     private static readonly PngPreloader TownImages = new();
     private static readonly HashSet<string> PreparedPaths = new(System.StringComparer.OrdinalIgnoreCase);
 
-    public static Texture2D Dd1(params string[] parts)
-    {
-        var session = Session.Current;
-        if (session == null) return null;
-        return Png(session.Dd1.PathOf(parts));
-    }
+    public static Texture2D Dd1(params string[] parts) => Session.Current is { } s ? Png(s.Dd1.PathOf(parts)) : null;
+
+    // The same without an array for every picture of every frame.
+    public static Texture2D Dd1(string a, string b) => Session.Current is { } s ? Png(s.Dd1.PathOf(a, b)) : null;
+    public static Texture2D Dd1(string a, string b, string c) => Session.Current is { } s ? Png(s.Dd1.PathOf(a, b, c)) : null;
+    public static Texture2D Dd1(string a, string b, string c, string d) => Session.Current is { } s ? Png(s.Dd1.PathOf(a, b, c, d)) : null;
+    public static Texture2D Dd1(string a, string b, string c, string d, string e) =>
+        Session.Current is { } s ? Png(s.Dd1.PathOf(a, b, c, d, e)) : null;
 
     public static void PrepareTown(Dd1Install dd1)
     {

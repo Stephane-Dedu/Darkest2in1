@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using Assets.Code.Game;
@@ -68,17 +69,25 @@ internal static class HiddenWorld
             return false;
         }
 
-        private static bool Prefix(Camera baseCamera)
+        private static bool Prefix(Camera baseCamera, out long __state)
         {
+            __state = 0;
             if (baseCamera == null) return true;
             if (baseCamera.targetTexture != null || !Covered)
             {
                 Drawn.Add(NameOf(baseCamera));
+                __state = Stopwatch.GetTimestamp();
                 return true;
             }
             Spared.Add(NameOf(baseCamera));
             _leftOut = Time.frameCount;
             return false;
+        }
+
+        // How long the processor prepared this camera's picture, for the speed report.
+        private static void Postfix(Camera baseCamera, long __state)
+        {
+            if (__state != 0) FrameTally.Add(NameOf(baseCamera), Stopwatch.GetTimestamp() - __state);
         }
     }
 }

@@ -20,8 +20,13 @@ internal sealed class UiRoot : MonoBehaviour
     private static readonly PageTurn PageTurn = new();
     private string _page;
 
+    /// <summary>For the speed report: which of the town's pages is open.</summary>
+    internal static string TownPage { get; private set; }
+
     private void Awake()
     {
+        // Every page is drawn by rectangles: without the layout pass Unity runs its code once a frame instead of twice.
+        useGUILayout = false;
         gameObject.AddComponent<CampaignMenu>();
         EmbarkUi.TurnPage = Turn;
     }
@@ -72,7 +77,7 @@ internal sealed class UiRoot : MonoBehaviour
             try { Event.current = fixture; DrawPass(); }
             finally { Event.current = real; }
         }
-        DrawPass();
+        using (FrameTally.Time("our pages")) DrawPass();
     }
 
     private void DrawPass()
@@ -83,6 +88,9 @@ internal sealed class UiRoot : MonoBehaviour
         string page = PageOf(d);
         if (page != _page && _page != null) PageTurn.FromBlack();
         _page = page;
+        if (d.Phase == Phase.Hamlet)
+            TownPage = d.OpeningDue ? "loading page" : _embarking ? _embark.Provisioning ? "provisions" : "quest map"
+                : page != "the Hamlet" ? "loading page" : _hamlet.InTown ? "Hamlet" : "Hamlet, a building";
         if (PageTurn.Leaving && (Event.current.isMouse || Event.current.isKey)) Event.current.Use();
         Drag.Begin();
         GUI.depth = -1000;

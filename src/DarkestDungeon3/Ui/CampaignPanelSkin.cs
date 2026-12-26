@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -40,32 +41,57 @@ internal static class CampaignPanelSkin
     // bitmap line-height multipliers do not apply to DD2's vector font em size.
     private static int Size(float size, bool heading) => Mathf.RoundToInt(Mathf.Max(16, size));
 
-    internal static float TextHeight(string text, float size, float width, bool heading) =>
-        ExpeditionSkin.PanelTextStyle(Size(size, heading), TextAnchor.UpperLeft, heading).CalcHeight(new GUIContent(text ?? ""), width);
+    private static readonly GUIContent Measured = new();
+
+    internal static float TextHeight(string text, float size, float width, bool heading)
+    {
+        Measured.text = text ?? "";
+        return ExpeditionSkin.PanelTextStyle(Size(size, heading), TextAnchor.UpperLeft, heading).CalcHeight(Measured, width);
+    }
+
+    // How a text fits its place, measured once: pages draw the same hundred texts in every frame.
+    private static readonly Dictionary<(string Text, int Pixels, bool Heading, float Width, float Height), (string Shown, int Pixels, bool OneLine)> Fitted = new();
+    private static Font _fittedFont, _fittedHeading;
 
     internal static void Text(Rect rect, string text, float size, Color colour, TextAnchor align, bool heading)
     {
-        if (string.IsNullOrEmpty(text) || rect.width <= 0 || rect.height <= 0) return;
-        int pixels = Size(size, heading), minimum = Mathf.Min(pixels, rect.height < 25 ? 16 : 18);
-        var content = new GUIContent(text);
+        if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text) || rect.width <= 0 || rect.height <= 0) return;
+        Font body = ExpeditionSkin.NativeFont(false), title = ExpeditionSkin.NativeFont(true);
+        if (body != _fittedFont || title != _fittedHeading || Fitted.Count > 4000)
+        {
+            Fitted.Clear();
+            _fittedFont = body;
+            _fittedHeading = title;
+        }
+        var key = (text, Size(size, heading), heading, rect.width, rect.height);
+        if (!Fitted.TryGetValue(key, out var fit)) Fitted[key] = fit = Fit(rect, text, key.Item2, align, heading);
+        if (!ReferenceEquals(fit.Shown, text) && rect.Contains(Event.current.mousePosition)) Gui.Tip(text);
+        var style = ExpeditionSkin.PanelTextStyle(fit.Pixels, align, heading, wrap: !fit.OneLine);
+        style.normal.textColor = Active ? Colour(colour) : colour;
+        GUI.Label(rect, fit.Shown, style);
+    }
+
+    /// <summary>The size at which a text fits its place, and the text itself or as much of it as fits.</summary>
+    private static (string Shown, int Pixels, bool OneLine) Fit(Rect rect, string text, int pixels, TextAnchor align, bool heading)
+    {
+        int minimum = Mathf.Min(pixels, rect.height < 25 ? 16 : 18);
         var style = ExpeditionSkin.PanelTextStyle(pixels, align, heading);
         bool singleLine = text.IndexOf('\n') < 0 && rect.height < style.lineHeight * 1.8f;
         style = ExpeditionSkin.PanelTextStyle(pixels, align, heading, wrap: !singleLine);
-        bool Fits(GUIContent value) => singleLine ? style.CalcSize(value).x <= rect.width : style.CalcHeight(value, rect.width) <= rect.height;
-        while (pixels > minimum && !Fits(content))
+        bool Fits(string value)
+        {
+            Measured.text = value;
+            return singleLine ? style.CalcSize(Measured).x <= rect.width : style.CalcHeight(Measured, rect.width) <= rect.height;
+        }
+        while (pixels > minimum && !Fits(text))
             style = ExpeditionSkin.PanelTextStyle(--pixels, align, heading, wrap: !singleLine);
         // Fixed rows stay fixed. Long names get an ellipsis and retain their full text on hover.
         // Larger prose rectangles continue to wrap, measured by the very same native font/style.
-        if (!Fits(content))
-        {
-            string shortened = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "");
-            while (shortened.Length > 1 && !Fits(new GUIContent(shortened + "…")))
-                shortened = shortened.Substring(0, shortened.Length - 1);
-            content.text = shortened.TrimEnd() + "…";
-            if (rect.Contains(Event.current.mousePosition)) Gui.Tip(text);
-        }
-        style.normal.textColor = Active ? Colour(colour) : colour;
-        GUI.Label(rect, content, style);
+        if (Fits(text)) return (text, pixels, singleLine);
+        string shortened = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "");
+        while (shortened.Length > 1 && !Fits(shortened + "…"))
+            shortened = shortened.Substring(0, shortened.Length - 1);
+        return (shortened.TrimEnd() + "…", pixels, singleLine);
     }
 
     internal static void Frame(Rect rect, Texture art = null, float artOpacity = .20f)

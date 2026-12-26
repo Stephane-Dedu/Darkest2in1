@@ -24,8 +24,8 @@ namespace Sim
         {
             int D(SMono m) => depth.TryGetValue(m, out var d) ? d : 0; var order = e.type == EventType.Repaint ? list.OrderByDescending(D) : list.OrderBy(D); foreach (var m in order.ToList())
             {
-                if (m.dead || !m.on) continue; if (!ids.TryGetValue(m, out int id)) ids[m] = id = ids.Count + 1; Gpu.SetActive(null); Gui.Script = id; Gui.Reset(); Gui.SetEvent(e, Gui.Mouse); Gui.Retarget(); var ev = new Event(); ev.m_Ptr = Reg.Box(e); Event.s_Current = ev; GUIUtility.BeginGUI(0, m.id, 1);
-                World.Run(m.gui, m.managed.GetType().Name + ".OnGUI " + e.type); if (!m.dead) depth[m] = Gui.Depth; World.Run(() => GUIUtility.EndGUI(1), "end of the interface pass"); if (!all && e.type == EventType.Used) break;
+                if (m.dead || !m.on || (e.type == EventType.Layout && !m.layout)) continue; if (!ids.TryGetValue(m, out int id)) ids[m] = id = ids.Count + 1; Gpu.SetActive(null); Gui.Script = id; Gui.Reset(); Gui.SetEvent(e, Gui.Mouse); Gui.Retarget(); var ev = new Event(); ev.m_Ptr = Reg.Box(e); Event.s_Current = ev; GUIUtility.BeginGUI(0, m.id, m.layout ? 1 : 0);
+                World.Run(m.gui, m.managed.GetType().Name + ".OnGUI " + e.type); if (!m.dead) depth[m] = Gui.Depth; World.Run(() => GUIUtility.EndGUI(m.layout ? 1 : 0), "end of the interface pass"); if (!all && e.type == EventType.Used) break;
             }
         }
         /// <summary>The engine's own plain skin.</summary>

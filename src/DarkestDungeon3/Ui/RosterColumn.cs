@@ -119,7 +119,7 @@ internal static partial class RosterColumn
             if (l.Dim) GUI.color = Gui.Dimmed(0.5f);
             var sprite = Art.HeroIcon(h.ClassId);
             if (sprite != null) Art.DrawSprite(new Rect(x + 21, y + 9, 82, 82), sprite);
-            string busyIn = h.Activity?.Split('.')[0];
+            string busyIn = h.BusyIn;
             var overlay = h.MissingWeeks > 0 ? Art.Dd1("campaign", "town", "roster", "missing.icon_roster.png")
                 : busyIn != null ? Art.Dd1("campaign", "town", "buildings", busyIn, busyIn + ".icon_roster.png") : null;
             if (overlay != null) GUI.DrawTexture(new Rect(x + 20, y + 10, 82, 82), overlay, ScaleMode.ScaleToFit);

@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.LowLevel;
 
 namespace DarkestDungeon3.Ui;
 
+/// <summary>Stands between the parts of Unity's own loop and times each of them.</summary>
 internal static class FrameParts
 {
     private static string[] _names;
@@ -63,6 +65,19 @@ internal static class FrameParts
         }
         _open = index;
         _since = now;
+    }
+
+    /// <summary>The frame before this one: its waiting for the screen and graphics card, and its parts into the tally.</summary>
+    public static double Waited(FrameTimes tally)
+    {
+        if (_names == null || Time.frameCount - _frame > 1) return 0;
+        const double least = .02;
+        for (int i = _first; i < _names.Length; i++)
+        {
+            double ms = _frames[1][i] * 1000.0 / Stopwatch.Frequency;
+            if (ms >= least) tally.Spent(_names[i], ms);
+        }
+        return _first == 0 ? 0 : _frames[1][0] * 1000.0 / Stopwatch.Frequency;
     }
 
     public static string Last

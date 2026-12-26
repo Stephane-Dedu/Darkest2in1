@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using DarkestDungeon3.Core.Presentation;
 
 namespace DarkestDungeon3.Runtime;
 
+/// <summary>What the mod itself spent the last few frames on, by name.</summary>
 internal static class FrameTally
 {
     internal const int Kept = 3;
@@ -22,6 +24,18 @@ internal static class FrameTally
 
     public static Timed Time(string what) => new Timed(what);
 
+    /// <summary>What the frame before this one spent on each, into an activity's figures.</summary>
+    public static void Into(FrameTimes times)
+    {
+        foreach (var entry in Frames[1]) times.Spent(entry.Key, entry.Value.Milliseconds);
+    }
+
+    public static void Add(string what, long ticks)
+    {
+        Frames[0].TryGetValue(what, out (int Count, double Milliseconds) sum);
+        Frames[0][what] = (sum.Count + 1, sum.Milliseconds + ticks * 1000.0 / Stopwatch.Frequency);
+    }
+
     public static string Of(int before) =>
         string.Join("", Frames[before].Where(entry => entry.Value.Milliseconds >= 1.0)
             .OrderByDescending(entry => entry.Value.Milliseconds)
@@ -38,11 +52,6 @@ internal static class FrameTally
             _since = Stopwatch.GetTimestamp();
         }
 
-        public void Dispose()
-        {
-            Frames[0].TryGetValue(_what, out (int, double) sum);
-            Frames[0][_what] = (sum.Item1 + 1, sum.Item2 + (double)(Stopwatch.GetTimestamp() - _since)
-                * 1000.0 / (double)Stopwatch.Frequency);
-        }
+        public void Dispose() => Add(_what, Stopwatch.GetTimestamp() - _since);
     }
 }

@@ -43,7 +43,12 @@ Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. Orders, in the orde
 - fights: `fight[=seconds]`, `fightend`; heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
 - sound: `narrator`, `tell=occasion,tag`, `sound`, `say`; `FMODLOG=file` writes every sound and `mix.py` mixes the run
 
-`PROF=1` prints one line for each camera that drew. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
+`speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
+
+## What a frame costs
+`prof.sh <name> <orders…>` records a run with `dotnet-trace` (its release for Linux goes in `tools/`), then
+`dotnet prof/bin/Release/net8.0/prof.dll /tmp/<name>.nettrace alloc|cpu <from s> <to s> <frames>` lists what the mod's own
+code used in each frame, by entry point, method and type. The engine's share is the stand-in's own and means nothing.
 
 ## Other tools here
 - `patchcheck/`, `stubber/`, `patches.sh`: puts the mod's Harmony patches on the real libraries under Mono and lists the

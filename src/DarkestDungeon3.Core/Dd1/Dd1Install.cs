@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace DarkestDungeon3.Core.Dd1;
 
@@ -14,9 +16,40 @@ public sealed class Dd1Install
 {
     public string Root { get; }
 
-    private Dd1Install(string root) => Root = root;
+    private Dd1Install(string root)
+    {
+        Root = root;
+        _root = new Branch(root);
+    }
 
-    public string PathOf(params string[] parts) => Path.Combine(new[] { Root }.Concat(parts).ToArray());
+    // Pages ask for the same files in every frame, so each path is joined once and then found by its parts.
+    private readonly Branch _root;
+
+    public string PathOf(string a, string b) => _root.To(a).To(b).Path;
+    public string PathOf(string a, string b, string c) => _root.To(a).To(b).To(c).Path;
+    public string PathOf(string a, string b, string c, string d) => _root.To(a).To(b).To(c).To(d).Path;
+    public string PathOf(string a, string b, string c, string d, string e) => _root.To(a).To(b).To(c).To(d).To(e).Path;
+
+    public string PathOf(params string[] parts)
+    {
+        var at = _root;
+        foreach (string part in parts) at = at.To(part);
+        return at.Path;
+    }
+
+    private sealed class Branch
+    {
+        public readonly string Path;
+        private ConcurrentDictionary<string, Branch> _next;
+
+        public Branch(string path) => Path = path;
+
+        public Branch To(string part)
+        {
+            var next = _next ?? Interlocked.CompareExchange(ref _next, new ConcurrentDictionary<string, Branch>(StringComparer.Ordinal), null) ?? _next;
+            return next.TryGetValue(part, out var branch) ? branch : next.GetOrAdd(part, new Branch(System.IO.Path.Combine(Path, part)));
+        }
+    }
 
     public IEnumerable<string> DlcFeatures() =>
         DlcFolders().Select(d => Path.Combine(d, "features")).Where(Directory.Exists)

@@ -22,6 +22,7 @@ internal sealed partial class EmbarkUi
     private string _focusedZone;
 
     public bool WantsBack;
+    internal bool Provisioning => _provisioning;
 
     private static Session S => Session.Current;
     private static Estate E => S.Save.Estate;

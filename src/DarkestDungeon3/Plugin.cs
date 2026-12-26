@@ -132,6 +132,7 @@ public class Plugin : BaseUnityPlugin
         host.AddComponent<Dd2.HamletStage>();
         host.AddComponent<EstateStage>();
         host.AddComponent<UiRoot>();
+        host.AddComponent<SpeedReport>();
         if (SceneryReport.Value) host.AddComponent<SceneryReport>();
         if (DebugKeysEnabled.Value)
         {
@@ -149,15 +150,20 @@ internal sealed class GamePathSetting
 {
     private readonly ConfigEntry<string> _entry;
 
+    private string _written, _full;
+
     internal GamePathSetting(ConfigEntry<string> entry) => _entry = entry;
+
+    private static string Full(string value) =>
+        string.IsNullOrEmpty(value) || Path.IsPathRooted(value) ? value : Path.GetFullPath(Path.Combine(Paths.GameRootPath, value));
 
     internal string Value
     {
         get
         {
-            string value = _entry.Value?.Trim();
-            if (string.IsNullOrEmpty(value) || Path.IsPathRooted(value)) return value;
-            return Path.GetFullPath(Path.Combine(Paths.GameRootPath, value));
+            // Asked for in every frame, changed never or once.
+            if (!ReferenceEquals(_entry.Value, _written)) _full = Full((_written = _entry.Value)?.Trim());
+            return _full;
         }
     }
 }

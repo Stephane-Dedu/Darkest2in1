@@ -21,7 +21,7 @@ namespace Sim
             r.m20 = a.m20 * b.m00 + a.m21 * b.m10 + a.m22 * b.m20; r.m21 = a.m20 * b.m01 + a.m21 * b.m11 + a.m22 * b.m21; r.m22 = a.m20 * b.m02 + a.m21 * b.m12 + a.m22 * b.m22; r.m23 = a.m20 * b.m03 + a.m21 * b.m13 + a.m22 * b.m23 + a.m23; r.m33 = 1; return r;
         }
     }
-    public class SMono : SComp { public bool awake, on, started; public Msgs msg; public Action update, late, gui, fixedUpdate; public readonly List<Co> running = new(); }
+    public class SMono : SComp { public bool awake, on, started, layout = true; public Msgs msg; public Action update, late, gui, fixedUpdate; public readonly List<Co> running = new(); }
     public class Msgs { public MethodInfo Awake, OnEnable, Start, Update, LateUpdate, OnGUI, OnDisable, OnDestroy; public int order; static readonly Dictionary<Type, Msgs> all = new();
         public static Msgs For(Type t) { if (all.TryGetValue(t, out var m)) return m; m = new Msgs(); MethodInfo F(string n) { for (var c = t; c != null && c != typeof(MonoBehaviour) && c != typeof(ScriptableObject); c = c.BaseType) { var f = c.GetMethod(n, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null); if (f != null) return f; } return null; } m.Awake = F("Awake"); m.OnEnable = F("OnEnable"); m.Start = F("Start"); m.Update = F("Update"); m.LateUpdate = F("LateUpdate"); m.OnGUI = F("OnGUI"); m.OnDisable = F("OnDisable"); m.OnDestroy = F("OnDestroy"); m.order = t.GetCustomAttribute<DefaultExecutionOrder>()?.order ?? 0; return all[t] = m; } }
     public class Co { public IEnumerator it; public object wait; public Coroutine handle; public bool done; public double until; public Co child; }
@@ -152,7 +152,7 @@ namespace N
     }
     public static class UnityEngine_MonoBehaviour
     {
-        public static bool get_useGUILayout(MonoBehaviour m) => false; public static void set_useGUILayout(MonoBehaviour m, bool v) { } public static bool IsObjectMonoBehaviour(UObj o) => o is MonoBehaviour; public static void OnCancellationTokenCreated(MonoBehaviour m) { }
+        public static bool get_useGUILayout(MonoBehaviour m) => Reg.Of<SMono>(m) is SMono s && s.layout; public static void set_useGUILayout(MonoBehaviour m, bool v) { if (Reg.Of<SMono>(m) is SMono s) s.layout = v; } public static bool IsObjectMonoBehaviour(UObj o) => o is MonoBehaviour; public static void OnCancellationTokenCreated(MonoBehaviour m) { }
         public static Coroutine StartCoroutineManaged2(MonoBehaviour m, IEnumerator e) => World.Begin(Reg.Need<SMono>(m), e); public static void StopAllCoroutines(MonoBehaviour m) => Reg.Need<SMono>(m).running.Clear(); public static void StopCoroutineManaged(MonoBehaviour m, Coroutine c) => Reg.Need<SMono>(m).running.RemoveAll(x => x.handle == c); public static void StopCoroutineFromEnumeratorManaged(MonoBehaviour m, IEnumerator e) => Reg.Need<SMono>(m).running.RemoveAll(x => x.it == e);
     }
     public static class UnityEngine_ScriptableObject

@@ -63,5 +63,17 @@ public sealed class HeroRecord
 
     public bool IsAvailable => !IsDead && MissingWeeks == 0 && Activity == null;
 
+    /// <summary>The building of the current activity ("abbey"); null when idle.</summary>
+    [Newtonsoft.Json.JsonIgnore]
+    public string BusyIn
+    {
+        get
+        {
+            if (!ReferenceEquals(_activity, Activity)) _building = (_activity = Activity)?.Split('.')[0];
+            return _building;
+        }
+    }
+    private string _activity, _building;
+
     public override string ToString() => $"{Name} ({ClassId}, resolve {ResolveLevel}, stress {Stress})";
 }
