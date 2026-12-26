@@ -158,7 +158,7 @@ internal sealed partial class EmbarkUi
             why == null ? ExpeditionSkin.Ivory : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
         if (_expeditionStyle ? ExpeditionButton(provisionRect, "Provision", why == null, 38)
             : Gui.DdButton(provisionRect, why ?? "Provision", why == null, why == null ? 40 : 18))
-            TurnPage(() => { _provisioning = true; _error = null; });
+            TurnPage(() => { _provisioning = true; _error = null; Ancestor.On("enter_provision_select"); });
     }
 
     /// <summary>A hero dropped on a rank: from the roster it joins (whoever held the rank goes back), from another

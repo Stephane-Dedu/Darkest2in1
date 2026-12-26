@@ -61,6 +61,7 @@ internal static class Dd2Combat
             _retreatTries++;
             Assets.Code.Combat.Events.EventBattleRetreatFailed.Trigger();
             Plugin.Log.LogInfo("[combat] retreat failed");
+            Runtime.Ancestor.On("battle_retreat_fail");
             return false;
         }
         Retreated = true;

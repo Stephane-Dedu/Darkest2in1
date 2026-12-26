@@ -108,6 +108,7 @@ internal sealed partial class Driver : MonoBehaviour
                         Expedition?.Light ?? 100f, Expedition is { InRoom: false },
                         boss: Expedition is { InRoom: true } && Crawl?.CurrentRoom?.Content == Core.Dungeon.RoomContent.Boss,
                         won: LastReport?.Result == "complete");
+        Ancestor.Update(Phase);
         if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
         var stage = HeroStage.Instance;
         // A fight in place keeps showing the corridor heroes until the fight itself shows through: they stop, turn to
@@ -131,6 +132,8 @@ internal sealed partial class Driver : MonoBehaviour
             Arriving = waited < FirstSightSeconds && (ExpeditionViewStage.Instance?.SceneComing(this) == true || HeroStage.Coming);
             if (Arriving) return;   // nobody walks and nothing attacks before the player can see it
             Plugin.Log.LogInfo($"[dd3] first sight of {Expedition.Quest.Dungeon} after {waited:0.00} s");
+            if (_setsOut) Ancestor.Arrive(Expedition.Quest);
+            _setsOut = false;
         }
         StartComingFight();
         if (Phase != Phase.Crawling) return;
@@ -228,6 +231,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (!CanResumeSaved || Phase is Phase.Embarking or Phase.Fighting or Phase.Crawling) return;
         ExpeditionFight.RestoreParty(Expedition);
+        _setsOut = false;
         Phase = Phase.Embarking;
         RegionSceneryArt.Prepare(Expedition.Quest.Dungeon, ExpeditionViewStage.Paints(Expedition.Quest.Dungeon));
         NativeCurioArt.Prepare(Expedition);
@@ -278,6 +282,8 @@ internal sealed partial class Driver : MonoBehaviour
         RegionSceneryArt.Prepare(quest.Dungeon, ExpeditionViewStage.Paints(quest.Dungeon));
         NativeCurioArt.Prepare(Expedition);
         Say($"The party sets out: {quest}.");
+        _setsOut = true;
+        Ancestor.SetOut(quest);
         if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.")))
             RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.");
         return null;
@@ -307,6 +313,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private const float FirstSightSeconds = 10f;
     private float _enteredAt;
+    private bool _setsOut;   // a new expedition, not one that goes on from a save
 
     /// <summary>The party has come to the dungeon, but its scenery or its heroes are still being made. The loading page
     /// stays up until both can be seen, so nothing appears bit by bit.</summary>
@@ -621,6 +628,7 @@ internal sealed partial class Driver : MonoBehaviour
         }
     }
 
+    private bool _lair;   // the battle that is fought is the quest's boss
     private int _debugFights;
     private bool _exportedBossFight;
 
@@ -693,6 +701,8 @@ internal sealed partial class Driver : MonoBehaviour
                 foreach (var pair in memoryArt) heroArt[pair.Key] = pair.Value;
             if (heroArt.Count > 0 && !Dd1MonsterView.PrepareHeroes(heroArt)) Plugin.Log.LogWarning("[dd1art] DD1 hero sprites could not be prepared");
             Phase = Phase.Fighting;
+            _lair = kind == FightKind.Boss;
+            if (!memory) Ancestor.Fight(quest, _lair);
             S.Persist();
         }
         else if (memory) RecoveryFailed("The memory could not open. Retry the saved expedition when the game is ready.");
@@ -718,6 +728,7 @@ internal sealed partial class Driver : MonoBehaviour
             Dd1Audio.Play("/general/combat/retreat");
             Announce("The party retreats!");
             Phase = Phase.Crawling;
+            Ancestor.On("battle_retreat");
             S.Persist();
             return;
         }
@@ -728,10 +739,16 @@ internal sealed partial class Driver : MonoBehaviour
             Plugin.Log.LogInfo($"[loot] {spoils.Kind} fight ({string.Join(" ", spoils.Dd1Monsters)}): " +
                                $"took {string.Join(", ", spoils.Taken)}; left {string.Join(", ", spoils.LeftBehind)}");
         Phase = Phase.Crawling;
+        Ancestor.Win(Expedition.Quest, _lair);
         S.Persist();
     }
 
-    public void ClearObstacle(bool byHand = false) => Handle(Crawl.ClearObstacle(byHand));
+    public void ClearObstacle(bool byHand = false)
+    {
+        var events = Crawl.ClearObstacle(byHand);
+        if (byHand && events.Any(e => e.Type == CrawlEventType.ObstacleCleared)) Ancestor.On("obstacle_clear_no_item");
+        Handle(events);
+    }
     /// <summary>The player's answer to a hungry party: a meal for everyone, or none.</summary>
     public void AnswerHunger(bool eat) => Handle(Crawl.AnswerHunger(eat));
     /// <summary>DD1: the selected hero tries to disarm the spotted trap.</summary>
@@ -758,6 +775,8 @@ internal sealed partial class Driver : MonoBehaviour
                 (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : ""));
             foreach (var drop in overflow) Say($"No room for {drop}: make room in the pack to take it.");
             if (Expedition.QuestComplete) Say("The quest is complete! You may return to the Hamlet.");
+            if (overflow.Count > 0) Ancestor.On("inventory_full");
+            else if (report.Loot.Count > 0) Ancestor.On("loot");
         }
         S.Persist();
     }
@@ -797,6 +816,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (!Crawl.CanCamp) return;
         Dd1Audio.Play("/general/map/camp_start");
+        Ancestor.On("camp");
         Handle(Crawl.MakeCamp());
     }
     public bool EatMeal(Meal meal)
@@ -871,6 +891,7 @@ internal sealed partial class Driver : MonoBehaviour
                 case CrawlEventType.TrapSprung:
                     Dd1Audio.Play("prop_trap_" + (e.ContentId ?? "spikes").Replace("_", ""));
                     Announce($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "The party"} springs the trap!");
+                    Ancestor.On("trap");
                     break;
                 case CrawlEventType.TrapDisarmed:
                     string zone = Core.Dungeon.ZoneBase.Of(Expedition.Quest?.Dungeon);
@@ -879,12 +900,18 @@ internal sealed partial class Driver : MonoBehaviour
                     break;
                 // These open a scroll of their own, which says it all.
                 case CrawlEventType.Trap: Interrupt("A trap lies ahead."); break;
-                case CrawlEventType.Obstacle: Interrupt("The way is blocked."); break;
+                case CrawlEventType.Obstacle:
+                    Interrupt("The way is blocked.");
+                    Ancestor.On("obstacle", Core.Dungeon.ZoneBase.Of(Expedition.Quest.Dungeon));
+                    break;
                 case CrawlEventType.Hunger: Interrupt("The party is hungry."); break;
                 case CrawlEventType.ObstacleCleared: Say("The way is clear."); break;
                 case CrawlEventType.Curio: _interrupts++; Say($"There is something here: {e.ContentId}."); break;
                 case CrawlEventType.Ate: Say("The party eats."); break;
-                case CrawlEventType.Starving: Say("The party goes without food."); break;
+                case CrawlEventType.Starving:
+                    Say("The party goes without food.");
+                    Ancestor.On("hunger_starve");
+                    break;
                 case CrawlEventType.Scouted: Announce("Scouting reveals the way ahead."); break;
                 case CrawlEventType.QuestComplete: Announce("Quest complete! You may return to the Hamlet."); break;
                 case CrawlEventType.Stress: break;
@@ -987,6 +1014,7 @@ internal sealed partial class Driver : MonoBehaviour
         Party = null;
         HeroStage.Instance?.Clear();
         Phase = Phase.Homecoming;
+        Ancestor.Judge(exp.Quest, LastReport.Result == "complete");
         if (Dd2Run.Hosting) Dd2Run.End();
     }
 

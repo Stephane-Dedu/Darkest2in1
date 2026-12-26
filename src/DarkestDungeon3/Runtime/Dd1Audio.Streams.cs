@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Presentation;
 using FMOD;
 using FMODUnity;
@@ -33,9 +34,9 @@ internal static partial class Dd1Audio
             _bank = bank;
         }
 
-        public static Strand Open(string sample, bool round)
+        public static Strand Open(string sample, bool round, Fsb5Index among = null)
         {
-            if (sample == null || !_index.TryGet(sample, out var chunk, out int place)) return null;
+            if (sample == null || !(among ?? _index).TryGet(sample, out var chunk, out int place)) return null;
             var info = Info(chunk, place);
             var how = MODE._2D | MODE.CREATESTREAM | MODE.NONBLOCKING | (round ? MODE.LOOP_NORMAL : MODE.LOOP_OFF);
             var result = RuntimeManager.CoreSystem.createSound(chunk.File, how, ref info, out var bank);
@@ -124,13 +125,17 @@ internal static partial class Dd1Audio
         private readonly Strand _strand;
         private readonly float _pan, _clear;
 
-        public Sounding(string sample, bool round, float pan = 0f, float clear = 1f)
+        public Sounding(string sample, bool round, float pan = 0f, float clear = 1f, Fsb5Index among = null)
         {
             Sample = sample;
-            _strand = Strand.Open(sample, round);
+            _strand = Strand.Open(sample, round, among);
             _pan = pan;
             _clear = clear;
         }
+
+        public bool Started => _strand?.Started == true;
+        /// <summary>How far into the recording it is, in seconds.</summary>
+        public float Position => (_strand?.Position ?? 0) / 1000f;
 
         protected override bool Play()
         {
@@ -276,6 +281,7 @@ internal static partial class Dd1Audio
         _steady?.Tick(seconds);
         _dark?.Tick(seconds);
         _house?.Tick(seconds);
+        TickVoice(seconds);
         foreach (var voices in Passing)
             for (int i = voices.Count - 1; i >= 0; i--)
             {

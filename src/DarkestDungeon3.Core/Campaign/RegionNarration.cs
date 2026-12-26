@@ -92,5 +92,14 @@ public static class RegionNarration
         return rng.Pick(lines.Where(l => Times(l) == least).ToList());
     }
 
-    public static IEnumerable<string> All => Own.Values.SelectMany(r => r.Values).SelectMany(l => l).Distinct();
+    /// <summary>DD2's word for a hero DD1 never had at its stagecoach, or null.</summary>
+    public static string Newcomer(string dd2Class) => dd2Class switch
+    {
+        "runaway" => "recruit_hero_run_01",
+        "flagellant" => "recruit_hero_flg_01",
+        _ => null,
+    };
+
+    public static IEnumerable<string> All => Own.Values.SelectMany(r => r.Values).SelectMany(l => l)
+        .Concat(new[] { Newcomer("runaway"), Newcomer("flagellant") }).Distinct();
 }

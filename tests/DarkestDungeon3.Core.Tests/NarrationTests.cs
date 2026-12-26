@@ -110,6 +110,38 @@ public class NarrationTests
     }
 
     [Fact]
+    public void EveryBossOfTheFourPlacesIsGreetedAndBuried()
+    {
+        Assert.Equal("necromancer", Narration.BossClass("necromancer_B"));
+        Assert.Equal("swine_prince", Narration.BossClass("swine_prince"));
+        Assert.Null(Narration.BossClass(null));
+        var goals = Dd1Campaign.Load(Install).Goals;
+        var bosses = goals.Plot.Where(p => p.Type == "kill_boss" && ZoneBase.Of(p.Dungeon) is "crypts" or "warrens" or "weald" or "cove")
+            .SelectMany(p => p.GoalIds).Select(g => goals.Goals[g].MonsterClasses.First())
+            .Where(b => !b.StartsWith("crow_")).ToList();       // DD1 gives the Shrieker no words
+        Assert.True(bosses.Count >= 24, $"{bosses.Count} bosses");
+        var beginner = Ancestor.Lines("combat_start").Where(l => l.PerCampaign > 0).ToDictionary(l => l.Id, _ => 1);
+        foreach (string boss in bosses)
+            foreach (string occasion in new[] { "combat_start", "kill_monster" })
+                Assert.True(Heard(occasion, new[] { Narration.BossClass(boss) }, memory: Memory(campaign: beginner), tries: 50).Keys.Any(k => k != ""), occasion + " " + boss);
+    }
+
+    [Fact]
+    public void HisFirstLessonsAreNotGivenLate()
+    {
+        // Every line of the tutorial is one he may hold back.
+        var lessons = Ancestor.Occasions.SelectMany(Ancestor.Lines).Select(l => l.Event).Where(e => e?.StartsWith("/vo/tutorial/") == true).Distinct().ToList();
+        Assert.Contains("/vo/tutorial/first_dungeon", lessons);
+        Assert.Contains("/vo/tutorial/first_town", lessons);
+        Assert.True(Narration.InTime("/vo/tutorial/first_battle", oldRoad: true, week: 0));
+        Assert.False(Narration.InTime("/vo/tutorial/first_battle", oldRoad: false, week: 0));
+        Assert.True(Narration.InTime("/vo/tutorial/first_town", oldRoad: false, week: 1));
+        Assert.False(Narration.InTime("/vo/tutorial/first_town", oldRoad: false, week: 12));
+        // The first visit to a building is told whenever it comes.
+        Assert.True(Narration.InTime("/vo/tutorial/first_guild", oldRoad: false, week: 12));
+    }
+
+    [Fact]
     public void TheLastQuestHasNoOtherWordsThanItsOwn()
     {
         const string last = "plot_darkest_dungeon_4";
@@ -180,6 +212,10 @@ public class NarrationTests
             .Where(l => l.StartsWith("element_start,")).Select(l => l.Split(',')[1].Trim()).ToHashSet();
         var missing = RegionNarration.All.Where(l => !entries.Contains(l)).ToList();
         Assert.True(missing.Count == 0, string.Join(" ", missing));
+        // The two of DD2's first heroes whom DD1's stagecoach never brought.
+        Assert.NotNull(RegionNarration.Newcomer("runaway"));
+        Assert.NotNull(RegionNarration.Newcomer("flagellant"));
+        Assert.Null(RegionNarration.Newcomer("highwayman"));
     }
 
     [Fact]

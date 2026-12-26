@@ -4,13 +4,15 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Assets.Code.Options;
+using Assets.Code.UI.Options;
+using Assets.Code.Utils;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Presentation;
 using FMOD;
 using FMOD.Studio;
 using FMODUnity;
 using UnityEngine;
-using StudioSystem = FMOD.Studio.System;
 
 namespace DarkestDungeon3.Runtime;
 
@@ -27,9 +29,6 @@ internal static partial class Dd1Audio
     private static readonly Dictionary<Fsb5Index.Chunk, Sound> Samples = new();
     private static readonly System.Random Rng = new();
     private static readonly HashSet<string> Missing = new();
-
-    private static VCA _dd2Music, _dd2Sfx;
-    private static float _dd2MusicVolume = -1f, _dd2SfxVolume = -1f;
 
     private static readonly string[] Banks =
     {
@@ -49,7 +48,7 @@ internal static partial class Dd1Audio
             try
             {
                 _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
-                _narrationIndex = Fsb5Index.Load(new string[] { Path.Combine(dir, "voiceover.bank") });
+                FindVoices(dd1);
             }
             catch (Exception ex)
             {
@@ -74,9 +73,6 @@ internal static partial class Dd1Audio
                 _tried = true;
                 try
                 {
-                    var studioSystem = RuntimeManager.StudioSystem;
-                    _dd2Music = Vca(studioSystem, "vca:/Music");
-                    _dd2Sfx = Vca(studioSystem, "vca:/SFX");
                     string dir = Session.Current.Dd1.PathOf("audio", "secondary_banks");
                     if (_index == null) _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
                     _ok = _index.Count > 0;
@@ -89,21 +85,15 @@ internal static partial class Dd1Audio
                     }
                     catch (Exception) { }
                 }
-                catch (Exception ex3)
+                catch (Exception e)
                 {
-                    Plugin.Log.LogWarning("[audio] DD1 audio unavailable: " + ex3.Message);
+                    Plugin.Log.LogWarning("[audio] DD1 audio unavailable: " + e.Message);
                     _ok = false;
                 }
                 return _ok;
             }
         }
         return false;
-    }
-
-    private static VCA Vca(StudioSystem sys, string path)
-    {
-        if (sys.lookupID(path, out GUID id) == RESULT.OK && sys.getVCAByID(id, out VCA vca) == RESULT.OK) return vca;
-        return default;
     }
 
     private static CREATESOUNDEXINFO Info(Fsb5Index.Chunk chunk, int subsound)
@@ -256,48 +246,6 @@ internal static partial class Dd1Audio
     /// <summary>DD1 has a sample of this name.</summary>
     public static bool Has(string sample) => Ensure() && _index.Has(sample);
 
-    private static Fsb5Index _narrationIndex;
-    private static Stream _narration;
-    public static string NarrationSample { get; private set; }
-
-    public static bool HasNarration(string sample)
-    {
-        if (!Ensure()) return false;
-        try { _narrationIndex ??= Fsb5Index.Load(new[] { Session.Current.Dd1.PathOf("audio", "secondary_banks", "voiceover.bank") }); }
-        catch (Exception e) { if (Missing.Add("voiceover.bank")) Plugin.Log.LogWarning("[audio] narration unavailable: " + e.Message); return false; }
-        return _narrationIndex.Has(sample);
-    }
-
-    public static void StopNarration()
-    {
-        _narration?.Stop();
-        _narration = null; NarrationSample = null;
-    }
-
-    public static void PlayNarration(string sample)
-    {
-        bool toggleOff = NarrationSample == sample;
-        StopNarration();
-        if (toggleOff || !HasNarration(sample) || !_narrationIndex.TryGet(sample, out var chunk, out int i)) return;
-        Sound parent = default;
-        try
-        {
-            var core = RuntimeManager.CoreSystem;
-            var info = Info(chunk, i);
-            if (core.createSound(chunk.File, MODE.CREATESTREAM | MODE._2D | MODE.LOOP_OFF, ref info, out parent) != RESULT.OK) return;
-            if (parent.getSubSound(i, out Sound sound) != RESULT.OK) { parent.release(); return; }
-            core.getMasterChannelGroup(out ChannelGroup master);
-            if (core.playSound(sound, master, false, out Channel channel) != RESULT.OK) { parent.release(); return; }
-            channel.setVolume(Plugin.Dd1SoundVolume.Value * MasterGain());
-            _narration = new Stream { Sound = parent, Channel = channel }; NarrationSample = sample;
-        }
-        catch (Exception e)
-        {
-            if (parent.hasHandle()) parent.release();
-            Plugin.Log.LogWarning("[audio] narration: " + e.Message);
-        }
-    }
-
     /// <summary>The building whose window is open in the Hamlet, or null.</summary>
     public static string House;
     private static Score _battle;   // chosen as the fight begins, so that it does not change with the torch
@@ -309,7 +257,7 @@ internal static partial class Dd1Audio
     /// </summary>
     public static void Update(Phase phase, string zone, bool camping, float light = 100f, bool hallFight = false, bool boss = false, bool won = false)
     {
-        if (_narration != null && (phase != Phase.Hamlet || !Plugin.Dd1AudioOn.Value || !_narration.IsPlaying)) StopNarration();
+        if (NarrationSample != null && phase != Phase.Hamlet) StopNarration();
         CurrentZone = zone;
         if (phase is Phase.Embarking or Phase.Crawling && zone != null && zone != _warmZone && Ready)
         {
@@ -318,12 +266,14 @@ internal static partial class Dd1Audio
         }
         if (!Plugin.Dd1AudioOn.Value || !Ensure())
         {
-            if (_ok) { Silence(); Fade(); }
+            if (_ok) { Silence(); HushVoice(); Fade(); }
             RestoreDd2();
             return;
         }
-        // Under DD2's own volume settings (its Master/Music/SFX sliders), and mixed below the narrator.
+        // Under DD2's own volume settings (its Master/Music/SFX sliders), and mixed below the narrator: while he speaks,
+        // the music steps back further.
         float mv = Plugin.Dd1MusicVolume.Value * 0.45f * MusicGain(), av = Plugin.Dd1SoundVolume.Value * 0.35f * SfxGain();
+        if (Ancestor.Speaking) { mv *= .7f; av *= .8f; }
         if (Hush) { mv = 0f; av = 0f; }   // a cinematic is playing
         if (phase != Phase.Fighting) _battle = null;
         float darkness = Soundscape.Darkness(light);
@@ -363,50 +313,55 @@ internal static partial class Dd1Audio
         Fade();
     }
 
-    private static VCA _dd2Master;
-    private static float _dd2MasterVolume = -1f;
-
-    private static float MasterGain()
+    /// <summary>One of DD2's own volumes. We turn it down while our sound plays; what the player has set is not touched.</summary>
+    private sealed class Dd2Volume
     {
-        if (_dd2MasterVolume < 0 && _ok)
+        private readonly string _path;
+        private readonly OptionsValue _option;
+        private VCA _vca;
+        private bool _quiet;
+
+        public Dd2Volume(string path, OptionsValue option)
         {
-            _dd2Master = Vca(RuntimeManager.StudioSystem, "vca:/Master");
-            _dd2MasterVolume = _dd2Master.isValid() && _dd2Master.getVolume(out float v) == RESULT.OK ? v : 1f;
+            _path = path;
+            _option = option;
         }
-        return _dd2MasterVolume < 0 ? 1f : _dd2MasterVolume;
+
+        /// <summary>The player's own setting, whatever we have turned the volume down to.</summary>
+        public float Setting => SingletonMonoBehaviour<OptionsDeviceBhv>.HasInstance()
+            ? Mathf.Clamp01(SingletonMonoBehaviour<OptionsDeviceBhv>.Instance.GetFloatPref(_option)) : 1f;
+
+        /// <summary>Every frame while it should be quiet, since DD2 sets it again whenever the player moves its slider.</summary>
+        public void Quiet() => Set(0f, true);
+
+        public void Restore() { if (_quiet) Set(Setting, false); }
+
+        private void Set(float volume, bool quiet)
+        {
+            if (!_vca.isValid() && (RuntimeManager.StudioSystem.lookupID(_path, out GUID id) != RESULT.OK
+                || RuntimeManager.StudioSystem.getVCAByID(id, out _vca) != RESULT.OK)) return;
+            _vca.setVolume(volume);
+            _quiet = quiet;
+        }
     }
 
-    /// <summary>DD2's own music volume setting (as it was before we turned DD2's music down) times its master.</summary>
-    private static float MusicGain()
-    {
-        float music = _dd2MusicVolume >= 0 ? _dd2MusicVolume : _dd2Music.isValid() && _dd2Music.getVolume(out float v) == RESULT.OK ? v : 1f;
-        return music * MasterGain();
-    }
+    private static readonly Dd2Volume Dd2Master = new("vca:/Master", OptionsValue.MASTER_VOLUME), Dd2Music = new("vca:/Music", OptionsValue.MUSIC_VOLUME),
+        Dd2Sfx = new("vca:/SFX", OptionsValue.SFX_VOLUME), Dd2Voice = new("vca:/VO", OptionsValue.VO_VOLUME);
 
-    private static float SfxGain()
-    {
-        float sfx = _dd2SfxVolume >= 0 ? _dd2SfxVolume : _dd2Sfx.isValid() && _dd2Sfx.getVolume(out float v) == RESULT.OK ? v : 1f;
-        return 0.8f * sfx * MasterGain();
-    }
+    private static float MasterGain() => Dd2Master.Setting;
+    private static float MusicGain() => Dd2Music.Setting * MasterGain();
+    private static float SfxGain() => 0.8f * Dd2Sfx.Setting * MasterGain();
 
     private static void QuietDd2(bool sfx)
     {
-        if (_dd2Music.isValid())
-        {
-            if (_dd2MusicVolume < 0 && _dd2Music.getVolume(out float v) == RESULT.OK) _dd2MusicVolume = v;
-            _dd2Music.setVolume(0f);
-        }
-        if (_dd2Sfx.isValid())
-        {
-            if (_dd2SfxVolume < 0 && _dd2Sfx.getVolume(out float v) == RESULT.OK) _dd2SfxVolume = v;
-            _dd2Sfx.setVolume(sfx ? 0f : Mathf.Max(0f, _dd2SfxVolume));
-        }
+        Dd2Music.Quiet();
+        if (sfx) Dd2Sfx.Quiet();
+        else Dd2Sfx.Restore();
     }
 
     private static void RestoreDd2()
     {
-        if (_dd2MusicVolume >= 0 && _dd2Music.isValid()) _dd2Music.setVolume(_dd2MusicVolume);
-        if (_dd2SfxVolume >= 0 && _dd2Sfx.isValid()) _dd2Sfx.setVolume(_dd2SfxVolume);
-        _dd2MusicVolume = _dd2SfxVolume = -1f;
+        Dd2Music.Restore();
+        Dd2Sfx.Restore();
     }
 }

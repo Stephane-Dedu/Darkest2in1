@@ -37,6 +37,8 @@ internal sealed class Session
     public CrawlRules Rules;
     public ResolveStress ResolveRules;
     public Dd1Lore Lore;
+    /// <summary>When the Ancestor speaks.</summary>
+    public Narration Narration;
     public Provisioner Provisioner;
     public ZoneEncounters Zones;
     public Dd1Bestiary Bestiary;
@@ -82,6 +84,7 @@ internal sealed class Session
                     session.ResolveRules = ResolveStress.Load(dd1Install, session.Campaign.Rules);
                     Stage(5, "Reading names and campaign lore");
                     session.Lore = Dd1Lore.Load(dd1Install);
+                    session.Narration = Narration.Load(dd1Install);
                     Dd1Text.Prepare(dd1Install);
                     Stage(6, "Preparing the provisioner");
                     session.Provisioner = Provisioner.Load(dd1Install, session.Content.Items);

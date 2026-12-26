@@ -106,7 +106,7 @@ internal static class HeroSheet
         if (Gui.Hotspot(dismiss))
         {
             if (why != null) { _confirmDismiss = null; Gui.Announce(why); Dd1Audio.Play("/ui/shared/button_invalid"); return; }
-            if (_confirmDismiss == h.Id) { if (S.Hamlet.Dismiss(h.Id)) S.Persist(); _confirmDismiss = null; close(); return; }
+            if (_confirmDismiss == h.Id) { if (S.Hamlet.Dismiss(h.Id)) { Ancestor.On("dismiss_hero"); S.Persist(); } _confirmDismiss = null; close(); return; }
             _confirmDismiss = h.Id;
             // DD1's own questions: a plain confirmation, or the warning that fewer than four heroes would remain.
             Gui.Announce(S.Hamlet.DismissLeavesTooFew(h)

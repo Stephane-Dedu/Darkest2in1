@@ -48,6 +48,7 @@ internal sealed partial class HamletUi
             DrawTownLoading(stage);
             return;
         }
+        Ancestor.Greet();
         if (_panel != Panel.Memorial || _memorialEstate != E) Dd1Audio.StopNarration();
         var recruit = _panel == Panel.StageCoach && _recruitSheet ? E.Recruits.FirstOrDefault(r => r.Id == _heroId) : null;
         bool enabled = GUI.enabled;
@@ -186,6 +187,7 @@ internal sealed partial class HamletUi
     {
         // DD1's door sound for the building (the coach is "coach" there).
         Dd1Audio.Play("/town/enter_" + (building == Buildings.StageCoach ? "coach" : building));
+        Ancestor.On("enter_building", building);
         _building = building;
         _panelScroll = Vector2.zero;
         _panel = building switch
@@ -249,6 +251,7 @@ internal sealed partial class HamletUi
             if (S.Hamlet.Recruit(hired.HeroId))
             {
                 Runtime.Dd1Audio.Play("/ui/town/character_add");
+                Ancestor.Welcome(E.Hero(hired.HeroId)?.ClassId);
                 S.Persist();
             }
             else Gui.Announce($"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).");
@@ -1140,6 +1143,7 @@ internal sealed partial class HamletUi
                 {
                     hamlet.BuyUpgrade(level.TreeId, level.Code);
                     Runtime.Dd1Audio.Play("/town/gen_building_upgrade");
+                    Ancestor.On("upgrade_building", level.TreeId.Split('.')[0]);
                     S.Persist();
                 }
             }
@@ -1193,6 +1197,7 @@ internal sealed partial class HamletUi
         if (Gui.DdButton(new Rect(area.xMax - 230, area.yMax - 56, 220, 46), "Dismiss hero", S.Hamlet.WhyCantDismiss(h) == null, 20)
             && S.Hamlet.Dismiss(h.Id))
         {
+            Ancestor.On("dismiss_hero");
             S.Persist();
             _panel = Panel.Town;
         }

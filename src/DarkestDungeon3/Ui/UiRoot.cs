@@ -126,7 +126,7 @@ internal sealed class UiRoot : MonoBehaviour
                         if (_hamlet.WantsEmbark)
                         {
                             _hamlet.WantsEmbark = false;
-                            Turn(() => _embarking = true);
+                            Turn(() => { _embarking = true; Ancestor.On("enter_quest_select"); });
                         }
                     }
                     break;
@@ -179,6 +179,7 @@ internal sealed class UiRoot : MonoBehaviour
             // One bad frame must not kill the UI for good.
             Plugin.Log.LogError(e);
         }
+        Subtitles.Draw(d, _embarking);
         Drag.Overlay();
         Gui.DrawTip();
         if (PageTurn.Dark > 0f && Event.current.type == EventType.Repaint)

@@ -114,6 +114,8 @@ internal static partial class Dd1Stress
                 };
                 Ui.Gui.Announce(message,3.5f);
                 Driver.Instance?.Say(message);
+                if (result.Event == ResolveEvent.Affliction) Ancestor.On("afflicted",binding.State.TraitId);
+                else if (result.Event == ResolveEvent.Virtue) Ancestor.On("virtue",binding.State.TraitId);
                 Plugin.Log.LogInfo($"[resolve] {binding.Hero.Id}: {result.Event}; trait={binding.State.TraitId}; stress={ResolveStress.Dd1(actor.Stress)}; hp={actor.HpRaw}");
             }
         }

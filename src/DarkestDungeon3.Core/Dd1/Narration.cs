@@ -131,6 +131,20 @@ public sealed class Narration
 
     private static string[] Tags(JToken tags) => (tags as JArray)?.Select(t => (string)t).ToArray() ?? Array.Empty<string>();
 
+    /// <summary>The boss he has words for: necromancer_B is a necromancer, whatever its tier.</summary>
+    public static string BossClass(string bossId) => bossId == null ? null : Regex.Replace(bossId, "_[A-C]$", "");
+
+    /// <summary>
+    /// His first lessons speak of the Old Road and of the first day in the Hamlet. A campaign that is past them, or has
+    /// had no Old Road, is not given them late.
+    /// </summary>
+    public static bool InTime(string audioEvent, bool oldRoad, int week) => audioEvent switch
+    {
+        "/vo/tutorial/first_dungeon" or "/vo/tutorial/first_battle" or "/vo/tutorial/second_battle" or "/vo/tutorial/first_curio" => oldRoad,
+        "/vo/tutorial/first_town" or "/vo/tutorial/first_quest_select" => week <= 1,
+        _ => true,
+    };
+
     /// <summary>
     /// What he says now, or null. Nothing is remembered: the line may still be dropped (<see cref="NarrationMemory.Said"/>).
     /// </summary>
