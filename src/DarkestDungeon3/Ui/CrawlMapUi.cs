@@ -133,7 +133,7 @@ internal sealed class CrawlMapUi
                 string baseIcon = t.Visited ? "hall_clear" : Seen(t) ? "hall_dim" : "hall_dark";
                 float glow = _reveal.Glow(t, now);
                 Icon(r, Art.MapIcon(baseIcon) ?? Texture2D.whiteTexture, glow);
-                string marker = Seen(t) && !t.Resolved ? t.Content switch
+                string marker = Seen(t) && t.Told && !t.Resolved ? t.Content switch
                 {
                     HallContent.Battle => "marker_battle",
                     HallContent.Curio => "marker_curio",

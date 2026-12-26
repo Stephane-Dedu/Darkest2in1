@@ -24,6 +24,18 @@ public sealed class LootDrop
     public static readonly HashSet<string> TrinketRarities = new() { "very_common", "common", "uncommon", "rare", "very_rare", "ancestral", "ancestral_shambler", "collector",
         "crimson_court", "trophy", "kickstarter" };
 
+    /// <summary>Adds up what is alike. Every trinket stays a piece of its own: two of a rarity become two different ones.</summary>
+    public static List<LootDrop> Merge(IEnumerable<LootDrop> drops)
+    {
+        var merged = new List<LootDrop>();
+        foreach (var d in drops)
+        {
+            var same = d.Type == "trinket" ? null : merged.FirstOrDefault(m => m.Type == d.Type && m.Id == d.Id);
+            if (same != null) same.Amount += d.Amount; else merged.Add(new LootDrop { Type = d.Type, Id = d.Id, Amount = d.Amount });
+        }
+        return merged;
+    }
+
     public static bool IsTrinketRarity(string id) => id != null && TrinketRarities.Contains(id);
 
     /// <summary>
@@ -116,7 +128,7 @@ public sealed class LootTables
     {
         var drops = new List<LootDrop>();
         for (int i = 0; i < draws; i++) RollOnce(id, difficulty, dungeon, rng, drops, depth: 0);
-        return Merge(drops);
+        return LootDrop.Merge(drops);
     }
 
     private void RollOnce(string id, int difficulty, string dungeon, Rng rng, List<LootDrop> drops, int depth)
@@ -155,11 +167,6 @@ public sealed class LootTables
                 break;
         }
     }
-
-    private static List<LootDrop> Merge(List<LootDrop> drops) =>
-        drops.GroupBy(d => (d.Type, d.Id))
-             .Select(g => new LootDrop { Type = g.Key.Type, Id = g.Key.Id, Amount = g.Sum(d => d.Amount) })
-             .ToList();
 }
 
 /// <summary>Gem sale values in gold (DD1 gems are sold on return; inventory files give their value).</summary>

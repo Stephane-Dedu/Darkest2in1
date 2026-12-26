@@ -67,6 +67,12 @@ public sealed class HallTile
 
     // Expedition state.
     public bool Visited, Scouted, Resolved;
+    /// <summary>Something came here after the party had passed (<see cref="Expedition.WalkedHall"/>): it is news on the next
+    /// step onto this square, and the map says nothing of it until it is scouted.</summary>
+    public bool Fresh;
+
+    /// <summary>Whether the map may show what this square holds, once it shows the square itself.</summary>
+    public bool Told => !Fresh || Scouted;
 
     /// <summary>Whether something stands here for the party to see from down the hall. DD1's curios and obstacles come
     /// into view while walking up to them, and only the map waits for scouting. A trap shows once it is spotted.</summary>

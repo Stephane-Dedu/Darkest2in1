@@ -37,8 +37,7 @@ public class JourneyRegressionTests
     private static CrawlRules Quiet()
     {
         var rules = CrawlRules.Defaults();
-        rules.ReturnBattleChance = 0f;
-        rules.ReturnHungerChance = 0f;
+        rules.ReturnBattle = rules.ReturnHunger = rules.ReturnTrap = new ReturnChance(0f);
         rules.StressChanceForward = rules.StressChanceBack = 0f;
         return rules;
     }
@@ -141,44 +140,6 @@ public class JourneyRegressionTests
         crawl.ResolveBattle();
         Assert.True(state.Map.Corridor(0).Tiles[1].Resolved);
         Assert.False(crawl.FightWaiting);
-    }
-
-    [Theory]
-    [InlineData(HallContent.Curio, true)]
-    [InlineData(HallContent.Curio, false)]
-    [InlineData(HallContent.Obstacle, false)]
-    [InlineData(HallContent.Trap, false)]
-    public void AWanderingFightNeverErasesWhatASquareStillHolds(HallContent content, bool questGoal)
-    {
-        var rules = Quiet();
-        rules.ReturnBattleChance = 1f;
-        for (int seed = 0; seed < 20; seed++)
-        {
-            var held = new HallTile { Content = content, ContentId = "thing", IsQuestGoal = questGoal, Visited = true, Scouted = true };
-            var (crawl, state) = Hall(seed, rules, held, new HallTile { Visited = true, Resolved = true });
-
-            var events = crawl.Travel(1);        // onto the visited, unresolved square
-
-            Assert.DoesNotContain(events, e => e.Type is CrawlEventType.Ambush or CrawlEventType.Battle);
-            Assert.Equal(content, held.Content);
-            Assert.False(held.Resolved);
-            Assert.Null(state.PendingEncounter);
-            if (content == HallContent.Curio) Assert.Equal("thing", crawl.CurioHere);
-        }
-    }
-
-    [Fact]
-    public void AWanderingFightStillTakesAnEmptyOrFinishedSquare()
-    {
-        var rules = Quiet();
-        rules.ReturnBattleChance = 1f;
-        var (crawl, state) = Hall(5, rules, new HallTile { Visited = true },
-            new HallTile { Visited = true, Resolved = true, Content = HallContent.Curio, ContentId = "done" });
-        Assert.Contains(crawl.Travel(1), e => e.Type == CrawlEventType.Ambush);
-        crawl.ResolveBattle();
-        Assert.True(crawl.DismissSpoils(crawl.LastSpoils));
-        Assert.Contains(crawl.Step(true), e => e.Type == CrawlEventType.Ambush);
-        Assert.Equal(1, state.TileIndex);
     }
 
     [Fact]

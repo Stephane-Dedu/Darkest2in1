@@ -58,11 +58,17 @@ public sealed class Crawl
         // investigation by hand: DD1 says nothing happens and leaves both the item and the curio.
         if (itemId != null && (State.Pack.Count(itemId) <= 0 || !_content.Curios.UsefulItems(curio).Contains(itemId))) return null;
 
-        var report = _content.Curios.Resolve(curio, heroId, itemId, State, _party, NextRng());
+        var report = _content.Curios.Resolve(curio, heroId, itemId, State, _party, NextRng(), _rules.Band(State.Light).TreasureDrawsIncrease / 100f);
         if (State.InRoom) CurrentRoom.CurioTaken = true;
         else CurrentTile.Resolved = true;
         if (report.Summoned != null && Summon(report.Summoned)) return report;   // no scroll: the fight is the answer
         var pickRng = NextRng();
+        if (report.OutcomeType == "Loot")
+        {
+            if (_content.Curios.IsTreasure(curio) && _content.Dark != null)
+                report.Loot.AddRange(_content.Dark.InChest(_content.Loot, State.Light, State.Quest?.Difficulty ?? 1, State.Quest?.Dungeon, pickRng));
+            report.Loot = InThisLight(report.Loot);
+        }
         for (int i = 0; i < report.Loot.Count; i++) report.Loot[i] = LootDrop.ResolveTrinket(report.Loot[i], TrinketOfRarity, pickRng);
 
         foreach (var drop in report.Loot)
@@ -245,6 +251,7 @@ public sealed class Crawl
     {
         _events.Clear();
         if (!CanEnterDoor(roomId)) return Blocked();
+        if (roomId == State.HeadingRoomId && State.HungerRest > 0) State.HungerRest--;   // not for turning back
         State.CameFromCorridorId=State.CorridorId;State.CameFromTileIndex=State.TileIndex;
         State.RoomId=roomId;State.CorridorId=State.TileIndex=State.HeadingRoomId=-1;
         EnterRoom(Map.Room(roomId));
@@ -323,6 +330,7 @@ public sealed class Crawl
         var corridor = Map.FindCorridor(State.RoomId, toRoomId);
         if (corridor == null) return Blocked();
 
+        WalkedHall.Refill(corridor, _rules, State.Light, NextRng(), _content?.Traps?.OfZone(State.Quest?.Dungeon));
         State.CorridorId = corridor.Id;
         State.HeadingRoomId = toRoomId;
         State.TileIndex = corridor.RoomA == State.RoomId ? 0 : corridor.Tiles.Count - 1;
@@ -630,6 +638,15 @@ public sealed class Crawl
     /// <summary>The rare visitor waiting where the party stands (DD1's wandering bosses), else null.</summary>
     public string Visitor => State.InRoom ? null : CurrentTile?.Visitor;
 
+    /// <summary>DD1's torch line "Loot": the darker it is, the more gold the party finds in one place.</summary>
+    private List<LootDrop> InThisLight(IEnumerable<LootDrop> drops)
+    {
+        float more = 1f + _rules.Band(State.Light).LootGoldIncrease / 100f;
+        var merged = LootDrop.Merge(drops);
+        foreach (var gold in merged.Where(d => d.Type == Campaign.Currency.Gold)) gold.Amount = (int)Math.Round(gold.Amount * more);
+        return merged;
+    }
+
     private BattleSpoils TakeSpoils(string kind)
     {
         var spoils = new BattleSpoils { Kind = kind };
@@ -646,7 +663,9 @@ public sealed class Crawl
         State.FightMonsters = null;
         State.FightAt = null;
         var pick = NextRng();
-        drops = drops.Select(d => LootDrop.ResolveTrinket(d, TrinketOfRarity, pick)).ToList();
+        if (_content.Dark != null)
+            drops.AddRange(_content.Dark.AfterFight(_content.Loot, spoils.Dd1Monsters.Count, State.Light, State.Quest?.Difficulty ?? 1, State.Quest?.Dungeon, pick));
+        drops = InThisLight(drops).Select(d => LootDrop.ResolveTrinket(d, TrinketOfRarity, pick)).ToList();
         foreach (var drop in drops)
         {
             if (State.Pack.TryTake(drop, _content.Items)) spoils.Taken.Add(drop);
@@ -747,6 +766,7 @@ public sealed class Crawl
         State.Pack.TryUse(Supply.Firewood);
         State.Camp = new CampState { RespiteLeft = _rules.CampPoints };
         State.CampsMade++;
+        State.HungerRest = _rules.HungerRest;
         // DD1 restores light during camp intro, before provisions and skills can change it.
         ChangeLight(_rules.CampRestoreTorch);
         return Flush();
@@ -923,48 +943,35 @@ public sealed class Crawl
         HallwayStress(forward, rng);
         ChangeLight(-(tile.Visited ? _rules.LightLossVisitedTile : _rules.LightLossNewTile));
 
-        bool firstVisit = !tile.Visited;
+        bool fresh = tile.Fresh, untouched = !tile.Visited || fresh;
         tile.Visited = true;
+        tile.Fresh = false;
         if (tile.SecretRoomId >= 0 && tile.SecretDoorAlwaysAccessible)
             Map.Room(tile.SecretRoomId).Scouted = true;
         Emit(CrawlEventType.EnteredTile, tile: tile, contentId: tile.ContentId);
+        if (tile.Resolved) return;
 
-        if (firstVisit && !tile.Resolved)
+        switch (tile.Content)
         {
-            switch (tile.Content)
-            {
-                case HallContent.Battle:
-                    EmitBattle(CrawlEventType.Battle, tile, corridor: true, rng);
-                    break;
-                case HallContent.Trap:
-                    if (tile.Scouted) Emit(CrawlEventType.Trap, tile: tile, contentId: tile.ContentId);
-                    else TriggerTrap(tile, scouted: false);
-                    break;
-                case HallContent.Obstacle:
-                    Emit(CrawlEventType.Obstacle, tile: tile, contentId: tile.ContentId);
-                    break;
-                case HallContent.Curio:
-                    Emit(CrawlEventType.Curio, tile: tile, contentId: tile.ContentId);
-                    break;
-                case HallContent.Hunger:
-                    tile.Resolved = true;
-                    HungerCheck();
-                    break;
-            }
-        }
-        else if (!firstVisit && !tile.Resolved && tile.Content == HallContent.Battle)
-        {
-            // The fight the party fled is still here: walking back into it starts it again, as a room's does.
-            EmitBattle(CrawlEventType.Battle, tile, corridor: true, rng);
-        }
-        else if (!firstVisit)
-        {
-            // Walking back through explored halls: DD1 can spring a wandering fight or a hunger check.
-            // A wandering fight takes over the square, so it never lands on one that still holds something
-            // (an untouched curio, a quest objective, a spotted trap, an obstacle): that would erase it.
-            bool free = tile.Resolved || tile.Content == HallContent.Empty;
-            if (rng.Chance(_rules.ReturnBattleChance)) { if (free) EmitBattle(CrawlEventType.Ambush, tile, corridor: true, rng); }
-            else if (rng.Chance(_rules.ReturnHungerChance)) HungerCheck();
+            // A fight the party fled is still here: walking back into it starts it again, as a room's does.
+            case HallContent.Battle:
+                EmitBattle(fresh ? CrawlEventType.Ambush : CrawlEventType.Battle, tile, corridor: true, rng);
+                break;
+            // A party that has eaten lately walks on, and the square keeps its hunger for another time.
+            case HallContent.Hunger when State.HungerRest <= 0:
+                tile.Resolved = true;
+                HungerCheck();
+                break;
+            case HallContent.Trap when untouched:
+                if (tile.Scouted) Emit(CrawlEventType.Trap, tile: tile, contentId: tile.ContentId);
+                else TriggerTrap(tile, scouted: false);
+                break;
+            case HallContent.Obstacle when untouched:
+                Emit(CrawlEventType.Obstacle, tile: tile, contentId: tile.ContentId);
+                break;
+            case HallContent.Curio when untouched:
+                Emit(CrawlEventType.Curio, tile: tile, contentId: tile.ContentId);
+                break;
         }
     }
 
@@ -1012,6 +1019,7 @@ public sealed class Crawl
     {
         if (_party.Alive.Count == 0) return;
         State.Hungry = true;
+        State.HungerRest = _rules.HungerRest;
         Emit(CrawlEventType.Hunger, amount: _party.Alive.Count);
     }
 
@@ -1171,7 +1179,6 @@ public sealed class Crawl
         {
             e.CorridorId = State.CorridorId;
             e.TileIndex = tile.Index;
-            if (type == CrawlEventType.Ambush) { tile.Content = HallContent.Battle; tile.Resolved = false; }
         }
         State.PendingEncounter = CopyEncounter(e);
         _events.Add(e);

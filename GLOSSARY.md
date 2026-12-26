@@ -39,6 +39,14 @@ _Avoid_: Random pick, assignment
 The place where a region's boss waits; it is never used for another room.
 _Avoid_: Boss room
 
+**Rest**:
+The two rooms after setting out, eating or camping in which hunger keeps away.
+_Avoid_: Hunger buffer, hunger cooldown
+
+**Purse**:
+The gold or gem every won fight pays besides what its monsters carried.
+_Avoid_: Bonus loot, base loot
+
 **Visitor**:
 A monster that comes to a hall by itself instead of the pack that waits there: the Shambler in the dark, the Collector to a full pack.
 _Avoid_: Roaming boss, random boss

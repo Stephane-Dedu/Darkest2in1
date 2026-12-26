@@ -40,7 +40,7 @@ internal static class ExpeditionPreview
             { Id = "preview-" + i, ClassId = classes[i], Name = names[i], ResolveLevel = 1, Stress = i % 5 });
             _save = new SaveFile { Estate = estate };
             session.Save = _save;
-            estate.Quests = QuestBoard.Generate(estate, session.Campaign, CampaignRegions.Open(estate, session.Campaign));
+            estate.Quests = QuestBoard.Generate(estate, session.Campaign, CampaignRegions.Open(estate, session.Campaign), session.Hamlet.AnyTrinket);
             _ui = EmbarkUi.ForPreview(estate);
             Plugin.Log.LogInfo($"[expedition preview] transient campaign: {estate.Quests.Count} quests; no estate path selected");
         }

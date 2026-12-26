@@ -97,5 +97,10 @@ public sealed class Estate
 
     public HeroRecord Hero(string id) => Roster.FirstOrDefault(h => h.Id == id);
 
+    /// <summary>Every trinket of this estate, once for each piece: in store, worn, and in the pack of the party under way.</summary>
+    public IEnumerable<string> OwnedTrinkets(Expedition.Inventory pack) =>
+        Trinkets.Concat(Roster.SelectMany(h => h.WornTrinkets)).Concat(pack == null ? Enumerable.Empty<string>()
+            : pack.Items.Where(p => p.Key.StartsWith("trinket:", StringComparison.Ordinal)).SelectMany(p => Enumerable.Repeat(p.Key.Substring(8), p.Value)));
+
     public static string NewId() => Guid.NewGuid().ToString("N").Substring(0, 12);
 }

@@ -24,6 +24,8 @@ public sealed class ExpeditionState
     public CrawlEvent PendingEncounter;
     /// <summary>The party stopped for want of food and waits to hear whether it eats or goes without.</summary>
     public bool Hungry;
+    /// <summary>For how many more rooms hunger keeps away (<see cref="CrawlRules.HungerRest"/>).</summary>
+    public int HungerRest = 2;
     /// <summary>Resolved native fight and pre-fight party condition, retained until its outcome is known.</summary>
     public FightCheckpoint FightCheckpoint;
     /// <summary>Optional Faded Memory identity/return checkpoint; absent in existing expeditions.</summary>

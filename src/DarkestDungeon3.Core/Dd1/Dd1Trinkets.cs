@@ -49,6 +49,12 @@ public sealed class Dd1Trinkets
     public IReadOnlyList<Dd1Trinket> ForRarity(string rarity) => Array.AsReadOnly(_entries.Values
         .Where(t => string.Equals(t.Rarity, rarity, StringComparison.Ordinal)).OrderBy(t => t.Id, StringComparer.Ordinal).ToArray());
 
+    /// <summary>Those of a rarity the party may come across: every effect works in a fight here, and one made for a hero
+    /// only when a class of <paramref name="classes"/> (DD1 names) can wear it.</summary>
+    public List<Dd1Trinket> Finds(string rarity, Func<string, Dd1Buff> buff, ICollection<string> classes) =>
+        ForRarity(rarity).Where(t => Dd1TrinketEffect.Whole(t.BuffIds.Select(buff))
+            && (t.HeroClasses.Count == 0 || t.HeroClasses.Any(classes.Contains))).ToList();
+
     public static Dd1Trinkets LoadBase(Dd1Install dd1)
     {
         if (dd1 == null) throw new ArgumentNullException(nameof(dd1));

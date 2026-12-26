@@ -12,7 +12,27 @@ public sealed class DarknessBand
     public float StressChanceIncrease, StressDamageIncrease;
     public float ScoutingIncrease;
     public float MonstersSurprisedIncrease, HeroesSurprisedIncrease;
-    public float LootGoldIncrease;
+    public float LootGoldIncrease, TreasureDrawsIncrease;
+}
+
+/// <summary>How likely DD1 is to put one kind of danger into a corridor the party walks again: more so in the dark.</summary>
+public sealed class ReturnChance
+{
+    private readonly float _base;
+    private readonly List<(float Lower, float Upper, float More)> _dark = new();
+
+    public ReturnChance(float chance) => _base = chance;
+
+    public static ReturnChance FromDd1(JToken data)
+    {
+        var chance = new ReturnChance((float)data["base_chance"]);
+        foreach (var band in data["base_dark_mod_table"]?["range_table"] ?? new JArray())
+            chance._dark.Add(((float)band["range"]["lower"], (float)band["range"]["upper"], (float)band["value"]));
+        return chance;
+    }
+
+    /// <summary>The chance at a light from 0 to 100. As in <see cref="CrawlRules.Band"/>, a band leaves out its lower bound.</summary>
+    public float At(float light) => _base + _dark.FirstOrDefault(b => light > b.Lower && light <= b.Upper).More;
 }
 
 /// <summary>DD1's crawl rules from <c>shared/rules.json</c>, converted to DD2 scales where needed.</summary>
@@ -42,7 +62,10 @@ public sealed class CrawlRules
     public float SurpriseAmbushParty = 1f, SurpriseAmbushMonsters = 0f;
     public float TrapScoutDisarmBonus = 0.4f;
     public float[] TrapDifficultyPenalty = { 0, 0, 0, 0.2f, 0.2f, 0.4f, 0.5f };
-    public float ReturnBattleChance = 0.05f, ReturnHungerChance = 0.075f;
+    public ReturnChance ReturnBattle = new(0.05f), ReturnHunger = new(0.075f), ReturnTrap = new(0.05f);
+    /// <summary>After setting out, after every hungry stop and after a camp, hunger keeps away for this many rooms
+    /// (DD1's hunger_room_buffer: the corridor the party is in and the one after it).</summary>
+    public int HungerRest = 2;
     public float AmbushCampChance = 0.33f;
     /// <summary>DD1 combat retreat: chance, bonus per failed attempt (shared/rules.json).</summary>
     public float RetreatChance = 0.7f, RetreatBonusPerAttempt = 0.05f;
@@ -134,9 +157,13 @@ public sealed class CrawlRules
 
         foreach (var e in rules["corridor_return_content"] ?? new JArray())
         {
-            float chance = (float)e["data"]["base_chance"];
-            if ((string)e["key"] == "ac_battle") r.ReturnBattleChance = chance;
-            if ((string)e["key"] == "ac_hunger") r.ReturnHungerChance = chance;
+            var chance = ReturnChance.FromDd1(e["data"]);
+            switch ((string)e["key"])
+            {
+                case "ac_battle": r.ReturnBattle = chance; break;
+                case "ac_hunger": r.ReturnHunger = chance; break;
+                case "ac_trap": r.ReturnTrap = chance; break;
+            }
         }
 
         foreach (var band in rules["darkness"]?["range_table"] ?? new JArray())
@@ -152,6 +179,7 @@ public sealed class CrawlRules
                 MonstersSurprisedIncrease = (float?)v["monsters_surprised_increase"] ?? 0,
                 HeroesSurprisedIncrease = (float?)v["heroes_surprised_increase"] ?? 0,
                 LootGoldIncrease = (float?)v["loot_increase_gold"] ?? 0,
+                TreasureDrawsIncrease = (float?)v["loot_increase_treasure_draws"] ?? 0,
             });
         }
         return r;

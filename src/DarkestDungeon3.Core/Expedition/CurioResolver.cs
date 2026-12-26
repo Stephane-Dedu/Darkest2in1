@@ -109,7 +109,12 @@ public sealed class CurioResolver
         : def.Outcomes.Concat(def.Items.Select(i => i.Outcome)).Where(o => o?.Type == "Summon")
             .SelectMany(o => o.Results.Select(r => r.Name)).Distinct();
 
-    public CurioReport Resolve(string curioId, string heroId, string itemId, ExpeditionState state, IParty party, Rng rng)
+    /// <summary>A chest or anything else DD1 tags as treasure.</summary>
+    public bool IsTreasure(string curioId) => _curios.Get(curioId)?.Tags.Contains("Treasure") == true;
+
+    /// <param name="moreDraws">In the dark a treasure is richer: the chance (0 to 1) of each draw to bring another.</param>
+    public CurioReport Resolve(string curioId, string heroId, string itemId, ExpeditionState state, IParty party, Rng rng,
+                               float moreDraws = 0f)
     {
         var report = new CurioReport { CurioId = curioId, HeroId = heroId };
         var def = _curios.Get(curioId);
@@ -144,8 +149,13 @@ public sealed class CurioResolver
         {
             case "Loot":
                 // Every listed table is drawn; the weight column is the number of draws.
+                if (!IsTreasure(curioId)) moreDraws = 0f;
                 foreach (var r in outcome.Results)
-                    report.Loot.AddRange(loot.Roll(r.Name, Math.Max(1, (int)r.Weight), difficulty, zone, rng));
+                {
+                    int draws = Math.Max(1, (int)r.Weight);
+                    for (int i = moreDraws > 0f ? draws : 0; i > 0; i--) if (rng.Chance(moreDraws)) draws++;
+                    report.Loot.AddRange(loot.Roll(r.Name, draws, difficulty, zone, rng));
+                }
                 break;
             case "Effect":
                 var effect = PickWeighted(outcome.Results, r => r.Weight, rng);

@@ -51,9 +51,7 @@ internal static class FadedMemoryController
     public static bool Ready(ExpeditionState state, Dd2Party party)
     {
         if (!TryPlan(state, party, out _, out _)) return false;
-        var estate = Session.Current.Save.Estate;
-        var owned = estate.Trinkets.Concat(estate.Roster.SelectMany(h => h.WornTrinkets))
-            .Concat(state.Pack.Items.Where(p => p.Key.StartsWith("trinket:")).SelectMany(p => Enumerable.Repeat(p.Key.Substring(8), p.Value)));
+        var owned = Session.Current.Save.Estate.OwnedTrinkets(state.Pack);
         return FadedMemory.PrepareRewards(state.FadedMemory, Session.Current.MemoryTrinkets, owned, new Rng(state.Seed ^ 0x4d454d))
             && state.FadedMemory.Rewards.All(Dd1TrinketData.Register);
     }

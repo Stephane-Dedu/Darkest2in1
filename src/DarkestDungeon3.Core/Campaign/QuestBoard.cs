@@ -10,7 +10,10 @@ public static class QuestBoard
     private static readonly int[] Difficulties = { 1, 3, 5 };
 
     /// <param name="extraZones">Toggled-in zones (e.g. DD2 regions). They borrow the Ruins' quest table.</param>
-    public static List<QuestOffer> Generate(Estate estate, Dd1Campaign dd1, IEnumerable<string> extraZones = null)
+    /// <param name="trinket">Picks the trinket of a rarity, so that the board can show what a quest pays. Without it the
+    /// party learns which one it is when it comes home.</param>
+    public static List<QuestOffer> Generate(Estate estate, Dd1Campaign dd1, IEnumerable<string> extraZones = null,
+                                            Func<string, Rng, string> trinket = null)
     {
         var rng = estate.NextRng();
         int progress = Math.Max(0, estate.QuestsCompleted);
@@ -25,31 +28,32 @@ public static class QuestBoard
         // Deal zones round-robin from a shuffled order, so every open zone gets work before any gets a second.
         var order = new List<string>(zones);
         rng.Shuffle(order);
-        for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, order[i % order.Count], progress, rng));
+        for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, order[i % order.Count], progress, rng, trinket));
         offers.AddRange(PlotOffers(estate, dd1, zones));
         return offers;
     }
 
     /// <summary>Quests for one zone switched on mid-week (an estate option): a couple of regular ones and its boss.</summary>
-    public static List<QuestOffer> OffersFor(Estate estate, Dd1Campaign dd1, string zone, int count = 2)
+    public static List<QuestOffer> OffersFor(Estate estate, Dd1Campaign dd1, string zone, int count = 2,
+                                             Func<string, Rng, string> trinket = null)
     {
         if (!CampaignRegions.Enabled(estate, zone) || !CampaignRegions.Unlocked(estate, dd1, zone)) return new List<QuestOffer>();
         var rng = estate.NextRng();
         int progress = Math.Max(0, estate.QuestsCompleted);
         var offers = new List<QuestOffer>();
-        for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, zone, progress, rng));
+        for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, zone, progress, rng, trinket));
         offers.AddRange(PlotOffers(estate, dd1, new[] { zone }).Where(o => o.Dungeon == zone));
         return offers;
     }
 
-    private static QuestOffer Offer(Estate estate, Dd1Campaign dd1, string zone, int progress, Rng rng)
+    private static QuestOffer Offer(Estate estate, Dd1Campaign dd1, string zone, int progress, Rng rng, Func<string, Rng, string> trinket)
     {
         var table = dd1.QuestTables.TryGetValue(Dungeon.ZoneBase.Of(zone), out var t) ? t : dd1.QuestTables.Values.First();
         var options = At(table, progress, table[table.Count - 1]);
         var (type, length) = PickWeighted(options, rng);
         int zoneLevel = dd1.ZoneLevel(estate.ZoneXp.TryGetValue(zone, out var xp) ? xp : 0);
         int difficulty = PickDifficulty(Dd1Campaign.MaxDifficultyForZoneLevel(zoneLevel), rng);
-        return Build(estate, dd1, zone, type, length, difficulty, rng);
+        return Build(estate, dd1, zone, type, length, difficulty, rng, trinket);
     }
 
     public const string DarkestDungeon = "darkestdungeon";
@@ -150,7 +154,8 @@ public static class QuestBoard
     private static bool IsTrophy(Reward reward) =>
         reward.Type == "trinket" && reward.Id?.StartsWith(Core.Expedition.FadedMemory.TrinketPrefix + "boss_", StringComparison.Ordinal) == true;
 
-    public static QuestOffer Build(Estate estate, Dd1Campaign dd1, string zone, string type, int length, int difficulty, Rng rng)
+    public static QuestOffer Build(Estate estate, Dd1Campaign dd1, string zone, string type, int length, int difficulty, Rng rng,
+                                   Func<string, Rng, string> trinket = null)
     {
         var quest = new QuestOffer
         {
@@ -170,6 +175,8 @@ public static class QuestBoard
         string heirloom = rng.Pick(heirlooms);
         int amount = dd1.HeirloomAmount(heirloom, difficulty, length);
         if (amount > 0) quest.Rewards.Add(new Reward(heirloom, amount));
+        foreach (string rarity in dd1.TrinketRewards(difficulty, length, rng))
+            quest.Rewards.Add(new Reward("trinket", 1, trinket?.Invoke(rarity, rng) ?? rarity));
         return quest;
     }
 

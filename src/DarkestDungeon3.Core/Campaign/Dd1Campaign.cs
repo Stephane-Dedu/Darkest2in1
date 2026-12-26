@@ -30,6 +30,8 @@ public sealed class Dd1Campaign
     public Dictionary<string, JArray> HeirloomAmounts { get; } = new();
     /// <summary>[difficulty][length] → gold.</summary>
     public JArray GoldTable { get; private set; }
+    /// <summary>Trinket rarity → [difficulty][length] chance that a finished quest pays one.</summary>
+    private readonly List<(string Rarity, JArray Chances)> _trinketChances = new();
     public JObject Rules { get; private set; }
     /// <summary>DD1's quirk limits (quirks_max_*), with replacement over the cap.</summary>
     public QuirkLimits QuirkLimits { get; private set; } = new();
@@ -74,6 +76,8 @@ public sealed class Dd1Campaign
         foreach (var a in rewards["heirloom_amount_table"])
             c.HeirloomAmounts[(string)a["type"]] = (JArray)a["amounts"];
         c.GoldTable = (JArray)rewards["item_table"];
+        foreach (var row in rewards["trinket_chance_table"] ?? new JArray())
+            c._trinketChances.Add(((string)row["rarity"], (JArray)row["chances"]));
 
         var number = ReadJson(dd1.PathOf("campaign", "quest", "number.quest.generation.json"));
         c.QuestsPerVisit.AddRange(number["generation"]["number"]["number_of_quests_per_town_visit_table"].Select(t => (int)t));
@@ -148,6 +152,11 @@ public sealed class Dd1Campaign
     /// <summary>Heirlooms for a finished quest. Cells are plain numbers: [difficulty][length].</summary>
     public int HeirloomAmount(string type, int difficulty, int length) =>
         HeirloomAmounts.TryGetValue(type, out var t) && Cell(t, difficulty, length) is JValue v ? (int)v : 0;
+
+    /// <summary>The rarities of the trinkets a finished quest pays: DD1 gives one for every quest, the finer the longer and
+    /// the harder it was.</summary>
+    public IEnumerable<string> TrinketRewards(int difficulty, int length, Rng rng) =>
+        _trinketChances.Where(row => rng.Chance((float?)Cell(row.Chances, difficulty, length) ?? 0f)).Select(row => row.Rarity).ToList();
 
     private static JToken Cell(JArray table, int row, int col) =>
         table != null && row >= 0 && row < table.Count && table[row] is JArray r && col >= 0 && col < r.Count ? r[col] : null;

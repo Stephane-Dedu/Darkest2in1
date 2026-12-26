@@ -18,7 +18,7 @@ public class Dd1TrinketEffectTests
         var effects = Items.Get("ancestors_pistol").BuffIds.Select(id => Dd1TrinketEffect.Adapt(Buffs.Get(id))).ToArray();
         Assert.Contains("m_ConditionString,ranged,", effects[0].Condition);
         Assert.Contains("crit_chance", effects[0].Stats);
-        Assert.Contains("DD1 ACC adaptation", effects[0].Text);
+        Assert.EndsWith("% CRIT (ranged skills)", effects[0].Text);
         Assert.Contains("add_stats,3,", effects[1].Stats);
         Assert.Equal(0.1f, effects[2].Stress);
     }
@@ -38,7 +38,7 @@ public class Dd1TrinketEffectTests
     {
         var effect = Dd1TrinketEffect.Adapt(new Dd1Buff { Stat = "combat_stat_add", Sub = "crit_chance", Amount = 0.5f, Rule = "future_rule" });
         Assert.Null(effect.Stats);
-        Assert.Contains("inactive", effect.Text);
+        Assert.Equal("+50% CRIT (future rule) (no effect here)", effect.Text);
     }
 
     [Fact]

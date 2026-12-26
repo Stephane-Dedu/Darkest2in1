@@ -90,7 +90,7 @@ internal sealed partial class EmbarkUi
                 var icon = Art.InventoryIcon(reward.Type, reward.Amount, reward.Type == "gold" ? 1750 : 99);
                 if (icon is not null) GUI.DrawTexture(place, icon, ScaleMode.ScaleToFit);
             }
-            else if (reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id)) HeroSheet.TrinketIcon(place, reward.Id);
+            else if (reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id)) HeroSheet.TrinketSlot(place, reward.Id);
             else
             {
                 var frame = Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + reward.Id + ".png");

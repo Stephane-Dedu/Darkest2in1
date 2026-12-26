@@ -1351,7 +1351,11 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
       corner with its flag, the quest-won page, the way out that no longer enters the left room.
 - [?] Provisions with DD1's gold: every purchase leaves the purse at once, prices under the goods, DD1's questions on Embark.
 - [ ] Shift+click on the torch to dim it, as in DD1.
-- [ ] Hunger as rare as in DD1 and never at the start. Gold, gems and trinkets as in DD1.
+- [?] Hunger as rare as in DD1 and never at the start; a corridor walked again is filled once, not square by square.
+- [?] Gold, gems and trinkets as in DD1 and a little more: a trinket for every quest, more loot in the dark, a purse for every
+      fight, DD1's own trinkets beside DD2's.
+- [ ] Trinkets against a kind of monster (DD1's man, beast, unholy) and those that change food or stress healing: left out of
+      the finds until they work.
 - [ ] Curios and obstacles in DD2's style, all in place when a hall is entered.
 - [ ] Finer ground in every region.
 - [ ] Hamlet: red for what can't be paid, closed buildings take no hero, a better Guild.

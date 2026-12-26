@@ -86,7 +86,7 @@ public class DebugKeys : MonoBehaviour
                     var e = session.Save.Estate;
                     e.ZoneXp["crypts"] = System.Math.Max(e.ZoneXp.TryGetValue("crypts", out var zx) ? zx : 0, 100000);
                     foreach (var h in e.Roster) h.ResolveLevel = System.Math.Max(h.ResolveLevel, 5);
-                    e.Quests = Core.Campaign.QuestBoard.Generate(e, session.Campaign, session.Hamlet.ToggledZones());
+                    e.Quests = Core.Campaign.QuestBoard.Generate(e, session.Campaign, session.Hamlet.ToggledZones(), session.Hamlet.AnyTrinket);
                     session.Persist();
                     var dd = e.Quests.FirstOrDefault(q => q.Dungeon == "darkestdungeon");
                     Plugin.Log.LogInfo($"[F4] Darkest Dungeon open: {dd?.PlotId ?? "no offer"} map {dd?.MapName ?? "-"}");
@@ -107,7 +107,7 @@ public class DebugKeys : MonoBehaviour
                     e.TownEventId ??= "free_abbey";
                     // Ruins to zone level 2 so DD1's first boss quest (the Necromancer) is offered.
                     if (!e.ZoneXp.TryGetValue("crypts", out var xp) || xp < 6) e.ZoneXp["crypts"] = 6;
-                    e.Quests = Core.Campaign.QuestBoard.Generate(e, session.Campaign, session.Hamlet.ToggledZones());
+                    e.Quests = Core.Campaign.QuestBoard.Generate(e, session.Campaign, session.Hamlet.ToggledZones(), session.Hamlet.AnyTrinket);
                     session.Persist();
                     Plugin.Log.LogInfo("[F4] test estate: buildings open, +5000 gold, first smith/guild upgrades, resolve 1, a town event");
                 }

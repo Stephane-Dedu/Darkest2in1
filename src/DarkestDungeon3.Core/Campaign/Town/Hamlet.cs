@@ -585,7 +585,7 @@ public sealed class Hamlet
 
         RestockWagon(rng);
 
-        Estate.Quests = QuestBoard.Generate(Estate, Dd1, ToggledZones());
+        Estate.Quests = QuestBoard.Generate(Estate, Dd1, ToggledZones(), AnyTrinket);
         RollTownEvent(rng);
     }
 
@@ -599,6 +599,9 @@ public sealed class Hamlet
         Estate.Add(to, rate.ToAmount);
         return true;
     }
+
+    /// <summary>A trinket of a DD1 rarity, for whoever comes by it.</summary>
+    public string AnyTrinket(string rarity, Rng rng) => Catalog.RandomTrinket(rarity, rng);
 
     public void RestockWagon(Rng rng)
     {
@@ -825,7 +828,7 @@ public sealed class Hamlet
         if (!CampaignRegions.Options.Contains(zone) || CampaignRegions.Enabled(Estate, zone) == on) return;
         Estate.Toggles["zone." + zone] = on;
         Estate.Quests.RemoveAll(q => q.Dungeon == zone);
-        if (on) Estate.Quests.AddRange(QuestBoard.OffersFor(Estate, Dd1, zone)
+        if (on) Estate.Quests.AddRange(QuestBoard.OffersFor(Estate, Dd1, zone, trinket: AnyTrinket)
             .Where(q => q.PlotId == null || !Estate.Quests.Any(old => old.PlotId == q.PlotId)));
     }
 

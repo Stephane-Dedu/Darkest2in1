@@ -234,23 +234,12 @@ public sealed class BattleLoot
         if (monsters.Count == 0)
         {
             if (tables.Has("A")) drops.AddRange(tables.Roll("A", 3, difficulty, zone, rng));
-            return Merge(drops);
+            return LootDrop.Merge(drops);
         }
         foreach (var m in monsters)
             foreach (var (code, count) in LootOf(m))
                 if (tables.Has(code)) drops.AddRange(tables.Roll(code, count, difficulty, zone, rng));
-        return Merge(drops);
-    }
-
-    private static List<LootDrop> Merge(List<LootDrop> drops)
-    {
-        var merged = new List<LootDrop>();
-        foreach (var d in drops)
-        {
-            var same = d.Type == "trinket" ? null : merged.FirstOrDefault(m => m.Type == d.Type && m.Id == d.Id);
-            if (same != null) same.Amount += d.Amount; else merged.Add(new LootDrop { Type = d.Type, Id = d.Id, Amount = d.Amount });
-        }
-        return merged;
+        return LootDrop.Merge(drops);
     }
 }
 

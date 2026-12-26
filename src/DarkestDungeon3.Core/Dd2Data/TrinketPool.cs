@@ -10,6 +10,10 @@ namespace DarkestDungeon3.Core.Dd2Data;
 /// </summary>
 public static class TrinketPool
 {
+    /// <summary>How many of the trinkets the party finds are DD1's own: two in three (the owner finds them the more
+    /// tempting ones); the others are DD2's.</summary>
+    public const float Dd1Share = 2f / 3f;
+
     /// <summary>DD1 rarity → DD2 trinket rarities (DD2's "cultist" trinkets are the Cult's cursed ones: never sold).</summary>
     private static readonly Dictionary<string, string[]> Rarities = new()
     {

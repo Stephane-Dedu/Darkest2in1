@@ -52,7 +52,7 @@ internal static class HamletPreview
             foreach (string zone in CampaignRegions.Legacy) estate.Toggles["zone." + zone] = true;
             _save = new SaveFile { Estate = estate };
             session.Save = _save;
-            estate.Quests = QuestBoard.Generate(estate, session.Campaign, CampaignRegions.Open(estate, session.Campaign));
+            estate.Quests = QuestBoard.Generate(estate, session.Campaign, CampaignRegions.Open(estate, session.Campaign), session.Hamlet.AnyTrinket);
             _ui = new HamletUi();
             if (Check3D) Dd2.HamletStage.SetMotion(true); // Fixture-only baseline; the owner's preference is retained.
             CampaignAssets.Begin(estate);

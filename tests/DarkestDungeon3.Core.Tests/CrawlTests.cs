@@ -303,6 +303,7 @@ public class CrawlTests
                 var map = crawl.State.Map;
                 var c = map.Corridors.FirstOrDefault(k => k.RoomA == map.EntranceRoomId && k.Tiles[0].Content == HallContent.Hunger);
                 if (c == null) break;
+                crawl.State.HungerRest = 0;                   // it has been a while since the last meal
                 Assert.Contains(crawl.Travel(c.RoomB), e => e.Type == CrawlEventType.Hunger);
                 Assert.True(crawl.State.Hungry);
                 Assert.False(crawl.CanNavigate);              // DD1 stops here until the player has chosen

@@ -4,30 +4,57 @@ using System.Linq;
 
 namespace DarkestDungeon3.Core.Dd1;
 
-/// <summary>Explicit DD1-to-DD2 trinket semantics. Conditional rules are retained, never flattened.</summary>
+/// <summary>
+/// What a DD1 buff does in DD2's fights. Conditional rules are retained, never flattened. DD2 has neither accuracy nor
+/// dodge: accuracy becomes a third of itself in critical chance, and dodge less damage taken.
+/// </summary>
 public sealed class Dd1TrinketEffect
 {
-    public string Stats, Condition, Text;
+    public string Stats, Condition;
     public float Stress;
 
     public string Key;
     public float Amount;
+    /// <summary>DD1 has it, the mod does not: the text says so, and nothing happens.</summary>
     public bool Idle;
+
+    /// <summary>What it changes, and under which circumstances (empty for always). <see cref="Flat"/> is a plain number.</summary>
+    public string Label = "", When = "";
+    public bool Flat;
+
+    public string Text => Say(Amount);
+
+    private string Say(float amount)
+    {
+        string number = Flat ? Signed(amount, "R") : Signed(amount * 100, "0.##") + "%";
+        return number + " " + Label + When + (Idle ? " (no effect here)" : "");
+    }
+
+    private static string Signed(float n, string format) => (n >= 0 ? "+" : "") + n.ToString(format, CultureInfo.InvariantCulture);
+
+    /// <summary>The lines a tooltip shows: two buffs that change the same thing under the same circumstances are one line.</summary>
+    public static IEnumerable<string> Lines(IEnumerable<Dd1TrinketEffect> effects) =>
+        effects.GroupBy(e => (e.Label, e.When, e.Flat, e.Idle)).Select(same => same.First().Say(same.Sum(e => e.Amount)));
 
     public static float Total(IEnumerable<Dd1Buff> buffs, string key) =>
         buffs.Select(Adapt).Where(e => e != null && e.Stats != null && e.Condition == null && e.Key == key)
             .Sum(e => e.Amount);
 
+    /// <summary>Whether everything these buffs promise happens in a fight here.</summary>
+    public static bool Whole(IEnumerable<Dd1Buff> buffs) => buffs.All(b => b != null && (IsUpperBound(b) || Adapt(b) is { Idle: false }));
+
+    /// <summary>DD1 writes one change of damage as two buffs, for the weakest and the strongest blow.</summary>
+    private static bool IsUpperBound(Dd1Buff b) => b.Sub == "damage_high";
+
     public static Dd1TrinketEffect Adapt(Dd1Buff b)
     {
-        if (b == null || b.Sub == "damage_high") return null; // paired DD1 damage endpoints describe one modifier
-        var result = new Dd1TrinketEffect();
+        if (b == null || IsUpperBound(b)) return null;
+        var result = new Dd1TrinketEffect { Amount = b.Amount };
         string number(float n) => n.ToString("R", CultureInfo.InvariantCulture);
-        string pct(float n) => (n >= 0 ? "+" : "") + (n * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
         void stat(string key, float amount, string label, bool multiply = false)
         {
             result.Stats = "key_map," + key + ",\n" + (multiply ? "multiply_stats," : "add_stats,") + number(amount) + ",\n";
-            result.Text = pct(amount) + " " + label;
+            result.Label = label;
             result.Key = key;
             result.Amount = amount;
         }
@@ -35,21 +62,19 @@ public sealed class Dd1TrinketEffect
         {
             case ("combat_stat_multiply", "damage_low"): stat("health_damage_dealt_percent", b.Amount, "DMG"); break;
             case ("combat_stat_multiply", "max_hp"): stat("health_max", b.Amount, "Max HP", true); break;
-            case ("combat_stat_add", "speed_rating"):
-                stat("speed", b.Amount, "");
-                result.Text = (b.Amount >= 0 ? "+" : "") + number(b.Amount) + " SPD"; break;
+            case ("combat_stat_add", "speed_rating"): stat("speed", b.Amount, "SPD"); result.Flat = true; break;
             case ("combat_stat_add", "crit_chance"): stat("crit_chance", b.Amount, "CRIT"); break;
-            case ("combat_stat_add", "attack_rating"): stat("crit_chance", b.Amount / 3f, "CRIT (DD1 ACC adaptation)"); break;
-            case ("combat_stat_add", "defense_rating"): stat("health_damage_received_percent", -b.Amount, "Damage Taken (DD1 DODGE adaptation)"); break;
+            case ("combat_stat_add", "attack_rating"): stat("crit_chance", b.Amount / 3f, "CRIT"); break;
+            case ("combat_stat_add", "defense_rating"): stat("health_damage_received_percent", -b.Amount, "Damage Taken"); break;
             case ("combat_stat_add", "protection_rating"): stat("health_damage_received_percent", -b.Amount, "Damage Taken"); break;
             case ("damage_received_percent", _): stat("health_damage_received_percent", b.Amount, "Damage Taken"); break;
             case ("hp_heal_percent", _): stat("health_heal_dealt_percent", b.Amount, "Healing Given"); break;
             case ("hp_heal_received_percent", _): stat("health_heal_received_percent", b.Amount, "Healing Received"); break;
-            case ("resistance", "trap"): result.Text = pct(b.Amount) + " Trap Disarm"; break;
+            case ("resistance", "trap"): result.Label = "Trap Disarm"; break;
             case ("resistance", var sub):
                 sub = sub == "poison" ? "blight" : sub == "death_blow" ? "death" : sub;
                 result.Stats = "sub_stat,resistance," + sub + "," + number(b.Amount) + ",\n";
-                result.Text = pct(b.Amount) + " " + sub.ToUpperInvariant() + " RES"; break;
+                result.Label = sub.ToUpperInvariant() + " RES"; break;
             case ("poison_chance", _):
             case ("bleed_chance", _):
             case ("stun_chance", _):
@@ -57,61 +82,61 @@ public sealed class Dd1TrinketEffect
             case ("move_chance", _):
                 string resist = b.Stat.Replace("_chance", "").Replace("poison", "blight");
                 result.Stats = "sub_stat,resistance_ignore," + resist + "," + number(b.Amount) + ",\n";
-                result.Text = pct(b.Amount) + " " + resist.ToUpperInvariant() + " Piercing"; break;
-            case ("stress_dmg_received_percent", ""):
-                result.Stress = b.Amount; result.Text = pct(b.Amount) + " Stress Received"; break;
+                result.Label = resist.ToUpperInvariant() + " Piercing"; break;
+            case ("stress_dmg_received_percent", ""): result.Stress = b.Amount; result.Label = "Stress Received"; break;
             case ("resolve_check_percent", _):
                 result.Stats = "sub_stat,overstress_chance_modifier,resolute," + number(b.Amount) + ",\n";
-                result.Text = pct(b.Amount) + " Resolute Chance (DD1 Virtue adaptation)"; break;
-            case ("resolve_xp_bonus_percent", _): result.Text = pct(b.Amount) + " Resolve XP"; break;
-            case ("party_surprise_chance", _): result.Text = pct(b.Amount) + " Party Surprise Chance"; break;
-            case ("monsters_surprise_chance", _): result.Text = pct(b.Amount) + " Enemy Surprise Chance"; break;
-            case ("scouting_chance", _): result.Text = pct(b.Amount) + " Scouting Chance"; break;
-            default: result.Idle = true; result.Text = "DD1 effect awaiting adaptation: " + b.Stat + (b.Sub == "" ? "" : "/" + b.Sub); return result;
+                result.Label = "Virtue Chance"; break;
+            case ("resolve_xp_bonus_percent", _): result.Label = "Resolve XP"; break;
+            case ("party_surprise_chance", _): result.Label = "Party Surprise Chance"; break;
+            case ("monsters_surprise_chance", _): result.Label = "Enemy Surprise Chance"; break;
+            case ("scouting_chance", _): result.Label = "Scouting Chance"; break;
+            default:
+                result.Idle = true;
+                result.Label = (b.Stat + (b.Sub == "" ? "" : " " + b.Sub)).Replace('_', ' ').Replace(" percent", ""); return result;
         }
         string condition(string type, string actor, string value, float n, string comparison) =>
             "m_ConditionType," + type + ",\nm_ConditionActorType," + actor + ",\nm_ConditionString," + value
             + ",\nm_ConditionNumber," + number(n) + ",\nm_ConditionNumberType," + comparison + ",\n";
+        void when(string said, string type, string actor, string value, float n, string comparison)
+        {
+            result.Condition = condition(type, actor, value, n, comparison);
+            result.When = " (" + said + ")";
+        }
         void idle(string rule)
         {
             result.Idle = true;
-            result.Stats = null; result.Stress = 0; result.Text += " (inactive: DD1 rule " + rule + ")";
+            result.Stats = null; result.Stress = 0; result.When = " (" + rule.Replace('_', ' ') + ")";
         }
         bool below = b.Rule.EndsWith("below");
         switch (b.Rule)
         {
             case "always" when !b.Unless: break;
             // "Not in front" keeps DD2's own comparison with rank 1; every other "unless" has no DD2 condition.
-            case "in_rank" when b.Unless && b.RuleNumber == 0:
-                result.Condition = condition("rank", "PERFORMER", "", 1, "EQUAL"); result.Text += " (not in Rank 1)"; break;
+            case "in_rank" when b.Unless && b.RuleNumber == 0: when("not in Rank 1", "rank", "PERFORMER", "", 1, "EQUAL"); break;
             case "firstroundonly":
-                result.Condition = condition("round", "NONE", "", b.Unless ? 2 : 1, b.Unless ? "GREATER_THAN_OR_EQUAL" : "EQUAL");
-                result.Text += b.Unless ? " (after Round 1)" : " (Round 1)"; break;
+                when(b.Unless ? "after Round 1" : "Round 1", "round", "NONE", "", b.Unless ? 2 : 1, b.Unless ? "GREATER_THAN_OR_EQUAL" : "EQUAL"); break;
             case var _ when b.Unless: idle("not " + b.Rule); break;
-            case "in_rank":
-                result.Condition = condition("rank", "PERFORMER", "", b.RuleNumber + 1, "PARAMETER"); result.Text += " (Rank " + (b.RuleNumber + 1) + ")"; break;
-            case "meleeonly":
-            case "rangedonly":
-                string tag = b.Rule == "meleeonly" ? "melee" : "ranged";
-                result.Condition = condition("skill_tag", "NONE", tag, 1, "BOOL"); result.Text += " (" + tag + " skills)"; break;
-            case "monsterSize":
-                result.Condition = condition("size", "TARGET", "", b.RuleNumber, "GREATER_THAN_OR_EQUAL"); result.Text += " (vs large foes)"; break;
+            case "in_rank": when("Rank " + (b.RuleNumber + 1), "rank", "PERFORMER", "", b.RuleNumber + 1, "PARAMETER"); break;
+            case "meleeonly": when("melee skills", "skill_tag", "NONE", "melee", 1, "BOOL"); break;
+            case "rangedonly": when("ranged skills", "skill_tag", "NONE", "ranged", 1, "BOOL"); break;
+            case "monsterSize": when("vs large foes", "size", "TARGET", "", b.RuleNumber, "GREATER_THAN_OR_EQUAL"); break;
             case "hpabove":
             case "hpbelow":
-                result.Condition = condition("health_percent", "PERFORMER", "", b.RuleNumber, below ? "LESS_THAN" : "GREATER_THAN");
-                result.Text += (below ? " (HP below " : " (HP above ") + number(b.RuleNumber * 100) + "%)"; break;
+                when((below ? "HP below " : "HP above ") + number(b.RuleNumber * 100) + "%", "health_percent", "PERFORMER", "",
+                    b.RuleNumber, below ? "LESS_THAN" : "GREATER_THAN"); break;
             case "lightbelow":
             case "lightabove":
-                result.Condition = condition("run_value", "NONE", "torch", b.RuleNumber, below ? "LESS_THAN" : "GREATER_THAN");
-                result.Text += (below ? " (Torch below " : " (Torch above ") + number(b.RuleNumber) + ")"; break;
+                when((below ? "Torch below " : "Torch above ") + number(b.RuleNumber), "run_value", "NONE", "torch",
+                    b.RuleNumber, below ? "LESS_THAN" : "GREATER_THAN"); break;
             case "has_buff" when b.RuleString == "riposte":
-                result.Condition = condition("token_amount", "PERFORMER", "riposte", 1, "GREATER_THAN_OR_EQUAL"); result.Text += " (while Riposting)"; break;
+                when("while Riposting", "token_amount", "PERFORMER", "riposte", 1, "GREATER_THAN_OR_EQUAL"); break;
+            // DD1's mark is DD2's Combo, and its eldritch monsters are DD2's cultists.
             case "actorStatus" when b.RuleString == "tagged":
-                result.Condition = condition("token_amount", "TARGET", "combo", 1, "GREATER_THAN_OR_EQUAL"); result.Text += " (vs Combo; DD1 Marked adaptation)"; break;
-            case "at_deaths_door":
-                result.Condition = condition("health_percent", "PERFORMER", "", 0, "LESS_THAN_OR_EQUAL"); result.Text += " (Death's Door)"; break;
+                when("vs Combo", "token_amount", "TARGET", "combo", 1, "GREATER_THAN_OR_EQUAL"); break;
+            case "at_deaths_door": when("Death's Door", "health_percent", "PERFORMER", "", 0, "LESS_THAN_OR_EQUAL"); break;
             case "monsterType" when b.RuleString == "eldritch":
-                result.Condition = condition("tag", "TARGET", "cultist", 1, "GREATER_THAN_OR_EQUAL"); result.Text += " (vs Cultists; DD1 Eldritch adaptation)"; break;
+                when("vs Cultists", "tag", "TARGET", "cultist", 1, "GREATER_THAN_OR_EQUAL"); break;
             default: idle(b.Rule); break;
         }
         return result;

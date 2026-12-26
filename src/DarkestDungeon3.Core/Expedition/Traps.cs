@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dungeon;
 using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Expedition;
@@ -19,6 +20,7 @@ public sealed class TrapDef
 public sealed class TrapLibrary
 {
     private readonly Dictionary<string, JObject> _traps = new();
+    private readonly Dictionary<string, string> _ofZone = new();
 
     /// <summary>DD1's per-class trap disarm chance (heroes/&lt;class&gt;/&lt;class&gt;.info.darkest, "resistances: .trap 40%").</summary>
     public Dictionary<string, float> ClassDisarm { get; } = new();
@@ -38,12 +40,22 @@ public sealed class TrapLibrary
                 var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(info), @"resistances:[^\n]*\.trap\s+(\d+(?:\.\d+)?)%");
                 if (m.Success) lib.ClassDisarm[cls] = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 100f;
             }
+        string dungeons = dd1.PathOf("dungeons");
+        if (Directory.Exists(dungeons))
+            foreach (var dir in Directory.GetDirectories(dungeons))
+            {
+                string zone = Path.GetFileName(dir), props = dd1.ZoneProps(zone);
+                if (File.Exists(props) && ZoneProps.Load(props).Table(ZoneProps.Traps) is { Count: > 0 } traps) lib._ofZone[zone] = traps[0].Id;
+            }
         var path = dd1.PathOf("props", "trap_definitions.json");
         if (!File.Exists(path)) return lib;
         foreach (JObject p in JToken.Parse(File.ReadAllText(path))["props"] ?? new JArray())
             lib._traps[(string)p["name"]] = p;
         return lib;
     }
+
+    /// <summary>The trap a region sets (DD1 gives each of them one), or null.</summary>
+    public string OfZone(string dungeon) => dungeon != null && _ofZone.TryGetValue(ZoneBase.Of(dungeon), out var trap) ? trap : null;
 
     /// <summary>The trap at a difficulty: the default data, overridden by the highest variation at or below it.</summary>
     public TrapDef Get(string id, int difficulty)
@@ -74,6 +86,7 @@ public sealed class CrawlContent
     public ObstacleLibrary Obstacles;
     public EffectLibrary Effects;
     public LootTables Loot;
+    public DarkLoot Dark;
     public ItemCatalog Items;
     public CampingSkills Camping;
     public BattleLoot Battles;
@@ -97,7 +110,7 @@ public sealed class CrawlContent
         }
         else curios = new CurioResolver(library, effects, loot);
         var buffs = Dd1Buffs.Load(dd1);
-        return new CrawlContent { Effects = effects, Loot = loot, Traps = TrapLibrary.Load(dd1),
+        return new CrawlContent { Effects = effects, Loot = loot, Dark = DarkLoot.Load(dd1), Traps = TrapLibrary.Load(dd1),
             Obstacles = ObstacleLibrary.Load(dd1), Items = ItemCatalog.Load(dd1), Camping = CampingSkills.Load(dd1, buffs),
             Battles = BattleLoot.Load(dd1), Buffs = buffs, Curios = curios };
     }

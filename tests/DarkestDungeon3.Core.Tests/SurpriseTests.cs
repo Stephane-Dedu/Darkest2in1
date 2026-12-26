@@ -86,7 +86,7 @@ public class SurpriseTests
     public void WanderingBattleUsesOrdinarySurpriseRatherThanForcedCampAmbush()
     {
         var rules = CrawlRules.Defaults();
-        rules.ReturnBattleChance = 1f;
+        rules.ReturnBattle = new ReturnChance(1f);
         rules.SurpriseCorridorParty = 0f;
         rules.SurpriseCorridorMonsters = 0.65f;
         bool sawMonsters = false, sawNone = false;

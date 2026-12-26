@@ -13088,3 +13088,26 @@ strips of the first four fights showed, with the cause of each:
 - **Pack**: DD1's words and worth for every item (`ItemArt.About`); DD1's rarity borders round DD2's trinkets
   (`HeroSheet.TrinketSlot`: rare → rare, epic → very_rare, ancestral → ancestral, cultist → darkest_dungeon, others common).
 - Stand-in: `done` meets the quest's goal. `still` stops DD2's camera, so say it only once a fight is there.
+
+## 2026-12-27 (00:50): hunger, corridors walked again, loot and trinkets after DD1
+
+- **Hunger** was rolled on *every square* walked back (7.5 %), on top of the map's own hunger squares: three stops in one short
+  quest. DD1's rule (its wiki's pages Hunger and Dungeon map, `corridor_return_content`, `hunger_room_buffer` 2 in the first
+  save): `ExpeditionState.HungerRest` counts rooms, starts at 2, goes down when the party reaches the room it was heading for,
+  and is 2 again after every hungry stop and camp. Until it is 0 a hunger square does nothing and keeps its hunger.
+- **A corridor walked again** (`WalkedHall.Refill`, from `Crawl.Travel`) rolls once for a fight, once for hunger and once for a
+  trap (5, 7.5, 5 %; 2.5 points more below 51 light, 5 at none) and lays each on a free square the party has stood on. `Fresh`
+  marks such a square: news on the next step, and `Told` keeps the map quiet about it. An opened curio keeps its square.
+- `QuestWalk` (tests) walks whole quests by the crawl's rules and counts. Averages of 160 quests each, cleanse, torch above 75:
+  short 0.9 hungry stops, 4.9 fights; medium 2.4 and 8.3; long 3.2 and 15.4. First stop after 3.4 to 6.5 rooms.
+- **DD1's rewards that were missing**: `trinket_chance_table` (every quest pays one trinket: common, uncommon, rare for a short,
+  medium, long Apprentice quest, and so on up to ancestral), `darkness_overrides.loot.json` (`DarkLoot`: one more draw for a
+  fight or a chest, 25 to 95 % the darker it is), `loot_increase_gold` (10, 15, 30 %; so far only the torch's tooltip knew it)
+  and `loot_increase_treasure_draws`. The board picks the quest's trinket when it is made and shows it.
+- **More than DD1**: every won fight with at least two enemies adds one draw of DD1's table B (three parts gold, one part gem),
+  because DD2's fights last longer. Loot of a short quest: gold 1,830 to 2,590, gems 1,520 to 2,060 gold's worth.
+- `LootTables.Merge` counted two trinkets of a rarity as one with amount 2, and the second got lost when it became a real
+  trinket. `LootDrop.Merge` keeps each trinket apart.
+- **DD1's own trinkets** (`Dd1Trinkets.Finds`): 158 of the 170 ordinary ones have effects that all work in DD2's fights
+  (`Dd1TrinketEffect.Whole`). Two in three finds, rewards and wagon goods are theirs (`TrinketPool.Dd1Share`), heroes' own only
+  for classes the stagecoach can bring. The words lost their notes ("DD1 ACC adaptation"), and equal lines are added up.

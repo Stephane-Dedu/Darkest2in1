@@ -98,10 +98,25 @@ internal sealed class Dd2Catalog : IHeroCatalog
     public bool IsDisease(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsDisease;
     public bool IsPositive(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsPositive;
 
+    /// <summary>A trinket of a DD1 rarity, from either game. Of DD1's own a piece that may be owned only so many times
+    /// stays away once the estate has that many.</summary>
     public string RandomTrinket(string rarity, Rng rng, string forClass = null)
     {
+        var own = Dd1Finds(rarity, forClass);
         var pool = Core.Dd2Data.TrinketPool.For(Tables.Trinkets.Values, rarity, forClass);
+        if (own.Count > 0 && (pool.Count == 0 || rng.Chance(Core.Dd2Data.TrinketPool.Dd1Share)))
+            return Core.Expedition.FadedMemory.TrinketPrefix + rng.Pick(own).Id;
         return pool.Count > 0 ? rng.Pick(pool).Id : null;
+    }
+
+    private List<Core.Dd1.Dd1Trinket> Dd1Finds(string rarity, string forClass)
+    {
+        var session = Runtime.Session.Current;
+        if (session?.MemoryTrinkets == null || session.Campaign?.HeroUpgrades == null) return new List<Core.Dd1.Dd1Trinket>();
+        var classes = new HashSet<string>((forClass != null ? new[] { forClass } : RecruitableClasses).Select(session.Campaign.HeroUpgrades.Dd1Class));
+        var owned = (session.Save?.Estate?.OwnedTrinkets(session.Save.Expedition?.Pack) ?? Enumerable.Empty<string>()).ToLookup(id => id);
+        return session.MemoryTrinkets.Finds(rarity, session.Content.Buffs.Get, classes)
+            .Where(t => t.Limit <= 0 || owned[Core.Expedition.FadedMemory.TrinketPrefix + t.Id].Count() < t.Limit).ToList();
     }
 
     public bool TrinketFits(string trinketId, string classId) =>
