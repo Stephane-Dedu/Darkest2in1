@@ -43,6 +43,12 @@ Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. Orders, in the orde
 - fights: `fight[=seconds]`, `fightend`; heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
 - sound: `narrator`, `tell=occasion,tag`, `sound`, `say`; `FMODLOG=file` writes every sound and `mix.py` mixes the run
 
+- a pretend player: `bot=weeks[,seed[,harm[,quit one in[,boss]]]]` plays whole weeks through the driver and pages (Hamlet,
+  embarking, halls, curios, traps, fights, camps, results) and prints where it stops; with the fourth number it also leaves for
+  the menu anywhere and compares the party after resuming. `monkey=n[,seed]` clicks, drags and presses keys anywhere on the
+  pages (needs `home=town film=.1` first). `bot.sh <name> <orders…>` runs them without the noise. Ten seconds a week; no more
+  than two at once (memory). Its estates are never the same twice: keep the log of a run that stopped.
+
 `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
 
 ## What a frame costs

@@ -142,6 +142,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (Phase != Phase.Crawling) return;
         var kb = Keyboard.current;
         Walk(kb);
+        if (Phase != Phase.Crawling || Crawl == null) return;   // a step can end the expedition
         UpdateSceneMotion();
         if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
     }
@@ -155,6 +156,17 @@ internal sealed partial class Driver : MonoBehaviour
         stage.SetParty(alive, xs, camping);
     }
 
+    /// <summary>The party of the next estate must not walk on through the gate the last one had chosen.</summary>
+    private void ForgetTheWay()
+    {
+        StopWalking();
+        _travelTo = _doorTo = -1;
+        _doorCrawl = null;
+        _mouseWalk = 0;
+        _walkVelocity = _pace = WalkProgress = 0f;
+        _interruptsThisStep = false;
+    }
+
     private void LeftForMainMenu()
     {
         if (Phase is Phase.Crawling or Phase.Fighting && GameModeMgr.CurrentMode == GameModeType.MAIN_MENU)
@@ -165,7 +177,7 @@ internal sealed partial class Driver : MonoBehaviour
                 Plugin.Log.LogInfo($"[run] left for the main menu while {Phase}; the expedition stays as last saved");
                 Dd2Combat.Abandoned();
                 Dd2Run.Abandoned();
-                StopWalking();
+                ForgetTheWay();
                 Crawl = null;
                 Party = null;
                 SelectedHeroId = null;
@@ -190,7 +202,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     public void EnterHamlet(int slot, string newEstateName = null)
     {
-        StopWalking();
+        ForgetTheWay();
         Crawl = null; Party = null; SelectedHeroId = null; LastReport = null; RecoveryMessage = null;
         HeroStage.Instance?.Clear(); Log.Clear(); HomecomingLog.Clear();
         Phase = Phase.Off;
@@ -466,6 +478,7 @@ internal sealed partial class Driver : MonoBehaviour
                 _travelTo = -1;
                 view?.CrossThreshold(Expedition);
                 Travel(to);
+                if (Expedition == null) return;   // the last of the party died on the way in
                 WalkProgress = Expedition.InRoom ? 0f : -0.45f;
                 _wasInRoom = Expedition.InRoom;
                 _fadeInFrom = Time.unscaledTime;
@@ -489,14 +502,14 @@ internal sealed partial class Driver : MonoBehaviour
                 StopWalking();
                 return;
             }
-            bool num2 = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
+            bool rightNow = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
             bool leftNow = kb != null && (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame);
             bool up = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
             bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame);
-            Vector2 dir = num2 ? Vector2.right
+            Vector2 dir = rightNow ? Vector2.right
                 : (leftNow ? Vector2.left : (up ? Vector2.down : (down ? Vector2.up : Vector2.zero)));
             if (Crawl.CurrentRoom.IsSecret && dir != Vector2.zero) ExitSecretRoom();
-            else if (dir != Vector2.zero && Crawl.CurioHere == null)
+            else if (dir != Vector2.zero)
             {
                 int exit = ExitToward(dir);
                 if (exit >= 0)

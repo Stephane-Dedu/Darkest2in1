@@ -12919,3 +12919,13 @@ stop the game for a moment.
   pages"; then the twelve longest frames with their cause. The same lines go to the log at the end (`[speed]`), long frames
   at once (`[hitch]`). Read this file first after the owner has played. A large "waiting" with more than 16.7 ms a frame means
   the graphics card is the limit; a small one means the processor is.
+
+## 2026-12-26 (evening): a pretend player
+`tools/standin/run/Bot.cs` plays whole weeks in the stand-in through the real driver and pages, with pretended fights. After
+about 45 quests, 200 fights, 30 camps, all four bosses and 74 times quitting and resuming in the middle, nothing got stuck.
+What it found, all fixed:
+- `Driver.Walk`: when the last hero died on the step into a hall, the expedition was gone and the next line failed.
+- The arrow keys never left a room whose curio was still there (`CurioHere == null` was a condition). A curio left alone
+  stays, so a keyboard player was held in the room; only the map led out.
+- A gate chosen before leaving for the menu was still chosen after resuming (`_travelTo` was never forgotten): the party
+  walked on by itself, and with another estate it would have been a room number of another map. `ForgetTheWay` clears it.

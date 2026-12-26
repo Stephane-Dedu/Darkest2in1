@@ -32,5 +32,9 @@ namespace Run
             if (runsAt >= 0 && Time.unscaledTime >= runsAt && entersAt < 0) { runsAt = -1; Ring.Running = true; }
         }
         public static void End() => Dd2Combat.ReturnInPlace();
+        /// <summary>The player quits in the middle of it.</summary>
+        public static void Drop() { entersAt = runsAt = -1; if (scene != null) Leave(); }
+        /// <summary>The whole party is dead: DD2 goes to its menu, not back to the road.</summary>
+        public static void Lost() { Leave(); Dd2Combat.OnFightOver(true); }
     }
 }
