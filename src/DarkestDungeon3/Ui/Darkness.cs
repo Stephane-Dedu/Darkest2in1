@@ -19,7 +19,7 @@ internal static class Darkness
         _torch ??= Make("DD3 torch falloff",
             (x, y) => Step(0.3f, 1.12f, Mathf.Sqrt(Square((x - 0.44f) * 1.9f) + Square((y - 0.42f) * 1.15f))));
         float opacity = GUI.color.a;
-        Gui.Fill(Scene, new Color(0f, 0f, 0f, dark * 0.42f * opacity));
+        Gui.Fill(Scene, new Color(0f, 0f, 0f, dark * 0.42f));
         Lay(_torch, new Color(0f, 0f, 0f, Mathf.Min(1f, dark * 0.95f) * opacity));
     }
 

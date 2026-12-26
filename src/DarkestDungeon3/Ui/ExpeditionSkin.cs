@@ -153,7 +153,8 @@ internal static class ExpeditionSkin
         Prepare();
         if (!Sprites.TryGetValue(name, out var h) || !h.IsDone || h.Status != AsyncOperationStatus.Succeeded || h.Result == null) return false;
         var old = GUI.color;
-        GUI.color = tint ?? Color.white;
+        var colour = tint ?? Color.white;
+        GUI.color = new Color(colour.r, colour.g, colour.b, colour.a * old.a);
         Art.DrawSprite(r, h.Result, fit, flip);
         GUI.color = old;
         return true;

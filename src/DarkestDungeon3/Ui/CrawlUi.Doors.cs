@@ -155,7 +155,7 @@ internal sealed partial class CrawlUi
             }
             if (input && crawl.CanEnterDoor(room))
             {
-                Gui.Fill(new Rect(x - 108f, labelY, 216f, 34f), new Color(0f, 0f, 0f, old.a * 0.78f));
+                Gui.Fill(new Rect(x - 108f, labelY, 216f, 34f), new Color(0f, 0f, 0f, 0.78f));
                 Gui.Text(new Rect(x - 130f, labelY, 260f, 34f), ahead ? "Enter room" : "Return to room", 22f, hover
                     ? Gui.Gold : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
             }

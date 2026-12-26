@@ -115,6 +115,23 @@ public static class DungeonAtmosphere
         return true;
     }
 
+    /// <summary>
+    /// The same colour for a picture that is mixed in linear light. The road's mist is drawn by the pages, which mix
+    /// finished colours; a fight's scenery is mixed in linear light, where the same opacity over a dark wall shows
+    /// several times as much of it. Exact over <paramref name="ground"/>, an ordinary dark wall or floor.
+    /// </summary>
+    public static (float R, float G, float B, float Alpha) InLinearLight(float r, float g, float b, float alpha,
+        float ground = 0.25f)
+    {
+        alpha = Math.Max(0f, Math.Min(1f, alpha));
+        float value = Math.Max(r, Math.Max(g, b)), wall = Linear(ground), full = Linear(value) - wall;
+        float share = Math.Abs(full) < 0.004f ? alpha : (Linear(ground + (value - ground) * alpha) - wall) / full;
+        return (Linear(r), Linear(g), Linear(b), Math.Max(0f, Math.Min(1f, share)));
+    }
+
+    private static float Linear(float value) => value <= 0.04045f ? Math.Max(0f, value) / 12.92f
+        : (float)Math.Pow((value + 0.055) / 1.055, 2.4);
+
     private static float Fraction(float value) => value-(float)Math.Floor(value);
     private static float Hash(int seed, int index)
     {

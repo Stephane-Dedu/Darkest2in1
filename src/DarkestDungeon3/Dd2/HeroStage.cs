@@ -82,12 +82,6 @@ internal sealed class HeroStage : MonoBehaviour
     private bool _waitingForCreator;
     private readonly Dictionary<ActorBhv, bool> _campPoses = new();
     private HeroCombatPalette _palette;
-    private Vector3 _roadEnvironment, _roadShadow;
-    private bool _haveRoadLighting;
-
-    private bool _haveArenaLighting;
-    private Vector3 _arenaEnvironment, _arenaShadow;
-    private float _foughtAt = -100f;
 
     public static float HeroScale = 1f;
     /// <summary>Signed ground speed in world units per second; backing up uses half the forward speed.</summary>
@@ -175,6 +169,8 @@ internal sealed class HeroStage : MonoBehaviour
     private float _savedFog;
     private Color _savedAmbient, _savedAmbientNoShadow;
     private bool _savedUnityFog;
+    private Texture _savedTable;
+    private bool _graded, _ownTable;
     public static Color StageAmbient = new(1.15f, 1.02f, 0.88f, 1f);
 
     private void Awake()
@@ -201,6 +197,16 @@ internal sealed class HeroStage : MonoBehaviour
         _savedAmbient = Shader.GetGlobalColor(Ambient);
         _savedAmbientNoShadow = Shader.GetGlobalColor(AmbientNoShadow);
         _savedUnityFog = RenderSettings.fog;
+        // A fight behind the cover brings its arena's colour table and then switches the grading off. These pictures
+        // keep the road's until the fight itself shows through: without it the heroes turned yellow halfway.
+        if (Dd2Grading.Known && ExpeditionViewStage.Instance?.ColourTable is { } table)
+        {
+            _ownTable = true;
+            _savedTable = Dd2Grading.Table;
+            _graded = Dd2Grading.On;
+            Dd2Grading.Table = table;
+            Dd2Grading.On = true;
+        }
         Shader.SetGlobalFloat(FogEnabled, 0f);
         float lighting = expedition ? Plugin.HeroModelBrightness.Value : 1f;
         var ambient = StageAmbient;
@@ -228,6 +234,10 @@ internal sealed class HeroStage : MonoBehaviour
         Shader.SetGlobalColor(Ambient, _savedAmbient);
         Shader.SetGlobalColor(AmbientNoShadow, _savedAmbientNoShadow);
         RenderSettings.fog = _savedUnityFog;
+        if (!_ownTable) return;
+        _ownTable = false;
+        Dd2Grading.Table = _savedTable;
+        Dd2Grading.On = _graded;
     }
 
     private void Ensure()
@@ -447,7 +457,7 @@ internal sealed class HeroStage : MonoBehaviour
             ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null;
         if (driver?.Phase == Runtime.Phase.Crawling) _crawlCamera = combined ? ExpeditionViewStage.Instance.PartyCamera : null;
         if (_camera != null) _camera.enabled = visible && !combined;
-        UpdatePaletteLighting();
+        UpdatePalette();
     }
 
     /// <summary>What a fight in place needs to know of a stage hero.</summary>
@@ -542,7 +552,7 @@ internal sealed class HeroStage : MonoBehaviour
     private readonly HashSet<ActorBhv> _showFailed = new();
     private readonly HashSet<ActorBhv> _fitted = new();
 
-    private (Vector3 Ambient, string From, float Gain) _lightNow;
+    private (Vector3 Ambient, float Gain) _lightNow;
     private HeroLight _firstLight = HeroLight.None;
 
     /// <summary>Spawned with no starting state (the combat pose), a model stays hidden until shown, as DD2 does when
@@ -571,47 +581,20 @@ internal sealed class HeroStage : MonoBehaviour
         foreach (var motion in _motion.Values) motion.Restore();
     }
 
-    private void UpdatePaletteLighting()
+    private void UpdatePalette()
     {
-        // Scene load/unload precedes DD2's lighting change. Follow the actual environment instead,
-        // so neither entry nor return briefly combines the road correction with arena lighting.
+        // Whatever light is around it, this stage lacks what makes DD2's own fight view brighter, so the gain stays:
+        // lowering it with the arena's light left the heroes at half their brightness until the fight showed through.
+        float modelGain = Mathf.Max(0f, Plugin.HeroModelBrightness.Value);
+        (_palette ??= new HeroCombatPalette(this, corridor: true)).Brighten(modelGain);
         var probe = RenderSettings.ambientProbe;
-        var environment = new Vector3(probe[0, 0], probe[1, 0], probe[2, 0]);
-        var shadowColor = Shader.GetGlobalColor("_GlobalShadowColor");
-        var shadow = new Vector3(shadowColor.r, shadowColor.g, shadowColor.b);
-        if (Dd2Combat.InFight) _foughtAt = Time.unscaledTime;
-        bool leaving = !Dd2Combat.InFight && _haveArenaLighting && Time.unscaledTime - _foughtAt < 3f
-            && Same(_arenaEnvironment, _arenaShadow);
-        if (!Dd2Combat.InFight && !leaving)
-        {
-            _roadEnvironment = environment;
-            _roadShadow = shadow;
-            _haveRoadLighting = true;
-        }
-        bool arenaLighting = leaving || Dd2Combat.InFight && (!_haveRoadLighting || !Same(_roadEnvironment, _roadShadow));
-        if (arenaLighting && !leaving)
-        {
-            var arenaEnvironment = environment;
-            var arenaShadow = shadow;
-            _arenaEnvironment = arenaEnvironment;
-            _arenaShadow = arenaShadow;
-            _haveArenaLighting = true;
-        }
-        float modelGain = arenaLighting ? 1f : Mathf.Max(0f, Plugin.HeroModelBrightness.Value);
-        (_palette ??= new HeroCombatPalette(this, corridor: true)).SetArenaLighting(arenaLighting, modelGain);
-        _lightNow = (Ambient: environment, From: leaving ? "leaving the arena"
-            : (arenaLighting ? "arena" : "road"), Gain: modelGain);
-        bool Same(Vector3 light, Vector3 shade)
-        {
-            if ((environment - light).sqrMagnitude <= 1E-06f) return (shadow - shade).sqrMagnitude <= 1E-06f;
-            return false;
-        }
+        _lightNow = (new Vector3(probe[0, 0], probe[1, 0], probe[2, 0]), modelGain);
     }
 
     internal static string LightState => Instance == null ? "" : Instance.DescribeLight();
 
     private string DescribeLight() =>
-        $"ambient {_lightNow.Ambient.x:0.000} {_lightNow.Ambient.y:0.000} {_lightNow.Ambient.z:0.000}, {_lightNow.From}, gain {_lightNow.Gain:0.0}, "
+        $"ambient {_lightNow.Ambient.x:0.000} {_lightNow.Ambient.y:0.000} {_lightNow.Ambient.z:0.000}, gain {_lightNow.Gain:0.0}, "
             + $"{(_camera != null && _camera.enabled ? "stage" : "3D scene")}, first hero x{_firstLight.R:0.00} {_firstLight.G:0.00} {_firstLight.B:0.00}, "
             + $"lamps {_firstLight.Left.Strength:0.0} left {_firstLight.Right.Strength:0.0} right";
 
@@ -695,7 +678,7 @@ internal sealed class HeroStage : MonoBehaviour
             ? HeroLight.Campfire((960f - x) / 100f, HeroLight.Flicker(Time.unscaledTime), view?.ShowsCamp(exp) ?? false)
             .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightAt(x) : HeroLight.None);
         if (slot == _heroes[0].slot) _firstLight = light;
-        _palette.Light(actor, in light, 4f * HeroScale);
+        _palette.Light(actor, in light, FittedHeight * HeroScale);
     }
 
     private static readonly HarmonyLib.AccessTools.FieldRef<ActorBhv, int> ArtModeIndex =
@@ -763,12 +746,12 @@ internal sealed class HeroStage : MonoBehaviour
         if (_camping) motion?.SetCampFacing(slot.localPosition.x * 100f > 960f, !SoulsHeroClasses.IsVilhelm(actor));
     }
 
-    // DD1's heroes stand about 400 px tall in the 720 px scene. DD2's models are all made to one scale, and their bodies
-    // are about this tall in its units: one size for all of them keeps the Leper larger than the Grave Robber, as in DD2.
-    private const float FittedHeight = 4f, NativeHeight = 1.72f;
+    // DD2's fight shows a unit of its models 189 px high, and their bodies are about 1.72 units tall. The party on the
+    // road is as large as in the fight, so that nobody shrinks when one begins, and one size for all of DD2's heroes
+    // keeps the Leper larger than the Grave Robber. Imported heroes are brought to the height of DD2's.
+    private const float FightScale = 1.89f, NativeHeight = 1.72f, FittedHeight = NativeHeight * FightScale;
 
-    /// <summary>DD1 heroes stand about 400 px tall in the 720 px scene: scale each model's body to that.</summary>
-    private void FitToDd1()
+    private void FitHeroes()
     {
         foreach (var (_, slot, actor) in _heroes)
             FitHero(slot, actor);
@@ -844,7 +827,7 @@ internal sealed class HeroStage : MonoBehaviour
         }
         if (!RendersBlack)
         {
-            FitToDd1();
+            FitHeroes();
             _nextMotionBind = 0f;   // and let them walk from the first step
         }
         Plugin.Log.LogInfo($"[stage] hero models: {visible} of {GlanceWidth * GlanceHeight} samples drawn {now - _firstReady:0.00} s after the first loaded -> "

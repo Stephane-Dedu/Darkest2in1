@@ -16,13 +16,15 @@ internal sealed class SceneColours : IDisposable
     private const string Pass = "Hidden/Red Hook/Post Processing/LUT";
     private const string Table = "Assets/Data/Rendering/LUTs/4K/LUT_MainMenu_4K.png";
     private static readonly int Picture = Shader.PropertyToID("_BlitTexture");
-    private static readonly int CurrentTable = Shader.PropertyToID("_CurrentLUT");
     private static readonly int Strength = Shader.PropertyToID("_Contribution");
 
     private AsyncOperationHandle<Texture2D> _load;
     private Material _paint;
     private Texture2D _table;
     private bool _asked, _off, _seen;
+
+    /// <summary>The menu's table once it is here, else null.</summary>
+    internal Texture MenuTable => _paint == null ? null : _table;
 
     /// <summary>The table is here, or never comes (the places then keep the colours of their files).</summary>
     internal bool Ready()
@@ -61,12 +63,12 @@ internal sealed class SceneColours : IDisposable
         var active = RenderTexture.active;
         bool encodes = GL.sRGBWrite;
         // The pass reads its table from a global, which a fight points at its own arena's table.
-        var other = Shader.GetGlobalTexture(CurrentTable);
+        var other = Dd2Grading.Table;
         try
         {
             Graphics.CopyTexture(picture, raw);
             _paint.SetTexture(Picture, raw);
-            Shader.SetGlobalTexture(CurrentTable, _table);
+            Dd2Grading.Table = _table;
             Graphics.SetRenderTarget(picture);
             GL.sRGBWrite = picture.sRGB;
             if (_paint.SetPass(0)) Graphics.DrawProceduralNow(MeshTopology.Triangles, 3);
@@ -83,7 +85,7 @@ internal sealed class SceneColours : IDisposable
         catch (Exception e) { Off(e.Message); }
         finally
         {
-            Shader.SetGlobalTexture(CurrentTable, other);
+            Dd2Grading.Table = other;
             GL.sRGBWrite = encodes;
             RenderTexture.active = active;
             RenderTexture.ReleaseTemporary(raw);

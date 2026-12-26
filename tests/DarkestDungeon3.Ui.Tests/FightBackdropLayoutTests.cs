@@ -19,6 +19,20 @@ public class FightBackdropLayoutTests
         Assert.Equal(h, strip.height, 4);
     }
 
+    [Theory]
+    [InlineData(1920, 1080, 0f, 0f, 1f, 1f)]
+    [InlineData(2560, 1080, 0.125f, 0f, 0.75f, 1f)]
+    [InlineData(1280, 1024, 0f, 0.1484375f, 1f, 0.703125f)]
+    public void AFadingPageLeavesTheBarsOut(int width, int height, float x, float y, float w, float h)
+    {
+        var page = FightBackdropLayout.Canvas(width, height);
+        Assert.Equal(x, page.x, 4);
+        Assert.Equal(y, page.y, 4);
+        Assert.Equal(w, page.width, 4);
+        Assert.Equal(h, page.height, 4);
+        Assert.Equal(FightBackdropLayout.SceneStrip(width, height).yMax, page.yMax, 4);
+    }
+
     [Fact]
     public void TheStripIsTheTopOfTheCanvasInTextureCoordinates()
     {

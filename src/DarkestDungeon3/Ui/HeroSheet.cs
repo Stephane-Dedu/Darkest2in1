@@ -234,7 +234,7 @@ internal static class HeroSheet
                 bool known = Dd2.HeroSkills.Knows(h, s);
                 ExpeditionSkin.Slot(r, selected: known && equipped.Contains(s.Id));
                 var old = GUI.color;
-                if (!known) GUI.color = new Color(0.4f, 0.4f, 0.4f, 1f);
+                if (!known) GUI.color = Gui.Dimmed(0.4f);
                 if (s.Icon != null) Art.DrawSprite(r, Dd2.HeroPathBridge.Icon(h, s));
                 GUI.color = old;
                 if (!known && locked != null) GUI.DrawTexture(new Rect(r.x + 20, r.y + 20, 32, 32), locked);

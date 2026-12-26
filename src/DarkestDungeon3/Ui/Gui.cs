@@ -63,13 +63,17 @@ internal static partial class Gui
 
     public static void Panel(Rect r) => GUI.Box(r, GUIContent.none, _box);
 
+    /// <summary>A plain area, at the opacity of the page it belongs to.</summary>
     public static void Fill(Rect r, Color c)
     {
         var old = GUI.color;
-        GUI.color = c;
+        GUI.color = new Color(c.r, c.g, c.b, c.a * old.a);
         GUI.DrawTexture(r, _white);
         GUI.color = old;
     }
+
+    /// <summary>The tint of something that can't be used now, at the page's opacity.</summary>
+    public static Color Dimmed(float grey) => new(grey, grey, grey, GUI.color.a);
 
     public static void Image(Rect r, Texture tex, ScaleMode mode = ScaleMode.ScaleAndCrop)
     {
@@ -129,6 +133,9 @@ internal static partial class Gui
     {
         return CampaignPanelSkin.Button(r, label, enabled, size);
     }
+
+    /// <summary>The way out, on the road and in a fight (DD1 has one button for both).</summary>
+    public static readonly Rect RetreatPlace = new(20, 112, 64, 64);
 
     /// <summary>An invisible click area (for art that acts as a button).</summary>
     public static bool Hotspot(Rect r) => GUI.Button(r, GUIContent.none, GUIStyle.none);

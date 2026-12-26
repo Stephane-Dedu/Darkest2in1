@@ -50,6 +50,27 @@ public sealed class DungeonAtmosphereTests
             }
     }
 
+    [Theory]
+    [InlineData(.64f, .08f)]   // the Shroud's mist
+    [InlineData(.42f, .16f)]   // the Sprawl's smoke
+    [InlineData(1f, .59f)]     // a brazier's flames
+    [InlineData(1f, 1f)]
+    [InlineData(.25f, .3f)]    // no brighter than the wall
+    [InlineData(.1f, .5f)]
+    public void MistBehindAFightIsAsThickAsOnTheRoad(float value, float alpha)
+    {
+        const float wall = .25f;
+        float road = wall + (value - wall) * alpha;
+        var fight = DungeonAtmosphere.InLinearLight(value, value * .9f, value * .5f, alpha);
+        float mixed = Light(wall) + (fight.R - Light(wall)) * fight.Alpha;
+        Assert.InRange(mixed, Light(road) - .0005f, Light(road) + .0005f);
+        Assert.True(fight.G < fight.R && fight.B < fight.G);
+        Assert.InRange(fight.Alpha, 0f, 1f);
+        Assert.Equal(0f, DungeonAtmosphere.InLinearLight(value, value, value, 0f).Alpha, 5);
+
+        static float Light(float x) => x <= .04045f ? x / 12.92f : (float)Math.Pow((x + .055) / 1.055, 2.4);
+    }
+
     [Fact]
     public void SprawlCanvasAtmosphereKeepsEmbersButLeavesPaintedFiresWithTheirPanorama()
     {

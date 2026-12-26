@@ -124,7 +124,7 @@ internal sealed partial class HamletUi
             bool hover = can && cell.Contains(Event.current.mousePosition);
             Gui.Fill(cell, hover ? new Color(0.2f, 0.16f, 0.1f, 0.95f) : new Color(0.08f, 0.07f, 0.06f, 0.9f));
             var old = GUI.color;
-            if (!can) GUI.color = new Color(0.45f, 0.45f, 0.45f, 1f);
+            if (!can) GUI.color = Gui.Dimmed(0.45f);
             Gui.Text(new Rect(cell.x + 6, cell.y + 12, 30, 34), fromAmount.ToString(), 24, Gui.Dd1Text, TextAnchor.MiddleRight, heading: true);
             if (Icon(from) is { } fi) GUI.DrawTexture(new Rect(cell.x + 40, cell.y + 9, 40, 40), fi);
             Gui.Text(new Rect(cell.x + 84, cell.y + 12, 40, 34), "→", 24, Gui.Dd1Class, TextAnchor.MiddleCenter);
@@ -226,7 +226,7 @@ internal sealed partial class HamletUi
             bool selected = _building == b && _panel != Panel.Town;
             if (selected || r.Contains(Event.current.mousePosition)) r.y -= 5;   // DD1's "selected hop"
             var old = GUI.color;
-            if (!open) GUI.color = new Color(0.45f, 0.45f, 0.45f, 1f);
+            if (!open) GUI.color = Gui.Dimmed(0.45f);
             var icon = Art.Dd1("campaign", "town", "buildings", b, b + ".town_button.png");
             if (icon != null) GUI.DrawTexture(r, icon); else Gui.Fill(r, new Color(0.2f, 0.2f, 0.2f));
             GUI.color = old;
@@ -679,7 +679,7 @@ internal sealed partial class HamletUi
                 if (canTry && costFrame != null) GUI.DrawTexture(new Rect(r.x, r.y - 3, 64, 86), costFrame);
                 if (rank == 0 && skillFrame != null) GUI.DrawTexture(new Rect(r.x - 4, r.y - 4, 72, 72), skillFrame);
                 var old = GUI.color;
-                if (!has) GUI.color = canTry ? new Color(0.65f, 0.65f, 0.65f, 1f) : new Color(0.3f, 0.3f, 0.3f, 1f);
+                if (!has) GUI.color = canTry ? Gui.Dimmed(0.65f) : Gui.Dimmed(0.3f);
                 var marker = has ? purchased : canTry ? available : locked;
                 if (rank == 0 && skill.Icon != null) Art.DrawSprite(inner, Dd2.HeroPathBridge.Icon(hero, skill));
                 else if (marker != null) GUI.DrawTexture(inner, marker);

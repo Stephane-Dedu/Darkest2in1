@@ -202,22 +202,25 @@ internal sealed class UiRoot : MonoBehaviour
     private static void DrawRetreatButton()
     {
         string why = DarkestDungeon3.Dd2.Dd2Combat.WhyNoRetreat();
-        if (why == "Not now") return;
-        var r = new Rect(24, 150, 64, 64);
+        float shown = 1f - Dd2Combat.CoverAlpha;
+        if (why == "Not now" || shown <= 0f) return;
+        bool open = why == null && shown >= 1f;
+        var r = Gui.RetreatPlace;
         var tex = Art.Panel("retreat_button.png");
         bool hover = r.Contains(Event.current.mousePosition);
         var old = GUI.color;
-        if (why != null) GUI.color = new Color(0.45f, 0.45f, 0.45f, 1f);
-        if (tex != null) GUI.DrawTexture(hover && why == null ? new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6) : r, tex);
+        GUI.color = why != null ? new Color(0.45f, 0.45f, 0.45f, shown) : new Color(1f, 1f, 1f, shown);
+        if (tex != null) GUI.DrawTexture(hover && open ? new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6) : r, tex);
         else Gui.Fill(r, new Color(0.2f, 0.05f, 0.05f, 0.9f));
-        GUI.color = old;
+        GUI.color = new Color(1f, 1f, 1f, shown);
         var rules = Session.Current?.Rules;
         string label = why ?? $"Retreat ({Gui.Num(DarkestDungeon3.Dd2.Dd2Combat.RetreatChance(rules) * 100f, "0")}%)";
         if (hover || why == null) Gui.Text(new Rect(r.xMax + 10, r.y + 14, 380, 36), label, 22, why == null ? Gui.Dd1Name : Gui.Dim, TextAnchor.MiddleLeft, heading: true);
+        GUI.color = old;
         bool retreatKey = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Q
             || UnityEngine.InputSystem.Keyboard.current?.qKey.wasPressedThisFrame == true;
-        if (why == null && retreatKey && Event.current.type == EventType.KeyDown) Event.current.Use();
-        if (why == null && (Gui.Hotspot(r) || retreatKey) && !DarkestDungeon3.Dd2.Dd2Combat.TryRetreat(rules)) Gui.Announce("The retreat fails!");
+        if (open && retreatKey && Event.current.type == EventType.KeyDown) Event.current.Use();
+        if (open && (Gui.Hotspot(r) || retreatKey) && !DarkestDungeon3.Dd2.Dd2Combat.TryRetreat(rules)) Gui.Announce("The retreat fails!");
     }
 
     private readonly ResultsUi _results = new();

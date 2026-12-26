@@ -29,19 +29,17 @@ internal sealed class HeroCombatPalette
 
     private static readonly Color RoadTint = new(0.96f, 0.9f, 0.74f, 1f);
     private static readonly Color ArenaTint = new(0.89f, 0.89f, 0.89f, 1f);
-    private Color _tint;
+    private readonly Color _tint;
     private float _gain = 1.25f;
     internal const float LampLevel = 1.4f;
-    private readonly bool _corridor;
     private readonly Dictionary<ActorBhv, Own> _own = new();
 
     internal HeroCombatPalette(Object source, bool corridor = false)
     {
         _source = source;
-        // The isolated camera still renders neutral cloth blue with the arena's warm shadow preset.
-        // Balance its final material tint against the native fight view. Keep this off fight actors:
-        // they already receive the arena lighting, and would be warmed a second time.
-        _corridor = corridor;
+        // The road's cameras finish their picture with the menu's colour table, which turns neutral cloth blue.
+        // Balance the material tint against it. Keep this off fight actors: a fight in place is not graded, and
+        // they would come out yellow.
         _tint = corridor ? RoadTint : ArenaTint;
     }
 
@@ -57,17 +55,14 @@ internal sealed class HeroCombatPalette
         public Own(UnityEngine.Object source) => Lamps = new ActorLamps(source);
     }
 
-    internal void SetArenaLighting(bool arenaLoaded, float modelGain)
+    internal void Brighten(float modelGain)
     {
-        var tint = arenaLoaded || !_corridor ? ArenaTint : RoadTint;
-        if (_gain == 1.25f * modelGain && _tint == tint) return;
-        // Stage heroes remain visible while the arena loads behind the cover. Its render environment
-        // changes before the crossfade; continuing to compensate for the road then makes them yellow.
+        float gain = 1.25f * modelGain;
+        if (_gain == gain) return;
         // Mutate the registered override: AddOverride with the same source only updates its weight.
         // The combined camera draws the actors directly into the scenery depth buffer. The
         // legacy hero-only brightening blit cannot be applied to that whole image.
-        _gain = 1.25f * modelGain;
-        _tint = tint;
+        _gain = gain;
         foreach (var own in _own.Values) Refresh(own);
     }
 

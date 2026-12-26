@@ -110,7 +110,7 @@ internal static class RealmInventory
             ExpeditionSkin.Slot(r, selected: insideGrid && r.Contains(Event.current.mousePosition));
             if (!shift && insideGrid) Drag.Source(r, new TrinketDrag(id, null, index), rect => HeroSheet.TrinketIcon(rect, id));
             var old = GUI.color;
-            if (!fits) GUI.color = new Color(0.45f, 0.45f, 0.45f, 1f);
+            if (!fits) GUI.color = Gui.Dimmed(0.45f);
             if (!(Drag.Payload is TrinketDrag d && d.FromHero == null && d.FromSlot == index && Drag.Active)) HeroSheet.TrinketIcon(r, id);
             GUI.color = old;
             if (!insideGrid || !r.Contains(Event.current.mousePosition) || Drag.Active) continue;
@@ -179,7 +179,7 @@ internal static class RealmInventory
         var hit = new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8);
         bool hover = hit.Contains(Event.current.mousePosition);
         var old = GUI.color;
-        if (!hover) GUI.color = new Color(0.85f, 0.85f, 0.85f, 1f);
+        if (!hover) GUI.color = Gui.Dimmed(0.85f);
         if (icon != null) GUI.DrawTexture(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), icon); else Gui.Fill(r, new Color(0.2f, 0.17f, 0.12f));
         GUI.color = old;
         if (hover) Gui.Tip(tip);

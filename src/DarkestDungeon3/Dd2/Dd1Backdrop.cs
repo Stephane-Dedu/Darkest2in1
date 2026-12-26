@@ -472,24 +472,22 @@ internal static class Dd1Backdrop
         typeof(ActorBhv).Assembly.GetType("Assets.Code.Rendering.DDFog")?.GetField("FogPassEnabled", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
     private static bool? _fogWas;
 
-    private static readonly System.Reflection.FieldInfo LutPassEnabled =
-        typeof(ActorBhv).Assembly.GetType("Assets.Code.Rendering.LUT")?.GetField("LutPassEnabled", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
     private static bool? _lutWas;
 
-    /// <summary>DD2's colour grading pass (LUT.LutPassEnabled, the per-region tint applied after post-processing) off
-    /// while a fight in place shows the party's scene, back to what it was after.</summary>
+    /// <summary>DD2's colour grading pass (the per-region tint applied after post-processing) off while a fight in place
+    /// shows the party's scene, back to what it was after.</summary>
     private static void SetDd2Lut(bool restore)
     {
-        if (LutPassEnabled == null) return;
+        if (!Dd2Grading.Known) return;
         if (!restore)
         {
-            _lutWas ??= (bool)LutPassEnabled.GetValue(null);
-            LutPassEnabled.SetValue(null, false);
+            _lutWas ??= Dd2Grading.On;
+            Dd2Grading.On = false;
             Plugin.Log.LogInfo($"[backdrop] DD2 colour grading off for the fight in place (was {(_lutWas == true ? "on" : "off")})");
         }
         else if (_lutWas is bool was)
         {
-            LutPassEnabled.SetValue(null, was);
+            Dd2Grading.On = was;
             _lutWas = null;
         }
     }

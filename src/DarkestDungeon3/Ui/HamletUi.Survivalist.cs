@@ -43,7 +43,7 @@ internal sealed partial class HamletUi
             if (!known && Art.Dd1("campaign", "town", "buildings", "blg_townupgrade_costframe.png") is { } frame)
                 GUI.DrawTexture(new Rect(r.x - 4, r.y - 5, 80, 108), frame);
             var old = GUI.color;
-            if (!known) GUI.color = why == null ? new Color(.6f, .6f, .6f, 1f) : new Color(.35f, .35f, .35f, 1f);
+            if (!known) GUI.color = why == null ? Gui.Dimmed(.6f) : Gui.Dimmed(.35f);
             if (Art.Dd1("raid", "camping", "skill_icons", $"camp_skill_{skill.Id}.png") is { } picture) GUI.DrawTexture(r, picture);
             else Gui.Fill(r, new Color(.15f, .12f, .09f));
             GUI.color = old;

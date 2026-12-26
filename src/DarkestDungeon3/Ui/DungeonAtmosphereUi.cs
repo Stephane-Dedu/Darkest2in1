@@ -35,7 +35,12 @@ internal static class DungeonAtmosphereUi
                 var colour = new Color(particle.R,particle.G,particle.B,particle.Alpha*view.Alpha*previous.a);
                 var rect = new Rect(r.X,r.Y+yOffset,r.Width,r.Height);
                 var coords = new Rect(uv.X,uv.Y,uv.Width,uv.Height);
-                if (graphics) Graphics.DrawTexture(rect,texture,coords,0,0,0,0,colour);
+                if (graphics)
+                {
+                    // drawn directly, a picture's neutral colour is half of white
+                    var (red, green, blue, share) = DungeonAtmosphere.InLinearLight(colour.r, colour.g, colour.b, colour.a);
+                    Graphics.DrawTexture(rect, texture, coords, 0, 0, 0, 0, new Color(red, green, blue, share) * 0.5f);
+                }
                 else { GUI.color = colour; GUI.DrawTextureWithTexCoords(rect,texture,coords,true); }
                 LastDrawCount++;
             }

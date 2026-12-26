@@ -9,10 +9,15 @@ internal static class FightBackdropLayout
 
     /// <summary>The scene strip (full width, virtual y 0..720) of a <paramref name="width"/>x<paramref name="height"/>
     /// snapshot, in texture coordinates (origin bottom-left).</summary>
-    public static Rect SceneStrip(float width, float height)
+    public static Rect SceneStrip(float width, float height) => Part(width, height, SceneHeight);
+
+    /// <summary>The whole page of such a picture, without the bars beside or above it.</summary>
+    public static Rect Canvas(float width, float height) => Part(width, height, CanvasHeight);
+
+    private static Rect Part(float width, float height, float rows)
     {
         float s = Mathf.Min(width / CanvasWidth, height / CanvasHeight);
         float ox = (width - CanvasWidth * s) / 2f, oy = (height - CanvasHeight * s) / 2f;
-        return new Rect(ox / width, 1f - (oy + SceneHeight * s) / height, CanvasWidth * s / width, SceneHeight * s / height);
+        return new Rect(ox / width, 1f - (oy + rows * s) / height, CanvasWidth * s / width, rows * s / height);
     }
 }

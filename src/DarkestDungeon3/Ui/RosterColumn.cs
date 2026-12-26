@@ -116,7 +116,7 @@ internal static partial class RosterColumn
             if (hover || l.Highlight) Gui.Fill(new Rect(x + 8, y + 6, 360, 90), new Color(1f, 0.9f, 0.6f, l.Highlight ? 0.12f : 0.06f));
 
             var old = GUI.color;
-            if (l.Dim) GUI.color = new Color(0.5f, 0.5f, 0.5f, 1f);
+            if (l.Dim) GUI.color = Gui.Dimmed(0.5f);
             var sprite = Art.HeroIcon(h.ClassId);
             if (sprite != null) Art.DrawSprite(new Rect(x + 21, y + 9, 82, 82), sprite);
             string busyIn = h.Activity?.Split('.')[0];

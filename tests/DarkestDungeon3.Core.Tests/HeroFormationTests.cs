@@ -1,3 +1,4 @@
+using System.Linq;
 using DarkestDungeon3.Core.Presentation;
 using Xunit;
 
@@ -26,7 +27,12 @@ public class HeroFormationTests
             Assert.False(HeroFormation.FacesLeft(rank, camping: false));
             if (rank > 0) Assert.True(HeroFormation.X(rank - 1, false) > HeroFormation.X(rank, false));
         }
-        Assert.Equal(788, HeroFormation.X(0, false));
-        Assert.Equal(284, HeroFormation.X(3, false));
+    }
+
+    [Fact]
+    public void OnTheRoadThePartyStandsWhereDd2sFightShowsIt()
+    {
+        // Measured in the owner's fight pictures: ranks 1 to 4 at 840, 648, 448 and 248 of 1920.
+        Assert.Equal(new[] { 840f, 648f, 448f, 248f }, new[] { 0, 1, 2, 3 }.Select(rank => HeroFormation.X(rank, false)));
     }
 }

@@ -42,6 +42,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private RenderTexture _target;
     private bool _partyAlone;
     private readonly SceneColours _colours = new();
+
+    /// <summary>The colour table the painted places and the party on the road are finished with.</summary>
+    internal Texture ColourTable => _colours.MenuTable;
     private GameObject _root, _geometry;
     private int _inspectFrame = -100;
     private float _focus;

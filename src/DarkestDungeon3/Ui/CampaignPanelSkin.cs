@@ -75,7 +75,7 @@ internal static class CampaignPanelSkin
         if (art != null)
         {
             var old = GUI.color;
-            GUI.color = new Color(.76f, .77f, .70f, artOpacity);
+            GUI.color = new Color(.76f, .77f, .70f, artOpacity * old.a);
             GUI.DrawTexture(rect, art);
             GUI.color = old;
         }

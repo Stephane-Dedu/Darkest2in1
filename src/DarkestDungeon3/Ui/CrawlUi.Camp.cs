@@ -99,7 +99,7 @@ internal sealed partial class CrawlUi
             bool hover = slot.Contains(Event.current.mousePosition);
             bool pending = _campSkillPending == skill.Id && _campSkillUser == hero;
             var old = GUI.color;
-            if (why != null) GUI.color = new Color(0.34f, 0.34f, 0.34f, 1f);
+            if (why != null) GUI.color = Gui.Dimmed(0.34f);
             var icon = Art.Dd1("raid", "camping", "skill_icons", "camp_skill_" + skill.Id + ".png");
             if (icon != null) GUI.DrawTexture(hover && why == null ? Grown(slot, 1.06f) : slot, icon);
             else

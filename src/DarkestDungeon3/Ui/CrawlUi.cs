@@ -14,11 +14,10 @@ namespace DarkestDungeon3.Ui;
 /// </summary>
 internal sealed partial class CrawlUi
 {
-    private static readonly float[] HeroX = { 788, 620, 452, 284 };   // rank 1..4 (DD1 overlays.hero_start_pos/spacing)
     private const float Feet = 680;
 
     private bool _inventoryTab;
-    private bool _confirmRetreat;
+    private float _confirmRetreatUntil;   // a second click by then leaves the quest
     private string _sheetHeroId;   // the hero whose DD1 sheet is open (right-click)
     private int _fightPicture;
 
@@ -81,11 +80,7 @@ internal sealed partial class CrawlUi
         }
         float fade = Mathf.Max(D.FadeAlpha, view?.Shade ?? 0f);
         if (fade > 0.001f) Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, fade));
-        if (exp.Camp == null) DrawTorch(exp.Light);
-        DrawQuestInfo(crawl, exp);
-        try { DrawHud(exp); }
-        catch (NullReferenceException) { }   // DD2 tearing its actors down (leaving the dungeon)
-        if (_inventoryTab || LootWaiting(crawl)) DrawInventory(crawl, exp); else DrawMap(exp);
+        DrawFrame(crawl, exp);
         UiRoot.ModalOpen = false;
         if (_sheetHeroId != null && S.Save.Estate.Hero(_sheetHeroId) is { } sheetHero)
         {
@@ -103,6 +98,22 @@ internal sealed partial class CrawlUi
         Gui.DrawAnnouncement(exp.Camp != null ? 268f : 210f);
     }
 
+    /// <summary>What frames the scene: the torch and the quest above, the party's panel and the map below.</summary>
+    /// <param name="top">How much of the upper row is left: a fight has DD2's own, so it goes while the heroes turn to
+    /// the enemy and comes back with the road. The way out keeps its icon, which the fight has in the same place.</param>
+    private void DrawFrame(Crawl crawl, ExpeditionState exp, float? top = null)
+    {
+        var old = GUI.color;
+        GUI.color = new Color(old.r, old.g, old.b, old.a * (top ?? 1f));
+        if (exp.Camp == null) DrawTorch(exp.Light);
+        DrawQuestInfo(crawl, exp);
+        GUI.color = old;
+        DrawWayOut(crawl, exp, top);
+        try { DrawHud(exp); }
+        catch (NullReferenceException) { }   // DD2 tearing its actors down (leaving the dungeon)
+        if (_inventoryTab || LootWaiting(crawl)) DrawInventory(crawl, exp); else DrawMap(exp);
+    }
+
     /// <summary>The dungeon scene and the party only (painted while DD2 sets up a fight), at this opacity.</summary>
     /// <param name="layout">A fight in place: 0 the crawl's layout, 1 the fight's (the scene sits where the fight shows
     /// it, the stage heroes stand where DD2 put them).</param>
@@ -111,16 +122,33 @@ internal sealed partial class CrawlUi
         var crawl = D.Crawl;
         var exp = D.Expedition;
         if (crawl == null || exp == null) return;
-        var old = GUI.color;
-        GUI.color = new Color(1, 1, 1, alpha);
+        if (alpha >= 1f)
+        {
+            DrawCover(crawl, exp, layout);
+            return;
+        }
+        // Fading, the page goes as one picture: its parts one by one would let the wall show through the heroes.
+        var page = RenderTexture.GetTemporary(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32);
+        try
+        {
+            Paint(page, () => DrawCover(crawl, exp, layout));
+            var old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Gui.W, Gui.H), page, FightBackdropLayout.Canvas(page.width, page.height));
+            GUI.color = old;
+        }
+        finally { RenderTexture.ReleaseTemporary(page); }
+    }
+
+    private void DrawCover(Crawl crawl, ExpeditionState exp, float layout)
+    {
         // The stage has drawn no heroes this frame: the party in the scene's own picture stands in for them.
         if (layout <= 0f && !HeroStage.Fresh && ExpeditionViewStage.Instance?.PartyTextureFor(exp) is { } walk)
         {
-            Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), new Color(0, 0, 0, alpha));
+            Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
             DrawScene(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon), partyScene: walk);
             DrawHeroes(exp, partyInScene: true);
-            DrawHud(exp);
-            GUI.color = old;
+            DrawFrame(crawl, exp, 1f - Dd2Combat.TurnBlend);
             return;
         }
         if (Dd1Backdrop.Snapshot is { } snapshot)
@@ -128,21 +156,20 @@ internal sealed partial class CrawlUi
             // A fight in place: the fight shows this same scene, so one opaque copy crossfades without darkening.
             // Only what the scene leaves uncovered is filled, as the fight's backdrop does.
             float top = Dd1Backdrop.SceneShift * layout;
-            if (top > 0f) Gui.Fill(new Rect(0, 0, Gui.W, top), new Color(0, 0, 0, alpha));
-            Gui.Fill(new Rect(0, top + 720, Gui.W, Gui.H - top - 720), new Color(0, 0, 0, alpha));
+            if (top > 0f) Gui.Fill(new Rect(0, 0, Gui.W, top), Color.black);
+            Gui.Fill(new Rect(0, top + 720, Gui.W, Gui.H - top - 720), Color.black);
             GUI.DrawTextureWithTexCoords(new Rect(0, top, Gui.W, 720), snapshot, FightBackdropLayout.SceneStrip(snapshot.width, snapshot.height));
             DungeonAtmosphereUi.DrawFrozen(yOffset: top);
         }
         else
         {
-            Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), new Color(0, 0, 0, alpha));
+            Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
             DrawScene(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon));
         }
-        DrawHeroes(exp, overlays: layout <= 0f);
+        DrawHeroes(exp, marks: 1f - layout);
         if (ExpeditionViewStage.Instance?.Shade is { } shade && shade > 0f)
-            Gui.Fill(new Rect(0, 0, Gui.W, 720 + Dd1Backdrop.SceneShift * layout), new Color(0, 0, 0, alpha * shade));
-        DrawHud(exp);
-        GUI.color = old;
+            Gui.Fill(new Rect(0, 0, Gui.W, 720 + Dd1Backdrop.SceneShift * layout), new Color(0, 0, 0, shade));
+        DrawFrame(crawl, exp, 1f - Dd2Combat.TurnBlend);
     }
 
     public RenderTexture CaptureScene(RenderTexture again = null, Texture live = null)
@@ -152,25 +179,14 @@ internal sealed partial class CrawlUi
         if (crawl == null || exp == null || Event.current.type != EventType.Repaint) return null;
         var rt = again != null ? again : new RenderTexture(Screen.width, Screen.height, 0,
             RenderTextureFormat.ARGB32) { name = "DD3SceneSnapshot" };
-        var previous = RenderTexture.active;
-        var color = GUI.color;
-        var canvas = GUI.matrix;
         var mouse = Event.current.mousePosition;
-        bool pushed = false;
         try
         {
             if (again == null) rt.Create();
             else Event.current.mousePosition = new Vector2(-9999f, -9999f);
-            RenderTexture.active = rt;
-            GL.PushMatrix();
-            pushed = true;
-            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
-            GUI.matrix = Matrix4x4.identity;
-            GUI.matrix = canvas;
-            GL.Clear(clearDepth: true, clearColor: true, Color.black);
-            GUI.color = Color.white;
-            bool uses3D = DrawScene(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false, doorInput: false, null,
-                waitFor3D: false, live);
+            bool uses3D = false;
+            Paint(rt, () => uses3D = DrawScene(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false, doorInput: false, null,
+                waitFor3D: false, live));
             if (again != null) return rt;
             if (uses3D) rt.name = "DD3Expedition3DSnapshot";
             DungeonAtmosphereUi.Freeze(uses3D);
@@ -188,9 +204,30 @@ internal sealed partial class CrawlUi
             UnityEngine.Object.Destroy(rt);
             return null;
         }
+        finally { if (again != null) Event.current.mousePosition = mouse; }
+    }
+
+    /// <summary>Draw a part of the page into a picture as large as the window.</summary>
+    private static void Paint(RenderTexture picture, Action draw)
+    {
+        var previous = RenderTexture.active;
+        var color = GUI.color;
+        var canvas = GUI.matrix;
+        bool pushed = false;
+        try
+        {
+            RenderTexture.active = picture;
+            GL.PushMatrix();
+            pushed = true;
+            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+            GUI.matrix = Matrix4x4.identity;
+            GUI.matrix = canvas;
+            GL.Clear(clearDepth: true, clearColor: true, Color.black);
+            GUI.color = Color.white;
+            draw();
+        }
         finally
         {
-            if (again != null) Event.current.mousePosition = mouse;
             GUI.color = color;
             if (pushed) GL.PopMatrix();
             RenderTexture.active = previous;
@@ -217,7 +254,7 @@ internal sealed partial class CrawlUi
     private static bool DrawScene(Crawl crawl, ExpeditionState exp, string zone, bool atmosphere = true,
         bool doorInput = false, Texture partyScene = null, bool waitFor3D = true, Texture live = null)
     {
-        Gui.Fill(new Rect(0f, 0f, 1920f, 720f), new Color(0f, 0f, 0f, GUI.color.a));
+        Gui.Fill(new Rect(0f, 0f, 1920f, 720f), Color.black);
         float slide = D.SceneSlide;
         var regional = RegionalScenery.For(exp.Quest.Dungeon);
         var scenery = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
@@ -343,7 +380,7 @@ internal sealed partial class CrawlUi
         GUI.color = new Color(old.r, old.g, old.b, old.a * alpha);
         uint ambient = plan.Ambient;
         Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(((ambient >> 16) & 255) / 255f,
-            ((ambient >> 8) & 255) / 255f, (ambient & 255) / 255f, GUI.color.a));
+            ((ambient >> 8) & 255) / 255f, (ambient & 255) / 255f));
         bool reverse = !exp.InRoom && exp.HeadingRoomId != crawl.CurrentCorridor.RoomB;
         float camera = exp.InRoom ? exp.RoomId * 13 * 720f - slide
             : CorridorSceneryLayout.Camera(crawl.CurrentCorridor.Id, exp.TileIndex, reverse, slide);
@@ -571,9 +608,9 @@ internal sealed partial class CrawlUi
 
     // ---------------- party ----------------
 
-    /// <param name="overlays">Shadows, bars and pips at the DD1 rank positions: off while a fight in place moves the
-    /// stage heroes to their battle places.</param>
-    private void DrawHeroes(ExpeditionState exp, bool overlays = true, bool partyInScene = false)
+    /// <param name="marks">How much of the shadows, bars and pips at the DD1 rank positions is left: they go while a
+    /// fight in place moves the stage heroes to their battle places, where DD2 has its own.</param>
+    private void DrawHeroes(ExpeditionState exp, float marks = 1f, bool partyInScene = false)
     {
         var shadow = Art.Overlay("charactershadow_med.png");
         var selected = Art.Overlay("selected_1.png");
@@ -583,7 +620,9 @@ internal sealed partial class CrawlUi
         // DD2's hero models once the stage has found a way to light them; DD2's hero art until then.
         var models = Plugin.HeroModels.Value && Dd2.HeroStage.Lit ? Dd2.HeroStage.Instance?.Texture : null;
         if (models != null && !partyInScene) GUI.DrawTexture(new Rect(0f, 0f, 1920f, 720f), models);
-        if (models != null && !overlays) return;
+        if (models != null && marks <= 0f) return;
+        var page = GUI.color;
+        if (models != null) GUI.color = new Color(page.r, page.g, page.b, page.a * marks);
         for (int rank = 0; rank < exp.Party.Count && rank < 4; rank++)
         {
             string id = exp.Party[rank];
@@ -603,7 +642,7 @@ internal sealed partial class CrawlUi
                 GUI.DrawTexture(new Rect(x - 87f, feet - 196f, 175f, 206f), selected);
 
             var old = GUI.color;
-            if (dead) GUI.color = new Color(0.3f, 0.3f, 0.3f, 0.6f);
+            if (dead) GUI.color = new Color(0.3f, 0.3f, 0.3f, 0.6f * old.a);
             bool shownModel = models != null && !dead && Dd2.HeroStage.Instance.HasHeroModel(guid);
             var sprite = shownModel ? null : Art.HeroFigure(hero?.ClassId);
             bool large = sprite != null && sprite != Art.Portrait(hero?.ClassId);
@@ -643,6 +682,7 @@ internal sealed partial class CrawlUi
                 else D.SelectedHeroId = id;
             }
         }
+        GUI.color = page;
     }
 
     private static void DrawStressPips(float x, float y, float stress, float max)
@@ -674,7 +714,7 @@ internal sealed partial class CrawlUi
         {
             float s = 26 + 22 * f;
             var old = GUI.color;
-            GUI.color = new Color(1, 1, 1, 0.45f + 0.55f * f);
+            GUI.color = new Color(1, 1, 1, (0.45f + 0.55f * f) * old.a);
             GUI.DrawTexture(new Rect(960 - s / 2, 98 - s / 2, s, s), flame);
             GUI.color = old;
         }
@@ -689,35 +729,43 @@ internal sealed partial class CrawlUi
         Gui.At(Art.Overlay("quest_log.png"), 12, 20);
         Gui.Text(new Rect(100, 22, 420, 36), $"{exp.Quest.DifficultyName} {HamletUi.Pretty(exp.Quest.Type)}", 30, Gui.Dd1Name, heading: true);
         Gui.Text(new Rect(100, 58, 460, 60), GoalText(exp), 21, Gui.Dd1Text);
+    }
 
+    // The way out: home with the quest done, or out of it unfinished.
+    private void DrawWayOut(Crawl crawl, ExpeditionState exp, float? covering)
+    {
+        var old = GUI.color;
+        var words = new Color(old.r, old.g, old.b, old.a * (covering ?? 1f));
         if (exp.QuestComplete)
         {
-            bool canLeave = crawl.CanLeaveExpedition;
+            bool canLeave = covering != null || crawl.CanLeaveExpedition;
             var home = Art.Panel("quest_return_to_hamlet.png");
-            var old = GUI.color;
-            if (!canLeave) GUI.color = new Color(0.4f, 0.4f, 0.4f, 1);
+            GUI.color = canLeave ? words : new Color(0.4f, 0.4f, 0.4f, words.a);
             var r = Gui.At(home, 16, 112);
-            GUI.color = old;
+            GUI.color = words;
             if (home == null) r = new Rect(16, 112, 220, 50);
-            if (home == null ? Gui.DdButton(r, "Return home", canLeave) : canLeave && Gui.Hotspot(r)) D.Leave();
+            if ((home == null ? Gui.DdButton(r, "Return home", canLeave) : canLeave && Gui.Hotspot(r)) && covering == null) D.Leave();
             Gui.Text(new Rect(r.xMax + 10, r.y + 18, 300, 30), "Return to the Hamlet", 22, canLeave ? Gui.Gold : Gui.Dim, heading: true);
             if (!canLeave && r.Contains(Event.current.mousePosition)) Gui.Tip("Collect all quest items before returning.");
         }
-        else if (!crawl.IsBlocked && crawl.CanLeaveExpedition)   // DD1: no required loot can be left; some plot quests can't be abandoned
+        else if (exp.Quest?.CanRetreat != false)   // DD1: some plot quests can't be abandoned
         {
-            var retreat = Art.Panel("retreat_button.png");
-            var r = Gui.At(retreat, 20, 112);
-            if (retreat == null) r = new Rect(20, 112, 64, 64);
-            if (Gui.Hotspot(r))
+            var r = Gui.RetreatPlace;
+            if (Art.Panel("retreat_button.png") is { } retreat) GUI.DrawTexture(r, retreat);
+            bool sure = Time.unscaledTime < _confirmRetreatUntil;
+            if (covering == null && !crawl.IsBlocked && crawl.CanLeaveExpedition && Gui.Hotspot(r))
             {
-                if (_confirmRetreat) { _confirmRetreat = false; D.Leave(); return; }
-                _confirmRetreat = true;
+                if (sure) { _confirmRetreatUntil = 0f; D.Leave(); return; }
+                _confirmRetreatUntil = Time.unscaledTime + 4f;
                 Gui.Announce(exp.Quest?.RetreatKillCount > 0
                     ? S.Lore?.Text("retreat_raid_party_kill_darkestdungeon_confirm_question") ?? "The fiends are closing in and a random hero must give their life to ensure the others will escape from the Darkest Dungeon. Really abandon quest?"
                     : S.Lore?.Text("retreat_confirm_raid_question") ?? "Are you sure you want to retreat? The heroes will suffer the stress of defeat...", 3.5f);
             }
-            Gui.Text(new Rect(r.xMax + 10, r.y + 20, 300, 30), _confirmRetreat ? "Click again to retreat" : S.Lore?.Text("retreat_raid_tooltip") ?? "Abandon Quest", 22, _confirmRetreat ? Gui.Blood : Gui.Dim, heading: true);
+            GUI.color = words;
+            Gui.Text(new Rect(r.xMax + 10, r.y + 14, 380, 36), sure ? "Click again to retreat" : S.Lore?.Text("retreat_raid_tooltip") ?? "Abandon Quest",
+                22, sure ? Gui.Blood : Gui.Dim, TextAnchor.MiddleLeft, heading: true);
         }
+        GUI.color = old;
     }
 
     private static string GoalText(ExpeditionState exp)
