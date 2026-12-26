@@ -26,3 +26,21 @@ _Avoid_: Private pack, 3D pack
 **Snapshot**:
 The frozen frame of the 3D view that stays behind the live fighters while a fight plays where the party stands.
 _Avoid_: Backdrop, battle background, fight capture
+
+**Place**:
+One painted room, hall or entrance of a region, whatever map square it stands for.
+_Avoid_: Level, set, backdrop
+
+**Deal**:
+Which place each room and corridor of a map gets, decided once from the map's seed.
+_Avoid_: Random pick, assignment
+
+**Lair**:
+The place where a region's boss waits; it is never used for another room.
+_Avoid_: Boss room
+
+## Working without the game
+
+**Stand-in**:
+The program in `tools/standin` that runs the mod's own code with the player's data on a machine without the game and draws its pictures.
+_Avoid_: Simulator, emulator, mock

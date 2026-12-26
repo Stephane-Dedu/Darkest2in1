@@ -1,0 +1,3 @@
+using Mono.Cecil; // uses <text> <dll...> : the methods whose code holds that string or names that member
+foreach(var f in args.Skip(1)) { ModuleDefinition m; try { m=ModuleDefinition.ReadModule(f); } catch { continue; }
+ foreach(var t in m.GetTypes()) foreach(var d in t.Methods) if(d.HasBody) { var hit=d.Body.Instructions.Where(i=>i.Operand is string s&&s.Contains(args[0])||i.Operand is MemberReference r&&(r.DeclaringType?.Name+"::"+r.Name).Contains(args[0])).Select(i=>i.OpCode+" "+(i.Operand is MemberReference q?q.DeclaringType?.Name+"::"+q.Name:i.Operand)).Distinct().Take(4).ToArray(); if(hit.Length>0) Console.WriteLine(Path.GetFileName(f)+" "+t.FullName+"::"+d.Name+"  <- "+string.Join(" ; ",hit)); } }

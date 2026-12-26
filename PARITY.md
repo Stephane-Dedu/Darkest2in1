@@ -434,14 +434,14 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] Death stress on the party still uses DD2's native combat trigger: +1 native unit (=10 displayed stress) to each observing hero,100%. DD1's0.5 chance ×12 damage averages6; numeric parity is not claimed. The native trigger was observed before round255; its new0–200 presentation remains pending. Combat stays DD2's.
 
 ## Loot & homecoming
-- [?] DD1 results screen (`raid_results`): quest completed/abandoned backgrounds, heroes, items.
+- [?] DD1 results screen (`raid_results`), rebuilt 2026-12-26 on DD1's layout: spoils counted tile by tile with their worth rising off them, then the heroes' resolve, stress and new quirks under their masks; DD1's pictures, words and sounds over the place the party left. Drawn in the stand-in only.
 - [?] Gold/heirlooms home, gems sold, trinkets kept, quest rewards, resolve XP, zone XP and levels.
 - [?] 15 Nov, zone XP from DD1: quest_completion_xp_table [0,2,3,4,5,6] is indexed by quest length (the DD1 code map reads the quest length field; the Unity port agrees), not difficulty; plot quests with completion_dungeon_xp false (every boss and Darkest Dungeon part; only the tutorial is true) add none. Homecoming.ZoneXp, JourneyRegressionTests. Changes campaign pace from here on; saved XP untouched. Native check: finish a short quest, the zone bar gains 2.
 - [x] Full pack on loot: DD1's loot scroll (port ScrollEventLoot.cs / InventoryItem.OnPointerClick) keeps what doesn't fit: click a loot slot to take it, shift+click a pack item outside a fight to drop one (never a quest item), Pass can't leave a quest item. Was: greyed and lost, no way to drop, curio overflow only a log line. Now the same on battle and curio scrolls, the pack stays in view while loot waits (Crawl.TakeLeftBehind/Discard/CanLeave, QuestGoalTests.FullPackLootCanBeTakenAfterDroppingSomething). In game (round 19, Shift+F11 full pack): 4 spoils left on the scroll, 8 shift+clicks dropped a torch stack, clicking the gold took it into the pack; 0 exceptions.
 - [x] DD2 effects over DD1 monsters: DD1 monsters carry their own effects in their sprites (`monsters/<family>/fx`, attack anims). Was: only the stand-in's meshes were hidden, so its DD2 particles / VFX Graph stayed (round 19: a red mist around the Bloodletter). Now Dd1MonsterView.ModelRenderers hides ParticleSystemRenderer and VFXRenderer under the stand-in as well. In game (round 20, ambush, 3 DD1 cultists over fanatic/cultist stand-ins): hidden vfx_blood_dripping_from_face, vfx_blade_burning_antic, vfx_fire_particle_small_on_awake... and DD2's death dots on the kill; the DD1 sprites show clean; 0 exceptions.
 
 ## Town events
-- [?] Weekly town events (`campaign/town_events`): crier panel, effects on buildings/prices/recruits.
+- [?] Weekly town events (`campaign/town_events`): crier page with DD1's own lines on what the event does (`town_event_info_*`), effects on buildings/prices/recruits; a closed service is boarded up; events for classes DD2 lacks are not rolled (2026-12-26, tested on all 45 events).
 - [?] Returning-dead event: DD1 dead_recruit ("From Beyond", week ≥ 15, ≥ 3 dead, base.town_events.events.json): 3 fallen heroes wait at the stagecoach, only ONE can be hired back. Was: never rolled. Now rolled; the fallen are offered with their level and quirks, labelled "From Beyond" in red, and hiring one leaves the others in the graveyard (HamletTests.FromBeyondOffersThreeFallenHeroesAndOnlyOneReturns). In game: needs a week-15+ estate with 3 dead; check the stagecoach rows and that the hired hero leaves the graveyard.
 - [?] Plot-quest events: plot_quest_crow_trinket now rolls (TownEvents supports `plot_quest`) and Hamlet.StartTownEvent puts plot_crow_trinket on the board (QuestBoard.PlotOffer: weald, difficulty 5, crow_map1, boss crow_C, no retreat, a crow-rarity trinket); its single-room lair is the boss room (PlotMap: a kill_boss map naming no final room); the crow fights DD2's champion carrion battle (zones.json weald bosses crow → config:carrion_my_wayward_son_c), like every DD1 boss keeps a DD2 battle. HamletTests.TheCrowsEventPutsItsQuestOnTheBoard, ZoneEncounterTests.EveryDd1BossHasADd2Fight. Left out: plot_quest_town_invasion_0 (no `town` zone: TownEvents drops events whose quest can't be played), trinket_retention_add_from_storage ([user] retention question). Not checked in game.
 - [user] Arena events and the Butcher's Circus (`arena.town_events.events.json`) are DLC content: goes with the DLC question.
@@ -477,7 +477,10 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 
 ## Audio
 - [x] DD1 music/ambience/SFX play from the FSB5 banks (user commented on volumes; lowered).
-- [?] Footsteps per zone, curio/trap/door/loot/UI sounds, building sounds.
+- [?] Footsteps by ground (dirt, mud, grass, wet sand, planks), curio/trap/door/loot/UI sounds, building hums and noises.
+- [?] DD1's music as it was cut (opening once, parts in turn, camp ending), one exploring piece that goes on where it broke off, fiercer room battles in the dark or against a boss (2026-12-26).
+- [?] DD2's own ambience for its four regions, streamed from the player's DD2: three beds by torchlight, scattered noises, braziers that grow louder on approach (2026-12-26).
+- [?] The Ancestor speaks on every page DD1 has him speak, by DD1's narration tables, with DD2's recordings for its regions, subtitles in both games' styles (2026-12-26).
 
 ## UI look
 
@@ -1300,3 +1303,21 @@ Installed the verified host and expedition-approaches link at the real shortcut 
 - [x] Isolated fixtures in the four DD2 regions verified multi-exit direction labels, a west lamp click and nearby misses with a synthetic pointer. The clean build verified both wings and immediate returns. Original library pillars and Tangle cloth now clear the visible floor gap and party respectively.
 - [x] Generated Sprawl hall encounter snapshot aligned with the battle square in the isolated victory check. Beast was triggered by a debug event and the human actor returned after victory.
 - [ ] Check held walking into combat and ordinary transformation skill use separately. Improve Sprawl paving visibility, distant Foetor terrain and the Shroud horizon using original imagery. The quest banner can briefly obscure the torch label. No owner campaign or new curio acceptance in these checks.
+
+
+## Painted places and the stand-in, 2026-12-24 to 26 (branch `recover/painted-build`)
+
+Nothing here has been seen in the running game since the build of 25 December: the owner asked for no more launches. Checked on drawn
+pictures of the mod's own code (`tools/standin`) and by tests.
+
+- [?] Four regions as painted 3D places: entrance, two halls and five rooms each, all living parts (fire, halo, mist, shafts, smoke). `SceneCast` deals them over the map, mirrored in turn, so no room looks like the one behind the next door; the lair is seen nowhere else.
+- [?] Gates that swing open and swallow the party, the same place on the way back; loading page until place and heroes can both be seen; the dark holds until a place is drawn.
+- [?] Heroes on the road in DD2's fighting stance, at the fight's own size, places, light and colour table; they turn into the walk in a quarter of a second; planted feet no longer pull them into the ground (all twelve classes measured).
+- [?] Fights in place start and end without a jump in size, place, light, colour, mist or interface (four regions, picture by picture).
+- [?] Curios and obstacles stand in the hall before the party reaches them; hunger stops the party and the player chooses; obstacles can be cleared by hand (Q09 choice done; `hunger_room_buffer` still missing).
+- [?] Loot, curio, hunger and camp scrolls on DD1's layout, words and loot band.
+- [?] Camp: heroes on DD2's camp seats facing the fire, meals, night noises, music and its ending.
+- [?] Hamlet: windows grow out of the clicked building, pages turn through black, party places keep the hero put there.
+- [?] Speed: DD2's hidden cameras are left out while a page covers the window, a place is drawn once instead of twice while walking. The gain must be read from the owner's next log.
+- [ ] The Sluice (the swine's sewer) and the Shambler's Altar: begun on 25 December, lost, to be built again.
+- [ ] The Sprawl gate's vault is painted black above the arch.

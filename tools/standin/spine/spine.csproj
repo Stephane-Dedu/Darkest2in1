@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion></PropertyGroup>
+<ItemGroup><Reference Include="DarkestDungeon3.Core"><HintPath>/home/user/darkest2in1/src/DarkestDungeon3.Core/bin/Release/netstandard2.0/DarkestDungeon3.Core.dll</HintPath></Reference></ItemGroup></Project>

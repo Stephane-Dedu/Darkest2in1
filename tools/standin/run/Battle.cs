@@ -1,0 +1,36 @@
+using System; using System.Collections.Generic; using System.Linq; using Assets.Code.Actor; using Assets.Code.Combat; using Assets.Code.Game; using Assets.Code.Utils; using DarkestDungeon3; using DarkestDungeon3.Dd2; using DarkestDungeon3.Runtime; using Sim; using UnityEngine; using UnityEngine.Rendering.Universal;
+namespace Run
+{
+    /// <summary>A pretended DD2 fight with the party's own heroes, as DD2's combat scene shows them: the heroes' side turned 90 degrees before a camera at (0, .74, -8.3), field of view 38.</summary>
+    public static class Battle
+    {
+        static GameObject scene, menu; static readonly float[] Ranks = { -.635f, -1.65f, -2.71f, -3.77f }; public static float Load = .6f; static float entersAt = -1, runsAt = -1; static bool hooked; static (Vector3 p, float f, int m, float d) eye;
+        static Driver D => Driver.Instance;
+        public static void Begin()
+        {
+            if (!hooked) { hooked = true; var before = Loop.Before; Loop.Before = () => { before?.Invoke(); Tick(); }; }
+            Dd2Combat.InFight = true; Dd2Combat.InPlace = true; Dd2Combat.Retreated = false; Dd2Combat._requestedAt = Time.unscaledTime; Dd2Combat._returnStart = -1f; Dd2Combat._returnPending = false; Dd2Combat._clock = 0f; Dd2Combat._readyClock = -1f; Dd2Combat._returnClock = -1f; Dd2Combat._clockFrame = Time.frameCount; Dd2Combat._revealedAt = -1f; Dd2Combat._revealStart = -1f; Dd2Combat._nativePresentation = true;
+            Dd1Backdrop.Reset(true, true); Ring.Running = false; Ring.To = To; entersAt = Time.unscaledTime + Load; runsAt = entersAt + .45f; D.Announce("Enemies ahead!"); D.Phase = Phase.Fighting;
+        }
+        static void To(GameModeType mode) { if (mode != GameModeType.DRIVING) return; Leave(); Dd2Combat.OnFightOver(false); }
+        /// <summary>DD2's combat scene is there: its arena, its camera and the party.</summary>
+        static void Enter()
+        {
+            Host.Fighting = true; SingletonMonoBehaviour<ArenaBhv>.s_instance = Pipe.Bare<ArenaBhv>("Arena"); SingletonMonoBehaviour<CombatBhv>.s_instance = Pipe.Bare<CombatBhv>("Combat");
+            scene = new GameObject("Arena"); var wall = new GameObject("wall"); wall.AddComponent<MeshFilter>().sharedMesh = Dd1Backdrop.SharedQuad; wall.AddComponent<MeshRenderer>(); wall.layer = 7; wall.transform.SetParent(scene.transform, false); wall.transform.localPosition = new Vector3(0, 0, 6); wall.transform.localScale = Vector3.one * 30;
+            menu = GameObject.Find("Main Camera"); var cam = menu.GetComponent<Camera>(); eye = (menu.transform.position, cam.fieldOfView, cam.cullingMask, cam.depth); menu.transform.position = new Vector3(0, .74f, -8.3f); menu.transform.rotation = Quaternion.identity; cam.fieldOfView = 38f; cam.nearClipPlane = .3f; cam.farClipPlane = 200f; cam.cullingMask = 1 << 7 | 1 << 10 | 1; cam.allowHDR = true;
+            var team = new GameObject("Team 0").transform; team.SetParent(scene.transform, false); team.localRotation = Quaternion.Euler(0, 90, 0); int n = 0;
+            foreach (var g in D.Party.Guids.Where(g => g != 0)) { var a = Figures.Make(g, team, 10, null); a.transform.localPosition = new Vector3(0, 0, Ranks[Math.Min(n++, 3)]); a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = g; shown.Add(a); }
+            Dd2Combat._revealedAt = Time.unscaledTime; Plugin.Log.LogInfo("[sim] DD2 entered its fight");
+        }
+        static readonly List<ActorBhv> shown = new(); static readonly HashSet<ActorBhv> awake = new();
+        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); awake.Clear(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
+        static void Tick()
+        {
+            if (entersAt >= 0 && Time.unscaledTime >= entersAt) { entersAt = -1; Enter(); }
+            foreach (var a in shown) if (a != null && a.IsInitialized && awake.Add(a)) a.Show();
+            if (runsAt >= 0 && Time.unscaledTime >= runsAt && entersAt < 0) { runsAt = -1; Ring.Running = true; }
+        }
+        public static void End() => Dd2Combat.ReturnInPlace();
+    }
+}

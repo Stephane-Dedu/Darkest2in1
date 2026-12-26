@@ -12765,3 +12765,141 @@ The owner's `scenery-check` pictures show the sky of the Shroud at (42,75,100) w
 - The party's camera copies the menu camera's renderer (5), so `LUT_MainMenu_4K` finishes its picture. The painted packs are made for that table. The scenery's own cameras use Featureless (9) and miss it: the picture behind a fight, the road between two places, a place without its party, the still copied at a gate.
 - Fix: `SceneColours` runs DD2's own pass with the menu's table on those pictures in `OnCameraEnded` (URP has already submitted the camera's commands by then), sets the global table only for that one draw, and logs the average colour before and after once. If the pass is missing or returns a picture less than half as bright, the places keep the colours of their files.
 - Seen on the drawn preview: the Shroud's entrance with and without its party now differs only where the heroes stand. [?] in the game.
+
+## 2026-12-25 — The painted places (written again after the loss)
+
+The work of 24 and 25 December was never pushed and its machine is gone. Its code was recovered on the 25th from the build
+installed on the owner's PC (25 Dec, 18:26 Paris): every type decompiled, cleaned, compiled again and compared member by
+member with the installed DLL until only differences of form were left. It continues on branch `recover/painted-build`. Still
+missing: the Python art kit that painted the packs (only the Hamlet's part survives), the tests of those two days, two
+features begun then (the Sluice, the Shambler's Altar).
+
+What the recovered work is:
+- **Scene packs.** Each DD2 region (`dd2_city` the Sprawl, `dd2_farm` the Foetor, `dd2_forest` the Tangle, `dd2_coast` the
+  Shroud) has a pack: `entry`, two halls, five rooms, `travel`, `view.json`, `light.json`. Rooms and halls are 19.2 units wide,
+  a hall runs from x -14 to 14. Other packs: `gates`, `camp`, `sir_vilhelm`, the estate. Halls: city `hall-stacks`
+  `hall-street`, farm `hall-lane` `hall-shambles`, forest `hall-path` `hall-rampart`, coast `hall-pier` `hall-shore`. Rooms: city
+  court, gallows, gatehouse, library (lair), pyre; farm barricade, feast, gate, kitchen, yard; forest aqueduct, checkpoint,
+  coven, hollow, outpost; coast garden, loft, quay, stones, strand.
+- **Pack volumes** `<pack>.000, .001…` (Core `PackFiles`): `DD3V`, int version 1, int index bytes, int volume bytes, then a JSON
+  list of `[name, offset, length]`, then the files one after another across the volumes.
+- **Painted pictures** `.dd3t` (Core `PaintedPicture`): `DD3T`, version 1, width, height, mips, format 1 (BC7, sRGB), raw length,
+  then the deflated blocks. Models are glTF + bin. Living parts are nodes by name: `Painted.Fire.N.16.16.64.30` (a flipbook),
+  `Painted.Halo`, `Painted.Mist`, `Painted.Shaft`, `Painted.Smoke`.
+- `ZoneBase.Of(zone)`: Sprawl→crypts, Foetor→warrens, Tangle→weald, Shroud→cove, Sluice→warrens. Lairs: librarian,
+  harvest_child, dreaming_general, leviathan.
+
+## 2026-12-26 — No more launches, and the stand-in
+
+Owner, 08:37 Paris: "don't launch the game from now on". `tools/standin/` (see its README) runs the mod's own DLL with the
+player's data on a machine without the game and draws its pages, places, heroes and a pretend fight. Everything below was
+checked there and nowhere else, so it is `[?]` in PARITY. Order of trust: the owner's log and `scenery-check` pictures first,
+then the stand-in.
+
+## 2026-12-26 — How DD2 stands and lights its heroes
+
+- `Arena/Shared/TeamPositions/Team 0` has yaw +90° (models look along +z and are spawned under the TeamLayout), `Team 1` -90° with
+  scale x -1. Camera (0, .74, -8.30), no rotation, 38° high. Ranks 1–4 stand at x 840, 648, 448, 248 of 1920, are seen 94°, 101°,
+  108° and 114° round, at **189 virtual px per model unit** (a hero is about 325 px tall), feet at y≈680. The road uses the same
+  numbers (`HeroFormation.Corridor`, `HeroStage.FightScale` 1.89), one scale for every class.
+- Yaw convention of the mod: 0 = away from the viewer, 90 = to the right, 180 = at the player. The hips' own forward in the combat
+  idle is not +z: vestal (.99,-.17), grave robber (1,.09), leper (.99,.11), occultist (.95,.31), plague doctor (.96,.26), hellion
+  (.97,.25), jester (.96,.29), runaway (.92,.38), man-at-arms (.85,.53), highwayman and flagellant (.77,.64) as (right, away).
+  Turning a slot until the hips lay along the corridor is what showed the party's backs.
+- `Red Hook/Lit/Hero`: `colour = albedo × (A + S) × occlusion`. A is the ambient probe (SH, linear). S is 1 where lit and
+  `_ShadowColour` where shaded (a toon step from `_FakeLight0/1`, `_ShadowThreshold`, `_ShadowSmooth`). Then a lerp to
+  `× _ColorTintColor × _ColorTintIntensity` by `_ColorTintOpacity`, saturation, `× (1 + _Brightness)`. `FAKE_POINT_LIGHTS` adds the
+  `_KeyPoint*` and `_BackPoint*` lamps, placed from the object's origin. It does not read `_GlobalAmbientColor`.
+- `GlobalUniformsProvider` (a renderer feature) writes `_GlobalAmbientColor*` in `AddRenderPasses`, after `beginCameraRendering`:
+  a value set earlier for one camera is overwritten.
+- Changing the model's gain together with the arena's light made the heroes drop to half brightness for half a second at each
+  fight's start. The gain is constant now (`HeroCombatPalette.Brighten`); only the light changes.
+
+## 2026-12-26 — DD2's cameras, renderers and layers
+
+- Renderers by index: 0 Universal_LUT, 1 Fog, 2 Outline, 3 RT, 4 Stage_Coach_Sheet, 5 RT_MainMenu, 6 Menu_Only, 7 RT_SlimeTest,
+  8 RT_DeferredTest, 9 Featureless, 10 Kingdom_Map. The colour pass (LUT) is in 0, 1, 2, 5 and 10.
+- `Assets.Code.Rendering.LUT.LutPassEnabled` (public static bool) is read per camera in `AddRenderPasses`; the table is the global
+  `_CurrentLUT`, set by `LUTManager`. Setting both in `beginCameraRendering` and restoring them in `endCameraRendering` works for
+  one camera (`Dd2Grading`). A fight in place turns the pass off for itself; the heroes' stage keeps the menu's table.
+- `UniversalRenderPipeline.RenderCameraStack` draws a base camera with its overlays. DD2 has one lasting main camera; its layers
+  are set per game mode by `SetCameraLayerByGameModeBhv`: never keep and restore its `cullingMask` across modes. `HiddenWorld`
+  leaves DD2's cameras out of the pipeline while a page covers the window. DD2's overlay canvases still draw below our pages.
+- `GameModeMgr.ChangeModeAndNotify`: leave the mode, `m_CurrentMode = to`, pools destroyed, `MemoryCleanup`, scene loaded, enter
+  the mode. So `CurrentMode` is COMBAT before the fight's scene is there.
+- Layers: 6 UnifiedOutline, 7 Deferred, 8 Skybox, 9 CharacterInteraction, 10 Characters, 11 ForUI, 12 CameraAvoidance, 13
+  CameraCollision, 14 Stagecoach, 15 PostCopyDepthPreFog, 16 ClickableObject, 19 WorldSpaceUI, 20 WorldSpaceUINoDepth, 21
+  Carriage, 22 RoadInteractions, 23 Decor, 24 Foreground, 25 Foreground_UI, 26 Cinematic, 27 RelationshipTest, 28
+  LeviathanBossFog, 29 WorldSpacePopText, 30 and 31 MaxLightsWorkaround.
+- The Confession panel: `TriggerShowBossSelect.Execute` → `CommonUiBhv.ShowBossSelectScreen()`, which waits behind our pages and
+  plays its closing over the first fight. The host road now waits at that choice without opening the panel.
+- DD2's fight interface on 1920×1080: heroes' panel [0,817 629×253], skills around y 926 on a band [572,745 777×365], enemies'
+  panel [1360,847 560×224], tokens under the bars at y≈756. The lower third is full on a hero's turn, so it stays black.
+
+## 2026-12-26 — Drawing with IMGUI, `Graphics.DrawTexture` and render textures
+
+- `Graphics.DrawTexture` doubles colours (neutral is half white) and mixes in linear light when the target is an sRGB render
+  texture; IMGUI mixes finished colours. The mist behind a fight was several times too thick until its alpha went through
+  `DungeonAtmosphere.InLinearLight` and its colour was halved.
+- A page that fades must be composed first and faded as one picture. Faded part by part, the wall shines through the heroes.
+- Helpers must follow `GUI.color.a` (`Gui.Fill`, `Gui.Dimmed`, `ExpeditionSkin.Sprite`, `CampaignPanelSkin.Frame`), or a button's
+  plate shows before the scroll it lies on.
+
+## 2026-12-26 — The start and end of a fight in place
+
+`FightTransition`: Turn .35 s from the start, Move .3 s once the fight is ready (`Dd2Combat.Ready`: combat entered, backdrop there,
+`CombatBhv.IsBattleRunning`), Fade .15 s; back: Fade .15, Move .3. DD2 itself needs about 1.0 s in the owner's pictures.
+`SceneryReport` writes `fight-start-N.jpg` at 0, .02, .06, .15, .4, .8, 1.3, 1.8, 2.3, 3, 4, 6 s and `fight-end-N.jpg` at 0, .02, .06, .15,
+.3, .6, 1, 1.5, 2, 2.6, 3.3, 5 s, twelve pictures each. Compare neighbours: size, place, colour of rank 1, thickness of the
+mist, and what of the interface is there.
+
+## 2026-12-26 — FMOD banks of both games
+
+- RIFF. A list header is a u16 `count << 1 | even`. If even and not empty, one u16 item size follows; otherwise every item has its
+  own. A count with its high bit set goes on in the next u16: `(v & 0x7fff) | (next << 15)`.
+- `STDT` (string table): u32 kind, nodes (u24 text offset…), GUIDs, text, u24 leaves, u24 parents. `EVTB`: event GUID at 0, timeline
+  GUID at 32. `TLNB`: instruments and marks; the mark "Next" (48 kHz samples) is where DD1's subtitle turns. Also `WAIB`, `WAV `,
+  `MUIB` + `PLST`. Core `FmodEvents` reads these. DD1's music, ambience and voices are FADPCM (16), the rest Vorbis (15).
+- `gen_raid_*_loop` lies in the bank `raid_screen`. DD2's `biome_*.bank` hold each region's own ambience by sample name; they are
+  streamed straight from the bank with FMOD's core API.
+- Loudness: both narrators about -10 LUFS. DD1's beds: Ruins -26, Weald -20, Warrens -32, Cove -14, campfire -49. The mod's mix:
+  music -29, beds -36…-39 by a good torch and -31…-34 in the dark, scattered noises about -45, fires -39, steps -45, doors
+  -20, voice -15.
+- Volumes: `OptionsDeviceBhv.Instance.GetFloatPref(OptionsValue.MASTER_VOLUME|MUSIC_VOLUME|SFX_VOLUME|VO_VOLUME)`, VCAs `vca:/Master`,
+  `Music`, `SFX`, `VO`. DD2's fight ambience needs `GameTypeMgr.ActiveBiome`, which the mod never sets.
+
+## 2026-12-26 — When the Ancestor speaks (DD1's narration tables)
+
+- `campaign/narration.json` and the shared one: occasion, tags, chance, priority, how often in a raid, a visit or a campaign.
+- Lines that wait for the one before: `loading_screen_start`, `quest_start`, `quest_end_*`, `combat_start` of the main table,
+  `enter_hallway`, `curio`, `town_visit_start`, `enter_quest_select`, `enter_provision_select`, `enter_building`. Others are dropped while
+  he speaks. Traps have 8 lines at chance .25. An occasion may hold a line without an event, and the Shrieker (`crow_*`) has no words.
+- DD2's narrator: `NarrationMgr.Queue`, `QueueEntryImmediate`, private `m_queue`, `IsPlaying`. Subtitles: static
+  `EventSubtitleStateChanged.Trigger(bool, string)`, wished for if `SubtitlesUtils.ShouldSubtitleBeVisible()`. In a fight they
+  stand at about (960, 92).
+
+## 2026-12-26 — DD1's own layouts used since
+
+- Results page (`raid_results.layout.darkest`): state (510,0); items frame 533×723 centred at the top on (960,230), heroes 680×675 on
+  (960,250); heroes from (640,250) every 168; portrait (+5,+64) 85 px; resolve badge (+562,+7): gem 64×64 at (-3,0), number centre
+  (30,31), tube 16×40 at (22,44), mask (12,28); stress pips (+540,+118) every 10; words y≈114, quest y≈191; bottom bar at (0,958).
+  `treasure_item_wait` .3 s, worth popup 60 px in 1 s, total pulse 1.1/1.4 over .2 s, experience slides from -175 in 2 s, quirk text
+  after .666 s over .8 s.
+- Building windows open from .4 of their size in .3 s. Scrolls: `screen.raid.darkest`, `overlay.loot.darkest`. `retreat_button_offset` 68
+  120: one button for abandoning and for retreating, drawn at (20,112) 64×64. Only scouted traps show on the way up to them.
+- Town event page (`town_event.layout.darkest`): title in `notable` whatever the event's tone, description (21,14,5), and in the dark
+  band at `result_pos` 770 610 what the event does, in the words of `town_event_info_<event>` or `town_event_info_format_<effect>`
+  (Core `TownEventLines`). Town services have names and lines of their own: `town_activity_name_*`, `town_activity_description_*`
+  (Cloister, Transept, Penance Hall, Bar, Gambling Hall, Brothel, Treatment Ward, Medical Ward).
+- DD1 has events for classes DD2 lacks (Arbalest, Houndmaster, Abomination, Antiquarian). They are not rolled unless such a
+  hero can come (`TownEvents.Eligible`, `Hamlet.CanJoin`).
+
+## 2026-12-26 — Known and open
+
+- Inside the Sprawl's gate the vault above y 4.86 is painted black in the gate's picture (`paint-b8baff61c8a347e9.dd3t`, uv
+  about .8–.98). To repaint when the art kit exists again.
+- Black foreground shapes and carts hide heroes at rest in some halls.
+- DD1's `hunger_room_buffer` (2 in the starting raid) is missing.
+- `NativeAssets.Load<Texture2D>` builds an index over DD2's whole catalogue the first time.
+- The owner's session of 26 Dec ended twice about 15 s after opening estate 2 with a saved Foetor expedition. Unknown whether
+  the owner closed it. Look for a crash there in the next log.
