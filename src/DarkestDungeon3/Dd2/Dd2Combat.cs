@@ -179,6 +179,12 @@ internal static class Dd2Combat
         }
     }
 
+    /// <summary>The party's scene covers the whole window while DD2 is still on its road, or on the way back to it:
+    /// nobody sees DD2's view. As soon as DD2 turns to the fight it is drawn under the cover, so that it has settled
+    /// by the time it shows through.</summary>
+    internal static bool RoadCovered =>
+        InFight && CoverAlpha >= 1f && (Returning || GameModeMgr.CurrentMode == GameModeType.DRIVING);
+
     /// <summary>In place: how far heroes and scene have moved from the corridor layout to the fight's (0..1).</summary>
     public static float LayoutBlend =>
         !InFight || !InPlace ? 0f

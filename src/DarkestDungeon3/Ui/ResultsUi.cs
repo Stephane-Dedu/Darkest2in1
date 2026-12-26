@@ -38,7 +38,7 @@ internal sealed class ResultsUi
         using var skin = CampaignPanelSkin.Scope();
         var report = d.LastReport;
         if (report != _shown) Show(report);
-        Gui.Fill(new Rect(-Gui.W, -Gui.H, 3 * Gui.W, 3 * Gui.H), Color.black);
+        Gui.Fill(Gui.WholeWindow, Color.black);
         if (report == null)
         {
             Gui.Text(new Rect(560, 480, 800, 60), "The party returns to the Hamlet", 40, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);

@@ -9,6 +9,9 @@ internal static partial class Gui
 {
     public const float W = 1920f, H = 1080f;
 
+    /// <summary>Wider and higher than the canvas: the bars beside it on a window that isn't 16:9 as well.</summary>
+    public static readonly Rect WholeWindow = new(-W, -H, 3 * W, 3 * H);
+
     public static readonly Color Parchment = new(0.86f, 0.80f, 0.66f);
     public static readonly Color Blood = new(0.62f, 0.10f, 0.08f);
     public static readonly Color Gold = new(0.85f, 0.70f, 0.30f);

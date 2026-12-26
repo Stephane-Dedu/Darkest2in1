@@ -133,6 +133,7 @@ internal sealed class SceneryReport : MonoBehaviour
         if (place != _place)
         {
             Tell();
+            HiddenWorld.Tell();
             _place = place;
             _since = now;
             _spent = (_worst = 0f);
@@ -159,7 +160,7 @@ internal sealed class SceneryReport : MonoBehaviour
         if (_place != null && _frames >= 30 && _timed.Add(_place))
         {
             Plugin.Log.LogInfo($"[scenery report] {_place}: {_spent / (float)_frames * 1000f:0.0} ms a frame over {_frames} frames, worst {_worst * 1000f:0} ms, "
-                + $"managed memory {GC.GetTotalMemory(forceFullCollection: false) >> 20} MB");
+                + $"managed memory {GC.GetTotalMemory(forceFullCollection: false) >> 20} MB; {HiddenWorld.Tell()}");
         }
     }
 }

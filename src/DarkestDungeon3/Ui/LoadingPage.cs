@@ -62,7 +62,7 @@ internal static class LoadingPage
     {
         _drawn = Time.frameCount;
         // Wider than the canvas, so nothing shows beside it on another screen shape.
-        Gui.Fill(new Rect(-Gui.W, -Gui.H, 3 * Gui.W, 3 * Gui.H), Color.black);
+        Gui.Fill(Gui.WholeWindow, Color.black);
     }
 
     /// <summary>The names on DD1's plates over the picture, and the torch under them.</summary>

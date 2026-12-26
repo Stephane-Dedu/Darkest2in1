@@ -62,6 +62,7 @@ internal sealed class UiRoot : MonoBehaviour
     {
         if (Driver.Instance == null) return;
         Gui.Begin();
+        if (HiddenWorld.LeftOut && Event.current.type == EventType.Repaint) Gui.Fill(Gui.WholeWindow, Color.black);
         // An unsaved QA fixture can queue one mouse event; it gets its own full pass, like a real input event.
         // Swap it in only after the canvas matrix is set: setting GUI.matrix recomputes Event.current.mousePosition
         // from the real cursor, so DrawPass must not set it again.
@@ -183,7 +184,7 @@ internal sealed class UiRoot : MonoBehaviour
         Drag.Overlay();
         Gui.DrawTip();
         if (PageTurn.Dark > 0f && Event.current.type == EventType.Repaint)
-            Gui.Fill(new Rect(-Gui.W, -Gui.H, 3 * Gui.W, 3 * Gui.H), new Color(0, 0, 0, PageTurn.Dark));   // wider than the canvas: ultrawide bars too
+            Gui.Fill(Gui.WholeWindow, new Color(0, 0, 0, PageTurn.Dark));
         DrawSaveFailure(d);
     }
 
