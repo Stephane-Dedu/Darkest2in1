@@ -16,8 +16,9 @@ internal sealed partial class CrawlUi
 {
     private const float Feet = 680;
 
+    private readonly TorchBar _torch = new();
+    private readonly QuestCorner _quest = new();
     private bool _inventoryTab;
-    private float _confirmRetreatUntil;   // a second click by then leaves the quest
     private string _sheetHeroId;   // the hero whose DD1 sheet is open (right-click)
     private int _fightPicture;
 
@@ -54,7 +55,21 @@ internal sealed partial class CrawlUi
             ExpeditionViewStage.Instance?.Inspect();
         var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         var partyScene = view?.PartyTextureFor(exp);
-        DrawScene(crawl, exp, zone, doorInput: _curioPanel == null && _sheetHeroId == null, partyScene: partyScene);
+        // What hangs over the scene goes before the gates behind it.
+        var mouse = Event.current.mousePosition;
+        bool scene = _curioPanel == null && _sheetHeroId == null && !_quest.Under(mouse) && !_torch.Under(mouse);
+        DrawScene(crawl, exp, zone, doorInput: scene, partyScene: partyScene);
+        float partyAlpha = view != null ? view.PartyVisibility(exp) * view.Marks(exp) : 1f;
+        if (partyScene == null) DrawModels(partyAlpha);
+        if (view != null && view.Outgoing(exp, out float opacity) is { } outgoing && opacity > 0f)
+        {
+            var tint = GUI.color;
+            GUI.color = new Color(tint.r, tint.g, tint.b, tint.a * opacity);
+            GUI.DrawTexture(new Rect(0, 0, Gui.W, 720), outgoing);
+            GUI.color = tint;
+            partyAlpha *= 1f - opacity;
+        }
+        DrawDark(exp);
         if (exp.Camp == null)
         {
             _campPanelAt = -1f;
@@ -62,7 +77,6 @@ internal sealed partial class CrawlUi
         }
         else if (view is null || !view.PaintsCamp(exp)) DrawFlatCampfire();
         WatchHeroes(exp);
-        float partyAlpha = view != null ? (view.PartyVisibility(exp) * view.Marks(exp)) : 1f;
         if (partyAlpha > 0)
         {
             var original = GUI.color;
@@ -70,13 +84,6 @@ internal sealed partial class CrawlUi
             DrawHeroes(exp, partyInScene: partyScene != null);
             DrawNumbers(exp, partyScene != null);
             GUI.color = original;
-        }
-        if (view != null && view.Outgoing(exp, out float opacity) is { } outgoing && opacity > 0)
-        {
-            var tint = GUI.color;
-            GUI.color = new Color(tint.r, tint.g, tint.b, tint.a * opacity);
-            GUI.DrawTexture(new Rect(0, 0, Gui.W, 720), outgoing);
-            GUI.color = tint;
         }
         float fade = Mathf.Max(D.FadeAlpha, view?.Shade ?? 0f);
         if (fade > 0.001f) Gui.Fill(new Rect(0, 0, Gui.W, 720), new Color(0, 0, 0, fade));
@@ -94,21 +101,25 @@ internal sealed partial class CrawlUi
         else if (DrawCurioResult(exp)) UiRoot.ModalOpen = true;   // a scroll to read first
         else if (DrawHunger(crawl, exp)) UiRoot.ModalOpen = true;
         else if (exp.Camp != null) DrawCamp(crawl, exp);
-        else { DrawPrompt(crawl, exp); DrawSecretControls(crawl, exp); }
+        else if (!_quest.Asking) { DrawPrompt(crawl, exp); DrawSecretControls(crawl, exp); }
         Gui.DrawAnnouncement(exp.Camp != null ? CampNoticeY : Gui.NoticeY);
+        _quest.DrawPage();
+        if (_quest.Asking) UiRoot.ModalOpen = true;
     }
 
+    /// <summary>The quest's corner over a fight, at this opacity.</summary>
+    public void DrawFightCorner(float shown) => _quest.DrawInFight(D.Expedition, shown);
+
     /// <summary>What frames the scene: the torch and the quest above, the party's panel and the map below.</summary>
-    /// <param name="top">How much of the upper row is left: a fight has DD2's own, so it goes while the heroes turn to
-    /// the enemy and comes back with the road. The way out keeps its icon, which the fight has in the same place.</param>
+    /// <param name="top">How much of the torch is left: a fight has DD2's own row up there, so it goes while the heroes turn
+    /// to the enemy and comes back with the road. The quest's corner stays, which the fight has in the same place.</param>
     private void DrawFrame(Crawl crawl, ExpeditionState exp, float? top = null)
     {
         var old = GUI.color;
         GUI.color = new Color(old.r, old.g, old.b, old.a * (top ?? 1f));
-        if (exp.Camp == null) DrawTorch(exp.Light);
-        DrawQuestInfo(crawl, exp);
+        if (exp.Camp == null) _torch.Draw(exp, S.Rules, input: top == null && !_quest.Asking);
         GUI.color = old;
-        DrawWayOut(crawl, exp, top);
+        _quest.Draw(crawl, exp, top);
         try { DrawHud(exp); }
         catch (NullReferenceException) { }   // DD2 tearing its actors down (leaving the dungeon)
         if (_map.Watch(exp)) _inventoryTab = false;   // the scouts are back: the map is what they talk about
@@ -148,6 +159,7 @@ internal sealed partial class CrawlUi
         {
             Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
             DrawScene(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon), partyScene: walk);
+            DrawDark(exp);
             DrawHeroes(exp, partyInScene: true);
             DrawFrame(crawl, exp, 1f - Dd2Combat.TurnBlend);
             return;
@@ -167,6 +179,8 @@ internal sealed partial class CrawlUi
             Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
             DrawScene(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon));
         }
+        DrawModels(1f);
+        DrawDark(exp, Dd1Backdrop.SceneShift * layout);
         DrawHeroes(exp, marks: 1f - layout);
         if (ExpeditionViewStage.Instance?.Shade is { } shade && shade > 0f)
             Gui.Fill(new Rect(0, 0, Gui.W, 720 + Dd1Backdrop.SceneShift * layout), new Color(0, 0, 0, shade));
@@ -312,8 +326,27 @@ internal sealed partial class CrawlUi
                 CurioDrop = null;
             }
         }
-        if (!camp) Darkness.Torch(stage != null ? scenery.TorchOver(exp.Light) : exp.Light);
         return stage != null;
+    }
+
+    /// <summary>What the torch leaves of the place and of the party in it. A camp has its fire.</summary>
+    private static void DrawDark(ExpeditionState exp, float top = 0f)
+    {
+        var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
+        if (exp.Camp == null && (view == null || !view.ShowsCamp(exp))) Darkness.Torch(view?.TorchOver(exp.Light) ?? exp.Light, top);
+    }
+
+    /// <summary>DD2's hero models once the stage has found a way to light them; DD2's hero art until then.</summary>
+    private static Texture Models => Plugin.HeroModels.Value && HeroStage.Lit ? HeroStage.Instance?.Texture : null;
+
+    /// <summary>The party as its own stage films it, for a scene that does not have it in its picture.</summary>
+    private static void DrawModels(float alpha)
+    {
+        if (alpha <= 0f || Models is not { } models) return;
+        var old = GUI.color;
+        GUI.color = new Color(old.r, old.g, old.b, old.a * alpha);
+        GUI.DrawTexture(new Rect(0f, 0f, 1920f, 720f), models);
+        GUI.color = old;
     }
 
     private static void DrawPaintedScene(Crawl crawl, ExpeditionState exp, string zone, float slide, RegionalScenery regional)
@@ -623,10 +656,7 @@ internal sealed partial class CrawlUi
         var selected = Art.Overlay("selected_1.png");
         var target = _campSkillPending == null ? null : Art.Overlay("target_h_1.png");
         bool camping = ExpeditionViewStage.Seated(exp);
-        // DD2's animated hero models, rendered off-screen at DD1's rank positions (see HeroStage).
-        // DD2's hero models once the stage has found a way to light them; DD2's hero art until then.
-        var models = Plugin.HeroModels.Value && Dd2.HeroStage.Lit ? Dd2.HeroStage.Instance?.Texture : null;
-        if (models != null && !partyInScene) GUI.DrawTexture(new Rect(0f, 0f, 1920f, 720f), models);
+        var models = Models;
         if (models != null && marks <= 0f) return;
         var page = GUI.color;
         if (models != null) GUI.color = new Color(page.r, page.g, page.b, page.a * marks);
@@ -699,93 +729,6 @@ internal sealed partial class CrawlUi
         }
     }
 
-    // ---------------- torch ----------------
-
-    private static void DrawTorch(float light)
-    {
-        var torch = Art.Overlay("torch.png");
-        Gui.At(torch, 510, 28);
-        float f = Mathf.Clamp01(light / 100f);
-        var warm = Color.Lerp(new Color(0.55f, 0.25f, 0.08f), new Color(1f, 0.82f, 0.4f), f);
-        // DD1's gauge burns down from both ends toward the flame.
-        Gui.Fill(new Rect(936 - 400 * f, 115, 400 * f, 5), warm);
-        Gui.Fill(new Rect(984, 115, 400 * f, 5), warm);
-        var flame = Art.TorchFlame;
-        if (flame != null)
-        {
-            float s = 26 + 22 * f;
-            var old = GUI.color;
-            GUI.color = new Color(1, 1, 1, (0.45f + 0.55f * f) * old.a);
-            GUI.DrawTexture(new Rect(960 - s / 2, 98 - s / 2, s, s), flame);
-            GUI.color = old;
-        }
-        Gui.Text(new Rect(760, 148, 400, 30), CrawlRules.BandName(light), 24, Gui.Dd1Name, TextAnchor.UpperCenter, heading: true);
-        if (Gui.Hotspot(new Rect(910, 60, 100, 90))) D.UseTorch();   // DD1: click the torch to light a new one
-    }
-
-    // ---------------- quest info ----------------
-
-    private void DrawQuestInfo(Crawl crawl, ExpeditionState exp)
-    {
-        Gui.At(Art.Overlay("quest_log.png"), 12, 20);
-        Gui.Text(new Rect(100, 22, 420, 36), $"{exp.Quest.DifficultyName} {HamletUi.Pretty(exp.Quest.Type)}", 30, Gui.Dd1Name, heading: true);
-        Gui.Text(new Rect(100, 58, 460, 60), GoalText(exp), 21, Gui.Dd1Text);
-    }
-
-    // The way out: home with the quest done, or out of it unfinished.
-    private void DrawWayOut(Crawl crawl, ExpeditionState exp, float? covering)
-    {
-        var old = GUI.color;
-        var words = new Color(old.r, old.g, old.b, old.a * (covering ?? 1f));
-        if (exp.QuestComplete)
-        {
-            bool canLeave = covering != null || crawl.CanLeaveExpedition;
-            var home = Art.Panel("quest_return_to_hamlet.png");
-            GUI.color = canLeave ? words : new Color(0.4f, 0.4f, 0.4f, words.a);
-            var r = Gui.At(home, 16, 112);
-            GUI.color = words;
-            if (home == null) r = new Rect(16, 112, 220, 50);
-            if ((home == null ? Gui.DdButton(r, "Return home", canLeave) : canLeave && Gui.Hotspot(r)) && covering == null) D.Leave();
-            Gui.Text(new Rect(r.xMax + 10, r.y + 18, 300, 30), "Return to the Hamlet", 22, canLeave ? Gui.Gold : Gui.Dim, heading: true);
-            if (!canLeave && r.Contains(Event.current.mousePosition)) Gui.Tip("Collect all quest items before returning.");
-        }
-        else if (exp.Quest?.CanRetreat != false)   // DD1: some plot quests can't be abandoned
-        {
-            var r = Gui.RetreatPlace;
-            if (Art.Panel("retreat_button.png") is { } retreat) GUI.DrawTexture(r, retreat);
-            bool sure = Time.unscaledTime < _confirmRetreatUntil;
-            if (covering == null && !crawl.IsBlocked && crawl.CanLeaveExpedition && Gui.Hotspot(r))
-            {
-                if (sure) { _confirmRetreatUntil = 0f; D.Leave(); return; }
-                _confirmRetreatUntil = Time.unscaledTime + 4f;
-                Gui.Announce(exp.Quest?.RetreatKillCount > 0
-                    ? S.Lore?.Text("retreat_raid_party_kill_darkestdungeon_confirm_question") ?? "The fiends are closing in and a random hero must give their life to ensure the others will escape from the Darkest Dungeon. Really abandon quest?"
-                    : S.Lore?.Text("retreat_confirm_raid_question") ?? "Are you sure you want to retreat? The heroes will suffer the stress of defeat...", 3.5f);
-            }
-            GUI.color = words;
-            Gui.Text(new Rect(r.xMax + 10, r.y + 14, 380, 36), sure ? "Click again to retreat" : S.Lore?.Text("retreat_raid_tooltip") ?? "Abandon Quest",
-                22, sure ? Gui.Blood : Gui.Dim, TextAnchor.MiddleLeft, heading: true);
-        }
-        GUI.color = old;
-    }
-
-    private static string GoalText(ExpeditionState exp)
-    {
-        var map = exp.Map;
-        var goal = exp.Goal;
-        switch (exp.Quest.Type)
-        {
-            case "explore":
-                return $"Explore rooms: {map.QuestRooms.Count(r => r.Visited)} / {Crawl.ExploreRoomTarget(exp)}";
-            case "cleanse":
-                return $"Clear room battles: {map.Rooms.Count(r => r.HasBattle && r.Cleared)} / {map.Rooms.Count(r => r.HasBattle)}";
-            case "kill_boss":
-                return $"Slay {HamletUi.Pretty(Core.Expedition.ZoneEncounters.BossKey(exp.Quest.BossId))}";
-            default:
-                return goal != null ? $"{HamletUi.Pretty(goal.CurioName)}: {Crawl.QuestCurioProgress(exp)} / {goal.Amount}" : "";
-        }
-    }
-
     // ---------------- bottom HUD ----------------
 
     private void DrawHud(ExpeditionState exp)
@@ -850,7 +793,7 @@ internal sealed partial class CrawlUi
             var r2 = new Rect(718 + i * 92, 906f, 72f, 144f);
             if (hero.TrinketAt(i) != null)
             {
-                HeroSheet.TrinketIcon(r2, hero.Trinkets[i]);
+                HeroSheet.TrinketSlot(r2, hero.Trinkets[i]);
                 if (r2.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(hero.Trinkets[i]);
             }
         }
@@ -927,13 +870,7 @@ internal sealed partial class CrawlUi
             int count = stack.Count, limit = items.StackLimit(key);
             Drag.Source(r, new PackStack(exp.Pack, slot, key), rect => ItemArt.Stack(rect, key, count, limit));
             bool carried = Drag.Payload is PackStack c && c.Pack == exp.Pack && c.Slot == slot;
-            if (!carried) ItemArt.Stack(r, key, count, limit);
-            if (r.Contains(Event.current.mousePosition) && !Drag.Active)
-                Gui.Text(new Rect(960, 1050, 960, 26), Core.Campaign.JournalPages.TryPage(key, out _)
-                    ? "Journal Page: bring it back to the Hamlet; shift+click to discard one."
-                    : _curioPanel != null && _curioPanel == CrawlInventoryInput.CurioPanelKey(crawl)
-                        ? $"{HamletUi.Pretty(key)}: right-click to use on this curio, or drag it into the item slot."
-                        : $"{HamletUi.Pretty(key)}: click or right-click to use on {S.Save.Estate.Hero(D.SelectedHeroId)?.Name ?? "the party"}, drag onto a hero, shift+click to drop one.", 17, Gui.Dd1Text, TextAnchor.MiddleCenter);
+            if (!carried) ItemArt.Stack(r, key, count, limit, hint: PackHint(crawl, key));
             bool shift = Event.current.shift;
             if (CrawlInventoryInput.RightClick(r, crawl, _curioPanel,
                     curio => UseOnCurio(crawl, curio, key), () => UseItem(key, crawl))) continue;
@@ -944,6 +881,20 @@ internal sealed partial class CrawlUi
                 else UseItem(key, crawl);
             }
         }
+    }
+
+    /// <summary>What a click on it does. Gold, gems and heirlooms are only carried home, as in DD1.</summary>
+    private string PackHint(Crawl crawl, string key)
+    {
+        if (key.StartsWith("quest_item+", StringComparison.Ordinal)) return null;
+        bool supply = S.Content.Items.Get(key)?.Type is "supply" or "provision";
+        if (supply && _curioPanel != null && _curioPanel == CrawlInventoryInput.CurioPanelKey(crawl))
+            return "Right-click to use it here, or drag it into the slot";
+        string use = !supply || key is Supply.Shovel or Supply.Key ? null
+            : key == Supply.Torch ? "Click to light it"
+            : key == Supply.Firewood ? "Click to make camp in a quiet room"
+            : $"Click to use on {S.Save.Estate.Hero(D.SelectedHeroId)?.Name ?? "a hero"}, or drag onto another";
+        return use == null ? "Shift+click to drop one" : use + "\nShift+click to drop one";
     }
 
     /// <summary>A supply dropped on a hero: select them and use it on them.</summary>

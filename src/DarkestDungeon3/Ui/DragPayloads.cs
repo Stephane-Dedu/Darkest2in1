@@ -49,10 +49,32 @@ internal sealed class TrinketDrag
 
 internal static class ItemArt
 {
-    /// <summary>A DD1 inventory stack: the item's art (fuller pictures for fuller stacks) and its count.</summary>
-    public static void Stack(Rect r, string key, int count, int stackLimit, bool dim = false)
+    /// <summary>What DD1 says about something in the pack: its name, its story, and its worth if only the merchants want it.</summary>
+    public static string About(string key, string hint = null)
+    {
+        var words = Session.Current?.Lore;
+        string text;
+        if (Core.Campaign.JournalPages.TryPage(key, out int page))
+            text = (words?.Text("journal_page_title_" + page) ?? "Journal Page") + "\n"
+                + (words?.Text("str_inventory_description_journal_page") ?? "A snippet from the journal of a doomed expedition.");
+        else
+        {
+            var item = Session.Current?.Content.Items.Get(key);
+            string id = item == null ? "supply" + key : item.Type + item.Id;
+            text = (words?.Text("str_inventory_title_" + id) is { Length: > 0 } name ? name.Replace(" [QUEST]", "") : HamletUi.Pretty(key));
+            if (words?.Text("str_inventory_description_" + id) is { Length: > 0 } story) text += "\n" + story;
+            if (item is { Type: "gem", SellPrice: > 0 })
+                text += "\n" + Core.Presentation.Dd1Format.Fill(words?.Text("str_inventory_gold_value_format") ?? "[Value: %s Gold Each]", Gui.Num(item.SellPrice, "#,0"));
+        }
+        return hint == null ? text : text + "\n" + hint;
+    }
+
+    /// <summary>A DD1 inventory stack: the item's art (fuller pictures for fuller stacks) and its count. Under the pointer it
+    /// says what it is, and what a click does (<paramref name="hint"/>).</summary>
+    public static void Stack(Rect r, string key, int count, int stackLimit, bool dim = false, string hint = null)
     {
         var old = GUI.color;
+        bool asked = !Drag.Active && r.Contains(Event.current.mousePosition);
         if (dim) GUI.color = new Color(0.4f, 0.4f, 0.4f, old.a);
         // A trinket rides in the pack as itself (DD1): its picture, and its details on hover.
         if (key != null && key.StartsWith("trinket:", System.StringComparison.Ordinal))
@@ -65,8 +87,8 @@ internal static class ItemArt
             }
             else
             {
-                HeroSheet.TrinketIcon(r, id);
-                if (r.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(id);
+                HeroSheet.TrinketSlot(r, id);
+                if (asked) HeroSheet.TrinketTip(id, hint);
             }
             GUI.color = old;
             return;
@@ -74,9 +96,7 @@ internal static class ItemArt
         var icon = Art.InventoryIcon(key, Mathf.Max(1, count), Mathf.Max(1, stackLimit));
         if (icon != null) GUI.DrawTexture(r, icon); else Gui.Text(r, HamletUi.Pretty(key), 16, Gui.Dd1Text, TextAnchor.MiddleCenter);
         GUI.color = old;
-        if (Core.Campaign.JournalPages.TryPage(key, out int page) && r.Contains(Event.current.mousePosition))
-            Gui.Tip((Session.Current.Lore.Text("journal_page_title_" + page) ?? "Journal Page")
-                + "\n\n" + (Session.Current.Lore.Text("str_inventory_description_journal_page") ?? "A snippet from the journal of a doomed expedition."));
+        if (asked) Gui.Tip(About(key, hint));
         if (stackLimit > 1 || count > 1)
             Gui.Text(new Rect(r.x, r.yMax - 28, r.width - 4, 26), count.ToString(), 21, Color.white, TextAnchor.LowerRight);
     }

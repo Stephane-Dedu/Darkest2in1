@@ -147,6 +147,9 @@ internal static partial class Gui
         Event.current.Use();
     }
 
+    /// <summary>What the page under a question had to say about the thing under the pointer.</summary>
+    internal static void ForgetTip() => _tip = null;
+
     public static void DrawTip()
     {
         if (Event.current.type != EventType.Repaint) return;

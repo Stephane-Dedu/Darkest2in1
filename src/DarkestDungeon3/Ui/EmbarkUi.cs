@@ -338,16 +338,9 @@ internal sealed partial class EmbarkUi
     private static string GoalLine(QuestOffer q)
     {
         S.Campaign.Goals.Goals.TryGetValue(q.GoalId ?? "", out var goal);
-        return q.Type switch
-        {
-            "explore" => "Explore 90% of the rooms.",
-            "cleanse" => "Clear every room battle.",
-            "kill_boss" => $"Find and slay the {HamletUi.Pretty(ZoneEncounters.BossKey(q.BossId))}.",
-            "gather" when goal != null => $"Gather {goal.Amount} {HamletUi.Pretty(goal.QuestItem ?? goal.CurioName)} from the {HamletUi.Pretty(goal.CurioName)}s.",
-            "activate" or "inventory_activate" when goal != null =>
-                $"Find {goal.Amount} {HamletUi.Pretty(goal.CurioName)}" + (goal.NeedsItem ? $" and use the {HamletUi.Pretty(goal.StartingItems[0].Id)} you carry on them." : " and activate them."),
-            _ => HamletUi.Pretty(q.Type),
-        };
+        string line = QuestProgress.Goal(q, goal, id => S.Lore?.Text(id));
+        return q.Type == "inventory_activate" && goal is { NeedsItem: true }
+            ? line + $" The {HamletUi.Pretty(goal.StartingItems[0].Id)} you carry goes on them." : line;
     }
 
     private void DrawQuestScroll(QuestOffer q)
@@ -456,51 +449,47 @@ internal sealed partial class EmbarkUi
 
     private void DrawProvisioner()
     {
-        var q = _quest;
-        int length = q?.Length ?? 1;
-        DrawProvisionBackdrop(length);
-
+        int length = _quest?.Length ?? 1;
+        DrawProvisionBackdrop();
         DrawStore(length);
         DrawPack();
-
-        int cost = CartCost(), gold = E.Get(Currency.Gold);
-        var goldIcon = Art.Dd1("shared", "estate", "currency.gold.large_icon.png");
-        if (goldIcon != null) GUI.DrawTexture(new Rect(820, 920, 72, 72), goldIcon);
-        ExpeditionSkin.Text(new Rect(900, 924, 630, 40), $"{Gui.Num(gold, "#,0")} gold" + (cost > 0 ? $"   −{Gui.Num(cost, "#,0")} supplies" : ""), 29, cost > gold ? ExpeditionSkin.Red : ExpeditionSkin.Brass, heading: true);
-
+        DrawPurse();
         if (DrawProvisioningBack()) return;
 
         var heroes = Heroes();
-        string why = Embark.WhyCantEmbark(E, _quest, heroes, S.Hamlet.AnyResolveCanEmbark);
-        int minFood = S.Provisioner.MinimumFood(length);
-        bool lowFood = _cart.Count(Supply.Food) < minFood, noTorch = _cart.Count(Supply.Torch) == 0;
-        bool fewTrinkets = Embark.TrinketWarning(S.Campaign, _quest, heroes);   // DD1: under half the trinket slots filled
-        // DD1's own questions (localization: town_provision_*), asked one at a time, most important first.
-        var warnings = new List<string>(3);
-        if (why == null)
+        string why = Embark.WhyCantEmbark(E, _quest, heroes, S.Hamlet.AnyResolveCanEmbark)
+            ?? (GoldLeft < 0 ? "Not enough gold for these supplies." : null);
+        if (why != null) ExpeditionSkin.Text(new Rect(1080, 978, 480, 90), why, 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
+        if (!ExpeditionSkin.Button(new Rect(1580, 980, 320, 86), "Embark", why == null, 40)) return;
+        if (Preview) { _error = "Read-only preview. No expedition started."; return; }
+        AskInTurn(Lacks(length, heroes), (question, next) => AskBox.Ask(question, S.Lore?.Text("town_provision_embark_yes"),
+            S.Lore?.Text("town_provision_embark_no"), next), () => SetOff(heroes));
+    }
+
+    /// <summary>DD1's questions before a road that is badly prepared for, the most important first.</summary>
+    private List<string> Lacks(int length, List<HeroRecord> heroes)
+    {
+        var lacks = new List<string>(3);
+        int food = S.Provisioner.MinimumFood(length);
+        if (_cart.Count(Supply.Food) < food)
+            lacks.Add(Core.Presentation.Dd1Format.Fill(S.Lore?.Text("town_provision_not_enough_food_confirm_format")
+                ?? "You haven't purchased much food for your expedition. It's recommended to take at least %d food for this quest. Still Embark?", food));
+        if (_cart.Count(Supply.Torch) == 0) lacks.Add("You haven't purchased any torches for your expedition. Still Embark?");
+        if (Embark.TrinketWarning(S.Campaign, _quest, heroes))   // DD1: under half the trinket slots filled
+            lacks.Add(S.Lore?.Text("town_provision_no_trinkets_equipped") ?? "Your party is not fully outfitted with trinkets. Really embark?");
+        return lacks;
+    }
+
+    private void SetOff(List<HeroRecord> heroes)
+    {
+        var bought = new Inventory { Layout = new List<string>(_cart.Layout) };   // keep the arrangement
+        foreach (var kv in _cart.Items) bought.Add(kv.Key, kv.Value);
+        Dd1Audio.Play("/ui/town/set_off_button");
+        TurnPage(() =>
         {
-            if (lowFood) warnings.Add(S.Lore?.Text("town_provision_not_enough_food_confirm_format")?.Replace("%d", minFood.ToString()) ?? $"Less than {minFood} food: the party may starve.");
-            if (noTorch) warnings.Add("No torches: the dark will press in.");
-            if (fewTrinkets) warnings.Add(S.Lore?.Text("town_provision_no_trinkets_equipped") ?? "Your party is not fully outfitted with trinkets. Really embark?");
-        }
-        string warn = PendingWarning(warnings, _confirmedWarnings);
-        if (warn != null)
-            ExpeditionSkin.Text(new Rect(1040, 962, 520, 112), warn + (_armedWarning == warn ? "\nEmbark again to go anyway." : ""), 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
-        if (why != null || cost > gold) ExpeditionSkin.Text(new Rect(1080, 978, 480, 90), why ?? "Not enough gold for these supplies.", 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
-        if (ExpeditionSkin.Button(new Rect(1580, 980, 320, 86), "Embark", why == null && cost <= gold, 40))
-        {
-            if (!ConfirmWarnings(warnings, _confirmedWarnings, ref _armedWarning)) return;
-            if (Preview) { _error = "Read-only preview. No expedition started."; return; }
-            ResetWarnings();
-            var bought = new Inventory { Layout = new List<string>(_cart.Layout) };   // keep the arrangement
-            foreach (var kv in _cart.Items) bought.Add(kv.Key, kv.Value);
-            Dd1Audio.Play("/ui/town/set_off_button");
-            TurnPage(() =>
-            {
-                _error = Driver.Instance.Embark(_quest, heroes, bought);
-                if (_error == null) { _party.Clear(); _cart.Items.Clear(); _quest = null; _provisioning = false; }
-            });
-        }
+            _error = Driver.Instance.Embark(_quest, heroes, bought);
+            if (_error == null) { _party.Clear(); _cart.Items.Clear(); _quest = null; _provisioning = false; }
+        });
     }
 
     // Preserve DD1's shopkeeper, shelf and pack composition (provision.layout.darkest).
@@ -512,7 +501,12 @@ internal sealed partial class EmbarkUi
     private Inventory PreviewPack() => Embark.StartingPack(S.Campaign, _quest, Heroes(), _cart, S.Provisioner);
 
     private int BuyAmount(string id, int wanted)
-        => Embark.PurchaseAmount(S.Campaign, _quest, Heroes(), _cart, S.Provisioner, S.Content.Items, id, wanted);
+        => Embark.PurchaseAmount(S.Campaign, _quest, Heroes(), _cart, S.Provisioner, S.Content.Items, id, wanted, GoldLeft, Price(id));
+
+    private int Price(string id) => S.Hamlet.ProvisionPrice(S.Provisioner, S.Content.Items, id);
+
+    /// <summary>DD1 takes the gold with every purchase. The estate is only charged at the gate, so the way back costs nothing.</summary>
+    private int GoldLeft => E.Get(Currency.Gold) - _cart.Items.Sum(kv => Price(kv.Key) * kv.Value);
 
     private bool Buy(string id, int wanted)
     {
@@ -535,7 +529,6 @@ internal sealed partial class EmbarkUi
         if (grid != null) GUI.DrawTexture(StoreArea, grid);
         var stock = S.Hamlet.ProvisionStock(S.Provisioner, S.Content.Items, length);
         var items = S.Content.Items;
-        string hovered = null;
         for (int i = 0; i < Supply.Provisioner.Length; i++)
         {
             string id = Supply.Provisioner[i];
@@ -543,7 +536,11 @@ internal sealed partial class EmbarkUi
             var r = StoreCell(i);
             if (left > 0) Drag.Source(r, new ShelfItem(id), rect => DrawProvisionStack(rect, id, 1));
             DrawProvisionStack(r, id, Mathf.Max(left, 0), left <= 0);
-            if (r.Contains(Event.current.mousePosition)) hovered = id;
+            DrawPrice(new Rect(r.x - 4f, r.yMax + 1f, r.width + 8f, 24f), Price(id), left > 0);
+            string about = ItemArt.About(id);
+            if (id == Supply.Food) about += $"\nThis road asks for {S.Provisioner.MinimumFood(length)} or more.";
+            ExpeditionSkin.Tip(r, about + (left > 0 ? "\nClick to buy one · Shift+click a stack" : "\nSold out")
+                + (have > 0 ? "\nRight-click to give one back" : ""));
             var e = Event.current;
             if (r.Contains(e.mousePosition) && e.type == EventType.MouseUp && !Drag.Active && !Drag.JustDropped)
             {
@@ -559,11 +556,8 @@ internal sealed partial class EmbarkUi
             Return(back.Key, _cart.LastStack(back.Key, items));
         }
         if (Drag.Hovering<PackStack>(StoreArea)) Gui.Fill(new Rect(StoreArea.x, StoreArea.yMax - 6, StoreArea.width, 4), Gui.Gold);
-        string tip = hovered != null
-            ? $"{HamletUi.Pretty(hovered)}: {S.Hamlet.ProvisionPrice(S.Provisioner, items, hovered)} gold. Click buys, Shift+click buys a stack, right-click returns."
-            : "Drag supplies into your pack. Drag a stack back to the shelf to return it.";
-        ExpeditionSkin.Text(new Rect(814, 477, 680, 28), hovered != null ? $"{HamletUi.Pretty(hovered)} · {S.Hamlet.ProvisionPrice(S.Provisioner, items, hovered)} gold" : "Click to buy · Shift+click a stack · Right-click to return", 21, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
-        ExpeditionSkin.Tip(StoreArea, tip);
+        ExpeditionSkin.Text(new Rect(814, 503, 700, 28), S.Lore?.Text("provision_sell_back_info") ?? "[CLICK] inventory to sell back",
+            21, ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
     }
 
     private void DrawPack()
@@ -589,10 +583,11 @@ internal sealed partial class EmbarkUi
                 var e = Event.current;
                 if (r.Contains(e.mousePosition) && e.type == EventType.MouseUp && !Drag.Active && !Drag.JustDropped && (e.button == 0 || e.button == 1))
                 {
-                    if (paid) Return(stack.Key, 1);
+                    if (paid) Return(stack.Key, e.shift ? _cart.LastStack(stack.Key, items) : 1);
                     e.Use();
                 }
-                if (!paid) ExpeditionSkin.Tip(r, "Starting supplies\nReserved for this expedition. Included at no cost.");
+                ExpeditionSkin.Tip(r, ItemArt.About(stack.Key) + (paid ? "\nClick to sell one back · Shift+click a stack"
+                    : "\nGoes with this quest, at no cost"));
             }
             if (Drag.Drop<PackStack>(r, out var moved) && moved.Pack == _cart) _cart.Move(moved.Slot, i);
             if (Drag.Drop<ShelfItem>(r, out var bought) && Buy(bought.Id, 1))
@@ -602,12 +597,7 @@ internal sealed partial class EmbarkUi
                 if (placed != null && placed.Slot != i && _cart.At(i) == null) _cart.Move(placed.Slot, i);
             }
         }
-        if (stacks.Count == 0)
-            ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.yMax - 35, PackArea.width, 30), "The pack is empty. Drag food and torches into it.", 23, ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
         if (stacks.Count > Inventory.Slots)
             ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.yMax - 30, PackArea.width, 30), "Return supplies to make room for the quest items.", 22, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
-        ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.y - 26, PackArea.width, 26), $"{stacks.Count}/{Inventory.Slots} stacks · Starting and quest supplies included", 21, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
     }
-
-    private int CartCost() { var hamlet = S.Hamlet; return _cart.Items.Sum(kv => hamlet.ProvisionPrice(S.Provisioner, S.Content.Items, kv.Key) * kv.Value); }
 }

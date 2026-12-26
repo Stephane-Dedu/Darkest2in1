@@ -163,8 +163,8 @@ public sealed class CrawlRules
         ?? Darkness.LastOrDefault()
         ?? new DarknessBand();
 
-    public static string BandName(float light) =>
-        light > 75 ? "Radiant" : light > 50 ? "Dim" : light > 25 ? "Shadowy" : light > 0 ? "Dark" : "Pitch Black";
+    /// <summary>DD1's five steps of light, from 0 (radiant) to 4 (black as pitch).</summary>
+    public static int BandIndex(float light) => light > 75 ? 0 : light > 50 ? 1 : light > 25 ? 2 : light > 0 ? 3 : 4;
 
     private static float Get(JObject o, string key, float fallback) => o[key] != null ? (float)o[key] : fallback;
 }

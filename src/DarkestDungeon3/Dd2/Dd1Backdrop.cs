@@ -222,7 +222,8 @@ internal static class Dd1Backdrop
                 && (c.cullingMask & (1 << layer)) != 0).OrderBy(c => c.depth).FirstOrDefault() ?? Camera.main;
             if (cam == null)
             {
-                GiveUpAfter(15f, "no camera");
+                GiveUpAfter(15f, $"no camera for layer {layer} among " + string.Join(", ", Camera.allCameras.Select(c =>
+                    $"{c.name} {(c.enabled ? "" : "off ")}{(c.targetTexture != null ? "to a picture " : "")}0x{c.cullingMask:X}")));
                 return;
             }
             float feetY = heroRenderers.Average(renderer => cam.WorldToScreenPoint(new Vector3(renderer.bounds.center.x,
@@ -326,6 +327,7 @@ internal static class Dd1Backdrop
                     Quads[cam] = quad;
                 }
                 FightCamera.Hang(cam, quad.transform);
+                FightDark.Draw(cam, _quadLayer);
             }
         }
         catch (Exception e) { Plugin.Log.LogWarning("[backdrop] tick: " + e.Message); }
@@ -651,7 +653,7 @@ internal static class Dd1Backdrop
         {
             var shader = Shader.Find(name);
             if (shader == null) continue;
-            _material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            _material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave, renderQueue = FightDark.SceneQueue };
             if (_material.HasProperty("unity_GUIZTestMode")) _material.SetInt("unity_GUIZTestMode", (int)CompareFunction.LessEqual);
             if (_material.HasProperty("_BaseMap")) _material.SetTexture("_BaseMap", Texture2D.whiteTexture);
             Plugin.Log.LogInfo("[backdrop] drawing with " + name);

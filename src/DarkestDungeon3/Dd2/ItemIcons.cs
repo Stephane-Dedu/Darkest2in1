@@ -24,6 +24,9 @@ internal static class ItemIcons
     private static readonly Dictionary<string, Sprite> Icons = new();
     private static readonly HashSet<string> Loading = new();
 
+    /// <summary>DD2 has no picture for the item: it was looked for, and none came.</summary>
+    public static bool HasNone(string itemId) => string.IsNullOrEmpty(itemId) || Icons.TryGetValue(itemId, out var icon) && icon == null;
+
     /// <summary>The item's DD2 picture, or null while it loads (or if DD2 has none).</summary>
     public static Sprite Get(string itemId)
     {

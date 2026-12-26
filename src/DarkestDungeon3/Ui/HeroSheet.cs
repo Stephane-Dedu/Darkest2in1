@@ -288,6 +288,23 @@ internal static class HeroSheet
 
     // ---- trinket art and words ----
 
+    /// <summary>A trinket in DD1's slot: the dark ground, and the border that tells how rare it is.</summary>
+    public static void TrinketSlot(Rect r, string id)
+    {
+        if (Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + Frame(id) + ".png") is { } slot) GUI.DrawTexture(r, slot);
+        TrinketIcon(r, id);
+    }
+
+    /// <summary>DD1's border for a trinket. DD2 has three steps where DD1 has five: its finest take DD1's orange one.</summary>
+    private static string Frame(string id)
+    {
+        if (Dd2.Dd1TrinketData.Get(id) is { } memory) return memory.Rarity;
+        return (Dd2.Dd2Catalog.Tables.Trinkets.TryGetValue(id, out var t) ? t.Rarity : null) switch
+        {
+            "rare" => "rare", "epic" => "very_rare", "ancestral" => "ancestral", "cultist" => "darkest_dungeon", _ => "common",
+        };
+    }
+
     public static void TrinketIcon(Rect r, string id)
     {
         if (Dd2.Dd1TrinketData.Get(id) is { } memory)
@@ -297,7 +314,7 @@ internal static class HeroSheet
         }
         var sprite = Dd2.ItemIcons.Get(id);
         if (sprite != null) Art.DrawSprite(r, sprite);
-        else
+        else if (Dd2.ItemIcons.HasNone(id))   // and not one that is still being read
         {
             Gui.Fill(r, new Color(0.1f, 0.08f, 0.06f, 0.9f));
             Gui.Text(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), TrinketName(id), 14, Gui.Dd1Text, TextAnchor.MiddleCenter);

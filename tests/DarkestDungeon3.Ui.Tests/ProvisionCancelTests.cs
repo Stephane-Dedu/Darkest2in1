@@ -23,8 +23,7 @@ public class ProvisionCancelTests : IDisposable
     {
         var ui = new EmbarkUi();
         Set(ui, "_provisioning", true);
-        Set(ui, "_armedWarning", "No torches");
-        Get<HashSet<string>>(ui, "_confirmedWarnings").Add("Low food");
+        Set(ui, "_purse", 1400f);
         Set(ui, "_error", "Previous embark failed");
         var cart = Get<Inventory>(ui, "_cart");
         cart.Add(Supply.Food, 12);
@@ -34,7 +33,7 @@ public class ProvisionCancelTests : IDisposable
     }
 
     [Fact]
-    public void BackClearsStagedPurchasesLayoutAndPromptsButPreservesSelection()
+    public void BackClearsStagedPurchasesAndLayoutButPreservesSelection()
     {
         var ui = Prepared();
         var quest = new QuestOffer { Id = "selected" };
@@ -48,8 +47,7 @@ public class ProvisionCancelTests : IDisposable
         Assert.Empty(cart.Items);
         Assert.Empty(cart.Layout);
         Assert.False(Get<bool>(ui, "_provisioning"));
-        Assert.Null(Get<string>(ui, "_armedWarning"));
-        Assert.Empty(Get<HashSet<string>>(ui, "_confirmedWarnings"));
+        Assert.Equal(-1f, Get<float>(ui, "_purse"));   // the next visit counts from the estate's gold again
         Assert.Null(Get<string>(ui, "_error"));
         Assert.Same(quest, Get<QuestOffer>(ui, "_quest"));
         Assert.Equal(new[] { "hero-a", "hero-b" }, party.Heroes);
@@ -93,46 +91,31 @@ public class ProvisionCancelTests : IDisposable
         Assert.Equal(12, Get<Inventory>(ui, "_cart").Count(Supply.Food));
         Assert.Equal(3, Get<Inventory>(ui, "_cart").Layout.Count);
         Assert.True(Get<bool>(ui, "_provisioning"));
-        Assert.Equal("No torches", Get<string>(ui, "_armedWarning"));
-        Assert.Contains("Low food", Get<HashSet<string>>(ui, "_confirmedWarnings"));
+        Assert.Equal(1400f, Get<float>(ui, "_purse"));
         Assert.Equal("Previous embark failed", Get<string>(ui, "_error"));
     }
 
     [Fact]
-    public void EachLowSupplyWarningIsAskedInTurn()
+    public void EachQuestionWaitsForTheYesBeforeIt()
     {
-        var confirmed = new HashSet<string>();
-        string armed = null;
-        var both = new[] { "Low food", "No torches" };
+        var asked = new List<string>();
+        Action yes = null;
+        bool gone = false;
+        EmbarkUi.AskInTurn(new[] { "Little food", "No torches" }, (question, next) => { asked.Add(question); yes = next; }, () => gone = true);
 
-        Assert.Equal("Low food", EmbarkUi.PendingWarning(both, confirmed));
-        Assert.False(EmbarkUi.ConfirmWarnings(both, confirmed, ref armed));   // Embark: the food question
-        Assert.Equal("Low food", armed);
-        Assert.False(EmbarkUi.ConfirmWarnings(both, confirmed, ref armed));   // answered; now the torch question
-        Assert.Equal("No torches", armed);
-        Assert.Equal("No torches", EmbarkUi.PendingWarning(both, confirmed));
-        Assert.True(EmbarkUi.ConfirmWarnings(both, confirmed, ref armed));    // answered: the party leaves
-        Assert.Null(armed);
+        Assert.Equal(new[] { "Little food" }, asked);   // a no here leaves the party at the shelves
+        yes();
+        Assert.Equal(new[] { "Little food", "No torches" }, asked);
+        Assert.False(gone);
+        yes();
+        Assert.True(gone);
     }
 
     [Fact]
-    public void AWarningRaisedAfterTheCartChangesIsAskedBeforeLeaving()
+    public void AWellPreparedPartyLeavesWithoutAQuestion()
     {
-        var confirmed = new HashSet<string>();
-        string armed = null;
-        var food = new[] { "Low food" };
-        Assert.False(EmbarkUi.ConfirmWarnings(food, confirmed, ref armed));
-        // The player sells their torches before pressing Embark again: the old answer does not cover the new question.
-        var both = new[] { "Low food", "No torches" };
-        Assert.False(EmbarkUi.ConfirmWarnings(both, confirmed, ref armed));
-        Assert.Equal("No torches", armed);
-        Assert.True(EmbarkUi.ConfirmWarnings(both, confirmed, ref armed));
-    }
-
-    [Fact]
-    public void NoWarningMeansEmbarkGoesAtOnce()
-    {
-        string armed = null;
-        Assert.True(EmbarkUi.ConfirmWarnings(System.Array.Empty<string>(), new HashSet<string>(), ref armed));
+        bool gone = false;
+        EmbarkUi.AskInTurn(Array.Empty<string>(), (_, _) => Assert.Fail("nothing to ask"), () => gone = true);
+        Assert.True(gone);
     }
 }

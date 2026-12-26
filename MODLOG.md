@@ -13059,3 +13059,32 @@ strips of the first four fights showed, with the cause of each:
 - Its goal is a room, so the bandits' chest at the end opens as any chest (it said "Quest objective 1/0").
 - `LoadingPage.OldRoad`: DD1's painting on the plates with the torch, the road's name and its tip.
 - Stand-in: `opening[=picture]` starts a new estate's Old Road through the pages and waits until the road is seen.
+
+## 2026-12-27 (00:15): the expedition screen after DD1
+- **Torch** (`TorchBar`): `colours/base.colours.darkest` `torch_centre` #ff7a00, `torch_ends` #5f0400. `overlays/torch.png`
+  (900×188) stands at (510,28); its slot is 4 rows (89–92), so the gauge is at y 117, 26 px off the flame (960,100), 400 long.
+  `fx/torch_flame` loops `radiant|dim|shadowy|dark|out_loop` (2.40 s), `fx/torch` `ignite` / `extinguish` (1 s),
+  `fx/torch_sparks` `sparks` (.8 s). Words: `str_darkness_title_0..4`, `str_darkness_player_scout|monstersSurprised|
+  heroesSurprised|stress|loot`, `str_reduce_torch_tip` ([SHIFT+CLICK], `Crawl.SnuffTorch(25)`, not on any page yet).
+- **The dark closes in** (`TorchDark` in Core, `Darkness.Torch` on the road, `FightDark` in a fight): an ellipse as DD1's
+  (`light_parameters`: falloff from 450×140 over 600×250 px). Both follow the light at the fuse's pace. IMGUI mixes finished
+  colours, a camera mixes light, so the same grey needs alpha 1−x on the road and 1−x^2.2 in the fight (measured: .65/.65,
+  .43/.43). The scene for a fight is captured without the dark; in the fight one sheet of 30×20 squares at the lens darkens
+  whatever stands before it. Order in a fight: DD2's solid things, our scene 2501, DD1's monsters 2502, the dark 2503, DD2's
+  effects, numbers and bars from 3000 on. The dark is laid after the place being left in a passage and before the heroes' marks.
+- **Quest corner** (`QuestCorner`): (12,20), 300×150; `quest_log_glow.png` at (−2,20) holds the blot for the seal, the ribbon the
+  flag hangs on and the band for the words. It opens for 4.5 s at the start and at each step of progress. Under the pointer the
+  scene takes no click, so the gate on the left no longer swallows the way out.
+- **Quest complete** page: crest `fx/quest_complete_crest` (`appear` .40, `idle` 24, `disappear` 1.0) at (948,590), seal
+  `fx/quest_complete_seal`, words `str_quest_complete_banner`, `str_return_to_hamlet_tooltip`, `str_continue_raid_tooltip`.
+  It comes once the party has rested .45 s. Afterwards the corner keeps a broken seal and one click home.
+- **Questions** (`AskBox`): `shared/confirm_dialog/confirm_dialog.background.png` (840×600) at (540,200). While one is open the
+  page under it gets no input.
+- **Provisions** after `provision.layout.darkest`: the purse falls with every purchase and rises with every return
+  (`EmbarkUi.GoldLeft`; the estate is still charged at the gate, so the way back costs nothing); a price under everything on the
+  shelf, red when the purse can't pay it, and nothing sold beyond the purse. DD1's questions about food, torches and trinkets
+  come one after the other on Embark.
+- **Goals** in DD1's sentences (`QuestProgress`, `town_quest_goal_start_*`), the same on the quest scroll and in the corner.
+- **Pack**: DD1's words and worth for every item (`ItemArt.About`); DD1's rarity borders round DD2's trinkets
+  (`HeroSheet.TrinketSlot`: rare → rare, epic → very_rare, ancestral → ancestral, cultist → darkest_dungeon, others common).
+- Stand-in: `done` meets the quest's goal. `still` stops DD2's camera, so say it only once a fight is there.

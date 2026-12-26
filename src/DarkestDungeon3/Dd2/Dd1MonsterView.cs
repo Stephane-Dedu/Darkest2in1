@@ -571,7 +571,7 @@ internal static class Dd1MonsterView
         {
             var shader = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
             if (shader == null) return;
-            _quadMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            _quadMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave, renderQueue = FightDark.MonstersQueue };
         }
         _quadMaterial.mainTexture = _screen;
         if (_quad == null || _quad.transform.parent != cam.transform)

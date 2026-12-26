@@ -653,9 +653,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         float before = Expedition.Light;
         Handle(Crawl.UseTorch());
-        if (Expedition.Light <= before) return;
-        Dd1Audio.Play("/general/items/torch");
-        Ui.Gui.Announce("The torch flares.");
+        if (Expedition.Light > before) Dd1Audio.Play("/general/items/torch");   // the torch itself flares up
     }
 
     public void Fight()
@@ -1005,10 +1003,8 @@ internal sealed partial class Driver : MonoBehaviour
                     Dd1Audio.Play("/general/map/scout_start");
                     Announce("Scouting reveals the way ahead.");
                     break;
-                case CrawlEventType.QuestComplete:
-                    Dd1Audio.Play("/general/party/quest_goal_complete");
-                    Announce("Quest complete! You may return to the Hamlet.");
-                    break;
+                // The quest's corner opens its own page for it, once the party has come to rest.
+                case CrawlEventType.QuestComplete: Interrupt("The quest is complete."); break;
                 case CrawlEventType.Stress: break;
             }
         }

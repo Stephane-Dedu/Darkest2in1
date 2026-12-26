@@ -1347,7 +1347,10 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
       have outgrown the quest.
 - [?] The Old Road in the Tangle, with DD2's bandits (one, then two) at 70 % health and 60 % damage.
 - [ ] A wrecked stagecoach at the Old Road's start.
-- [ ] DD1's expedition screen: gold, a torch seen burning down, the quest-won page, the way out that no longer enters the left room.
+- [?] DD1's expedition screen: a torch seen burning down, a dark that closes in with it (road and fight alike), the quest's
+      corner with its flag, the quest-won page, the way out that no longer enters the left room.
+- [?] Provisions with DD1's gold: every purchase leaves the purse at once, prices under the goods, DD1's questions on Embark.
+- [ ] Shift+click on the torch to dim it, as in DD1.
 - [ ] Hunger as rare as in DD1 and never at the start. Gold, gems and trinkets as in DD1.
 - [ ] Curios and obstacles in DD2's style, all in place when a hall is entered.
 - [ ] Finer ground in every region.

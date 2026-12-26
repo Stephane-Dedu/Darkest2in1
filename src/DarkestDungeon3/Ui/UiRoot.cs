@@ -9,8 +9,10 @@ namespace DarkestDungeon3.Ui;
 /// <summary>Draws whichever screen the current phase needs, and the way in from DD2's main menu.</summary>
 internal sealed class UiRoot : MonoBehaviour
 {
-    /// <summary>A window or prompt is up in the dungeon (keys shouldn't walk the party).</summary>
-    public static bool ModalOpen;
+    private static bool _modal;
+
+    /// <summary>A scroll, a sheet or a question waits for its answer (keys shouldn't walk the party).</summary>
+    public static bool ModalOpen { get => _modal || AskBox.Open; set => _modal = value; }
 
     private readonly HamletUi _hamlet = new();
     private readonly EmbarkUi _embark = new();
@@ -84,6 +86,12 @@ internal sealed class UiRoot : MonoBehaviour
             TownPage = d.OpeningDue ? "loading page" : _embarking ? _embark.Provisioning ? "provisions" : "quest map"
                 : page != "the Hamlet" ? "loading page" : _hamlet.InTown ? "Hamlet" : "Hamlet, a building";
         if (PageTurn.Leaving && (Event.current.isMouse || Event.current.isKey)) Event.current.Use();
+        if (AskBox.Open && Event.current.type != EventType.Repaint)
+        {
+            AskBox.Draw();
+            ButtonSounds.End();
+            return;
+        }
         Drag.Begin();
         GUI.depth = -1000;
 
@@ -164,7 +172,7 @@ internal sealed class UiRoot : MonoBehaviour
                     if (!Dd2Combat.Returning)
                     {
                         Dd1MonsterView.Draw();
-                        DrawRetreatButton();
+                        _crawl.DrawFightCorner(1f - Dd2Combat.CoverAlpha);
                         PassHint.Draw();
                     }
                     Gui.DrawAnnouncement();
@@ -181,6 +189,11 @@ internal sealed class UiRoot : MonoBehaviour
         }
         Subtitles.Draw(d, _embarking);
         Drag.Overlay();
+        if (AskBox.Open)
+        {
+            Gui.ForgetTip();
+            AskBox.Draw();
+        }
         ButtonSounds.End();
         Gui.DrawTip();
         if (PageTurn.Dark > 0f && Event.current.type == EventType.Repaint)
@@ -196,31 +209,6 @@ internal sealed class UiRoot : MonoBehaviour
         Gui.Text(new Rect(356, 22, 1208, 70),
             "Saving failed. Your latest progress is not saved. Check disk space or folder permissions. The next save will retry.",
             24, Gui.Parchment, TextAnchor.MiddleCenter);
-    }
-
-    /// <summary>DD1's retreat during our fights (DD2 hides its own outside Kingdoms).</summary>
-    private static void DrawRetreatButton()
-    {
-        string why = DarkestDungeon3.Dd2.Dd2Combat.WhyNoRetreat();
-        float shown = 1f - Dd2Combat.CoverAlpha;
-        if (why == "Not now" || shown <= 0f) return;
-        bool open = why == null && shown >= 1f;
-        var r = Gui.RetreatPlace;
-        var tex = Art.Panel("retreat_button.png");
-        bool hover = r.Contains(Event.current.mousePosition);
-        var old = GUI.color;
-        GUI.color = why != null ? new Color(0.45f, 0.45f, 0.45f, shown) : new Color(1f, 1f, 1f, shown);
-        if (tex != null) GUI.DrawTexture(hover && open ? new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6) : r, tex);
-        else Gui.Fill(r, new Color(0.2f, 0.05f, 0.05f, 0.9f));
-        GUI.color = new Color(1f, 1f, 1f, shown);
-        var rules = Session.Current?.Rules;
-        string label = why ?? $"Retreat ({Gui.Num(DarkestDungeon3.Dd2.Dd2Combat.RetreatChance(rules) * 100f, "0")}%)";
-        if (hover || why == null) Gui.Text(new Rect(r.xMax + 10, r.y + 14, 380, 36), label, 22, why == null ? Gui.Dd1Name : Gui.Dim, TextAnchor.MiddleLeft, heading: true);
-        GUI.color = old;
-        bool retreatKey = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Q
-            || UnityEngine.InputSystem.Keyboard.current?.qKey.wasPressedThisFrame == true;
-        if (open && retreatKey && Event.current.type == EventType.KeyDown) Event.current.Use();
-        if (open && (Gui.Hotspot(r) || retreatKey) && !DarkestDungeon3.Dd2.Dd2Combat.TryRetreat(rules)) Gui.Announce("The retreat fails!");
     }
 
     private readonly ResultsUi _results = new();

@@ -127,10 +127,14 @@ public static class Embark
                                 Inventory bought, Provisioner provisioner = null, ItemCatalog items = null) =>
         StartingPack(dd1, quest, party, bought, provisioner).SlotsUsed(items ?? ItemCatalog.Load(dd1.Install)) <= Inventory.Slots;
 
-    public static int PurchaseAmount(Dd1Campaign dd1, QuestOffer quest, IReadOnlyList<HeroRecord> party,
-                                     Inventory cart, Provisioner provisioner, ItemCatalog items, string key, int wanted) =>
-        StartingPack(dd1, quest, party, cart, provisioner).TakePartial(new LootDrop {
+    /// <param name="purse">The gold that is left, for things that cost <paramref name="price"/> each.</param>
+    public static int PurchaseAmount(Dd1Campaign dd1, QuestOffer quest, IReadOnlyList<HeroRecord> party, Inventory cart,
+                                     Provisioner provisioner, ItemCatalog items, string key, int wanted, int purse = int.MaxValue, int price = 0)
+    {
+        if (price > 0) wanted = System.Math.Min(wanted, System.Math.Max(0, purse) / price);
+        return wanted <= 0 ? 0 : StartingPack(dd1, quest, party, cart, provisioner).TakePartial(new LootDrop {
             Type = key == Supply.Food ? "provision" : "supply", Id = key, Amount = wanted }, items);
+    }
 
     /// <summary>
     /// DD1's warning before a harder quest (difficulty ≥ trinkets_equipped_warning_dungeon_min_difficulty, 3) when

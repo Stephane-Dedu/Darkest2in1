@@ -1,0 +1,62 @@
+using System;
+using System.Linq;
+using DarkestDungeon3.Core.Presentation;
+using Xunit;
+
+namespace DarkestDungeon3.Core.Tests;
+
+public class TorchDarkTests
+{
+    private const float Row = 520f;   // the heroes' chests
+    private static readonly float[] Ranks = Enumerable.Range(0, 4).Select(rank => HeroFormation.X(rank, camping: false)).ToArray();
+
+    [Fact]
+    public void Every_step_of_the_torch_is_seen()
+    {
+        float[] lights = { 100f, 75f, 50f, 25f, 0f };
+        foreach (var (more, less) in lights.Zip(lights.Skip(1)))
+            foreach (var (x, y) in new[] { (TorchDark.X, TorchDark.Y), (300f, 300f), (1650f, Row) })
+                Assert.True(TorchDark.At(more).Left(x, y) - TorchDark.At(less).Left(x, y) > 0.05f, $"{more} to {less} at {x}, {y}");
+    }
+
+    [Fact]
+    public void A_full_torch_leaves_the_party_and_the_curio_as_they_are()
+    {
+        var dark = TorchDark.At(100f);
+        Assert.All(Ranks.Append(1040f), x => Assert.InRange(dark.Left(x, Row), 0.92f, 1f));
+        Assert.InRange(dark.Left(0f, 0f), 0.6f, 0.8f);   // the scene still has its edges
+    }
+
+    [Fact]
+    public void In_the_pitch_black_the_heroes_and_their_enemies_can_still_be_told_apart()
+    {
+        var dark = TorchDark.At(0f);
+        Assert.All(Ranks.Append(1100f).Append(1600f), x => Assert.InRange(dark.Left(x, Row), 0.22f, 0.5f));
+        Assert.InRange(dark.Left(0f, 0f), 0f, 0.02f);
+    }
+
+    [Theory]
+    [InlineData(100f)]
+    [InlineData(30f)]
+    public void The_flame_breathes_gently(float light)
+    {
+        var steps = Enumerable.Range(0, 200).Select(i => TorchDark.At(light, i * .05f).Left(200f, Row)).ToArray();
+        Assert.InRange(steps.Max() - steps.Min(), 0.002f, 0.05f);
+    }
+
+    [Fact]
+    public void A_dead_torch_does_not_flicker() =>
+        Assert.Equal(TorchDark.At(0f, 1f).ReachX, TorchDark.At(0f, 7.3f).ReachX);
+
+    [Fact]
+    public void A_fight_is_darkened_like_the_road()
+    {
+        // The road's page mixes finished colours, the fight's camera light: a grey of .5 must end the same in both.
+        var dark = TorchDark.At(25f);
+        foreach (float x in new[] { 960f, 500f, 100f })
+        {
+            double road = 0.5 * dark.Left(x, Row), fight = Math.Pow(Math.Pow(0.5, 2.2) * (1 - dark.VeilInLight(x, Row)), 1 / 2.2);
+            Assert.Equal(road, fight, 4);
+        }
+    }
+}

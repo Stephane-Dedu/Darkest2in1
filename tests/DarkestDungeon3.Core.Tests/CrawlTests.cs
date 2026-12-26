@@ -59,8 +59,10 @@ public class CrawlTests
         Assert.Equal(0.3f, Rules.StressChanceForward, 3);
         Assert.Equal(0.55f, Rules.StressChanceBack, 3);
         Assert.Equal(5, Rules.Darkness.Count);
-        Assert.Equal("Radiant", CrawlRules.BandName(100));
-        Assert.Equal("Dim", CrawlRules.BandName(75));       // DD1's lowest_excluded: 75 is not Radiant
+        Assert.Equal(0, CrawlRules.BandIndex(100));
+        Assert.Equal(1, CrawlRules.BandIndex(75));          // DD1's lowest_excluded: 75 is no longer radiant
+        Assert.Equal(3, CrawlRules.BandIndex(.5f));
+        Assert.Equal(4, CrawlRules.BandIndex(0));
         Assert.Equal(0, Rules.Band(100).StressChanceIncrease);
         Assert.Equal(25, Rules.Band(10).StressChanceIncrease);
     }

@@ -35,6 +35,15 @@ public class StartingPackTests
         Assert.True(state.Pack.Count(Supply.Firewood) > 0);
     }
 
+    [Theory]
+    [InlineData(6, 1000, 75, 6)]
+    [InlineData(6, 299, 75, 3)]
+    [InlineData(6, 74, 75, 0)]
+    [InlineData(6, -20, 75, 0)]
+    [InlineData(6, 0, 0, 6)]   // a thing that costs nothing needs no purse
+    public void A_purchase_never_costs_more_than_the_purse_holds(int wanted, int purse, int price, int bought) =>
+        Assert.Equal(bought, Embark.PurchaseAmount(Campaign, Quest, Party, new Inventory(), Store, Items, Supply.Food, wanted, purse, price));
+
     [Fact]
     public void Full_paid_cart_cannot_create_an_inaccessible_activation_pack()
     {

@@ -135,8 +135,8 @@ internal static partial class Gui
         return CampaignPanelSkin.Button(r, label, enabled, size);
     }
 
-    /// <summary>The way out, on the road and in a fight (DD1 has one button for both).</summary>
-    public static readonly Rect RetreatPlace = new(20, 112, 64, 64);
+    /// <summary>The way out, on the road and in a fight: DD1's flag on the ribbon under the quest's seal.</summary>
+    public static readonly Rect RetreatPlace = new(48, 108, 64, 64);
 
     /// <summary>
     /// An invisible click area (for art that acts as a button). The mouse is heard coming onto it: tell
