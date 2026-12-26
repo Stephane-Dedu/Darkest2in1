@@ -20,6 +20,7 @@ internal sealed partial class HamletUi
     {
         var now = (eventOpen ? Panel.Town : _panel, _building, _panel == Panel.Hero ? _heroId : null);
         if (now == _shown) return;
+        Dd1Audio.House = now.Item1 is Panel.Town or Panel.Hero ? null : _building;
         // Turning from one hero to the next on the open sheet is no new window.
         bool turned = now.Item1 == Panel.Hero && _shown.Panel == Panel.Hero;
         if (!turned)

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Presentation;
 using FMOD;
 using FMOD.Studio;
 using FMODUnity;
@@ -19,24 +20,13 @@ namespace DarkestDungeon3.Runtime;
 /// ambience stream, sounds are kept as compressed samples. While our screens are up, DD2's music and sound VCAs are
 /// turned down; during a fight DD2's sounds come back under DD1's battle music.
 /// </summary>
-internal static class Dd1Audio
+internal static partial class Dd1Audio
 {
     private static bool _tried, _ok;
     private static Fsb5Index _index;
     private static readonly Dictionary<Fsb5Index.Chunk, Sound> Samples = new();
     private static readonly System.Random Rng = new();
     private static readonly HashSet<string> Missing = new();
-
-    private sealed class Loop
-    {
-        public string Name;
-        public Sound Parent;
-        public Channel Channel;
-        public float Volume, Target;
-    }
-
-    private static Loop _music, _ambience;
-    private static readonly List<Loop> Fading = new();
 
     private static VCA _dd2Music, _dd2Sfx;
     private static float _dd2MusicVolume = -1f, _dd2SfxVolume = -1f;
@@ -231,63 +221,6 @@ internal static class Dd1Audio
             && n.Length > prefix.Length + 1 && char.IsDigit(n[prefix.Length + 1])).ToList();
     }
 
-    // ---- music and ambience ----
-
-    private static void SetLoop(ref Loop current, string name, float volume)
-    {
-        if (current?.Name == name) { if (current != null) current.Target = volume; return; }
-        if (current != null) { current.Target = 0f; Fading.Add(current); current = null; }
-        if (name == null || !_index.TryGet(name, out var chunk, out int i)) return;
-        try
-        {
-            using (FrameTally.Time("music opened"))
-            {
-                var core = RuntimeManager.CoreSystem;
-                var info = Info(chunk, i);
-                if (core.createSound(chunk.File, MODE.LOOP_NORMAL | MODE._2D | MODE.CREATESTREAM, ref info,
-                    out var parent) != RESULT.OK)
-                    return;
-                if (parent.getSubSound(i, out var sound) != RESULT.OK)
-                {
-                    parent.release();
-                    return;
-                }
-                sound.setMode(MODE.LOOP_NORMAL);
-                sound.setLoopCount(-1);
-                core.getMasterChannelGroup(out var master);
-                if (core.playSound(sound, master, paused: true, out var ch) != RESULT.OK)
-                {
-                    parent.release();
-                    return;
-                }
-                ch.setVolume(0f);
-                ch.setPaused(paused: false);
-                current = new Loop { Name = name, Parent = parent, Channel = ch, Volume = 0f, Target = volume };
-            }
-        }
-        catch (Exception e) { Plugin.Log.LogWarning($"[audio] {name}: {e.Message}"); }
-    }
-
-    /// <summary>Fade loops toward their targets (1.5 s), releasing the ones faded out.</summary>
-    private static void Fade()
-    {
-        float step = Time.unscaledDeltaTime / 1.5f;
-        foreach (var l in new[] { _music, _ambience }.Where(l => l != null).Concat(Fading))
-        {
-            l.Volume = Mathf.MoveTowards(l.Volume, l.Target, step);
-            l.Channel.setVolume(l.Volume);
-        }
-        for (int i = Fading.Count - 1; i >= 0; i--)
-        {
-            if (Fading[i].Volume > 0f) continue;
-            Fading[i].Channel.stop();
-            Fading[i].Parent.release();
-            Fading.RemoveAt(i);
-        }
-    }
-
-    private static string Pick(params string[] names) => names.FirstOrDefault(n => n != null && _index.Has(n));
-
     /// <summary>Music and ambience fade out (a cinematic is playing).</summary>
     public static bool Hush;
 
@@ -365,35 +298,16 @@ internal static class Dd1Audio
         }
     }
 
-    /// <summary>DD1's exploration music for the zone, darker as the torch burns down.</summary>
-    private static string Exploration(string zone, float light)
-    {
-        if (zone == "weald") return Pick(light > 50 ? "Mournweald_LEVEL1_LOOP1_V11" : "Mournweald_LEVEL2_LOOP1_V13b", "Mournweald_LEVEL1_LOOP1_V11");
-        int level = light > 75 ? 1 : light > 50 ? 2 : light > 25 ? 3 : 4;
-        return Pick($"Explore_Vaults_Level_{level}_Loop", "Explore_Vaults_Level_1_Loop");
-    }
-
-    private static string Battle(string zone, bool hall) => zone switch
-    {
-        "weald" => Pick("mus_combat_weald_hallway", "Combat_Level1_Loop1"),
-        "warrens" => Pick(hall ? "mus_combat_warrens_hallway" : "WARRENS_Combat_LOOP1_LEVEL1_V06b", "WARRENS_Combat_LOOP1_LEVEL1_V06b"),
-        "cove" => Pick(hall ? "mus_combat_cove_hallway_a" : "mus_combat_cove_lvl1_loop1", "mus_combat_cove_lvl1_loop1"),
-        "darkestdungeon" => Pick(hall ? "mus_combat_dd_hallway_a" : "mus_combat_dd_lvl1_loop1", "mus_combat_dd_lvl1_loop1"),
-        _ => Pick(hall ? "mus_combat_hallway_part_a" : "Combat_Level1_Loop1", "Combat_Level1_Loop1"),
-    };
-
-    private static string Ambience(string zone, float light)
-    {
-        string z = zone == "crypts" ? "ruins" : zone == "darkestdungeon" ? "darkest_1" : zone;
-        return Pick(light < 25 ? $"amb_dun_{z}_dark" : $"amb_dun_{z}_base", $"amb_dun_{z}_base", "amb_dun_ruins_base");
-    }
+    /// <summary>The building whose window is open in the Hamlet, or null.</summary>
+    public static string House;
+    private static Score _battle;   // chosen as the fight begins, so that it does not change with the torch
 
     /// <summary>
-    /// What should be playing for where the player is: DD1's town music and ambience in the Hamlet, the zone's
-    /// exploration music and ambience in the dungeon (camp music at camp), its battle music in a fight, the results page's
-    /// own sound after a quest (<paramref name="won"/>); nothing (and DD2's own audio back) outside our screens.
+    /// What should be playing for where the player is: DD1's town music and ambience in the Hamlet, its exploring music and
+    /// the zone's ambience in the dungeon (camp music at camp), its battle music in a fight, the results page's own
+    /// sound after a quest (<paramref name="won"/>); nothing (and DD2's own audio back) outside our screens.
     /// </summary>
-    public static void Update(Phase phase, string zone, bool camping, float light = 100f, bool hallFight = false, bool won = false)
+    public static void Update(Phase phase, string zone, bool camping, float light = 100f, bool hallFight = false, bool boss = false, bool won = false)
     {
         if (_narration != null && (phase != Phase.Hamlet || !Plugin.Dd1AudioOn.Value || !_narration.IsPlaying)) StopNarration();
         CurrentZone = zone;
@@ -404,40 +318,45 @@ internal static class Dd1Audio
         }
         if (!Plugin.Dd1AudioOn.Value || !Ensure())
         {
-            if (_ok) { SetLoop(ref _music, null, 0); SetLoop(ref _ambience, null, 0); Fade(); }
+            if (_ok) { Silence(); Fade(); }
             RestoreDd2();
             return;
         }
         // Under DD2's own volume settings (its Master/Music/SFX sliders), and mixed below the narrator.
         float mv = Plugin.Dd1MusicVolume.Value * 0.45f * MusicGain(), av = Plugin.Dd1SoundVolume.Value * 0.35f * SfxGain();
         if (Hush) { mv = 0f; av = 0f; }   // a cinematic is playing
+        if (phase != Phase.Fighting) _battle = null;
+        float darkness = Soundscape.Darkness(light);
         switch (phase)
         {
             case Phase.Hamlet:
-                SetLoop(ref _music, Pick("Town_Stereo_Mix_LOOP_1"), mv);
-                SetLoop(ref _ambience, Pick("amb_town_gen_base", "amb_town2_gen_base"), av);
+                var house = Soundscape.House(House);
+                PlayMusic(Score.Hamlet, house == null ? mv : mv * .75f);
+                Surround(Soundscape.Hamlet, 0f, av, house);
                 QuietDd2(sfx: true);
                 break;
             case Phase.Homecoming:
                 // DD1's results page has a sound of its own, by how the quest went.
-                SetLoop(ref _music, null, 0);
-                SetLoop(ref _ambience, Pick(won ? "gen_raid_success_loop" : "gen_raid_fail_loop"), Plugin.Dd1SoundVolume.Value * SfxGain());
+                PlayMusic(null, 0f);
+                PlaySteady(ref _steady, won ? "gen_raid_success_loop" : "gen_raid_fail_loop", Plugin.Dd1SoundVolume.Value * SfxGain());
+                PlaySteady(ref _dark, null, 0f);
+                PlayNoises(null, 0f, 0f);
                 QuietDd2(sfx: true);
                 break;
             case Phase.Embarking:
             case Phase.Crawling:
-                SetLoop(ref _music, camping ? Pick("Camping_Stereo_Mix_LOOP_1") : Exploration(zone, light), mv);
-                SetLoop(ref _ambience, camping ? Pick("amb_local_campfire") : Ambience(zone, light), av);
+                PlayMusic(camping ? Score.Camp : Score.Exploration(light), mv);
+                Surround(Soundscape.Dungeon(zone, camping), darkness, av);
                 QuietDd2(sfx: true);
                 break;
             case Phase.Fighting:
-                SetLoop(ref _music, Battle(zone, hallFight), mv);
-                SetLoop(ref _ambience, Ambience(zone, light), av * 0.6f);
+                _battle ??= Score.Battle(zone, hallFight, boss || light <= 50f);
+                PlayMusic(_battle, mv);
+                Surround(Soundscape.Dungeon(zone), darkness, av * 0.6f);
                 QuietDd2(sfx: false);   // DD2 runs the fight: its sounds stay
                 break;
             default:
-                SetLoop(ref _music, null, 0);
-                SetLoop(ref _ambience, null, 0);
+                Silence();
                 RestoreDd2();
                 break;
         }

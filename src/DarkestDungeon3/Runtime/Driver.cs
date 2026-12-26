@@ -105,7 +105,9 @@ internal sealed partial class Driver : MonoBehaviour
         RegionSceneryArt.Prepare(region, ExpeditionViewStage.Paints(region));
         NativeCurioArt.Prepare(Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition : null);
         Dd1Audio.Update(Phase, Core.Dungeon.ZoneBase.Of(Expedition?.Quest?.Dungeon), Expedition?.Camp != null,
-                        Expedition?.Light ?? 100f, Expedition != null && !Expedition.InRoom, LastReport?.Result == "complete");
+                        Expedition?.Light ?? 100f, Expedition is { InRoom: false },
+                        boss: Expedition is { InRoom: true } && Crawl?.CurrentRoom?.Content == Core.Dungeon.RoomContent.Boss,
+                        won: LastReport?.Result == "complete");
         if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
         var stage = HeroStage.Instance;
         // A fight in place keeps showing the corridor heroes until the fight itself shows through: they stop, turn to
