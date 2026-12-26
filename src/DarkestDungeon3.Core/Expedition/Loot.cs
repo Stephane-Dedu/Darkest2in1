@@ -21,7 +21,8 @@ public sealed class LootDrop
     public override string ToString() => Type == "trinket" ? $"{Id} trinket" : $"{Amount} {Key}";
 
     /// <summary>DD1's trinket rarities (loot tables name a rarity, not a trinket).</summary>
-    public static readonly HashSet<string> TrinketRarities = new() { "very_common", "common", "uncommon", "rare", "very_rare", "ancestral", "crimson_court", "trophy", "kickstarter" };
+    public static readonly HashSet<string> TrinketRarities = new() { "very_common", "common", "uncommon", "rare", "very_rare", "ancestral", "ancestral_shambler", "collector",
+        "crimson_court", "trophy", "kickstarter" };
 
     public static bool IsTrinketRarity(string id) => id != null && TrinketRarities.Contains(id);
 

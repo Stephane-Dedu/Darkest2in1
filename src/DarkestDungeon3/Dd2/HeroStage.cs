@@ -55,16 +55,14 @@ internal sealed class HeroStage : MonoBehaviour
 
     internal static bool Camping => Instance != null && Instance._camping;
     internal static int FootfallCount { get; private set; }
-    internal static (float X, float Force) Footfall(int index) => Footfalls[index % Footfalls.Length];
+    internal static (float X, float Force, uint Hero) Footfall(int index) => Footfalls[index % Footfalls.Length];
 
-    internal static void FootDown(Vector3 foot, float force)
+    /// <summary>The hero who stands in <paramref name="slot"/> sets a foot down.</summary>
+    internal static void FootDown(Transform slot, Vector3 foot, float force)
     {
-        if (!(Instance == null) && !(Instance._root == null))
-        {
-            Footfalls[FootfallCount % Footfalls.Length] = (X: Instance._root.InverseTransformPoint(foot).x * 100f,
-                Force: force);
-            FootfallCount++;
-        }
+        if (Instance == null || Instance._root == null) return;
+        Footfalls[FootfallCount++ % Footfalls.Length] = (Instance._root.InverseTransformPoint(foot).x * PixelsPerUnit, force,
+            Instance._heroes.Find(h => h.slot == slot).guid);
     }
 
     internal static int Recent(int next) => Mathf.Max(next, FootfallCount - Footfalls.Length / 2);
@@ -89,7 +87,7 @@ internal sealed class HeroStage : MonoBehaviour
     public static float WalkDistancePixels;
 
     public static float TurnedBack;
-    private static readonly (float X, float Force)[] Footfalls = new (float, float)[32];
+    private static readonly (float X, float Force, uint Hero)[] Footfalls = new (float, float, uint)[32];
     internal float WalkingSpeedLimit
     {
         get

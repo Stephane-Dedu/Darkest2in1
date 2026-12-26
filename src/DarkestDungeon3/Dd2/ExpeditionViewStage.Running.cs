@@ -50,7 +50,7 @@ internal sealed partial class ExpeditionViewStage
         float way = Mathf.Sign(HeroStage.WalkDistancePixels);
         for (_dusted = HeroStage.Recent(_dusted); _dusted < HeroStage.FootfallCount; _dusted++)
         {
-            var(px, force) = HeroStage.Footfall(_dusted);
+            var (px, force, _) = HeroStage.Footfall(_dusted);
             if (!(force <= 0f))
             {
                 float roll = Mathf.Repeat((float)_dusted * 0.618f, 1f);

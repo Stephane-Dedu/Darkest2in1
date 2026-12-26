@@ -69,7 +69,8 @@ internal static class DungeonAtmosphereUi
         if (uses3D)
         {
             var stage = ExpeditionViewStage.Instance;
-            view = DungeonAtmosphere.Scene.For3D(plan.Region, seed, exp.Light, stage?.ViewPixels ?? 0f, stage?.Marks(exp) ?? 1f);
+            view = DungeonAtmosphere.Scene.For3D(plan.Region, seed, exp.Light, stage?.ViewPixels ?? 0f,
+                (stage?.Marks(exp) ?? 1f) * (1f - (stage?.Void ?? 0f)));
             return view.Alpha > 0f;
         }
 

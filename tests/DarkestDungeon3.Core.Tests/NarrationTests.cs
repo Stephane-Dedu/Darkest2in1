@@ -168,12 +168,12 @@ public class NarrationTests
         string strings = Install.PathOf("audio", "master_banks", "master_bank.strings.bank");
         var banks = new[] { "voiceover.bank", "voiceover_shared_courtyard.bank" }.Select(b => Install.PathOf("audio", "secondary_banks", b)).ToArray();
         var recordings = Fsb5Index.Load(banks);
-        var events = banks.SelectMany(b => FmodEvents.Load(strings, b, recordings)).ToDictionary(e => e.Key, e => e.Value);
+        var events = FmodEvents.Load(strings, banks, recordings);
         var lore = Dd1Lore.Load(Install);
         var lines = Ancestor.Occasions.SelectMany(Ancestor.Lines).Where(l => l.Event != null).Select(l => l.Event).Distinct().ToList();
         Assert.True(lines.Count > 380, lines.Count.ToString());
 
-        var silent = lines.Where(l => !events.TryGetValue(l, out var e) || e.Samples.Count == 0).ToList();
+        var silent = lines.Where(l => !events.TryGetValue(l, out var e) || !e.Samples.Any()).ToList();
         Assert.True(silent.Count == 0, string.Join(" ", silent));
         var wordless = lines.Where(l => NarrationLine.Text(l, 0, lore.Text) == null).ToList();
         Assert.True(wordless.Count <= 4, string.Join(" ", wordless));

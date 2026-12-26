@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Presentation;
 using FMOD;
@@ -290,6 +291,18 @@ internal static partial class Dd1Audio
         _fire = null;
     }
 
+    private static readonly Dictionary<string, List<string>> Families = new();
+
+    /// <summary>The recordings of a family of noises: the one that has its name, or all that add no more than a number to it.</summary>
+    private static IReadOnlyList<string> Recordings(string family)
+    {
+        if (Families.TryGetValue(family, out var known)) return known;
+        var all = Find(family, out _, out _) ? new List<string> { family }
+            : _index.Names.Concat(_regions?.Names ?? Enumerable.Empty<string>()).Where(n => n.Length > family.Length + 1
+                && n.StartsWith(family + "_", StringComparison.OrdinalIgnoreCase) && char.IsDigit(n[family.Length + 1])).ToList();
+        return Families[family] = all;
+    }
+
     private const float NoiseLevel = 1.5f;
 
     /// <summary>The noises of a place, one every few seconds; those of the place before die away.</summary>
@@ -301,7 +314,7 @@ internal static partial class Dd1Audio
             _noisePlace = place;
         }
         if (loudness <= 0f) return;
-        if (Distance.Next(place, darkness, Time.unscaledDeltaTime, family => Candidates(family, null)) is not { } heard) return;
+        if (Distance.Next(place, darkness, Time.unscaledDeltaTime, Recordings) is not { } heard) return;
         float own = loudness * heard.Level * NoiseLevel;
         Noises.Add(new Sounding(heard.Sample, false, heard.Pan, heard.Clear) { Loudness = own, Target = own });
     }

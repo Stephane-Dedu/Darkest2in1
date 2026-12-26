@@ -170,16 +170,11 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     internal HeroLight LightAt(float px)
     {
-        if (_geometry != null)
-        {
-            var choice = _choice;
-            if (choice != null && choice.HasLight)
-            {
-                return (_atCamp ? _choice.LightAt(_viewX, px, _mirrored).Burning(HeroLight.Flicker(Time.unscaledTime))
-                    : _choice.LightAt(_viewX, px, _mirrored)).Scaled(LightStrength);
-            }
-        }
-        return HeroLight.None;
+        if (_geometry == null || _choice is not { HasLight: true }) return HeroLight.None;
+        var light = _choice.LightAt(_viewX, px, _mirrored);
+        if (_atCamp) light = light.Burning(HeroLight.Flicker(Time.unscaledTime));
+        if (_void > 0f) light = HeroLight.Mix(light, Starlight, _void);
+        return light.Scaled(LightStrength);
     }
 
     internal static float LightStrength => Mathf.Clamp(Plugin.SceneLight?.Value ?? 1f, 0f, 2f);
@@ -194,7 +189,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (driver.Phase == Phase.Fighting)
         {
             if (!Dd1Backdrop.ShowsPartyScene || !(Dd2Combat.CoverAlpha <= 0f)) return null;
-            return name + "-fight";
+            return name + (_sky >= 1f ? "-stars" : "") + "-fight";
         }
         if (driver.Phase != Phase.Crawling) return null;
         if (RunsThroughGate) return null;
@@ -204,6 +199,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             return _region + "-road";
         }
         if (!(TextureFor(exp) != null)) return null;
+        if (_void > 0f) return _sky < 1f ? null : name + "-stars";
         return name;
     }
 
@@ -253,6 +249,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (PartyCamera != null) PartyCamera.enabled = false;
         var driver = Driver.Instance;
         var exp = driver?.Expedition;
+        TickStars(driver, exp);
         DrawFight(driver, exp);
         Shade = driver?.Phase is not (Phase.Crawling or Phase.Fighting) ? 0f : SceneComing(driver) ? 1f
             : Mathf.MoveTowards(Shade, _nightfall ? 1f : 0f,
@@ -412,7 +409,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             Mathf.Min(.1f, Time.unscaledDeltaTime) / .32f);
         _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
-        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged;
+        bool dark = _void > 0f;
+        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark;
         _gatesChanged = false;
         if (moved)
         {
@@ -431,7 +429,14 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         bool withParty = !battleSnapshot && DrawPartyInScene(exp, scene, party, x);
         _partyAlone = moved && covers && withParty;
         bool redraw = !_partyAlone && (moved || _frames.Behind);
-        if (redraw) DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
+        // The place's own objects know nothing of the dark: while it is there, their parts are drawn one by one.
+        if (_geometry.activeSelf == dark) _geometry.SetActive(!dark);
+        if (redraw)
+        {
+            if (dark) foreach (var part in _sceneMeshes) DrawPart(part, _geometry.transform.localToWorldMatrix, _camera);
+            DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
+            DrawStars(scene, Matrix4x4.Translate(Origin), x, _camera);
+        }
         _camera.enabled = redraw;
     }
 
@@ -811,6 +816,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private void ReleaseScene()
     {
         ClearPartyScene();
+        _void = _sky = 0f;
         _frames.Clear(); _focus = 0; _inspectFrame = -100; _sceneRead.Request(null); _pendingUpload = null;
         _haveRest = false;
         _follow = 0f;
@@ -840,6 +846,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     private void ResetCatalog()
     {
+        ReleaseStars();
         ReleaseGates();
         ReleaseScene();
         ReleaseCamera();

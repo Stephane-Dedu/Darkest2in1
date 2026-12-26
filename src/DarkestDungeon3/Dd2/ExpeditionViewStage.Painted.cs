@@ -325,7 +325,8 @@ internal sealed partial class ExpeditionViewStage
         float now = Time.unscaledTime;
         var paint = space.determinant < 0f ? part.Turned : part.Paint;
         var pose = space * part.Local;
-        MaterialPropertyBlock tint = null;
+        bool plain = _void <= 0f;
+        var (strength, light) = plain ? (1f, Color.white) : Swallowed(part);
         switch (part.Part.Kind)
         {
             case PaintedScenery.Kind.Fire:
@@ -333,44 +334,41 @@ internal sealed partial class ExpeditionViewStage
                 part.Motion.Show(now);
                 break;
             case PaintedScenery.Kind.Hearth:
-                tint = Brightness(part.Paint, PaintedScenery.Hearth(now, part.Part.Clump));
+                light *= PaintedScenery.Hearth(now, part.Part.Clump);
+                plain = false;
                 break;
             case PaintedScenery.Kind.Flame:
                 if (PaintedScenery.Drawing(now, part.Part.Clump, part.Drawings) != part.Part.Drawing) return;
                 break;
             case PaintedScenery.Kind.Glow:
-            {
                 var colour = part.Paint.GetColor("_Color");
-                tint = Strength(colour, PaintedScenery.Glow(now, part.Index, colour.b > colour.r));
+                strength *= PaintedScenery.Glow(now, part.Index, colour.b > colour.r);
+                plain = false;
                 break;
-            }
             case PaintedScenery.Kind.Mist:
-                var(x, thickness) = PaintedScenery.Drift(now, part.Index);
+                var (x, thickness) = PaintedScenery.Drift(now, part.Index);
                 pose *= Matrix4x4.Translate(new Vector3(x, 0f, 0f));
-                tint = Strength(part.Paint.GetColor("_Color"), thickness);
+                strength *= thickness;
+                plain = false;
                 break;
             case PaintedScenery.Kind.Shaft:
-                tint = Strength(part.Paint.GetColor("_Color"), PaintedScenery.Shaft(now, part.Index));
+                strength *= PaintedScenery.Shaft(now, part.Index);
+                plain = false;
                 break;
         }
-        Graphics.DrawMesh(part.Mesh, pose, paint, Layer, cam, 0, tint, ShadowCastingMode.Off, receiveShadows: false,
-            null, LightProbeUsage.Off, null);
+        if (strength <= 0f) return;
+        Graphics.DrawMesh(part.Mesh, pose, paint, Layer, cam, 0, plain ? null : Tint(paint, light, strength),
+            ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
     }
 
-    private MaterialPropertyBlock Brightness(Material paint, float light)
+    /// <summary>A part's own colour in another light, thinner by <paramref name="strength"/>.</summary>
+    private MaterialPropertyBlock Tint(Material paint, Color light, float strength)
     {
         bool solid = paint.HasProperty("_BaseColor");
         var colour = paint.GetColor(solid ? "_BaseColor" : "_Color");
-        colour.r *= light;
-        colour.g *= light;
-        colour.b *= light;
-        if (!solid)
-        {
-            if (_partTint == null) _partTint = new MaterialPropertyBlock();
-            _partTint.SetColor("_Color", colour);
-            return _partTint;
-        }
-        if (_paintTint == null) _paintTint = new MaterialPropertyBlock();
+        colour = new Color(colour.r * light.r, colour.g * light.g, colour.b * light.b, colour.a * strength);
+        if (!solid) return Strength(colour, 1f);
+        _paintTint ??= new MaterialPropertyBlock();
         _paintTint.SetColor("_BaseColor", colour);
         return _paintTint;
     }
@@ -378,7 +376,7 @@ internal sealed partial class ExpeditionViewStage
     private MaterialPropertyBlock Strength(Color colour, float strength)
     {
         colour.a *= strength;
-        if (_partTint == null) _partTint = new MaterialPropertyBlock();
+        _partTint ??= new MaterialPropertyBlock();
         _partTint.SetColor("_Color", colour);
         return _partTint;
     }

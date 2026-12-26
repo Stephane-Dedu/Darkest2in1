@@ -61,6 +61,7 @@ public sealed class Crawl
         var report = _content.Curios.Resolve(curio, heroId, itemId, State, _party, NextRng());
         if (State.InRoom) CurrentRoom.CurioTaken = true;
         else CurrentTile.Resolved = true;
+        if (report.Summoned != null && Summon(report.Summoned)) return report;   // no scroll: the fight is the answer
         var pickRng = NextRng();
         for (int i = 0; i < report.Loot.Count; i++) report.Loot[i] = LootDrop.ResolveTrinket(report.Loot[i], TrinketOfRarity, pickRng);
 
@@ -69,6 +70,38 @@ public sealed class Crawl
             if (!State.Pack.TryTake(drop, _content.Items)) { overflow.Add(drop); report.LeftBehind.Add(drop); }
         }
         return State.PendingCurio = report;
+    }
+
+    /// <summary>
+    /// A curio called somebody up (DD1: a torch laid on the Shambler's Altar). All light goes out, and he falls on the
+    /// party where it stands. False when no table knows that fight: then it was a curio like any other.
+    /// </summary>
+    private bool Summon(string mash)
+    {
+        if (State.InRoom || CurrentTile == null) return false;
+        var called = _content?.Battles?.NamedEncounter(State.Quest?.Dungeon, State.Quest?.Difficulty ?? 1, mash, NextRng());
+        if (called == null || called.Count == 0) return false;
+        ChangeLight(-State.Light);
+        CurrentTile.Visitor = called[0];
+        State.FightMonsters = null;
+        EmitBattle(CrawlEventType.Battle, CurrentTile, corridor: true, NextRng());
+        return true;
+    }
+
+    /// <summary>
+    /// The rare visitors (DD1 monster classes) who may come before long: somebody a curio in this hall calls up, or one
+    /// who wants the light or the pack nearly as they are now. For what has to be read before they do; rolls nothing.
+    /// </summary>
+    public List<string> VisitorsNear()
+    {
+        if (_content?.Battles == null || State.Ended || State.Quest == null) return new List<string>();
+        var near = _content.Battles.VisitorsNear(State.Quest.Dungeon, State.Quest.Difficulty, "hall", State.Light, PackFill, State.VisitorsMet);
+        if (CurrentCorridor is { } hall)
+            foreach (var tile in hall.Tiles.Where(t => t.Content == HallContent.Curio && !t.Resolved))
+                foreach (string mash in _content.Curios?.Summons(tile.ContentId) ?? Enumerable.Empty<string>())
+                    near.AddRange(_content.Battles.NamedMonsters(State.Quest.Dungeon, State.Quest.Difficulty, mash));
+        if (Visitor is { } here) near.Add(here);
+        return near.Distinct().ToList();
     }
 
     public CurioReport LastCurio => State.PendingCurio;
@@ -383,6 +416,13 @@ public sealed class Crawl
         _events.Clear();
         if (State.Ended) return Blocked();
         State.ProvisionsConsumed.Clear();
+        if (CurrentTile is { Content: not HallContent.Battle, Visitor: not null } altar)
+        {
+            // Somebody a curio called up does not wait on the map: once the party has got away, he is gone.
+            altar.Visitor = null;
+            State.FightMonsters = null;
+            State.FightAt = null;
+        }
         if (State.InRoom && CurrentRoom?.IsSecret == true && StepOutOfSecretRoom())
         {
             // A secret room's only way out is the door the party found: fall back through it to that hall square.
@@ -460,6 +500,7 @@ public sealed class Crawl
         else if (CurrentTile != null)
         {
             CurrentTile.Resolved = true;
+            CurrentTile.Visitor = null;
         }
         CheckQuest();
         return Flush();
@@ -579,16 +620,22 @@ public sealed class Crawl
         if (State.FightMonsters is { Count: > 0 } waiting && State.FightAt == FightSpot) return waiting;
         string named = State.InRoom ? CurrentRoom?.MashName : CurrentTile?.MashName;
         int difficulty = State.Quest?.Difficulty ?? 1;
-        State.FightMonsters = (named != null ? _content?.Battles?.NamedEncounter(State.Quest?.Dungeon, difficulty, named, NextRng()) : null)
-                              ?? _content?.Battles?.RollEncounter(State.Quest?.Dungeon, difficulty, kind, NextRng()) ?? new List<string>();
+        State.FightMonsters = Visitor is { } visitor ? new List<string> { visitor }
+            : (named != null ? _content?.Battles?.NamedEncounter(State.Quest?.Dungeon, difficulty, named, NextRng()) : null)
+              ?? _content?.Battles?.RollEncounter(State.Quest?.Dungeon, difficulty, kind, NextRng()) ?? new List<string>();
         State.FightAt = FightSpot;
         return State.FightMonsters;
     }
+
+    /// <summary>The rare visitor waiting where the party stands (DD1's wandering bosses), else null.</summary>
+    public string Visitor => State.InRoom ? null : CurrentTile?.Visitor;
 
     private BattleSpoils TakeSpoils(string kind)
     {
         var spoils = new BattleSpoils { Kind = kind };
         if (_content?.Battles == null || _content.Loot == null) return spoils;
+        // A visitor fights in a battle of his own, so nobody may have asked yet who was here.
+        if (Visitor != null) FightMonsters(kind);
         List<LootDrop> drops;
         if (State.FightMonsters is { Count: > 0 } fought && State.FightAt == FightSpot)
         {
@@ -1103,6 +1150,16 @@ public sealed class Crawl
         bool heroesSurprised = draw >= none && draw < none + heroes;
         bool monstersSurprised = draw >= none + heroes;
 
+        if (corridor && tile is { MashName: null, Visitor: null } && RareVisitor(rng) is { } visitor)
+        {
+            tile.Visitor = visitor;
+            State.VisitorsMet.Add(visitor);
+            State.FightMonsters = null;
+        }
+        var rule = SurpriseRuleAt(tile, roomId);
+        heroesSurprised = rule.AlwaysSurprises || heroesSurprised && rule.CanSurprise;
+        monstersSurprised = !heroesSurprised && monstersSurprised && rule.CanBeSurprised;
+
         var e = new CrawlEvent
         {
             Type = type,
@@ -1118,6 +1175,29 @@ public sealed class Crawl
         }
         State.PendingEncounter = CopyEncounter(e);
         _events.Add(e);
+    }
+
+    /// <summary>DD1's wandering bosses: a hall fight in total darkness can be the Shambler's, and one with a pack that is
+    /// nearly full the Collector's. A fight the party fled keeps whoever was there.</summary>
+    private string RareVisitor(Rng rng)
+    {
+        if (_content?.Battles == null || State.FightMonsters is { Count: > 0 } && State.FightAt == FightSpot) return null;
+        return _content.Battles.Visitor(State.Quest?.Dungeon, State.Quest?.Difficulty ?? 1, "hall", State.Light, PackFill,
+            State.VisitorsMet, rng);
+    }
+
+    /// <summary>How much of the pack's slots is taken, 0 to 1.</summary>
+    private float PackFill => _content?.Items == null ? 0f : State.Pack.SlotsUsed(_content.Items) / (float)Inventory.Slots;
+
+    /// <summary>DD1's bosses neither surprise the party nor are surprised, and the Shambler always comes as a surprise.</summary>
+    private BattleLoot.SurpriseRule SurpriseRuleAt(HallTile tile, int roomId)
+    {
+        var room = tile == null && roomId >= 0 ? Map.Room(roomId) : null;
+        if (room?.Content == RoomContent.Boss) return new BattleLoot.SurpriseRule(false, false, false);
+        if (_content?.Battles == null) return BattleLoot.SurpriseRule.Ordinary;
+        string named = tile != null ? tile.MashName : room?.MashName;
+        return _content.Battles.SurpriseOf(tile?.Visitor != null ? new List<string> { tile.Visitor }
+            : named != null ? _content.Battles.NamedMonsters(State.Quest?.Dungeon, State.Quest?.Difficulty ?? 1, named) : null);
     }
 
     /// <summary>Native ExploreRoom target, shared by completion and the quest HUD.</summary>

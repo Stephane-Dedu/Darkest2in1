@@ -156,7 +156,7 @@ internal sealed class HeroGait
         PoseLeg(_left, pose.Left, leftTarget, leftRotation, _gait.LeftHipSide, moving, apart);
         PoseLeg(_right, pose.Right, rightTarget, rightRotation, _gait.RightHipSide, moving, apart);
         if (landing >= 0 && weight > 0.5f)
-            HeroStage.FootDown((landing == 0 ? _left : _right).Ankle.position, HumanoidGait.Running(_pace));
+            HeroStage.FootDown(_slot, (landing == 0 ? _left : _right).Ankle.position, HumanoidGait.Running(_pace));
         if (_sword != null)
         {
             _sword.position = _swordHand.TransformPoint(gripPosition);

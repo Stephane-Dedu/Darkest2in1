@@ -9,28 +9,64 @@ namespace DarkestDungeon3.Core.Dd1;
 /// <summary>One of DD1's sound events: what it plays, and the marks its composer left on it.</summary>
 public sealed class FmodEvent
 {
-    /// <summary>Its recordings, by sample name. DD1 plays one of them.</summary>
-    public IReadOnlyList<string> Samples = Array.Empty<string>();
+    /// <summary>One thing it plays.</summary>
+    public sealed class Layer
+    {
+        /// <summary>Its recordings, by sample name. DD1 plays one of them.</summary>
+        public IReadOnlyList<string> Samples;
+        /// <summary>Seconds after the event begins.</summary>
+        public float At;
+        /// <summary>How loud its composer set it against the other sounds: 1 is the recording as it is.</summary>
+        public float Loudness = 1f;
+        /// <summary>It goes round until the event ends.</summary>
+        public bool Round;
+        /// <summary>The values it wants (DD1's "item_index", "result_category"): all of them, or it stays silent.</summary>
+        public IReadOnlyList<(string Parameter, float From, float To)> Wants = Array.Empty<(string, float, float)>();
+    }
+
+    public IReadOnlyList<Layer> Layers = Array.Empty<Layer>();
+    /// <summary>All its recordings.</summary>
+    public IEnumerable<string> Samples => Layers.SelectMany(l => l.Samples);
     /// <summary>Seconds from the start, in order. The Ancestor's subtitles turn to their next part at these.</summary>
     public IReadOnlyList<float> Marks = Array.Empty<float>();
+
+    /// <summary>What sounds with these values. A parameter nobody names is 0.</summary>
+    public IEnumerable<Layer> Sounding(params (string Parameter, float Value)[] values) => Layers.Where(l => l.Wants.All(want =>
+    {
+        float value = values.Where(v => v.Parameter == want.Parameter).Select(v => v.Value).FirstOrDefault();
+        return value >= want.From && value <= want.To;
+    }));
 }
 
 /// <summary>
 /// DD1's sound events by name ("/vo/bad/trap_01"). DD2's FMOD Studio can't load DD1's banks, but each bank lists its
 /// events in plain records before the recordings: an event names its timeline, the timeline holds instruments and marks,
-/// an instrument names a recording. The names of the events are kept apart, in the master strings bank.
+/// an instrument names a recording, or another event. A parameter's sheet says for which of its values an instrument
+/// sounds, and an instrument's own level and those of the buses it runs through say how loud. The names of the events are
+/// kept apart, in the master strings bank.
 /// </summary>
 public static class FmodEvents
 {
     private const float Rate = 48000f;   // timelines count in 48 kHz samples, whatever the recordings are
 
-    /// <summary>The events of one bank. <paramref name="recordings"/> is that bank's own index.</summary>
-    public static Dictionary<string, FmodEvent> Load(string stringsBank, string bank, Fsb5Index recordings)
+    /// <summary>The events of these banks; <paramref name="recordings"/> is their index. An event that several banks hold
+    /// is taken from the first of them.</summary>
+    public static Dictionary<string, FmodEvent> Load(string stringsBank, IEnumerable<string> banks, Fsb5Index recordings)
+    {
+        var events = new Dictionary<string, FmodEvent>(StringComparer.Ordinal);
+        if (!File.Exists(stringsBank)) return events;
+        var names = Names(File.ReadAllBytes(stringsBank));
+        foreach (string bank in banks)
+            foreach (var found in Read(bank, names, recordings))
+                if (!events.ContainsKey(found.Key)) events.Add(found.Key, found.Value);
+        return events;
+    }
+
+    private static Dictionary<string, FmodEvent> Read(string bank, Dictionary<Guid, string> names, Fsb5Index recordings)
     {
         var events = new Dictionary<string, FmodEvent>(StringComparer.Ordinal);
         var chunk = recordings.Chunks.FirstOrDefault(c => c.File == bank);
-        if (chunk == null || !File.Exists(stringsBank)) return events;
-        var names = Names(File.ReadAllBytes(stringsBank));
+        if (chunk == null) return events;
         var head = new byte[chunk.Offset];
         using (var stream = File.OpenRead(bank))
             for (int at = 0; at < head.Length;)
@@ -42,9 +78,14 @@ public static class FmodEvents
 
         var waves = new Dictionary<Guid, string>();
         var players = new Dictionary<Guid, List<Guid>>();      // instrument → waves, or the instruments it chooses from
-        var timelines = new Dictionary<Guid, (List<Guid> Instruments, List<float> Marks)>();
+        var nested = new Dictionary<Guid, Guid>();             // instrument → the event it plays
+        var parameters = new Dictionary<Guid, string>();
+        var sheets = new List<(Guid Event, Guid Parameter, List<(Guid Instrument, float From, float Length)> Boxes)>();
+        var timelines = new Dictionary<Guid, (List<(Guid Instrument, float At)> Instruments, List<float> Marks)>();
         var found = new List<(Guid Event, Guid Timeline)>();
-        var chooser = Guid.Empty;
+        var levels = new Dictionary<Guid, (float Decibels, Guid Bus)>();   // of an instrument, or of a bus: and the bus it runs into
+        var round = new HashSet<Guid>();
+        Guid instrument = Guid.Empty, bus = Guid.Empty, output = Guid.Empty;
         foreach (var (kind, start, _) in Records(head))
         {
             var record = new Record(head, start);
@@ -56,19 +97,51 @@ public static class FmodEvents
                     int number = record.Int();
                     if (number >= 0 && number < chunk.Names.Count) waves[wave] = chunk.Names[number];
                     break;
-                case "WAIB": players[record.Id()] = new List<Guid> { record.Id() }; break;
-                case "MUIB": chooser = record.Id(); break;
+                case "WAIB": players[instrument = record.Id()] = new List<Guid> { record.Id() }; break;
+                case "MUIB": instrument = record.Id(); break;
                 case "PLST":
                     record.Skip(8);
-                    players[chooser] = record.List().Select(choice => choice.Id()).ToList();
+                    players[instrument] = record.List().Select(choice => choice.Id()).ToList();
+                    break;
+                case "EVIB": nested[instrument = record.Id()] = record.Id(); break;
+                case "INST":   // what every instrument has, right after it
+                    record.Skip(16);
+                    float decibels = record.Float();
+                    record.Skip(4);
+                    if (record.Int() < 0) round.Add(instrument);
+                    record.Skip(55);
+                    levels[instrument] = (decibels, record.Id());
+                    break;
+                case "MBSB" or "GBSB" or "IBSB" or "RBSB":
+                    bus = record.Id();
+                    record.Skip(2);
+                    output = record.Id();
+                    break;
+                case "BUS ":   // and every bus
+                    record.Skip(5);
+                    record.List();
+                    record.List();
+                    record.Skip(2);
+                    levels[bus] = (record.Float(), output);
+                    break;
+                case "PRMB":
+                    var parameter = record.Id();
+                    record.Skip(5);
+                    int length = record.Short();
+                    parameters[parameter] = Encoding.ASCII.GetString(head, record.At, length);
+                    break;
+                case "PMLB":
+                    record.Skip(16);
+                    var measured = record.Id();
+                    sheets.Add((record.Id(), measured, record.List().Select(box => (box.Id(), box.Float(), box.Float())).ToList()));
                     break;
                 case "TLNB":
                     var timeline = record.Id();
                     record.Skip(16);
-                    var instruments = record.List().Concat(record.List()).Select(box => box.Id()).ToList();
+                    var boxes = record.List().Concat(record.List()).Select(box => (box.Id(), box.Int() / Rate)).ToList();
                     record.List();
                     var marks = record.List().Select(mark => { mark.Skip(16); return mark.Int() / Rate; }).OrderBy(t => t).ToList();
-                    timelines[timeline] = (instruments, marks);
+                    timelines[timeline] = (boxes, marks);
                     break;
                 case "EVTB":
                     var id = record.Id();
@@ -77,10 +150,39 @@ public static class FmodEvents
                     break;
             }
         }
+        var lines = new Dictionary<Guid, Guid>();
+        foreach (var (id, line) in found) lines[id] = line;
+        var wants = sheets.SelectMany(s => s.Boxes.Select(b => (Key: (s.Event, b.Instrument),
+                Want: (parameters.TryGetValue(s.Parameter, out string called) ? called : "", b.From, b.From + b.Length))))
+            .ToLookup(w => w.Key, w => w.Want);
         foreach (var (id, line) in found)
             if (names.TryGetValue(id, out string name) && timelines.TryGetValue(line, out var timeline))
-                events[name] = new FmodEvent { Samples = timeline.Instruments.SelectMany(i => Played(i, 0)).ToList(), Marks = timeline.Marks };
+                events[name] = new FmodEvent { Layers = Layers(id, 0).ToList(), Marks = timeline.Marks };
         return events;
+
+        IEnumerable<FmodEvent.Layer> Layers(Guid id, int depth)
+        {
+            if (depth > 4 || !lines.TryGetValue(id, out var line) || !timelines.TryGetValue(line, out var timeline)) yield break;
+            foreach (var (player, at) in timeline.Instruments)
+            {
+                var asked = wants[(id, player)].ToList();
+                float loudness = Loudness(player);
+                if (nested.TryGetValue(player, out var inner))
+                    foreach (var layer in Layers(inner, depth + 1))
+                        yield return new FmodEvent.Layer { Samples = layer.Samples, At = at + layer.At, Loudness = loudness * layer.Loudness,
+                            Round = layer.Round, Wants = asked.Concat(layer.Wants).ToList() };
+                else if (Played(player, 0).ToList() is { Count: > 0 } samples)
+                    yield return new FmodEvent.Layer { Samples = samples, At = at, Loudness = loudness, Round = round.Contains(player), Wants = asked };
+            }
+        }
+
+        // Up to the event's own bus; the mixer beyond it is in the master bank, and nearly flat.
+        float Loudness(Guid player)
+        {
+            float sum = 0f;
+            for (int steps = 0; steps < 8 && levels.TryGetValue(player, out var level); steps++, player = level.Bus) sum += level.Decibels;
+            return (float)Math.Pow(10d, sum / 20d);
+        }
 
         IEnumerable<string> Played(Guid player, int depth) => waves.TryGetValue(player, out string sample) ? new[] { sample }
             : depth < 4 && players.TryGetValue(player, out var next) ? next.SelectMany(n => Played(n, depth + 1)) : Enumerable.Empty<string>();
@@ -161,6 +263,7 @@ public static class FmodEvents
 
         public void Skip(int bytes) => At += bytes;
         public int Int() { At += 4; return BitConverter.ToInt32(_bytes, At - 4); }
+        public float Float() { At += 4; return BitConverter.ToSingle(_bytes, At - 4); }
         public int Short() { At += 2; return BitConverter.ToUInt16(_bytes, At - 2); }
         public int Three() { At += 3; return _bytes[At - 3] | _bytes[At - 2] << 8 | _bytes[At - 1] << 16; }
 

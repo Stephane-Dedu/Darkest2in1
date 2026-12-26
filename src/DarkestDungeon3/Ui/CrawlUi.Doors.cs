@@ -161,7 +161,7 @@ internal sealed partial class CrawlUi
             }
             if (input && !D.DoorTransitioning && hit.Contains(Event.current.mousePosition))
                 Gui.Tip(enabled ? "Click the passage to enter this room." : "Approach this passage to enter the room.");
-            if (enabled && Gui.Hotspot(hit) && D.EnterDoor(room)) Dd1Audio.Play("/general/map/room_transition");
+            if (enabled && Gui.Hotspot(hit)) D.EnterDoor(room);
         }
     }
 }

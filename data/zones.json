@@ -6,8 +6,11 @@
     "Arenas are DD2 combat_arena_* scenes; the plugin checks each one exists and skips any that don't.",
     "Faction choice follows DD2's own region natives: forest = Lost Battalion, farm = Plague Eaters,",
     "city = Fanatics, coast = Coastal crews, caves = Swine, mountain = the Cult.",
+    "visitors are DD1's wandering bosses, by monster class without its tier: the DD2 battle that stands in for them,",
+    "and 'star_field' when the place gives way to the stars while they are there.",
     "dd2_* zones are the main destinations, with DD1 areas optional: 'dd1_zone' is the DD1 zone whose maps,",
-    "curios, quest tables and loot they borrow; 'region_boss' is the lair boss their kill-boss quests send you to."
+    "curios, quest tables and loot they borrow; 'region_boss' is the lair boss their kill-boss quests send you to,",
+    "and 'boss_trinkets' are the DD2 trinkets only that boss leaves (one for its strongest quest, as DD1's bosses do)."
   ],
   "zones": {
     "crypts": {
@@ -98,6 +101,7 @@
       "blurb": "Burning streets ruled by the Fanatics. Lair boss: the Librarian.",
       "dd1_zone": "crypts",
       "region_boss": "librarian",
+      "boss_trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"],
       "arenas": {
         "hall": ["combat_arena_city_dungeon_exterior"],
         "room": ["combat_arena_city_dungeon_interior"]
@@ -116,6 +120,7 @@
       "blurb": "Rotting farmland stalked by Plague Eaters. Lair boss: the Harvest Child.",
       "dd1_zone": "warrens",
       "region_boss": "harvest_child",
+      "boss_trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"],
       "arenas": {
         "hall": ["combat_arena_farm_dungeon_exterior"],
         "room": ["combat_arena_farm_dungeon_interior"]
@@ -134,6 +139,7 @@
       "blurb": "War-torn woods haunted by the Lost Battalion. Lair boss: the Dreaming General.",
       "dd1_zone": "weald",
       "region_boss": "dreaming_general",
+      "boss_trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"],
       "arenas": {
         "hall": ["combat_arena_forest_dungeon_exterior"],
         "room": ["combat_arena_forest_dungeon_interior"]
@@ -171,6 +177,7 @@
       "blurb": "A fog-bound shore prowled by coastal crews. Lair boss: the Leviathan.",
       "dd1_zone": "cove",
       "region_boss": "leviathan",
+      "boss_trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"],
       "arenas": {
         "hall": ["combat_arena_coast_dungeon_exterior", "combat_arena_coast_faction"],
         "room": ["combat_arena_coast_dungeon_interior"]
@@ -184,6 +191,10 @@
         "leviathan": { "battle": "config:coast_dungeon_3", "arena": "combat_arena_coast_dungeon_interior" }
       }
     }
+  },
+  "visitors": {
+    "shambler": { "battle": "config:shambler", "star_field": true },
+    "collector": { "battle": "config:collector_region_1" }
   },
   "camp_ambush": "table:camp_mashes_master",
   "fallback_battle": "table:faction_mashes_road_master"

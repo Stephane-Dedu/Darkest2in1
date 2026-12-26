@@ -30,12 +30,14 @@ internal static partial class Dd1Audio
     private static Fsb5Index _index;
     private static readonly Dictionary<Fsb5Index.Chunk, Sound> Samples = new();
     private static readonly System.Random Rng = new();
-    private static readonly HashSet<string> Missing = new();
 
+    /// <summary>What we play from. The heroes' own banks are here for their camp skills.</summary>
     private static readonly string[] Banks =
     {
         "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
         "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
+        "hero_abomination", "hero_antiquarian", "hero_arbalest", "hero_bounty_hunter", "hero_crusader", "hero_grave_robber", "hero_hellion",
+        "hero_highwayman", "hero_houndmaster", "hero_jester", "hero_leper", "hero_man_at_arms", "hero_occultist", "hero_plague_doctor", "hero_vestal",
     };
     /// <summary>DD2's own, with the sounds of its regions. DD2 only ever plays the one it drives through, and never on our pages.</summary>
     private static readonly string[] RegionBanks = { "biome_city", "biome_farm", "biome_forest", "biome_coast" };
@@ -50,21 +52,25 @@ internal static partial class Dd1Audio
 
     public static bool Ready => Ensure();
 
+    /// <summary>Reads what is in the banks, while the campaign loads: it takes too long for a frame.</summary>
     public static void Prepare(Dd1Install dd1)
     {
         if (!Plugin.Dd1AudioOn.Value || _finding != null) return;
-        string dir = dd1.PathOf("audio", "secondary_banks"), dd2 = Path.Combine(Application.streamingAssetsPath, "Audio");
-        _finding = Task.Run(delegate 
+        string dd2 = Path.Combine(Application.streamingAssetsPath, "Audio");
+        _finding = Task.Run(delegate
         {
             try
             {
-                _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
-                FindVoices(dd1);
+                string names = dd1.PathOf("audio", "master_banks", "master_bank.strings.bank");
+                var banks = Banks.Select(b => dd1.PathOf("audio", "secondary_banks", b + ".bank")).ToList();
+                _index = Fsb5Index.Load(banks);
+                _events = FmodEvents.Load(names, banks, _index);
+                FindVoices(dd1, names);
                 _regions = Fsb5Index.Load(RegionBanks.Select(b => Path.Combine(dd2, b + ".bank")));
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogWarning("[audio] DD1's banks could not be read ahead: " + ex.Message);
+                Plugin.Log.LogWarning("[audio] DD1's banks could not be read: " + ex.Message);
             }
         });
     }
@@ -72,40 +78,20 @@ internal static partial class Dd1Audio
     private static bool Ensure()
     {
         if (_tried) return _ok;
-        if (Plugin.Dd1AudioOn.Value && Session.Current != null)
+        if (!Plugin.Dd1AudioOn.Value || Session.Current == null) return false;
+        Prepare(Session.Current.Dd1);
+        if (!_finding.IsCompleted) return false;
+        try
         {
-            var finding = _finding;
-            if (finding == null || finding.IsCompleted)
-            {
-                try
-                {
-                    if (!RuntimeManager.CoreSystem.hasHandle()) return false;
-                }
-                catch (Exception) { return false; }
-                _tried = true;
-                try
-                {
-                    string dir = Session.Current.Dd1.PathOf("audio", "secondary_banks");
-                    if (_index == null) _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
-                    _ok = _index.Count > 0;
-                    if (_ok) Warm("ui_shared", "ui_town", "town", "general");
-                    Plugin.Log.LogInfo($"[audio] DD1 sounds: {_index.Count} samples in {_index.Chunks.Count} sample banks");
-                    try
-                    {
-                        File.WriteAllLines(Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".",
-                            "dd1_audio_samples.txt"), _index.Names.OrderBy(n => n));
-                    }
-                    catch (Exception) { }
-                }
-                catch (Exception e)
-                {
-                    Plugin.Log.LogWarning("[audio] DD1 audio unavailable: " + e.Message);
-                    _ok = false;
-                }
-                return _ok;
-            }
+            if (!RuntimeManager.CoreSystem.hasHandle()) return false;
         }
-        return false;
+        catch (Exception) { return false; }
+        _tried = true;
+        _ok = _index?.Count > 0;
+        if (!_ok) return false;
+        Warm("ui_shared", "ui_town", "town", "general");
+        Plugin.Log.LogInfo($"[audio] DD1 sounds: {_index.Count} samples in {_index.Chunks.Count} sample banks, {_events.Count} events");
+        return true;
     }
 
     private static CREATESOUNDEXINFO Info(Fsb5Index.Chunk chunk, int subsound)
@@ -118,35 +104,6 @@ internal static partial class Dd1Audio
         };
         if (subsound >= 0) info.initialsubsound = subsound;
         return info;
-    }
-
-    public static void Play(string what, string zone = null, float? level = null, float pan = 0f)
-    {
-        if (!Ensure() || what == null) return;
-        var names = Candidates(what, zone ?? CurrentZone);
-        if (names.Count == 0)
-        {
-            if (Missing.Add(what)) Plugin.Log.LogInfo("[audio] no DD1 sample for " + what);
-            return;
-        }
-        string name = names[Rng.Next(names.Count)];
-        if (!_index.TryGet(name, out var chunk, out var i)) return;
-        try
-        {
-            var core = RuntimeManager.CoreSystem;
-            if (!TryBank(chunk, out var parent) || parent.getSubSound(i, out var sound) != RESULT.OK) return;
-            core.getMasterChannelGroup(out var master);
-            float own = level ?? 1f;
-            if (core.playSound(sound, master, paused: false, out var ch) == RESULT.OK)
-            {
-                ch.setVolume(Plugin.Dd1SoundVolume.Value * SfxGain() * own);
-                if (pan != 0f) ch.setPan(Mathf.Clamp(pan, -1f, 1f));
-            }
-        }
-        catch (Exception ex)
-        {
-            if (Missing.Add("!" + what)) Plugin.Log.LogWarning("[audio] " + what + ": " + ex.Message);
-        }
     }
 
     private static bool TryBank(Fsb5Index.Chunk chunk, out Sound parent)
@@ -183,42 +140,17 @@ internal static partial class Dd1Audio
         return Samples[chunk] = parent;
     }
 
-    private static void Warm(params string[] banks)
+    private static void Warm(params string[] banks) =>
+        Warm(_index.Chunks.Where(c => banks.Contains(Path.GetFileNameWithoutExtension(c.File))));
+
+    private static void Warm(IEnumerable<Fsb5Index.Chunk> chunks)
     {
-        foreach (var item in _index.Chunks.Where(c => !Samples.ContainsKey(c)
-            && banks.Contains(Path.GetFileNameWithoutExtension(c.File))))
-            Open(item, MODE.NONBLOCKING);
+        foreach (var chunk in chunks.Where(c => !Samples.ContainsKey(c)).ToList()) Open(chunk, MODE.NONBLOCKING);
     }
 
     /// <summary>The DD1 zone the party is in, or whose sounds its region borrows.</summary>
     public static string CurrentZone;
     private static string _warmZone, _ground;
-
-    /// <summary>One of the heroes sets a foot down.</summary>
-    public static void Footstep(float level = .45f, float pan = 0f) => Play("gen_party_foot_" + (_ground ?? "stone"), null, level, pan);
-
-    private static readonly Dictionary<(string, string), List<string>> Picked = new();
-
-    /// <summary>The DD1 samples for one of DD1's event names (or a sample name / prefix).</summary>
-    private static List<string> Candidates(string what, string zone)
-    {
-        if (!Picked.TryGetValue((what, zone), out var names)) names = (Picked[(what, zone)] = SamplesOf(what, zone));
-        return names;
-    }
-
-    private static List<string> SamplesOf(string what, string zone)
-    {
-        string prefix = what switch { "/general/map/room_transition" => zone != null && _index.Has("gen_map_door_open_" + zone)
-            ? ("gen_map_door_open_" + zone) : "gen_map_door_open", "/general/map/camp_start" => "gen_map_campstart",
-            "/general/map/camp_end" => "gen_map_campend", "/general/map/torch_out" => "gen_map_torchout",
-            "/general/combat/ambush" => "gen_combat_ambush", "/general/combat/retreat" => "gen_combat_retreat",
-            "/general/combat/victory" => "Combat_Level2_Victory", "/general/combat/start" => "gen_map_com_mix",
-            "/ui/shared/button_click" => _index.Has("ui_town_button_click") ? "ui_town_button_click"
-            : "ui_shared_button_click", _ => what.Trim('/').Replace('/', '_') };
-        if (Find(prefix, out _, out _)) return new List<string> { prefix };
-        return _index.Names.Concat(_regions?.Names ?? Enumerable.Empty<string>()).Where(n => n.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)
-            && n.Length > prefix.Length + 1 && char.IsDigit(n[prefix.Length + 1])).ToList();
-    }
 
     /// <summary>Music and ambience fade out (a cinematic is playing).</summary>
     public static bool Hush;
@@ -251,9 +183,6 @@ internal static partial class Dd1Audio
         }
         catch (Exception e) { Plugin.Log.LogWarning($"[audio] {file}: {e.Message}"); return null; }
     }
-
-    /// <summary>DD1 has a sample of this name.</summary>
-    public static bool Has(string sample) => Ensure() && _index.Has(sample);
 
     /// <summary>The building whose window is open in the Hamlet, or null.</summary>
     public static string House;

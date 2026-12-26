@@ -59,7 +59,7 @@ internal sealed class ResultsUi
         _uncovered.Clear();
         _tally = report == null ? null : new HomecomingTally(report, gem => S.Content.Items.Get(gem)?.SellPrice ?? 0);
         Restart();
-        if (report != null) Dd1Audio.Play(report.Result == "complete" ? "gen_raid_success" : "gen_raid_fail");
+        if (report != null) Dd1Audio.Play(report.Result == "complete" ? "/general/raid_screen/success" : "/general/raid_screen/fail");
     }
 
     private void Restart()
@@ -106,7 +106,7 @@ internal sealed class ResultsUi
         if (!_heroes)
         {
             if (!Gui.DdButton(new Rect(1630, 988, 260, 66), Words("progression_heroes", "Next"), true, 28)) return;
-            Dd1Audio.Play("gen_raid_hero_click");
+            Dd1Audio.Play("/general/raid_screen/hero_click");
             _heroes = true;
             Restart();
             _opened = Time.unscaledTime;
@@ -122,7 +122,7 @@ internal sealed class ResultsUi
         if (!Gui.DdButton(new Rect(1590, 988, 300, 66), canLeave ? Words("progression_return_to_town", "Return to Town") : "Returning...", canLeave, 26)) return;
         // Nobody leaves without having seen what became of the heroes.
         if (Uncover(report.Heroes.Where(h => Changed(h) && !_uncovered.ContainsKey(h)).ToList())) return;
-        Dd1Audio.Play("gen_raid_town_click");
+        Dd1Audio.Play("/general/raid_screen/town_click");
         UiRoot.Turn(d.BackToHamlet);
     }
 
@@ -167,7 +167,7 @@ internal sealed class ResultsUi
         int treasure = _tally.Treasure.Count(t => t.Lands <= seconds), heirlooms = _tally.Heirlooms.Count(t => t.Lands <= seconds);
         if (treasure + heirlooms <= _landed) return;
         _landed = treasure + heirlooms;
-        Dd1Audio.Play(heirlooms > 0 ? "gen_raid_heirloom_add" : "gen_raid_treasure_add");
+        Dd1Audio.Play(heirlooms > 0 ? "/general/raid_screen/heirloom_add" : "/general/raid_screen/treasure_add");
     }
 
     /// <summary>Where a tile of a row lies. A long row closes up instead of leaving the frame.</summary>
@@ -220,8 +220,8 @@ internal sealed class ResultsUi
         DrawFrames("raid_results.heroes_frames", RowsTop);
         for (int i = 0; i < report.Heroes.Count && i < 4; i++) DrawHero(report.Heroes[i], RowsTop + RowStep * i, seconds);
         if (Event.current.type != EventType.Repaint) return;
-        if (!_experienceHeard && report.Heroes.Any(h => h.XpGained > 0)) { _experienceHeard = true; Dd1Audio.Play("gen_raid_resolve_in"); }
-        if (!_masksHeard && seconds >= ExperienceSeconds && report.Heroes.Any(Changed)) { _masksHeard = true; Dd1Audio.Play("gen_raid_maskflash"); }
+        if (!_experienceHeard && report.Heroes.Any(h => h.XpGained > 0)) { _experienceHeard = true; Dd1Audio.Play("/general/raid_screen/resolve_in"); }
+        if (!_masksHeard && seconds >= ExperienceSeconds && report.Heroes.Any(Changed)) { _masksHeard = true; Dd1Audio.Play("/general/raid_screen/mask_flash"); }
     }
 
     private void DrawHero(HeroResult hero, float y, float seconds)
@@ -302,7 +302,7 @@ internal sealed class ResultsUi
     {
         if (heroes.Count == 0) return false;
         foreach (var hero in heroes) _uncovered[hero] = Time.unscaledTime;
-        Dd1Audio.Play("gen_raid_quirk_click");
+        Dd1Audio.Play("/general/raid_screen/quirk_click");
         return true;
     }
 

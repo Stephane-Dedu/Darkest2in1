@@ -21,14 +21,11 @@ internal static partial class Dd1Audio
     private static IReadOnlyList<float> _turns = Array.Empty<float>();
 
     /// <summary>Reads what his recordings are called and where their texts turn. Too slow for a frame.</summary>
-    private static void FindVoices(Dd1Install dd1)
+    private static void FindVoices(Dd1Install dd1, string names)
     {
-        string names = dd1.PathOf("audio", "master_banks", "master_bank.strings.bank");
         var banks = VoiceBanks.Select(b => dd1.PathOf("audio", "secondary_banks", b + ".bank")).Where(File.Exists).ToList();
         var voices = Fsb5Index.Load(banks);
-        foreach (string bank in banks)
-            foreach (var speech in FmodEvents.Load(names, bank, voices))
-                Speeches[speech.Key] = speech.Value;
+        foreach (var speech in FmodEvents.Load(names, banks, voices)) Speeches[speech.Key] = speech.Value;
         _voices = voices;   // last: whoever sees it finds the speeches complete
     }
 

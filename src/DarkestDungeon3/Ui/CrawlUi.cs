@@ -95,7 +95,7 @@ internal sealed partial class CrawlUi
         else if (DrawHunger(crawl, exp)) UiRoot.ModalOpen = true;
         else if (exp.Camp != null) DrawCamp(crawl, exp);
         else { DrawPrompt(crawl, exp); DrawSecretControls(crawl, exp); }
-        Gui.DrawAnnouncement(exp.Camp != null ? 268f : 210f);
+        Gui.DrawAnnouncement(exp.Camp != null ? CampNoticeY : Gui.NoticeY);
     }
 
     /// <summary>What frames the scene: the torch and the quest above, the party's panel and the map below.</summary>
@@ -281,7 +281,12 @@ internal sealed partial class CrawlUi
         bool camp = stage != null && (scenery?.ShowsCamp(exp) ?? false);
         if ((scenery is null || !scenery.IsCrossing(exp)) && !camp)
         {
-            DrawProps(crawl, exp, slide, floor, partyScene != null ? scenery : null);
+            // The Shambler's dark swallows what stands in the hall.
+            float left = stage != null ? 1f - scenery.Void : 1f;
+            var clear = GUI.color;
+            GUI.color = new Color(clear.r, clear.g, clear.b, clear.a * left);
+            if (left > 0f) DrawProps(crawl, exp, slide, floor, partyScene != null ? scenery : null);
+            GUI.color = clear;
             var painted = gates && scenery.GatesStand ? scenery : null;
             if (!exp.InRoom) DrawDoors(crawl, exp, zone, slide, regional != null && !gates, doorInput, floor, painted);
             else if (gates)
@@ -305,7 +310,7 @@ internal sealed partial class CrawlUi
                 CurioDrop = null;
             }
         }
-        if (!camp) Darkness.Torch(exp.Light);
+        if (!camp) Darkness.Torch(stage != null ? scenery.TorchOver(exp.Light) : exp.Light);
         return stage != null;
     }
 
@@ -811,22 +816,27 @@ internal sealed partial class CrawlUi
         var actor = Dd2Api.Actor(D.Party.Guid(D.SelectedHeroId ?? ""));
         if (hero == null || actor == null) return;
 
-        // Banner (DD1 panel.banner.darkest): portrait, name and class, then the five skill slots above "1-5".
+        // Banner (DD1 panel.banner.darkest): portrait, name and class, then the five skill slots above "1-5". The iron
+        // crown rings the portrait of a hero whose resolve broke, or held, and pushes the words aside.
+        string trait = Dd1Stress.Trait(actor);
+        bool afflicted = Dd1Stress.Afflicted(actor);
+        if (trait != null) Gui.At(Art.Panel(afflicted ? "seal.affliction.png" : "seal.heroic.png"), 271, 733);
         var portrait = Art.HeroIcon(hero.ClassId, actor.ActorDataMode?.Id);
         if (portrait != null) Art.DrawSprite(new Rect(262, 738, 96, 96), portrait);
         if (RightClicked(new Rect(250, 728, 270, 120))) _sheetHeroId = hero.Id;
+        float left = trait != null ? 404 : 366, wide = 516 - left;
         float nameSize = 30;
-        while (nameSize > 18 && ExpeditionSkin.Width(hero.Name, nameSize, heading: true) > 146) nameSize -= 2;
-        Gui.Text(new Rect(366, 742, 150, 36), hero.Name, nameSize, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(366, 780, 150, 26), HamletUi.Pretty(hero.ClassId), 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
-        Gui.Text(new Rect(366, 804, 150, 24), $"Resolve {hero.ResolveLevel}", 17, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        while (nameSize > 18 && ExpeditionSkin.Width(hero.Name, nameSize, heading: true) > wide - 4) nameSize -= 2;
+        Gui.Text(new Rect(left, 742, wide, 36), hero.Name, nameSize, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        Gui.Text(new Rect(left, 780, wide, 26), HamletUi.Pretty(hero.ClassId), 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        if (trait != null) Gui.Text(new Rect(left, 804, wide, 24), Dd1Stress.Name(trait), 18, afflicted ? Gui.Blood : Gui.Gold, TextAnchor.MiddleLeft);
+        else Gui.Text(new Rect(left, 804, wide, 24), $"Resolve {hero.ResolveLevel}", 17, Gui.Dd1Class, TextAnchor.MiddleLeft);
         if (!DrawCampSkills(exp, hero.Id)) DrawSkillRow(hero, actor);
 
         // Hero panel (DD1 panel.hero.darkest at 240,856): health at (130,11) in red, stress at (130,40) in grey,
         // then DD1's one column of stats at (60,72) in its "stat" font (ubuntu_small): grey label, white value.
         Gui.Text(new Rect(370, 862, 200, 28), $"{actor.HpRounded:0}/{actor.CurrentHpMax:0}", 22, new Color(0.75f, 0f, 0f), TextAnchor.MiddleLeft);
-        Gui.Text(new Rect(370, 891, 280, 28), $"{Core.Expedition.ResolveStress.Dd1(actor.Stress):0.#}/200" +
-            (Dd1Stress.Trait(actor) is { } trait ? " · " + Dd1Stress.Name(trait) : ""), 20, new Color(0.75f, 0.73f, 0.67f), TextAnchor.MiddleLeft);
+        Gui.Text(new Rect(370, 891, 200, 28), $"{Core.Expedition.ResolveStress.Dd1(actor.Stress):0.#}/200", 20, new Color(0.75f, 0.73f, 0.67f), TextAnchor.MiddleLeft);
         DrawStats(hero.Id, actor);
 
         // Equipment (hero_equipment 238,0) and trinkets (hero_trinket 453,0), in the panel's painted frames.
@@ -922,7 +932,7 @@ internal sealed partial class CrawlUi
             if (Gui.Hotspot(r) && !Drag.JustDropped)
             {
                 // DD1: shift+click throws one away to make room (quest items can't be).
-                if (shift) { if (crawl.Discard(key)) { Runtime.Dd1Audio.Play("/gen/item/discard"); S.Persist(); } else Gui.Announce("That can't be left behind."); }
+                if (shift) { if (crawl.Discard(key)) { Dd1Audio.Play("/general/items/discard"); S.Persist(); } else Gui.Announce("That can't be left behind."); }
                 else UseItem(key, crawl);
             }
         }
@@ -937,8 +947,8 @@ internal sealed partial class CrawlUi
 
     private static void UseItem(string key, Crawl crawl)
     {
-        string done = crawl.UseSupply(D.SelectedHeroId, key);
-        if (done != null) { Gui.Announce(done); S.Persist(); return; }
+        string done = D.UseSupply(D.SelectedHeroId, key);
+        if (done != null) { Gui.Announce(done); return; }
         if (key == Supply.Food && crawl.IsFull(D.SelectedHeroId)) { Gui.Announce("This hero is full."); return; }
         if (key == Supply.Torch) D.UseTorch();
         else if (key == Supply.Firewood && crawl.CanCamp) D.MakeCamp();

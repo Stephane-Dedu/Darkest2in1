@@ -99,9 +99,11 @@ internal sealed partial class EmbarkUi
             }
             ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), trinket ? "Trinket"
                 : Gui.Num(reward.Amount, "#,0"), count > 5 ? 17 : 22, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
-            ExpeditionSkin.Tip(cell, !trinket ? $"{reward.Amount} {HamletUi.Pretty(reward.Type)}"
-                : (LootDrop.IsTrinketRarity(reward.Id) ? (HamletUi.Pretty(reward.Id) + " trinket")
-                : HamletUi.Pretty(reward.Id ?? "trinket")));
+            if (trinket && reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id))
+            {
+                if (cell.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(reward.Id);
+            }
+            else ExpeditionSkin.Tip(cell, trinket ? HamletUi.Pretty(reward.Id ?? "any") + " trinket" : $"{reward.Amount} {HamletUi.Pretty(reward.Type)}");
         }
     }
 

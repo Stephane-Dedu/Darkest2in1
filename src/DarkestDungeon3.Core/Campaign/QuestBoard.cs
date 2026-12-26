@@ -109,7 +109,7 @@ public static class QuestBoard
         }
 
         // Extra zones (DD2 regions): their lair boss, one tier at a time at zone levels 2, 4 and 6 like DD1's bosses,
-        // paying what the borrowed DD1 zone's boss quest of that tier pays (without its boss-only trinket).
+        // paying what the borrowed DD1 zone's boss quest of that tier pays (its boss-only trinket is the lair boss's own).
         foreach (var zone in open.Where(Dungeon.ZoneBase.IsExtra))
         {
             string boss = Dungeon.ZoneBase.BossOf(zone);
@@ -123,6 +123,8 @@ public static class QuestBoard
                 int difficulty = Difficulties[tier - 1];
                 string baseZone = Dungeon.ZoneBase.Of(zone);
                 var model = dd1.Goals.Plot.FirstOrDefault(p => p.Dungeon == baseZone && p.Type == "kill_boss" && p.Progression && p.Difficulty == difficulty);
+                int seed = estate.NextSeed();
+                var trophies = Dungeon.ZoneBase.TrophiesOf(zone);
                 yield return new QuestOffer
                 {
                     Id = "plot:" + id,
@@ -130,19 +132,23 @@ public static class QuestBoard
                     Type = "kill_boss",
                     Length = 2,
                     Difficulty = difficulty,
-                    MapSeed = estate.NextSeed(),
+                    MapSeed = seed,
                     IsPlot = true,
                     PlotId = id,
                     BossId = boss,
                     ResolveXp = model?.ResolveXp ?? 4 << (tier - 1),
-                    Rewards = model?.Rewards.Where(r => !(r.Type == "trinket" && r.Id != null && r.Id.StartsWith("boss_")))
-                                  .Select(r => new Reward(r.Type, r.Amount, r.Id)).ToList()
+                    Rewards = model?.Rewards.Where(r => !IsTrophy(r) || trophies.Count > 0)
+                                  .Select(r => new Reward(r.Type, r.Amount, IsTrophy(r) ? new Rng(seed).Pick(trophies) : r.Id)).ToList()
                               ?? new List<Reward> { new(Currency.Gold, 4500 * tier) },
                 };
                 break;
             }
         }
     }
+
+    /// <summary>The trinket only a DD1 boss leaves, at its strongest ("boss_necromancer").</summary>
+    private static bool IsTrophy(Reward reward) =>
+        reward.Type == "trinket" && reward.Id?.StartsWith(Core.Expedition.FadedMemory.TrinketPrefix + "boss_", StringComparison.Ordinal) == true;
 
     public static QuestOffer Build(Estate estate, Dd1Campaign dd1, string zone, string type, int length, int difficulty, Rng rng)
     {

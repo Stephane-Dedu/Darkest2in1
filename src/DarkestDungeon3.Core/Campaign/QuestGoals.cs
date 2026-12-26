@@ -113,8 +113,10 @@ public sealed class QuestGoals
             };
             foreach (var item in (quest["completion_reward"]?["items_definition"]?["items"] as JObject)?.Properties().Select(x => x.Value) ?? Enumerable.Empty<JToken>())
             {
-                string type = (string)item["type"];
-                pq.Rewards.Add(new Reward(type == "heirloom" ? (string)item["id"] : type, (int)item["amount"]));
+                string type = (string)item["type"], id = (string)item["id"];
+                // A trinket named here is DD1's own (a champion boss's trophy).
+                pq.Rewards.Add(type == "trinket" ? new Reward(type, (int)item["amount"], Core.Expedition.FadedMemory.TrinketPrefix + id)
+                    : new Reward(type == "heirloom" ? id : type, (int)item["amount"]));
             }
             foreach (var t in p["additional_trinket_completion_rewards"] as JArray ?? new JArray())
                 pq.Rewards.Add(new Reward("trinket", (int?)t["amount"] ?? 1, (string)t["rarity"]));

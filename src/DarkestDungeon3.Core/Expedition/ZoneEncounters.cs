@@ -37,7 +37,10 @@ public sealed class ZoneEncounters
     {
         var z = new ZoneEncounters { _root = JObject.Parse(json) };
         foreach (var p in (z._root["zones"] as JObject)?.Properties() ?? Enumerable.Empty<JProperty>())
+        {
             Core.Dungeon.ZoneBase.Register(p.Name, (string)p.Value["dd1_zone"], (string)p.Value["region_boss"]);
+            Core.Dungeon.ZoneBase.RegisterTrophies(p.Name, (p.Value["boss_trinkets"] as JArray)?.Select(t => (string)t).ToList());
+        }
         return z;
     }
 
@@ -117,6 +120,21 @@ public sealed class ZoneEncounters
         plan.Arenas.AddRange(arenas);
         return Finish(plan);
     }
+
+    /// <summary>The fight with a rare visitor (DD1's wandering bosses) in a hall of this zone: DD2's own battle with
+    /// them, where the party stands. Null when nobody in DD2 stands in for them.</summary>
+    public FightPlan VisitorPlan(string zone, int difficulty, string dd1Monster, Rng rng)
+    {
+        if (Visitor(dd1Monster) is not { } visitor || (string)visitor["battle"] is not { } battle) return null;
+        var plan = Plan(zone, difficulty, FightKind.Hall, rng);
+        plan.Battle = battle;
+        return plan;
+    }
+
+    /// <summary>Whether this visitor brings the stars with them: the place is gone while they are there.</summary>
+    public bool BringsStars(string dd1Monster) => (bool?)Visitor(dd1Monster)?["star_field"] ?? false;
+
+    private JObject Visitor(string dd1Monster) => _root["visitors"]?[BossKey(dd1Monster) ?? ""] as JObject;
 
     private FightPlan Finish(FightPlan plan)
     {

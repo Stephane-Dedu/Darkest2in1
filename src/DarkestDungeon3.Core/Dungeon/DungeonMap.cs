@@ -58,6 +58,9 @@ public sealed class HallTile
     public bool IsQuestGoal;
     /// <summary>A hand-made map's named battle (DD1 mash "named:" entry), else null (rolled from the zone).</summary>
     public string MashName;
+    /// <summary>The rare visitor who took this square's fight over (a DD1 monster class: the Shambler, the Collector),
+    /// else null. He stays until he is beaten.</summary>
+    public string Visitor;
     /// <summary>Plot-map secret door target; -1 for ordinary squares and older saves.</summary>
     public int SecretRoomId = -1;
     public bool SecretDoorAlwaysAccessible;

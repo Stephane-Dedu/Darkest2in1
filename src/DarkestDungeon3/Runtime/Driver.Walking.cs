@@ -60,7 +60,7 @@ internal sealed partial class Driver
             return;
         }
         WalkProgress = Expedition.InRoom ? 0f : carry;
-        if (Expedition.InRoom) Dd1Audio.Play("/general/map/room_transition");
+        if (Expedition.InRoom) Dd1Audio.Door(opens: false);
         if (_interruptsThisStep || IsWalking && Crawl.CurioHere != null)
         {
             _interruptsThisStep = false;

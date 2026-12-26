@@ -195,10 +195,17 @@ internal sealed partial class HamletUi
         _ => Pretty(building),
     };
 
+    /// <summary>The survivalist and the nomad wagon are the two DD1 gave no door.</summary>
+    private static string EnterSound(string building) => building switch
+    {
+        Buildings.StageCoach => "/town/enter_coach",
+        Buildings.Survivalist or Buildings.NomadWagon => "/ui/town/page_open",
+        _ => "/town/enter_" + building,
+    };
+
     private void Open(string building)
     {
-        // DD1's door sound for the building (the coach is "coach" there).
-        Dd1Audio.Play("/town/enter_" + (building == Buildings.StageCoach ? "coach" : building));
+        Dd1Audio.Play(EnterSound(building));
         Ancestor.On("enter_building", building);
         _building = building;
         _panelScroll = Vector2.zero;
@@ -255,8 +262,6 @@ internal sealed partial class HamletUi
 
     private void DrawRoster()
     {
-        // The brighter estate sky must not wash out roster capacity and sort controls.
-        Gui.Fill(new Rect(RosterX,0,Gui.W-RosterX,132),new Color(.02f,.018f,.017f,.97f));
         // Resolve a recruit's release before the roster's click handlers can change the open page.
         if (_panel == Panel.StageCoach && Drag.Drop<RecruitDrag>(RosterColumn.Area, out var hired))
         {
@@ -295,8 +300,8 @@ internal sealed partial class HamletUi
     /// </summary>
     private void DrawEstateBar()
     {
-        Gui.Fill(new Rect(0, BarY, 1550, Gui.H - BarY), new Color(0, 0, 0, 0.8f));
-        Gui.Fill(new Rect(0, BarY, 1550, 2), new Color(0.35f, 0.29f, 0.18f));
+        Gui.Fill(new Rect(0, BarY, Gui.W, Gui.H - BarY), new Color(0, 0, 0, 0.8f));
+        Gui.Fill(new Rect(0, BarY, Gui.W, 2), new Color(0.35f, 0.29f, 0.18f));
         var anchor = new Vector2(200, BarY + 42);
 
         // estate_large_currency_layout: icon at (0,-50), number at (90,-16).
@@ -481,7 +486,7 @@ internal sealed partial class HamletUi
         if (hover) Gui.Tip(_upgradesOpen ? "Close the upgrades" : $"Upgrade the {Name(_building)}");
         if (!Gui.Hotspot(r)) return;
         _upgradesOpen = !_upgradesOpen;
-        Runtime.Dd1Audio.Play(_upgradesOpen ? "/ui/town/button_page_open" : "/ui/town/button_page_close");
+        Dd1Audio.Play(_upgradesOpen ? "/ui/town/page_open" : "/ui/town/page_close");
     }
 
     /// <summary>The window's name on DD1's plate, the two lines at the top left of every building's background
@@ -520,7 +525,7 @@ internal sealed partial class HamletUi
         if (Drag.Drop<HeroDrag>(W(560, 20, 820, 110), out var dropped))
         {
             _heroId = dropped.HeroId;
-            Runtime.Dd1Audio.Play("/ui/town/char_add");
+            Dd1Audio.Play("/ui/town/character_add");
         }
         var hero = E.Hero(_heroId);
         if (hero == null)
@@ -535,7 +540,7 @@ internal sealed partial class HamletUi
         if (Gui.Hotspot(slot))
         {
             _heroId = null;
-            Runtime.Dd1Audio.Play("/ui/town/char_remove");
+            Dd1Audio.Play("/ui/town/character_remove");
             return null;
         }
         return hero;
@@ -619,7 +624,7 @@ internal sealed partial class HamletUi
                 if (canTry && !shortOfGold && Gui.Hotspot(r))
                 {
                     hamlet.UpgradeEquipment(hero.Id, slot);
-                    Runtime.Dd1Audio.Play(slot == Hamlet.Weapon ? "/town/blacksmith_purchase_wep" : "/town/blacksmith_purchase_arm");
+                    Dd1Audio.Play(slot == Hamlet.Weapon ? "/town/blacksmith_purchase_weapon" : "/town/blacksmith_purchase_armor");
                     S.Persist();
                 }
             }
@@ -705,7 +710,7 @@ internal sealed partial class HamletUi
                     if (why == null && Gui.Hotspot(r))
                     {
                         if (rank == 0) hamlet.LearnSkill(hero.Id, skill.Id); else hamlet.MasterSkill(hero.Id, skill.Id, known);
-                        Runtime.Dd1Audio.Play("/town/guild_purchase_skill");
+                        Dd1Audio.Play("/town/trainer_purchase_skill");
                         S.Persist();
                     }
                 }
@@ -1172,7 +1177,7 @@ internal sealed partial class HamletUi
                 if (can && Gui.Hotspot(r))
                 {
                     hamlet.BuyUpgrade(level.TreeId, level.Code);
-                    Runtime.Dd1Audio.Play("/town/gen_building_upgrade");
+                    Dd1Audio.Play("/town/building_upgrade_" + _building);
                     Ancestor.On("upgrade_building", level.TreeId.Split('.')[0]);
                     S.Persist();
                 }

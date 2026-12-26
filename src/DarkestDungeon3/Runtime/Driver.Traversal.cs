@@ -23,6 +23,7 @@ internal sealed partial class Driver
         StopWalking();
         _pace = 0f;
         _doorTo = roomId; _doorFrom = Time.unscaledTime; _doorCrawl = Crawl;
+        Dd1Audio.Door(opens: true);
         return true;
     }
 
@@ -36,6 +37,7 @@ internal sealed partial class Driver
         var events=Crawl.EnterDoor(target);
         LastStepTime=-10;LastStepDir=0;WalkProgress=0;
         _wasInRoom=Expedition.InRoom;_fadeInFrom=Time.unscaledTime;
+        Dd1Audio.Door(opens: false);
         Handle(events);
         return true;
     }
@@ -51,6 +53,7 @@ internal sealed partial class Driver
             LastStepTime = -10f; LastStepDir = 0;
             WalkProgress = 0;
             _wasInRoom = Expedition.InRoom; _fadeInFrom = Time.unscaledTime;
+            Dd1Audio.Door(opens: false);
         }
         Handle(events);
     }

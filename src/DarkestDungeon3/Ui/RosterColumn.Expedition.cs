@@ -10,9 +10,7 @@ internal static partial class RosterColumn
 {
     private static HeroRecord DrawExpedition(Estate estate, int capacity, Func<HeroRecord, Look> look, bool draggable, bool readOnly)
     {
-        var gradient = Art.Dd1("campaign", "town", "roster", "roster_bggrad.png");
-        if (gradient != null) GUI.DrawTexture(new Rect(X - 12, 0, 395, 1080), gradient);
-        else Gui.Fill(new Rect(X - 12, 0, 395, 1080), ExpeditionSkin.Ink);
+        Shade(new Rect(X - 12, 0, 395, 1080));
         ExpeditionSkin.Text(new Rect(X + 8, 40, 244, 42), "Hero roster", 32, ExpeditionSkin.Ivory, heading: true);
         ExpeditionSkin.Text(new Rect(X + 262, 44, 90, 34), $"{estate.Roster.Count}/{capacity}", 24, ExpeditionSkin.Brass, TextAnchor.MiddleRight);
         string[] labels = { "Activity", "Class", "Resolve", "Stress" };

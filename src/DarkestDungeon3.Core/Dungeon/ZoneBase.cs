@@ -23,6 +23,19 @@ public static class ZoneBase
         if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, boss);
     }
 
+    // Region → the trinkets its lair boss leaves (zones.json "boss_trinkets").
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>> Trophies = new();
+
+    public static void RegisterTrophies(string zone, IReadOnlyList<string> trinkets)
+    {
+        if (!string.IsNullOrEmpty(zone) && trinkets is { Count: > 0 }) Trophies[zone] = trinkets;
+    }
+
+    /// <summary>The trinkets the lair boss of an extra zone leaves to whoever beats it at its strongest, as DD1's bosses
+    /// do (their "boss_necromancer" and so on). Empty when the zone has none of its own.</summary>
+    public static IReadOnlyList<string> TrophiesOf(string zone) =>
+        zone != null && Trophies.TryGetValue(zone, out var trinkets) ? trinkets : System.Array.Empty<string>();
+
     /// <summary>The DD1 zone whose data this zone uses (itself for DD1's own zones).</summary>
     public static string Of(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Dd1Zone : zone;
 

@@ -6,11 +6,11 @@ namespace Run
     {
         static GameObject scene, menu; static readonly float[] Ranks = { -.635f, -1.65f, -2.71f, -3.77f }; public static float Load = .6f; static float entersAt = -1, runsAt = -1; static bool hooked; static (Vector3 p, float f, int m, float d) eye;
         static Driver D => Driver.Instance;
-        public static void Begin()
+        public static void Begin(bool tell = false)
         {
             if (!hooked) { hooked = true; var before = Loop.Before; Loop.Before = () => { before?.Invoke(); Tick(); }; }
             Dd2Combat.InFight = true; Dd2Combat.InPlace = true; Dd2Combat.Retreated = false; Dd2Combat._requestedAt = Time.unscaledTime; Dd2Combat._returnStart = -1f; Dd2Combat._returnPending = false; Dd2Combat._clock = 0f; Dd2Combat._readyClock = -1f; Dd2Combat._returnClock = -1f; Dd2Combat._clockFrame = Time.frameCount; Dd2Combat._revealedAt = -1f; Dd2Combat._revealStart = -1f; Dd2Combat._nativePresentation = true;
-            Dd1Backdrop.Reset(true, true); Ring.Running = false; Ring.To = To; entersAt = Time.unscaledTime + Load; runsAt = entersAt + .45f; D.Announce("Enemies ahead!"); D.Phase = Phase.Fighting;
+            Dd1Backdrop.Reset(true, true); Ring.Running = false; Ring.To = To; entersAt = Time.unscaledTime + Load; runsAt = entersAt + .45f; if (tell) D.Announce("Enemies ahead!"); D.Phase = Phase.Fighting;
         }
         static void To(GameModeType mode) { if (mode != GameModeType.DRIVING) return; Leave(); Dd2Combat.OnFightOver(false); }
         /// <summary>DD2's combat scene is there: its arena, its camera and the party.</summary>

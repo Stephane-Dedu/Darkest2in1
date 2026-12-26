@@ -58,6 +58,7 @@ internal static class CombatAssetPrewarm
     private static double _maximumJobMs;
     private static bool _quitHooked, _quitting;
     private static bool _hurried;
+    private static float _nextVisitors;
 
     internal static bool Ready => _expedition == null || _reported;
 
@@ -110,6 +111,23 @@ internal static class CombatAssetPrewarm
                 _battles.Add(plan.Battle);
             }
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
+        }
+
+        // DD1's wandering bosses are rare: theirs are read only once they may come (the torch burns out, the pack fills
+        // up, an altar stands in this hall).
+        if (_reported && driver.Phase == Phase.Crawling && Time.unscaledTime >= _nextVisitors)
+        {
+            _nextVisitors = Time.unscaledTime + 1f;
+            var here = expedition.Quest;
+            foreach (string visitor in driver.Crawl?.VisitorsNear() ?? new List<string>())
+            {
+                string battle = Session.Current?.Zones?.VisitorPlan(here.Dungeon, here.Difficulty, visitor, new Core.Rng(0))?.Battle;
+                if (battle == null || BattleKeys.Contains(battle)) continue;
+                QueueBattle(battle);
+                _reported = false;
+                _started = Time.unscaledTime;
+                Plugin.Log.LogInfo($"[combat warmup] {visitor} may come: preparing {battle}");
+            }
         }
 
         // Party actors are assigned after embark. Warm the actual skin/weapon kit as well as its base and

@@ -57,7 +57,7 @@ internal static class RealmInventory
         if (IconButton(At(441, 22, 32, 32), Ri("realm_inventory_unequip_trinkets.png"), "Unequip all trinkets"))
         {
             int n = S.Hamlet.UnequipAllTrinkets();
-            if (n > 0) { Dd1Audio.Play("/ui/dun/trink_unqeuip"); S.Persist(); }
+            if (n > 0) { Dd1Audio.Play("/ui/dungeon/trink_unequip"); S.Persist(); }
         }
         SortButton(At(483, 22, 32, 32), "class", Ri("realm_inventory_sort_class.png"), "Sort by class");
         SortButton(At(525, 22, 32, 32), "rarity", Ri("realm_inventory_sort_rarity.png"), "Sort by rarity");
@@ -77,7 +77,7 @@ internal static class RealmInventory
         if (Drag.Drop<TrinketDrag>(panel, out var back) && back.FromHero != null && E.Hero(back.FromHero) is { } wearer &&
             wearer.TrinketAt(back.FromSlot) == back.TrinketId && Core.Campaign.Town.TrinketEquipment.Unequip(E, wearer, back.FromSlot))
         {
-            Dd1Audio.Play("/ui/dun/trink_unqeuip");
+            Dd1Audio.Play("/ui/dungeon/trink_unequip");
             S.Persist();
             return;
         }
@@ -196,7 +196,7 @@ internal static class RealmInventory
         _descending = _sort == key && !_descending;
         _sort = key;
         Sort();
-        Dd1Audio.Play("/ui/town/sortby");
+        Dd1Audio.Play("/ui/town/sort_by");
         S.Persist();
     }
 

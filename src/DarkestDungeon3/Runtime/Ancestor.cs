@@ -80,19 +80,22 @@ internal static class Ancestor
         if (!Dd1Line(quest, "quest_start", QuestTags(quest))) RegionLine(quest.Dungeon, goal);
     }
 
-    /// <summary>A fight begins. <paramref name="lair"/>: with the quest's boss.</summary>
-    public static void Fight(QuestOffer quest, bool lair)
+    /// <summary>A fight begins. <paramref name="lair"/>: with the quest's boss. <paramref name="visitor"/>: with one of
+    /// DD1's wandering bosses.</summary>
+    public static void Fight(QuestOffer quest, bool lair, string visitor = null)
     {
         if (lair && ZoneBase.IsExtra(quest.Dungeon)) RegionLine(quest.Dungeon, RegionNarration.LairBattle);
-        else Dd1Line(quest, "combat_start", lair ? new[] { Narration.BossClass(quest.BossId) } : None);
+        else Dd1Line(quest, "combat_start", Names(lair ? quest.BossId : visitor), waits: visitor != null);
     }
 
     /// <summary>It is won. His word on a dead boss is worth waiting for, whatever DD2 says of the last blow.</summary>
-    public static void Win(QuestOffer quest, bool lair)
+    public static void Win(QuestOffer quest, bool lair, string visitor = null)
     {
-        bool boss = lair && !ZoneBase.IsExtra(quest.Dungeon);
-        if (!boss || !Dd1Line(quest, "kill_monster", new[] { Narration.BossClass(quest.BossId) }, waits: true)) Dd1Line(quest, "victory", None);
+        string dead = !lair ? visitor : ZoneBase.IsExtra(quest.Dungeon) ? null : quest.BossId;
+        if (dead == null || !Dd1Line(quest, "kill_monster", Names(dead), waits: true)) Dd1Line(quest, "victory", None);
     }
+
+    private static string[] Names(string boss) => boss == null ? None : new[] { Narration.BossClass(boss) };
 
     /// <summary>The results of a quest.</summary>
     public static void Judge(QuestOffer quest, bool complete)
@@ -214,7 +217,8 @@ internal static class Ancestor
         bool begins = !ReferenceEquals(_watched, expedition);
         if (!begins)
         {
-            if (expedition.Light <= 0f && _light > 0f) On("torchlight_out");
+            // Who put it out speaks for himself.
+            if (expedition.Light <= 0f && _light > 0f && Driver.Instance.Crawl?.Visitor == null) On("torchlight_out");
             else if (expedition.Light >= RadiantLight && _light < RadiantLight) On("torchlight_full");
             if (_inRoom && !expedition.InRoom) On("enter_hallway", expedition.Quest.PlotId);
         }

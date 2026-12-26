@@ -17,6 +17,22 @@ public sealed class CurioReport
     public List<string> Effects = new();
     public string QuirkGained, Purged;
     public bool Scouted;
+    /// <summary>The set fight it called up (a <c>named:</c> row of DD1's encounter tables), else null: the Shambler's Altar.</summary>
+    public string Summoned;
+    /// <summary>Which of the curio's items was laid on it, counted from 1 as DD1's table lists them. 0 is the bare hand.</summary>
+    public int ItemNumber;
+    /// <summary>DD1 calls the effect it had a good or a bad one; null when it had none, or one that is neither.</summary>
+    public bool? EffectIsGood;
+
+    /// <summary>What came of it as DD1's sounds sort it ("result_category"): 0 bad, 1 neither, 2 good.</summary>
+    public int Category(Func<string, bool> goodQuirk) => OutcomeType switch
+    {
+        "Loot" or "Scouting" or "Purge" => 2,
+        "Disease" or "Summon" => 0,
+        "Quirk" when QuirkGained != null => goodQuirk(QuirkGained) ? 2 : 0,
+        "Effect" when EffectIsGood is { } good => good ? 2 : 0,
+        _ => 1,
+    };
 
     /// <summary>JSON restores shared loot objects as copies. Rebind waiting drops to their display entries without
     /// changing counts or producing rewards; identical entries are matched only once.</summary>
@@ -86,6 +102,11 @@ public sealed class CurioResolver
     /// <summary>Items that do something special on this curio (e.g. a skeleton key on a locked strongbox).</summary>
     public IEnumerable<string> UsefulItems(string curioId) => _curios.Get(curioId)?.Items.Select(i => i.Item) ?? Enumerable.Empty<string>();
 
+    /// <summary>The set fights (<c>named:</c> rows) this curio can call up, by hand or with an item: the Shambler's Altar.</summary>
+    public IEnumerable<string> Summons(string curioId) => _curios.Get(curioId) is not { } def ? Enumerable.Empty<string>()
+        : def.Outcomes.Concat(def.Items.Select(i => i.Outcome)).Where(o => o?.Type == "Summon")
+            .SelectMany(o => o.Results.Select(r => r.Name)).Distinct();
+
     public CurioReport Resolve(string curioId, string heroId, string itemId, ExpeditionState state, IParty party, Rng rng)
     {
         var report = new CurioReport { CurioId = curioId, HeroId = heroId };
@@ -103,6 +124,7 @@ public sealed class CurioResolver
         if (interaction != null && state.Pack.TryUse(itemId))
         {
             report.ItemUsed = itemId;
+            report.ItemNumber = def.Items.IndexOf(interaction) + 1;
             outcome = interaction.Outcome;
         }
         else
@@ -145,6 +167,9 @@ public sealed class CurioResolver
                 }
                 report.Scouted = true;
                 break;
+            case "Summon":
+                report.Summoned = PickWeighted(outcome.Results, r => r.Weight, rng)?.Name;
+                break;
         }
         return report;
     }
@@ -153,6 +178,7 @@ public sealed class CurioResolver
                                   Rng rng, CurioReport report, ExpeditionState state)
     {
         var e = _effects.Get(effectName);
+        if (report != null) report.EffectIsGood = e?.Str("curio_result_type") switch { "positive" => true, "negative" => false, _ => null };
         string target = e?.Str("target");
         bool contentHealing = _contentLoot != null && _curios.ContentSourceOf(curioId) != "base"
             && (target == "performer" || target == "performer_group")

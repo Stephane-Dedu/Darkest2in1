@@ -264,9 +264,7 @@ internal sealed partial class CrawlUi
         if (crawl.TakeLeftBehind(left, index, taken))
         {
             if (!complete && crawl.State.QuestComplete) Gui.Announce("Quest complete! You may return to the Hamlet.");
-            // DD1's per-kind loot sounds (ui_dun_loot_take_*).
-            string kind = drop?.Type switch { "gold" => "gold", "heirloom" => "heirloom", "gem" => "jewelry", "provision" or "supply" => "provisions", _ => "all" };
-            Dd1Audio.Play("/ui/dun/loot_take_" + kind);
+            Dd1Audio.Play("/ui/dungeon/loot_take_" + drop.Type);
             S.Persist();
         }
         else { Gui.Announce("No room in the pack."); Dd1Audio.Play("/ui/shared/button_invalid"); }

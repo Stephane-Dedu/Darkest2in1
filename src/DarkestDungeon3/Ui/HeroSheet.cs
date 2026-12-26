@@ -203,7 +203,7 @@ internal static class HeroSheet
             if (Gui.Hotspot(r) && !Drag.JustDropped)
             {
                 if (!Core.Campaign.Town.TrinketEquipment.Unequip(E, h, i)) return;
-                Dd1Audio.Play("/ui/dun/trink_unqeuip");
+                Dd1Audio.Play("/ui/dungeon/trink_unequip");
                 S.Persist();
                 return;
             }
@@ -215,7 +215,7 @@ internal static class HeroSheet
         string refusal = Core.Campaign.Town.TrinketEquipment.Refusal(E, S.Catalog, drag.TrinketId, drag.FromHero, drag.FromSlot, h, slot);
         if (refusal != null) { Gui.Announce(refusal); return; }
         if (!Core.Campaign.Town.TrinketEquipment.Transfer(E, S.Catalog, drag.TrinketId, drag.FromHero, drag.FromSlot, h, slot)) return;
-        Dd1Audio.Play("/ui/dun/trink_equip");
+        Dd1Audio.Play("/ui/dungeon/trink_equip");
         S.Persist();
     }
 

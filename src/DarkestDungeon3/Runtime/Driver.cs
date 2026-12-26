@@ -421,7 +421,7 @@ internal sealed partial class Driver : MonoBehaviour
         _interruptsThisStep = false; // this explicit transition already stopped the route
         _wasInRoom = Expedition.InRoom;
         _fadeInFrom = Time.unscaledTime;
-        Dd1Audio.Play("/general/map/room_transition");
+        Dd1Audio.Door(opens: true);
         return true;
     }
 
@@ -585,7 +585,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true) return;
         var edge = Expedition.Map.FindCorridor(Expedition.RoomId, roomId);
         if (edge != null) ExpeditionViewStage.Instance?.BeginPassage(Expedition, edge.Id, Expedition.RoomId, 0f);
-        Dd1Audio.Play("/general/map/room_transition");
+        Dd1Audio.Door(opens: true);
         _travelTo = roomId;
         _travelFrom = Time.unscaledTime;
     }
@@ -627,7 +627,9 @@ internal sealed partial class Driver : MonoBehaviour
     {
         float before = Expedition.Light;
         Handle(Crawl.UseTorch());
-        if (Expedition.Light > before) Ui.Gui.Announce("The torch flares.");
+        if (Expedition.Light <= before) return;
+        Dd1Audio.Play("/general/items/torch");
+        Ui.Gui.Announce("The torch flares.");
     }
 
     public void Fight()
@@ -679,9 +681,13 @@ internal sealed partial class Driver : MonoBehaviour
             RecoveryFailed("The memory is waiting for its encounter resources. Your return is saved.");
             return;
         }
+        // DD1's wandering bosses are DD2's too: whoever took this fight over comes with DD2's own battle.
+        string visitor = kind == FightKind.Hall && !memory && !_exportedBossFight ? Crawl.Visitor : null;
+        var visit = visitor != null && checkpoint == null ? S.Zones.VisitorPlan(quest.Dungeon, quest.Difficulty, visitor, rng) : null;
+        plan = visit ?? plan;
         // DD1's encounter tables pick the monsters; DD2 look-alikes fight in their place (bosses keep DD2's battles,
         // and DD2's regions keep their own natives).
-        if (!memory && !_exportedBossFight && checkpoint == null && kind != FightKind.Boss && S.Bestiary != null && !Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon))
+        if (visit == null && !memory && !_exportedBossFight && checkpoint == null && kind != FightKind.Boss && S.Bestiary != null && !Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon))
         {
             var monsters = Crawl.FightMonsters(kind == FightKind.Room ? "room" : "hall");
             plan.Enemies = S.Bestiary.Translate(monsters, rng, Dd2Combat.EnemySize);
@@ -708,7 +714,8 @@ internal sealed partial class Driver : MonoBehaviour
                 }))
         {
             // DD1's own monster art over the DD2 stand-ins (only for a translated DD1 encounter).
-            Dd1Audio.Play(heroesSurprised ? "/general/combat/ambush" : "/general/combat/start");
+            Dd1Audio.Play(kind == FightKind.CampAmbush ? "/general/combat/ambush" : "/general/combat/start",
+                ("start_condition", heroesSurprised ? 2f : monstersSurprised ? 1f : 0f));
             Dd1MonsterView.Prepare(memory ? new[] { Expedition.FadedMemory.BossId } : !_exportedBossFight && plan.Enemies != null && Dd2Combat.LastBattleId == "dd3_dd1_encounter" ? Expedition.FightMonsters : null, plan.Enemies);
             if (_exportedBossFight) ExportedBoss.Arm();
             // Heroes drawn with DD1's art: a memory's whole party, and DD1-only classes (the Shieldbreaker) always.
@@ -718,7 +725,7 @@ internal sealed partial class Driver : MonoBehaviour
             if (heroArt.Count > 0 && !Dd1MonsterView.PrepareHeroes(heroArt)) Plugin.Log.LogWarning("[dd1art] DD1 hero sprites could not be prepared");
             Phase = Phase.Fighting;
             _lair = kind == FightKind.Boss;
-            if (!memory) Ancestor.Fight(quest, _lair);
+            if (!memory) Ancestor.Fight(quest, _lair, visitor);
             S.Persist();
         }
         else if (memory) RecoveryFailed("The memory could not open. Retry the saved expedition when the game is ready.");
@@ -749,20 +756,27 @@ internal sealed partial class Driver : MonoBehaviour
             return;
         }
         if (FadedMemory.Active(Expedition)) { ReturnFromMemory(true); return; }
+        string visitor = Crawl.Visitor;
         Handle(Crawl.ResolveBattle());
         Dd1Audio.Play("/general/combat/victory");
         if (Crawl.LastSpoils is { } spoils)
             Plugin.Log.LogInfo($"[loot] {spoils.Kind} fight ({string.Join(" ", spoils.Dd1Monsters)}): " +
                                $"took {string.Join(", ", spoils.Taken)}; left {string.Join(", ", spoils.LeftBehind)}");
         Phase = Phase.Crawling;
-        Ancestor.Win(Expedition.Quest, _lair);
+        Ancestor.Win(Expedition.Quest, _lair, visitor);
         S.Persist();
     }
 
     public void ClearObstacle(bool byHand = false)
     {
+        string obstacle = Crawl.CurrentTile?.ContentId;
+        bool shovel = !byHand && Expedition.Pack.Count(Supply.Shovel) > 0;
         var events = Crawl.ClearObstacle(byHand);
-        if (byHand && events.Any(e => e.Type == CrawlEventType.ObstacleCleared)) Ancestor.On("obstacle_clear_no_item");
+        if (events.Any(e => e.Type == CrawlEventType.ObstacleCleared))
+        {
+            Dd1Audio.Play("/props/obstacles/" + obstacle + (shovel ? "" : "_by_hand"));
+            if (byHand) Ancestor.On("obstacle_clear_no_item");
+        }
         Handle(events);
     }
     /// <summary>The player's answer to a hungry party: a meal for everyone, or none.</summary>
@@ -785,6 +799,17 @@ internal sealed partial class Driver : MonoBehaviour
             return;
         }
         var report = Crawl.InteractCurio(heroId, itemId, out var overflow);
+        if (report != null) Dd1Audio.Play("/props/curios/" + report.CurioId, ("item_index", report.ItemNumber), ("result_category", report.Category(S.Catalog.IsPositive)));
+        if (report?.Summoned != null && Crawl.FightWaiting)
+        {
+            // The Shambler's Altar: no scroll, he is there.
+            StopWalking();
+            Dd2Api.Torch = Expedition.Light;
+            Announce(report.Text ?? "Something answers from the dark!");
+            S.Persist();
+            Fight();
+            return;
+        }
         if (report != null)
         {
             Say($"{S.Save.Estate.Hero(heroId)?.Name}: {report.Text ?? report.OutcomeType}" +
@@ -828,22 +853,35 @@ internal sealed partial class Driver : MonoBehaviour
 
     public void SkipCurio() => Crawl.SkipCurio();
 
+    /// <summary>Uses a supply on a hero. What it did, or null if it did nothing and is still in the pack.</summary>
+    public string UseSupply(string hero, string item)
+    {
+        string done = Crawl.UseSupply(hero, item);
+        if (done == null) return null;
+        Dd1Audio.Play(item == Supply.Food ? "/general/party/eat" : "/general/items/" + item);
+        S.Persist();
+        return done;
+    }
+
     public void MakeCamp()
     {
         if (!Crawl.CanCamp) return;
         Dd1Audio.Play("/general/map/camp_start");
+        Dd1Audio.Expect(Expedition.CampSkills.Values.SelectMany(known => known).Select(skill => "/camp/skill/" + skill));
         Ancestor.On("camp");
         Handle(Crawl.MakeCamp());
     }
     public bool EatMeal(Meal meal)
     {
         if (!Crawl.EatMeal(meal)) return false;
+        if (meal != Meal.None) Dd1Audio.Play("/general/party/eat");
         S.Persist();
         return true;
     }
     public bool UseCampSkill(string hero, string skill, string target)
     {
         if (!Crawl.UseCampSkill(hero, skill, target)) return false;
+        Dd1Audio.Play("/camp/skill/" + skill);
         S.Persist();
         return true;
     }
@@ -876,10 +914,10 @@ internal sealed partial class Driver : MonoBehaviour
     /// <summary>Events that should stop an auto-walk (DD1 stops for anything you need to look at).</summary>
     private int _interrupts;
 
-    private const float FightPatience = 8f;
-    private float _fightPatience = 8f;
+    /// <summary>How long a fight waits for its enemies to be read, for the party to stand, and for the stars.</summary>
+    private const float FightPatience = 8f, RunOutPatience = 3f, StarPatience = 5f;
+    private float _fightPatience = FightPatience;
     private (FightKind Kind, bool Heroes, bool Monsters, float Since)? _comingFight;
-    private const float RunOutPatience = 3f;
 
     private void Handle(List<CrawlEvent> events)
     {
@@ -905,13 +943,12 @@ internal sealed partial class Driver : MonoBehaviour
                     Announce(e.ContentId == "camp" ? "The camp is ambushed in the night!" : "Something stirs in the dark...");
                     break;
                 case CrawlEventType.TrapSprung:
-                    Dd1Audio.Play("prop_trap_" + (e.ContentId ?? "spikes").Replace("_", ""));
+                    Dd1Audio.Play("/props/traps/" + (e.ContentId ?? "spikes"));
                     Announce($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "The party"} springs the trap!");
                     Ancestor.On("trap");
                     break;
                 case CrawlEventType.TrapDisarmed:
-                    string zone = Core.Dungeon.ZoneBase.Of(Expedition.Quest?.Dungeon);
-                    Dd1Audio.Play(Dd1Audio.Has("prop_trap_disarm_" + zone) ? "prop_trap_disarm_" + zone : "prop_trap_disarm");
+                    Dd1Audio.Play("/props/traps/" + (e.ContentId ?? "spikes") + "_disarm");
                     Announce($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "The party"} disarms the trap.");
                     break;
                 // These open a scroll of their own, which says it all.
@@ -923,13 +960,22 @@ internal sealed partial class Driver : MonoBehaviour
                 case CrawlEventType.Hunger: Interrupt("The party is hungry."); break;
                 case CrawlEventType.ObstacleCleared: Say("The way is clear."); break;
                 case CrawlEventType.Curio: _interrupts++; Say($"There is something here: {e.ContentId}."); break;
-                case CrawlEventType.Ate: Say("The party eats."); break;
+                case CrawlEventType.Ate:
+                    Dd1Audio.Play("/general/party/eat");
+                    Say("The party eats.");
+                    break;
                 case CrawlEventType.Starving:
                     Say("The party goes without food.");
                     Ancestor.On("hunger_starve");
                     break;
-                case CrawlEventType.Scouted: Announce("Scouting reveals the way ahead."); break;
-                case CrawlEventType.QuestComplete: Announce("Quest complete! You may return to the Hamlet."); break;
+                case CrawlEventType.Scouted:
+                    Dd1Audio.Play("/general/map/scout_start");
+                    Announce("Scouting reveals the way ahead.");
+                    break;
+                case CrawlEventType.QuestComplete:
+                    Dd1Audio.Play("/general/party/quest_goal_complete");
+                    Announce("Quest complete! You may return to the Hamlet.");
+                    break;
                 case CrawlEventType.Stress: break;
             }
         }
@@ -956,7 +1002,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
     {
-        if (CombatAssetPrewarm.Ready && PartyStands)
+        if (CombatAssetPrewarm.Ready && PartyStands && !StarsComing)
         {
             StartFight(kind, heroesSurprised, monstersSurprised);
             return;
@@ -965,26 +1011,23 @@ internal sealed partial class Driver : MonoBehaviour
         if (!CombatAssetPrewarm.Ready) CombatAssetPrewarm.Hurry();
     }
 
+    /// <summary>The dark is still spreading round the party (<see cref="ExpeditionViewStage.StarsComing"/>).</summary>
+    private bool StarsComing => ExpeditionViewStage.Instance?.StarsComing(this) == true;
+
     private void StartComingFight()
     {
-        if (_comingFight is { } coming)
+        if (_comingFight is not { } coming) return;
+        float waited = Time.unscaledTime - coming.Since;
+        if (!PartyStands && waited < RunOutPatience || StarsComing && waited < StarPatience
+            || !CombatAssetPrewarm.Ready && waited < _fightPatience)
         {
-            float waited = Time.unscaledTime - coming.Item4;
-            if (!PartyStands && waited < 3f)
-            {
-                Gui.HoldAnnouncement();
-                return;
-            }
-            if (!CombatAssetPrewarm.Ready && waited < _fightPatience)
-            {
-                Gui.HoldAnnouncement();
-                return;
-            }
-            _comingFight = null;
-            _fightPatience = CombatAssetPrewarm.Ready ? 8f : 1f;
-            Plugin.Log.LogInfo($"[combat timing] the fight waited {waited * 1000f:0} ms for the party to stand and its enemies to be read{(CombatAssetPrewarm.Ready ? "" : ", which they are not yet")}");
-            StartFight(coming.Item1, coming.Item2, coming.Item3);
+            Gui.HoldAnnouncement();
+            return;
         }
+        _comingFight = null;
+        _fightPatience = CombatAssetPrewarm.Ready ? FightPatience : 1f;
+        Plugin.Log.LogInfo($"[combat timing] the fight waited {waited * 1000f:0} ms for the party to stand and its enemies to be read{(CombatAssetPrewarm.Ready ? "" : ", which they are not yet")}");
+        StartFight(coming.Kind, coming.Heroes, coming.Monsters);
     }
 
     private void Announce(string text)

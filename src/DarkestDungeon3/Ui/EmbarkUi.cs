@@ -356,7 +356,7 @@ internal sealed partial class EmbarkUi
             var icon = rw.Type == "trinket" ? Art.Dd1("panels", "icons_equip", "trinket", "inv_trinket+_unknown.png") ?? null : Art.InventoryIcon(rw.Type, rw.Amount, rw.Type == "gold" ? 1750 : 99);
             if (icon != null) GUI.DrawTexture(r, icon, ScaleMode.ScaleToFit);
             else Gui.Fill(r, new Color(0.1f, 0.08f, 0.06f, 0.9f));
-            Gui.Text(new Rect(r.x - 6, r.yMax - 30, r.width + 12, 28), rw.Type == "trinket" ? HamletUi.Pretty(rw.Id ?? "trinket") : rw.Amount.ToString(), rw.Type == "trinket" ? 14 : 22, Color.white, TextAnchor.LowerCenter);
+            Gui.Text(new Rect(r.x - 6, r.yMax - 30, r.width + 12, 28), rw.Type != "trinket" ? rw.Amount.ToString() : rw.Id == null || LootDrop.IsTrinketRarity(rw.Id) ? HamletUi.Pretty(rw.Id ?? "trinket") : HeroSheet.TrinketName(rw.Id), rw.Type == "trinket" ? 14 : 22, Color.white, TextAnchor.LowerCenter);
         }
     }
 

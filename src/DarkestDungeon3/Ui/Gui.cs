@@ -144,7 +144,8 @@ internal static partial class Gui
 
     private static string _announce;
     private static float _announceUntil;
-    public const float NoticeY = 210f;
+    /// <summary>Under the torch and its name, above the heroes' heads.</summary>
+    public const float NoticeY = 255f;
 
     public static void Announce(string text, float seconds = 2.2f)
     {
@@ -154,7 +155,7 @@ internal static partial class Gui
 
     public static void HoldAnnouncement() => _announceUntil = Mathf.Max(_announceUntil, Time.unscaledTime + 0.6f);
 
-    public static void DrawAnnouncement(float middle = 210f)
+    public static void DrawAnnouncement(float middle = NoticeY)
     {
         if (_announce != null && !(Time.unscaledTime > _announceUntil))
         {

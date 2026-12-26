@@ -93,6 +93,7 @@ internal sealed partial class ExpeditionViewStage
                 _geometry.transform.localScale);
             foreach (var sceneMesh in _sceneMeshes) DrawPart(sceneMesh, sceneryToParty, PartyCamera);
             DrawGates(exp, scene, regionToParty, PartyCamera);
+            DrawStars(scene, regionToParty, view, PartyCamera);
             DrawSceneCurios(exp, scene, regionToParty);
             DrawRun(exp, scene, x, view, regionToParty);
             _partyFrames.Request(exp, view, _focus);

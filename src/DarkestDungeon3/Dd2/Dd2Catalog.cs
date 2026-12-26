@@ -19,17 +19,6 @@ namespace DarkestDungeon3.Dd2;
 /// </summary>
 internal sealed class Dd2Catalog : IHeroCatalog
 {
-    /// <summary>DD1 rarity → DD2 trinket tags that count as that rarity.</summary>
-    private static readonly Dictionary<string, string[]> RarityTags = new()
-    {
-        ["very_common"] = new[] { "common" },
-        ["common"] = new[] { "common" },
-        ["uncommon"] = new[] { "uncommon" },
-        ["rare"] = new[] { "rare" },
-        ["very_rare"] = new[] { "very_rare", "rare" },
-        ["ancestral"] = new[] { "very_rare", "unique" },
-    };
-
     private readonly Dd1Lore _lore;
     private IReadOnlyList<string> _classes;
     private int _classAvailability;
@@ -109,25 +98,10 @@ internal sealed class Dd2Catalog : IHeroCatalog
     public bool IsDisease(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsDisease;
     public bool IsPositive(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsPositive;
 
-    /// <summary>DD1 rarity → DD2 trinket rarities (DD2's "cultist" trinkets are the Cult's cursed ones: never sold).</summary>
-    private static readonly Dictionary<string, string[]> Dd2Rarities = new()
-    {
-        ["very_common"] = new[] { "common" },
-        ["common"] = new[] { "common" },
-        ["uncommon"] = new[] { "common", "rare" },
-        ["rare"] = new[] { "rare" },
-        ["very_rare"] = new[] { "epic" },
-        ["ancestral"] = new[] { "ancestral" },
-    };
-
     public string RandomTrinket(string rarity, Rng rng, string forClass = null)
     {
-        var all = Tables.Trinkets.Values.Where(t => t.Rarity != "cultist" && (t.HeroClass == null || t.HeroClass == forClass))
-                                        .OrderBy(t => t.Id, StringComparer.Ordinal).ToList();
-        if (all.Count == 0) return null;
-        var wanted = rarity != null && Dd2Rarities.TryGetValue(rarity, out var r) ? r : new[] { "common" };
-        var matching = all.Where(t => wanted.Contains(t.Rarity)).ToList();
-        return rng.Pick(matching.Count > 0 ? matching : all).Id;
+        var pool = Core.Dd2Data.TrinketPool.For(Tables.Trinkets.Values, rarity, forClass);
+        return pool.Count > 0 ? rng.Pick(pool).Id : null;
     }
 
     public bool TrinketFits(string trinketId, string classId) =>

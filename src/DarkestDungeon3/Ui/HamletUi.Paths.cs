@@ -113,7 +113,7 @@ internal sealed partial class HamletUi
         if (ExpeditionSkin.Button(W(574, 670, 735, 48), $"Follow {previewName} · {Gui.Num(hamlet.PathTrainingCost, "#,0")} gold", why == null, 25)
             && hamlet.TrainPath(hero.Id, catalog, _previewPath, S.Save.Expedition != null))
         {
-            Runtime.Dd1Audio.Play("/town/guild_purchase_skill");
+            Dd1Audio.Play("/town/trainer_purchase_skill");
             S.Persist();
             _guildPaths = false;
         }

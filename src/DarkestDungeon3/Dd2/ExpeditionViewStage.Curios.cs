@@ -126,6 +126,7 @@ internal sealed partial class ExpeditionViewStage
                 var light = LightAt(px);
                 var paint = new Color(Mathf.Clamp(light.R, 0.85f, 1.4f), Mathf.Clamp(light.G, 0.85f, 1.4f),
                     Mathf.Clamp(light.B, 0.85f, 1.4f), 1f).gamma;
+                paint.a = 1f - _void;   // the dark swallows it too
                 _curioPaint.SetColor("_BaseColor", !used && tile == _hoveredTile && Time.frameCount - _hoveredFrame <= 1
                     ? (paint * new Color(1.15f, 1.11f, 1.03f, 1f)) : paint);
                 Graphics.DrawMesh(shape.Mesh, world, _curioMaterial, Layer, PartyCamera, 0, _curioPaint,

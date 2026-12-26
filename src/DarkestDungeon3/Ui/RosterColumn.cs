@@ -29,6 +29,15 @@ internal static partial class RosterColumn
         ("roster_sort_stress", "Sort by stress", h => h.Stress),
     };
 
+    /// <summary>DD1's shadow behind the list. Its picture leaves the last part empty for the bar at the bottom.</summary>
+    private static void Shade(Rect r)
+    {
+        const float Filled = 915f / 1080f;
+        if (Art.Dd1("campaign", "town", "roster", "roster_bggrad.png") is { } shade)
+            GUI.DrawTextureWithTexCoords(r, shade, new Rect(0f, 1f - Filled, 1f, Filled));
+        else Gui.Fill(r, new Color(0f, 0f, 0f, .7f));
+    }
+
     /// <summary>DD1: a sort button reorders the roster for good; the same one again reverses it.</summary>
     private static void DrawSortButtons(Estate estate)
     {
@@ -70,15 +79,18 @@ internal static partial class RosterColumn
     public static HeroRecord Draw(Estate estate, int capacity, Func<HeroRecord, Look> look = null, bool draggable = false, bool expeditionStyle = false, bool readOnly = false)
     {
         if (expeditionStyle) return DrawExpedition(estate, capacity, look, draggable, readOnly);
-        var grad = Art.Dd1("campaign", "town", "roster", "roster_bggrad.png");
-        if (expeditionStyle) Gui.Fill(new Rect(X - 12, 72, 382, Spacing * Visible + 60), new Color(0.025f, 0.028f, 0.03f, 0.93f));
-        else if (grad != null) GUI.DrawTexture(new Rect(X, 0, 373, 1080), grad);
-        else Gui.Fill(new Rect(X, 0, 370, 1080), new Color(0, 0, 0, 0.7f));
+        Shade(new Rect(X, 0, 373, 958));
+        // The brighter sky must not wash out the number of heroes and the sort signs.
+        var head = new Color(.02f, .018f, .017f, .97f);
+        var colour = GUI.color;
+        GUI.color = head;
+        GUI.DrawTexture(new Rect(X - 38, 0, 90, FirstY), Darkness.FromLeft);
+        GUI.color = colour;
+        Gui.Fill(new Rect(X + 52, 0, Gui.W - X - 52, FirstY), head);
 
         var topFrame = Art.Dd1("campaign", "town", "roster", "roster_topframe.png");
-        if (topFrame != null && !expeditionStyle) GUI.DrawTexture(new Rect(X - 6, FirstY - 60, 383, 60), topFrame);
-        if (expeditionStyle) Gui.Text(new Rect(X + 4, 32, 220, 40), "Hero roster", 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(X + (expeditionStyle ? 246 : 20), 40, 130, 40), $"{estate.Roster.Count}/{capacity}", 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        if (topFrame != null) GUI.DrawTexture(new Rect(X - 6, FirstY - 60, 383, 60), topFrame);
+        Gui.Text(new Rect(X + 20, 40, 130, 40), $"{estate.Roster.Count}/{capacity}", 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
         DrawSortButtons(estate);
 
         var area = new Rect(X, FirstY, 370, Spacing * Visible);
@@ -125,16 +137,20 @@ internal static partial class RosterColumn
             if (overlay != null) GUI.DrawTexture(new Rect(x + 20, y + 10, 82, 82), overlay, ScaleMode.ScaleToFit);
             GUI.color = old;
 
+            // DD1's plate: the name on its band, the stress above the line, the arms' and armour's ranks beside their signs.
             var nameColour = l.Dim ? Gui.Dim : Gui.Dd1Name;
-            Gui.Text(new Rect(x + 116, y + 6, 200, 32), h.Name, 24, nameColour, TextAnchor.MiddleLeft, heading: true);
-            Gui.Text(new Rect(x + 116, y + 30, 170, 24), l.Note ?? HamletUi.Pretty(h.ClassId), 17, l.Note != null ? Gui.Blood : Gui.Dd1Class, TextAnchor.MiddleLeft);
+            Gui.Text(new Rect(x + 116, y + 2, 176, 28), h.Name, 24, nameColour, TextAnchor.MiddleLeft, heading: true);
+            Gui.Text(new Rect(x + 116, y + 28, 240, 20), l.Note ?? HamletUi.Pretty(h.ClassId), 16, l.Note != null ? Gui.Blood : Gui.Dd1Class, TextAnchor.MiddleLeft);
             Gui.Text(new Rect(x + 290, y + 6, 70, 32), h.ResolveLevel.ToString(), 26, Gui.Dd1Text, TextAnchor.MiddleCenter, heading: true);
             for (int p = 0; p < 10; p++)
             {
-                var pip = p < h.Stress-10 ? over ?? full : p < h.Stress ? full : empty;
-                if (pip != null) GUI.DrawTexture(new Rect(x + 116 + p * 13, y + 58, 11, 18), pip, ScaleMode.ScaleToFit);
+                var pip = p < h.Stress - 10 ? over ?? full : p < h.Stress ? full : empty;
+                if (pip != null) GUI.DrawTexture(new Rect(x + 116 + p * 12, y + 47, 10, 12), pip, ScaleMode.ScaleToFit);
             }
-            if (h.Resolve?.TraitId is { } trait) Gui.Text(new Rect(x+116,y+77,210,18),Dd2.Dd1Stress.Name(trait),15,Gui.Blood,TextAnchor.MiddleLeft);
+            Gui.Text(new Rect(x + 154, y + 67, 30, 26), (h.WeaponRank + 1).ToString(), 18, Gui.Dd1Class, TextAnchor.MiddleLeft, heading: true);
+            Gui.Text(new Rect(x + 226, y + 67, 30, 26), (h.ArmorRank + 1).ToString(), 18, Gui.Dd1Class, TextAnchor.MiddleLeft, heading: true);
+            if (h.Resolve?.TraitId is { } trait)
+                Gui.Text(new Rect(x + 246, y + 68, 114, 24), Dd2.Dd1Stress.Name(trait), 17, h.Resolve.Virtuous ? Gui.Gold : Gui.Blood, TextAnchor.MiddleRight);
             if (Gui.Hotspot(r) && !Drag.JustDropped) clicked = h;
         }
 
