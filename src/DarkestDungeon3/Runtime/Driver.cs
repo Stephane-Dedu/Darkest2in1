@@ -104,10 +104,11 @@ internal sealed partial class Driver : MonoBehaviour
         string region = Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition?.Quest?.Dungeon : null;
         RegionSceneryArt.Prepare(region, ExpeditionViewStage.Paints(region));
         NativeCurioArt.Prepare(Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition : null);
-        Dd1Audio.Update(Phase, Core.Dungeon.ZoneBase.Of(Expedition?.Quest?.Dungeon), Expedition?.Camp != null,
+        var view = ExpeditionViewStage.Instance;
+        Dd1Audio.Update(Phase, Expedition?.Quest?.Dungeon, view?.SceneName, Expedition?.Camp != null,
                         Expedition?.Light ?? 100f, Expedition is { InRoom: false },
                         boss: Expedition is { InRoom: true } && Crawl?.CurrentRoom?.Content == Core.Dungeon.RoomContent.Boss,
-                        won: LastReport?.Result == "complete");
+                        won: LastReport?.Result == "complete", fires: view?.FiresHeard ?? default);
         Ancestor.Update(Phase);
         if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
         var stage = HeroStage.Instance;

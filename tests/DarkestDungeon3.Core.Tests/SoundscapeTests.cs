@@ -7,21 +7,22 @@ namespace DarkestDungeon3.Core.Tests;
 
 public class SoundscapeTests
 {
-    private static readonly Fsb5Index Banks = Fsb5Index.Load(new[] { "music", "ambience" }
-        .Select(bank => Dd1TestInstall.Find().PathOf("audio", "secondary_banks", bank + ".bank")));
+    private static readonly Fsb5Index Banks = Fsb5Index.Load(new[] { "music", "ambience", "general", "raid_screen" }
+        .Select(bank => Dd1TestInstall.Find().PathOf("audio", "secondary_banks", bank + ".bank"))
+        .Concat(new[] { "city", "farm", "forest", "coast" }.Select(region => Path.Combine(Dd2TestInstall.StreamingAssets(), "Audio", "biome_" + region + ".bank"))));
 
     private static IReadOnlyList<string> Family(string name) => Banks.Has(name) ? new[] { name } : Banks.Names
         .Where(sample => sample.StartsWith(name + "_", StringComparison.OrdinalIgnoreCase) && char.IsDigit(sample[name.Length + 1]))
         .OrderBy(sample => sample, StringComparer.Ordinal).ToList();
 
     [Fact]
-    public void EverySoundIsInDd1sBanks()
+    public void EverySoundIsInTheGamesBanks()
     {
         foreach (var place in Soundscape.All)
         {
-            Assert.True(Banks.Has(place.Steady), place.Steady);
-            Assert.True(place.Dark == null || Banks.Has(place.Dark), place.Dark);
-            foreach (string family in place.Noises.Concat(place.DarkNoises)) Assert.True(Family(family).Count > 0, family);
+            Assert.NotEmpty(place.Beds);
+            Assert.All(place.Beds, bed => Assert.True(Banks.Has(bed.Sample), bed.Sample));
+            foreach (var family in place.Noises.Concat(place.DarkNoises)) Assert.True(Family(family.Name).Count > 0, family.Name);
         }
         foreach (var score in Score.All)
             foreach (string part in score.Parts.Append(score.Opening).Append(score.Ending).Where(part => part != null))
@@ -76,7 +77,8 @@ public class SoundscapeTests
         return heard;
     }
 
-    [Theory, InlineData("crypts"), InlineData("weald"), InlineData("warrens"), InlineData("cove"), InlineData("darkestdungeon")]
+    [Theory, InlineData("crypts"), InlineData("weald"), InlineData("warrens"), InlineData("cove"), InlineData("darkestdungeon"),
+     InlineData("dd2_city"), InlineData("dd2_farm"), InlineData("dd2_forest"), InlineData("dd2_coast")]
     public void NoisesComeNowAndThenAndTurnDarkWithTheTorch(string zone)
     {
         var place = Soundscape.Dungeon(zone);
@@ -84,7 +86,7 @@ public class SoundscapeTests
         var dark = Listen(place, 0, 600, 3);
         Assert.InRange(light.Count, 600 / place.Most - 1, 600 / place.Least + 1);
         Assert.True(dark.Count > light.Count);
-        bool Dark(DistantNoises.Noise noise) => place.DarkNoises.Any(family => Family(family).Contains(noise.Sample));
+        bool Dark(DistantNoises.Noise noise) => place.DarkNoises.Any(family => Family(family.Name).Contains(noise.Sample));
         Assert.DoesNotContain(light, noise => Dark(noise.Noise));
         Assert.InRange(dark.Count(noise => Dark(noise.Noise)) / (float)dark.Count, .65f, .99f);
         for (int i = 1; i < light.Count; i++)
@@ -102,17 +104,90 @@ public class SoundscapeTests
     {
         Assert.Null(Soundscape.House(null));
         Assert.Null(Soundscape.House(Buildings.StageCoach));
-        Assert.Equal("amb_town_tavern", Soundscape.House(Buildings.Tavern).Steady);
+        Assert.Equal("amb_town_tavern", Assert.Single(Soundscape.House(Buildings.Tavern).Beds).Sample);
         Assert.Empty(Listen(Soundscape.House(Buildings.Guild), 100, 120, 1));
         var tavern = Listen(Soundscape.House(Buildings.Tavern), 100, 120, 1);
         Assert.InRange(tavern.Count, 15, 60);
         var camp = Soundscape.Dungeon("weald", camping: true);
-        Assert.Equal("amb_local_campfire", camp.Steady);
+        Assert.Equal("amb_local_campfire", Assert.Single(camp.Beds).Sample);
         var night = Listen(camp, 100, 600, 5);
         Assert.InRange(night.Count, 17, 45);
         Assert.All(night, noise => Assert.Contains("_dark", noise.Noise.Sample));
         // The whispers and the chants take turns.
         var abbey = Listen(Soundscape.House(Buildings.Abbey), 100, 600, 2);
         for (int i = 1; i < abbey.Count; i++) Assert.NotEqual(abbey[i - 1].Noise.Sample, abbey[i].Noise.Sample);
+    }
+
+    [Fact]
+    public void ARegionSoundsLikeItselfAndEachOfItsPlacesLikeWhatStandsThere()
+    {
+        Assert.Equal(new[] { "dd2_city", "dd2_coast", "dd2_farm", "dd2_forest" }, Soundscape.RegionNames.OrderBy(name => name, StringComparer.Ordinal));
+        foreach (string region in Soundscape.RegionNames)
+        {
+            var place = Soundscape.Dungeon(region);
+            string own = "amb_" + region.Substring(4) + "_";
+            Assert.All(place.Beds, bed => Assert.Contains(own, bed.Sample));
+            Assert.All(place.Noises.Concat(place.DarkNoises), family => Assert.StartsWith(own, family.Name));
+            // By a good torch nothing of the dark is heard; without one it is louder than the day.
+            float Loud(Soundscape.Torch by, float light) => place.Beds.Where(bed => bed.By == by).Sum(bed => bed.Heard(Soundscape.Darkness(light)));
+            Assert.True(Loud(Soundscape.Torch.Bright, 100) > 0f);
+            Assert.Equal(0f, Loud(Soundscape.Torch.Low, 100) + Loud(Soundscape.Torch.Out, 100));
+            Assert.Equal(0f, Loud(Soundscape.Torch.Out, 36), 3);
+            Assert.True(Loud(Soundscape.Torch.Out, 0) > 0f);
+            Assert.True(Loud(Soundscape.Torch.Bright, 0) < Loud(Soundscape.Torch.Bright, 100));
+            var camp = Soundscape.Dungeon(region, camping: true);
+            Assert.Equal("amb_local_campfire", Assert.Single(camp.Beds).Sample);
+            Assert.All(Listen(camp, 100, 300, 5), noise => Assert.Contains(own, noise.Noise.Sample));
+        }
+        foreach (string name in Soundscape.SceneNames)
+        {
+            var parts = name.Split('/');
+            var region = Soundscape.Dungeon(parts[0]);
+            var here = Soundscape.Dungeon(parts[0], scene: parts[1]);
+            Assert.NotSame(region, here);
+            // Going from one hall to the next, what sounds everywhere plays on without a break.
+            Assert.All(region.Beds, bed => Assert.Contains(here.Beds, other => ReferenceEquals(bed, other)));
+            Assert.True(here.Beds.Count + here.Noises.Count > region.Beds.Count + region.Noises.Count, name);
+        }
+        Assert.Same(Soundscape.Dungeon("dd2_city"), Soundscape.Dungeon("dd2_city", scene: "room-pyre"));
+        Assert.Same(Soundscape.Dungeon("crypts"), Soundscape.Dungeon(null));
+        // A region without sounds of its own borrows its zone's.
+        Assert.Same(Soundscape.Dungeon("warrens"), Soundscape.Dungeon("dd2_cave"));
+    }
+
+    [Fact]
+    public void TheGroundSoundsLikeWhatIsUnderfoot()
+    {
+        Assert.Equal("stone", Soundscape.Ground(null));
+        Assert.Equal("stone", Soundscape.Ground("crypts"));
+        Assert.Equal("stone", Soundscape.Ground("dd2_city", "hall-street"));
+        Assert.Equal("dirt", Soundscape.Ground("dd2_farm", "hall-lane"));
+        Assert.Equal("stone", Soundscape.Ground("dd2_farm", "room-kitchen"));
+        Assert.Equal("wet", Soundscape.Ground("dd2_coast", "hall-shore"));
+        foreach (string region in Soundscape.RegionNames)
+            foreach (string scene in Soundscape.SceneNames.Select(name => name.Split('/')[1]).Append(null))
+                Assert.Equal(6, Family("gen_party_foot_" + Soundscape.Ground(region, scene)).Count);
+    }
+
+    [Fact]
+    public void AFireIsHeardWhereItBurns()
+    {
+        var brazier = new[] { new FireSound.Fire(10, 5.7f, 2.4f) };
+        float before = 0;
+        for (float x = -10; x <= 10; x += 1)
+        {
+            var (loudness, side) = FireSound.Heard(brazier, x, 9.6f);
+            Assert.True(loudness > before);
+            Assert.True(x >= 10 ? Math.Abs(side) < .01f : side > 0f);
+            before = loudness;
+        }
+        Assert.InRange(before, .4f, .7f);
+        Assert.True(FireSound.Heard(brazier, 16, 9.6f).Pan < -.3f);
+        // A candle is not heard, nothing is not heard, and a burning horizon is a murmur wherever one stands.
+        Assert.Equal((0f, 0f), FireSound.Heard(new[] { new FireSound.Fire(0, 6, .4f) }, 0, 9.6f));
+        Assert.Equal((0f, 0f), FireSound.Heard(Array.Empty<FireSound.Fire>(), 0, 9.6f));
+        var streets = Enumerable.Range(0, 11).Select(i => new FireSound.Fire(-35 + 6 * i, 28, 5)).ToArray();
+        Assert.InRange(FireSound.Heard(streets, -10, 9.6f).Loudness, .2f, .6f);
+        Assert.InRange(FireSound.Heard(streets, 12, 9.6f).Loudness, .2f, .6f);
     }
 }

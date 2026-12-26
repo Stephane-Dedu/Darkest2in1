@@ -52,8 +52,8 @@ internal sealed partial class Driver
                 var tuple = HeroStage.Footfall(_footfall);
                 float x = tuple.X;
                 float force = tuple.Force;
-                float level = Mathf.Lerp(0.27f, 0.25f, force) * (0.75f + 0.5f * (float)StepNoise.NextDouble());
-                Dd1Audio.Play("/general/party/hero_step", null, level, (x - 960f) / 960f * 0.35f);
+                float level = Mathf.Lerp(0.36f, 0.44f, force) * (0.75f + 0.5f * (float)StepNoise.NextDouble());
+                Dd1Audio.Footstep(level, (x - 960f) / 960f * 0.35f);
                 _heardAt = Time.unscaledTime;
                 _nextFootstep = _heardAt + 0.04f;
             }
@@ -63,7 +63,7 @@ internal sealed partial class Driver
         if (speed < 60f) _stoodAt = Time.unscaledTime;
         if (!(Time.unscaledTime < _nextFootstep) && !(Time.unscaledTime - Mathf.Max(_heardAt, _stoodAt) < 0.5f))
         {
-            Dd1Audio.Play("/general/party/hero_step");
+            Dd1Audio.Footstep();
             _nextFootstep = Time.unscaledTime + (speed < WalkingPixelsPerSecond * 0.6f ? 0.6f : 0.35f);
         }
     }

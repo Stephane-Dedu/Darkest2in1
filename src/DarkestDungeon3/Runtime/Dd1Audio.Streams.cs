@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Runtime;
 
-/// <summary>Music, ambience and distant noises, all streamed from DD1's banks and faded into one another.</summary>
+/// <summary>Music, ambience and distant noises, all streamed from the banks of both games and faded into one another.</summary>
 internal static partial class Dd1Audio
 {
     /// <summary>One recording streamed from a bank. The bank is opened in the background, so that starting one never
@@ -36,7 +36,9 @@ internal static partial class Dd1Audio
 
         public static Strand Open(string sample, bool round, Fsb5Index among = null)
         {
-            if (sample == null || !(among ?? _index).TryGet(sample, out var chunk, out int place)) return null;
+            Fsb5Index.Chunk chunk;
+            int place;
+            if (among != null ? !among.TryGet(sample, out chunk, out place) : !Find(sample, out chunk, out place)) return null;
             var info = Info(chunk, place);
             var how = MODE._2D | MODE.CREATESTREAM | MODE.NONBLOCKING | (round ? MODE.LOOP_NORMAL : MODE.LOOP_OFF);
             var result = RuntimeManager.CoreSystem.createSound(chunk.File, how, ref info, out var bank);
@@ -93,6 +95,7 @@ internal static partial class Dd1Audio
         public bool Playing => Started && _channel.isPlaying(out bool on) == RESULT.OK && on;
         public uint Position => Started && _channel.getPosition(out uint at, TIMEUNIT.MS) == RESULT.OK ? at : 0;
         public void Volume(float volume) { if (Started) _channel.setVolume(volume); }
+        public void Pan(float pan) { if (Started) _channel.setPan(pan); }
 
         public void Close()
         {
@@ -123,7 +126,8 @@ internal static partial class Dd1Audio
     {
         public readonly string Sample;
         private readonly Strand _strand;
-        private readonly float _pan, _clear;
+        private readonly float _clear;
+        private float _pan;
 
         public Sounding(string sample, bool round, float pan = 0f, float clear = 1f, Fsb5Index among = null)
         {
@@ -136,6 +140,13 @@ internal static partial class Dd1Audio
         public bool Started => _strand?.Started == true;
         /// <summary>How far into the recording it is, in seconds.</summary>
         public float Position => (_strand?.Position ?? 0) / 1000f;
+
+        /// <summary>It moves to this side.</summary>
+        public void Toward(float pan, float seconds)
+        {
+            _pan = Mathf.MoveTowards(_pan, pan, 1.5f * seconds);
+            _strand?.Pan(_pan);
+        }
 
         protected override bool Play()
         {
@@ -195,7 +206,6 @@ internal static partial class Dd1Audio
     }
 
     private static Tune _music;
-    private static Sounding _steady, _dark, _house;
     private static readonly List<Voice> Leaving = new(), Noises = new();
     private static readonly DistantNoises Distance = new(new Core.Rng(Environment.TickCount));
     private static Soundscape _noisePlace;
@@ -228,16 +238,59 @@ internal static partial class Dd1Audio
         _music = new Tune(score, from) { Loudness = opens ? loudness : 0f, Target = loudness, Seconds = 3f };
     }
 
-    private static void PlaySteady(ref Sounding current, string sample, float loudness)
+    private static readonly Dictionary<Soundscape.Bed, Sounding> Round = new();
+    private static readonly List<Soundscape.Bed> Over = new();
+
+    /// <summary>The recordings that go round. One that the next place has too plays on.</summary>
+    private static void PlayBeds(Soundscape place, float darkness, float loudness, Soundscape house, float inside)
     {
-        if (loudness <= .001f) sample = null;
-        if (current?.Sample != sample)
+        foreach (var bed in Round.Values) bed.Target = 0f;
+        Want(place, loudness);
+        Want(house, inside);
+        Over.Clear();
+        foreach (var bed in Round) if (bed.Value.Target <= 0f) Over.Add(bed.Key);
+        foreach (var bed in Over)
         {
-            if (current != null) { current.Leave(1.5f); Leaving.Add(current); }
-            current = sample == null || !_index.Has(sample) ? null : new Sounding(sample, true);
+            Round[bed].Leave(1.5f);
+            Leaving.Add(Round[bed]);
+            Round.Remove(bed);
         }
-        if (current != null) current.Target = loudness;
+
+        void Want(Soundscape where, float level)
+        {
+            if (where == null) return;
+            foreach (var bed in where.Beds)
+            {
+                float own = level * bed.Heard(darkness);
+                if (own <= .001f) continue;
+                if (!Round.TryGetValue(bed, out var sounding)) Round[bed] = sounding = new Sounding(bed.Sample, true, bed.Pan);
+                sounding.Target = Mathf.Max(sounding.Target, own);
+            }
+        }
     }
+
+    private const string Crackle = "amb_city_tile_fire_loop_08";
+    private const float CrackleLevel = .7f;
+    private static Sounding _fire;
+
+    /// <summary>The fires in sight: louder as the party comes near, from the side they burn on.</summary>
+    private static void PlayFires((float Loudness, float Pan) heard, float loudness)
+    {
+        float own = heard.Loudness * loudness * CrackleLevel;
+        if (_fire == null)
+        {
+            if (own <= .001f || !Find(Crackle, out _, out _)) return;
+            _fire = new Sounding(Crackle, true, heard.Pan);
+        }
+        _fire.Target = own;
+        _fire.Seconds = .8f;
+        if (heard.Loudness > 0f) _fire.Toward(heard.Pan, Time.unscaledDeltaTime);
+        if (own > .001f || _fire.Loudness > 0f) return;
+        _fire.Close();
+        _fire = null;
+    }
+
+    private const float NoiseLevel = 1.5f;
 
     /// <summary>The noises of a place, one every few seconds; those of the place before die away.</summary>
     private static void PlayNoises(Soundscape place, float darkness, float loudness)
@@ -249,18 +302,16 @@ internal static partial class Dd1Audio
         }
         if (loudness <= 0f) return;
         if (Distance.Next(place, darkness, Time.unscaledDeltaTime, family => Candidates(family, null)) is not { } heard) return;
-        float own = loudness * heard.Level;
+        float own = loudness * heard.Level * NoiseLevel;
         Noises.Add(new Sounding(heard.Sample, false, heard.Pan, heard.Clear) { Loudness = own, Target = own });
     }
 
     /// <summary>All that is heard around the party: the place, its dark, and the building whose window is open.</summary>
-    private static void Surround(Soundscape place, float darkness, float loudness, Soundscape house = null)
+    private static void Surround(Soundscape place, float darkness, float loudness, Soundscape house = null, (float, float) fires = default)
     {
-        float own = place == null ? 0f : loudness * place.Level, inside = house == null ? 0f : loudness * house.Level;
-        PlaySteady(ref _steady, place?.Steady, own * (1f - .45f * darkness) * (house == null ? 1f : .3f));
-        PlaySteady(ref _dark, place?.Dark, own * .8f * darkness);
-        PlaySteady(ref _house, house?.Steady, inside);
-        PlayNoises(house ?? place, darkness, house == null ? own : inside);
+        PlayBeds(place, darkness, house == null ? loudness : loudness * .3f, house, loudness);
+        PlayNoises(house ?? place, darkness, loudness);
+        PlayFires(fires, loudness);
     }
 
     private static void Silence()
@@ -278,9 +329,8 @@ internal static partial class Dd1Audio
             _silent = _music.Score;
             _music = null;
         }
-        _steady?.Tick(seconds);
-        _dark?.Tick(seconds);
-        _house?.Tick(seconds);
+        foreach (var bed in Round.Values) bed.Tick(seconds);
+        _fire?.Tick(seconds);
         TickVoice(seconds);
         foreach (var voices in Passing)
             for (int i = voices.Count - 1; i >= 0; i--)

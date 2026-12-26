@@ -8,6 +8,7 @@ using Assets.Code.Options;
 using Assets.Code.UI.Options;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
 using FMOD;
 using FMOD.Studio;
@@ -19,8 +20,9 @@ namespace DarkestDungeon3.Runtime;
 /// <summary>
 /// DD1's own music, ambience and sounds from the user's DD1 install. DD2's FMOD Studio can't load DD1's (older) banks,
 /// so the sample banks (FSB5) inside them are played with FMOD's core API, straight from the bank files: music and
-/// ambience stream, sounds are kept as compressed samples. While our screens are up, DD2's music and sound VCAs are
-/// turned down; during a fight DD2's sounds come back under DD1's battle music.
+/// ambience stream, sounds are kept as compressed samples. DD2's regions have their ambience from DD2's banks, played the
+/// same way. While our screens are up, DD2's music and sound VCAs are turned down; during a fight DD2's sounds come back
+/// under DD1's battle music.
 /// </summary>
 internal static partial class Dd1Audio
 {
@@ -35,20 +37,30 @@ internal static partial class Dd1Audio
         "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
         "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
     };
+    /// <summary>DD2's own, with the sounds of its regions. DD2 only ever plays the one it drives through, and never on our pages.</summary>
+    private static readonly string[] RegionBanks = { "biome_city", "biome_farm", "biome_forest", "biome_coast" };
+    private static Fsb5Index _regions;
     private static Task _finding;
+
+    private static bool Find(string sample, out Fsb5Index.Chunk chunk, out int place)
+    {
+        if (_index.TryGet(sample, out chunk, out place)) return true;
+        return _regions != null && _regions.TryGet(sample, out chunk, out place);
+    }
 
     public static bool Ready => Ensure();
 
     public static void Prepare(Dd1Install dd1)
     {
         if (!Plugin.Dd1AudioOn.Value || _finding != null) return;
-        string dir = dd1.PathOf("audio", "secondary_banks");
+        string dir = dd1.PathOf("audio", "secondary_banks"), dd2 = Path.Combine(Application.streamingAssetsPath, "Audio");
         _finding = Task.Run(delegate 
         {
             try
             {
                 _index = Fsb5Index.Load(Banks.Select(b => Path.Combine(dir, b + ".bank")));
                 FindVoices(dd1);
+                _regions = Fsb5Index.Load(RegionBanks.Select(b => Path.Combine(dd2, b + ".bank")));
             }
             catch (Exception ex)
             {
@@ -124,7 +136,7 @@ internal static partial class Dd1Audio
             var core = RuntimeManager.CoreSystem;
             if (!TryBank(chunk, out var parent) || parent.getSubSound(i, out var sound) != RESULT.OK) return;
             core.getMasterChannelGroup(out var master);
-            float own = level ?? (what == "/general/party/hero_step" ? 0.45f : 1f);
+            float own = level ?? 1f;
             if (core.playSound(sound, master, paused: false, out var ch) == RESULT.OK)
             {
                 ch.setVolume(Plugin.Dd1SoundVolume.Value * SfxGain() * own);
@@ -178,13 +190,13 @@ internal static partial class Dd1Audio
             Open(item, MODE.NONBLOCKING);
     }
 
+    /// <summary>The DD1 zone the party is in, or whose sounds its region borrows.</summary>
     public static string CurrentZone;
-    private static string _warmZone;
+    private static string _warmZone, _ground;
 
-    private static readonly Dictionary<string, string> Footing = new()
-    {
-        ["crypts"] = "stone", ["weald"] = "dirt", ["warrens"] = "stone", ["cove"] = "dirt", ["darkestdungeon"] = "stone",
-    };
+    /// <summary>One of the heroes sets a foot down.</summary>
+    public static void Footstep(float level = .45f, float pan = 0f) => Play("gen_party_foot_" + (_ground ?? "stone"), null, level, pan);
+
     private static readonly Dictionary<(string, string), List<string>> Picked = new();
 
     /// <summary>The DD1 samples for one of DD1's event names (or a sample name / prefix).</summary>
@@ -196,18 +208,15 @@ internal static partial class Dd1Audio
 
     private static List<string> SamplesOf(string what, string zone)
     {
-        string f;
-        string prefix = what switch { "/general/party/hero_step" => "gen_party_foot_"
-            + (zone != null && Footing.TryGetValue(zone, out f) ? f : "stone"),
-            "/general/map/room_transition" => zone != null && _index.Has("gen_map_door_open_" + zone)
+        string prefix = what switch { "/general/map/room_transition" => zone != null && _index.Has("gen_map_door_open_" + zone)
             ? ("gen_map_door_open_" + zone) : "gen_map_door_open", "/general/map/camp_start" => "gen_map_campstart",
             "/general/map/camp_end" => "gen_map_campend", "/general/map/torch_out" => "gen_map_torchout",
             "/general/combat/ambush" => "gen_combat_ambush", "/general/combat/retreat" => "gen_combat_retreat",
             "/general/combat/victory" => "Combat_Level2_Victory", "/general/combat/start" => "gen_map_com_mix",
             "/ui/shared/button_click" => _index.Has("ui_town_button_click") ? "ui_town_button_click"
             : "ui_shared_button_click", _ => what.Trim('/').Replace('/', '_') };
-        if (_index.Has(prefix)) return new List<string> { prefix };
-        return _index.Names.Where(n => n.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)
+        if (Find(prefix, out _, out _)) return new List<string> { prefix };
+        return _index.Names.Concat(_regions?.Names ?? Enumerable.Empty<string>()).Where(n => n.StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)
             && n.Length > prefix.Length + 1 && char.IsDigit(n[prefix.Length + 1])).ToList();
     }
 
@@ -251,14 +260,19 @@ internal static partial class Dd1Audio
     private static Score _battle;   // chosen as the fight begins, so that it does not change with the torch
 
     /// <summary>
-    /// What should be playing for where the player is: DD1's town music and ambience in the Hamlet, its exploring music and
-    /// the zone's ambience in the dungeon (camp music at camp), its battle music in a fight, the results page's own
-    /// sound after a quest (<paramref name="won"/>); nothing (and DD2's own audio back) outside our screens.
+    /// What should be playing for where the player is: DD1's town music and ambience in the Hamlet; on an expedition its
+    /// exploring music (camp music at camp, battle music in a fight) over the sound of the place, which is DD1's for its
+    /// zones and DD2's for its regions; the results page's own sound after a quest (<paramref name="won"/>). Nothing, and
+    /// DD2's own audio back, outside our screens.
     /// </summary>
-    public static void Update(Phase phase, string zone, bool camping, float light = 100f, bool hallFight = false, bool boss = false, bool won = false)
+    /// <param name="scene">The hall or room by the name of its scenery.</param>
+    /// <param name="fires">How the fires in sight are heard (<see cref="FireSound"/>).</param>
+    public static void Update(Phase phase, string region, string scene, bool camping, float light = 100f, bool hallFight = false, bool boss = false,
+                              bool won = false, (float, float) fires = default)
     {
         if (NarrationSample != null && phase != Phase.Hamlet) StopNarration();
-        CurrentZone = zone;
+        string zone = CurrentZone = ZoneBase.Of(region);
+        _ground = Soundscape.Ground(region, scene);
         if (phase is Phase.Embarking or Phase.Crawling && zone != null && zone != _warmZone && Ready)
         {
             _warmZone = zone;
@@ -286,23 +300,20 @@ internal static partial class Dd1Audio
                 QuietDd2(sfx: true);
                 break;
             case Phase.Homecoming:
-                // DD1's results page has a sound of its own, by how the quest went.
                 PlayMusic(null, 0f);
-                PlaySteady(ref _steady, won ? "gen_raid_success_loop" : "gen_raid_fail_loop", Plugin.Dd1SoundVolume.Value * SfxGain());
-                PlaySteady(ref _dark, null, 0f);
-                PlayNoises(null, 0f, 0f);
+                Surround(won ? Soundscape.Victory : Soundscape.Defeat, 0f, av);
                 QuietDd2(sfx: true);
                 break;
             case Phase.Embarking:
             case Phase.Crawling:
                 PlayMusic(camping ? Score.Camp : Score.Exploration(light), mv);
-                Surround(Soundscape.Dungeon(zone, camping), darkness, av);
+                Surround(Place(region, camping, scene), darkness, av, fires: fires);
                 QuietDd2(sfx: true);
                 break;
             case Phase.Fighting:
                 _battle ??= Score.Battle(zone, hallFight, boss || light <= 50f);
                 PlayMusic(_battle, mv);
-                Surround(Soundscape.Dungeon(zone), darkness, av * 0.6f);
+                Surround(Place(region, false, scene), darkness, av * 0.6f, fires: fires);
                 QuietDd2(sfx: false);   // DD2 runs the fight: its sounds stay
                 break;
             default:
@@ -311,6 +322,20 @@ internal static partial class Dd1Audio
                 break;
         }
         Fade();
+    }
+
+    private static readonly Dictionary<Soundscape, bool> Whole = new();
+
+    /// <summary>The sound of a place, or DD1's for it if DD2's recordings are not to be had.</summary>
+    private static Soundscape Place(string region, bool camping, string scene)
+    {
+        var place = Soundscape.Dungeon(region, camping, scene);
+        if (!Whole.TryGetValue(place, out bool whole))
+        {
+            Whole[place] = whole = place.Beds.All(bed => Find(bed.Sample, out _, out _));
+            if (!whole) Plugin.Log.LogWarning($"[audio] {region}: DD2's own sounds were not found, DD1's are used");
+        }
+        return whole ? place : Soundscape.Dungeon(ZoneBase.Of(region), camping);
     }
 
     /// <summary>One of DD2's own volumes. We turn it down while our sound plays; what the player has set is not touched.</summary>
