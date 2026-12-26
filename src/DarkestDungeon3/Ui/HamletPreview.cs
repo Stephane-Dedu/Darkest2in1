@@ -168,7 +168,7 @@ internal static class HamletPreview
         }
         else if (_checkStep == 27) Require(stage.Ready, "Standard3D town did not reload.");
         else if (_checkStep is 25 or 26)
-            Require(stage.Ready || HamletLoadingTorch.Visible,"Cold reload did not hold the torch screen.");
+            Require(stage.Ready || LoadingPage.Visible,"Cold reload did not hold the torch screen.");
         else if (_checkStep == 31)
         {
             Require(_embark != null, "Footer did not open the quest selector.");
@@ -186,7 +186,7 @@ internal static class HamletPreview
         {
             Require(stage.Ready && !stage.Parked && stage.Rendering && _embark == null, "Returned town did not resume.");
             Require(stage.Texture == _cachedTown,"Back to Hamlet rebuilt its cached town.");
-            Require(!HamletLoadingTorch.Visible,"Cached return displayed a loading torch.");
+            Require(!LoadingPage.Visible,"Cached return displayed a loading torch.");
             _checkResolution=new Vector2Int(Screen.width,Screen.height);
             _checkWidth=Screen.width==1440?1600:1440;
             _resizeDeadline=Time.unscaledTime+10;

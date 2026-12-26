@@ -36,6 +36,14 @@ internal static class Dd1Text
         return id != null && strings.TryGetValue(id, out var s) ? s : null;
     }
 
+    /// <summary>Every text DD1 keeps under one id (the loading screens' tips share theirs).</summary>
+    public static IReadOnlyList<string> All(string table, string id)
+    {
+        var texts = new List<string>();
+        for (string s = Get(table, id); s != null; s = Get(table, id + "#" + texts.Count)) texts.Add(s);
+        return texts;
+    }
+
     private static Dictionary<string, string> Load(Dd1Install dd1, string table)
     {
         var strings = new Dictionary<string, string>();
@@ -58,7 +66,11 @@ internal static class Dd1Text
         int end = start >= 0 ? xml.IndexOf("</language>", start, StringComparison.Ordinal) : -1;
         string block = start >= 0 && end > start ? xml.Substring(start, end - start) : xml;
         foreach (Match m in Entry.Matches(block))
-            if (!strings.ContainsKey(m.Groups[1].Value)) strings[m.Groups[1].Value] = m.Groups[2].Value.Trim();
+        {
+            string id = m.Groups[1].Value;
+            for (int n = 1; strings.ContainsKey(id); n++) id = m.Groups[1].Value + "#" + n;
+            strings[id] = m.Groups[2].Value.Trim();
+        }
         return strings;
     }
 

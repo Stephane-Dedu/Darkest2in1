@@ -39,8 +39,9 @@ public class ProvisionCancelTests : IDisposable
         var ui = Prepared();
         var quest = new QuestOffer { Id = "selected" };
         Set(ui, "_quest", quest);
-        var party = Get<List<string>>(ui, "_party");
-        party.AddRange(new[] { "hero-a", "hero-b" });
+        var party = Get<ExpeditionFormation>(ui, "_party");
+        party.Add("hero-a");
+        party.Add("hero-b");
         Input(EventType.MouseUp);
         Assert.True(DrawBack(ui));
         var cart = Get<Inventory>(ui, "_cart");
@@ -51,7 +52,7 @@ public class ProvisionCancelTests : IDisposable
         Assert.Empty(Get<HashSet<string>>(ui, "_confirmedWarnings"));
         Assert.Null(Get<string>(ui, "_error"));
         Assert.Same(quest, Get<QuestOffer>(ui, "_quest"));
-        Assert.Equal(new[] { "hero-a", "hero-b" }, party);
+        Assert.Equal(new[] { "hero-a", "hero-b" }, party.Heroes);
         Assert.False(DrawBack(ui)); // the same input has already been consumed
     }
 

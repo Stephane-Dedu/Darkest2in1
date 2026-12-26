@@ -28,7 +28,7 @@ internal sealed class ResultsUi
         if (report == null)
         {
             Gui.Text(new Rect(560, 480, 800, 60), "The party returns to the Hamlet", 40, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            if (Gui.DdButton(new Rect(1650, 980, 240, 66), canLeave ? "Continue" : "Returning...", canLeave, 26)) d.BackToHamlet();
+            if (Gui.DdButton(new Rect(1650, 980, 240, 66), canLeave ? "Continue" : "Returning...", canLeave, 26)) UiRoot.Turn(d.BackToHamlet);
             return;
         }
 
@@ -61,7 +61,7 @@ internal sealed class ResultsUi
         {
             if (Gui.DdButton(new Rect(1630, 980, 260, 66), "Next", true, 28)) _page = 1;
         }
-        else if (Gui.DdButton(new Rect(1590, 980, 300, 66), canLeave ? "Return to the Hamlet" : "Returning...", canLeave, 24)) d.BackToHamlet();
+        else if (Gui.DdButton(new Rect(1590, 980, 300, 66), canLeave ? "Return to the Hamlet" : "Returning...", canLeave, 24)) UiRoot.Turn(d.BackToHamlet);
     }
 
     private static void DrawHeroes(HomecomingReport report)

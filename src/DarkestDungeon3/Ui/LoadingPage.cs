@@ -1,0 +1,87 @@
+using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+
+namespace DarkestDungeon3.Ui;
+
+/// <summary>
+/// DD1's loading screen (loading_screen/loading_screen.layout.darkest): a wide picture of the place coming out of the
+/// dark, its name on the plate at the top and a tip on the plate at the bottom. DD1's zones keep DD1's pictures and
+/// tips. DD2's regions have none, so they get the estate map's picture of them in the same wide band.
+/// </summary>
+internal static class LoadingPage
+{
+    private static readonly Rect Screen = new(0, 0, Gui.W, Gui.H), Band = new(0, 172, Gui.W, 654);
+    private static int _drawn = -10;
+
+    /// <summary>A loading page is up.</summary>
+    internal static bool Visible => Time.frameCount - _drawn <= 1;
+
+    private static Texture2D Picture(string file) => Art.Dd1("loading_screen", $"loading_screen.{file}.png");
+
+    private static object _place;
+    private static float _since;
+
+    /// <summary>The party on its way to a quest.</summary>
+    internal static void SettingOut(QuestOffer quest)
+    {
+        Begin();
+        if (quest == null)
+        {
+            Gui.Text(new Rect(460, 480, 1000, 70), "The party sets out...", 48, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+            return;
+        }
+        if (!ReferenceEquals(_place, quest)) { _place = quest; _since = Time.unscaledTime; }
+        string zone = quest.Dungeon;
+        var painted = quest.IsPlot && quest.PlotId != null ? Picture(quest.PlotId) : null;
+        painted ??= ZoneBase.IsExtra(zone) ? null : Picture(zone + "_0");
+        if (painted != null) GUI.DrawTexture(Screen, painted, ScaleMode.ScaleAndCrop);
+        else if (ExpeditionMapArt.Region(zone) is { } region) DrawBand(region, Time.unscaledTime - _since);
+        string tip = ZoneBase.IsExtra(zone) ? LoadingTips.For(zone, quest.MapSeed)
+            : LoadingTips.Pick(Dd1Text.All("miscellaneous", "str_" + (quest.PlotId ?? zone) + "_tip"), quest.MapSeed)
+                ?? LoadingTips.Pick(Dd1Text.All("miscellaneous", "str_" + zone + "_tip"), quest.MapSeed);
+        End(Session.Current?.Zones?.ZoneName(zone), QuestText.Name(quest, id => Session.Current?.Lore?.Text(id))
+            + $"  ·  {quest.DifficultyName} {quest.Size}", tip);
+    }
+
+    /// <summary>The way to the Hamlet, while its scenery loads.</summary>
+    internal static void Homeward(int week)
+    {
+        Begin();
+        if (Picture("town_visit") is { } town) GUI.DrawTexture(Screen, town, ScaleMode.ScaleAndCrop);
+        End("The Hamlet", null, LoadingTips.ForHamlet(week));
+    }
+
+    private static void Begin()
+    {
+        _drawn = Time.frameCount;
+        // Wider than the canvas, so nothing shows beside it on another screen shape.
+        Gui.Fill(new Rect(-Gui.W, -Gui.H, 3 * Gui.W, 3 * Gui.H), Color.black);
+    }
+
+    /// <summary>The names on DD1's plates over the picture, and the torch under them.</summary>
+    private static void End(string name, string line, string tip)
+    {
+        if (Picture("titleoverlay") is { } plate) GUI.DrawTexture(new Rect(960 - plate.width / 2f, 36, plate.width, plate.height), plate);
+        ExpeditionSkin.OutlinedHeading(new Rect(460, 52, 1000, 64), name ?? "", 46, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+        if (!string.IsNullOrEmpty(line))
+            ExpeditionSkin.Text(new Rect(460, 134, 1000, 34), line, 24, ExpeditionSkin.Brass, TextAnchor.MiddleCenter);
+        if (string.IsNullOrEmpty(tip)) return;
+        if (Picture("tipoverlay") is { } frame) GUI.DrawTexture(new Rect(960 - frame.width / 2f, 735, frame.width, frame.height), frame);
+        SpineGui.Play("fx", "torch_load", "loading", Time.unscaledTime, new Vector2(954, 930));
+        ExpeditionSkin.TextFit(new Rect(676, 764, 568, 116), HamletUi.Plain(tip), 25, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+    }
+
+    /// <summary>The picture swells a little while the party walks toward it, and its edges stay in the dark.</summary>
+    private static void DrawBand(Texture picture, float seconds)
+    {
+        float grow = 1f + .06f * (1f - Mathf.Exp(-seconds / 7f));
+        var old = GUI.color;
+        GUI.color = new Color(.62f, .6f, .58f, 1f);
+        GUI.DrawTextureWithTexCoords(Band, picture, new Rect(.5f - .5f / grow, .5f - .5f / grow, 1f / grow, 1f / grow));
+        GUI.color = Color.black;
+        GUI.DrawTexture(Band, Darkness.Edges);
+        GUI.color = old;
+    }
+}

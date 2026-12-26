@@ -158,14 +158,11 @@ internal sealed partial class EmbarkUi
             why == null ? ExpeditionSkin.Ivory : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
         if (_expeditionStyle ? ExpeditionButton(provisionRect, "Provision", why == null, 38)
             : Gui.DdButton(provisionRect, why ?? "Provision", why == null, why == null ? 40 : 18))
-        {
-            _provisioning = true;
-            _error = null;
-        }
+            TurnPage(() => { _provisioning = true; _error = null; });
     }
 
     /// <summary>A hero dropped on a rank: from the roster it joins (whoever held the rank goes back), from another
-    /// rank the two swap. Ranks stay packed from the front, as the party list has no gaps.</summary>
+    /// rank the two swap. They stay where they were put; the party closes ranks when it sets out.</summary>
     private void DropHero(HeroDrag drag, int rank)
     {
         var h = E.Hero(drag.HeroId);
@@ -173,25 +170,25 @@ internal sealed partial class EmbarkUi
         if (_party.Contains(h.Id))
         {
             // The same selected hero can be picked up from either its portrait or the roster.
-            ExpeditionFormation.Drop(_party, h.Id, rank);
+            _party.Drop(h.Id, rank);
             _error = null;
             return;
         }
         if (drag.FromSlot >= 0 || !h.IsAvailable || h.MissingWeeks > 0) return;
         if (_quest != null && !Homecoming.WillEmbark(h, _quest, S.Hamlet.AnyResolveCanEmbark)) { _error = $"{h.Name} refuses this quest."; return; }
-        ExpeditionFormation.Drop(_party, h.Id, rank);
+        _party.Drop(h.Id, rank);
         _error = null;
     }
 
     private void Toggle(HeroRecord h)
     {
         if (_party.Remove(h.Id)) return;
-        if (_party.Count >= 4 || !h.IsAvailable || h.MissingWeeks > 0) return;
+        if (_party.Count >= ExpeditionFormation.Places || !h.IsAvailable || h.MissingWeeks > 0) return;
         if (_quest != null && !Homecoming.WillEmbark(h, _quest, S.Hamlet.AnyResolveCanEmbark)) return;
         _party.Add(h.Id);
     }
 
-    private List<HeroRecord> Heroes() => _party.Select(E.Hero).Where(h => h != null).ToList();
+    private List<HeroRecord> Heroes() => _party.Heroes.Select(E.Hero).Where(h => h != null).ToList();
 
     private void FocusArea(string zone)
     {
@@ -384,8 +381,8 @@ internal sealed partial class EmbarkUi
             ExpeditionSkin.Text(new Rect(r.x + 24, r.yMax + 4, 32, 25), (rank + 1).ToString(), 20, ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
             if (Drag.Hovering<HeroDrag>(r)) Gui.Fill(new Rect(r.x, r.yMax + 2, r.width, 4), Gui.Gold);
             if (Drag.Drop<HeroDrag>(r, out var dropped)) { DropHero(dropped, rank); break; }
-            if (rank >= _party.Count) continue;
-            var h = E.Hero(_party[rank]);
+            if (heroId == null) continue;
+            var h = E.Hero(heroId);
             string cls = h.ClassId;
             Drag.Source(r, new HeroDrag(h.Id, rank), rect =>
             {
@@ -397,7 +394,7 @@ internal sealed partial class EmbarkUi
             if (sprite != null && !carried) Art.DrawSprite(new Rect(r.x + 4, r.y + 4, 72, 72), sprite);
             if (r.Contains(Event.current.mousePosition) && !Drag.Active)
                 ExpeditionSkin.Tip(r, $"{h.Name} · Rank {rank + 1}\nDrag onto another hero to swap · Click to remove\nRight-click to inspect equipment");
-            if (Gui.Hotspot(r) && !Drag.JustDropped) { _party.RemoveAt(rank); break; }
+            if (Gui.Hotspot(r) && !Drag.JustDropped) { _party.Remove(h.Id); break; }
         }
     }
 
@@ -417,7 +414,7 @@ internal sealed partial class EmbarkUi
         int cost = CartCost(), gold = E.Get(Currency.Gold);
         var goldIcon = Art.Dd1("shared", "estate", "currency.gold.large_icon.png");
         if (goldIcon != null) GUI.DrawTexture(new Rect(820, 920, 72, 72), goldIcon);
-        ExpeditionSkin.Text(new Rect(900, 924, 630, 40), $"{Gui.Num(gold, "#,0")} gold   −{Gui.Num(cost, "#,0")} supplies", 29, cost > gold ? ExpeditionSkin.Red : ExpeditionSkin.Brass, heading: true);
+        ExpeditionSkin.Text(new Rect(900, 924, 630, 40), $"{Gui.Num(gold, "#,0")} gold" + (cost > 0 ? $"   −{Gui.Num(cost, "#,0")} supplies" : ""), 29, cost > gold ? ExpeditionSkin.Red : ExpeditionSkin.Brass, heading: true);
 
         if (DrawProvisioningBack()) return;
 
@@ -436,7 +433,7 @@ internal sealed partial class EmbarkUi
         }
         string warn = PendingWarning(warnings, _confirmedWarnings);
         if (warn != null)
-            ExpeditionSkin.Text(new Rect(1080, 978, 480, 90), warn + (_armedWarning == warn ? "\nEmbark again to go anyway." : ""), 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
+            ExpeditionSkin.Text(new Rect(1040, 962, 520, 112), warn + (_armedWarning == warn ? "\nEmbark again to go anyway." : ""), 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
         if (why != null || cost > gold) ExpeditionSkin.Text(new Rect(1080, 978, 480, 90), why ?? "Not enough gold for these supplies.", 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
         if (ExpeditionSkin.Button(new Rect(1580, 980, 320, 86), "Embark", why == null && cost <= gold, 40))
         {
@@ -445,8 +442,11 @@ internal sealed partial class EmbarkUi
             ResetWarnings();
             var bought = new Inventory { Layout = new List<string>(_cart.Layout) };   // keep the arrangement
             foreach (var kv in _cart.Items) bought.Add(kv.Key, kv.Value);
-            _error = Driver.Instance.Embark(_quest, heroes, bought);
-            if (_error == null) { _party.Clear(); _cart.Items.Clear(); _quest = null; _provisioning = false; }
+            TurnPage(() =>
+            {
+                _error = Driver.Instance.Embark(_quest, heroes, bought);
+                if (_error == null) { _party.Clear(); _cart.Items.Clear(); _quest = null; _provisioning = false; }
+            });
         }
     }
 
@@ -494,7 +494,7 @@ internal sealed partial class EmbarkUi
         string tip = hovered != null
             ? $"{HamletUi.Pretty(hovered)}: {S.Hamlet.ProvisionPrice(S.Provisioner, items, hovered)} gold. Click buys, Shift+click buys a stack, right-click returns."
             : "Drag supplies into your pack. Drag a stack back to the shelf to return it.";
-        ExpeditionSkin.Text(new Rect(814, 496, 680, 30), hovered != null ? $"{HamletUi.Pretty(hovered)} · {S.Hamlet.ProvisionPrice(S.Provisioner, items, hovered)} gold" : "Click to buy · Shift+click a stack · Right-click to return", 21, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+        ExpeditionSkin.Text(new Rect(814, 477, 680, 28), hovered != null ? $"{HamletUi.Pretty(hovered)} · {S.Hamlet.ProvisionPrice(S.Provisioner, items, hovered)} gold" : "Click to buy · Shift+click a stack · Right-click to return", 21, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
         ExpeditionSkin.Tip(StoreArea, tip);
     }
 
@@ -539,7 +539,7 @@ internal sealed partial class EmbarkUi
             ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.yMax - 35, PackArea.width, 30), "The pack is empty. Drag food and torches into it.", 23, ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
         if (stacks.Count > Inventory.Slots)
             ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.yMax - 30, PackArea.width, 30), "Return supplies to make room for the quest items.", 22, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
-        ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.y - 28, PackArea.width, 26), $"{stacks.Count}/16 stacks · Starting and quest supplies included", 21, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+        ExpeditionSkin.Text(new Rect(PackArea.x, PackArea.y - 26, PackArea.width, 26), $"{stacks.Count}/{Inventory.Slots} stacks · Starting and quest supplies included", 21, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
     }
 
     private int CartCost() { var hamlet = S.Hamlet; return _cart.Items.Sum(kv => hamlet.ProvisionPrice(S.Provisioner, S.Content.Items, kv.Key) * kv.Value); }

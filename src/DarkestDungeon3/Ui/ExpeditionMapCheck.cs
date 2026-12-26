@@ -165,6 +165,7 @@ internal sealed partial class EmbarkUi
     internal void CheckRestoreParty()
     {
         if (!ExpeditionMapCheck.Enabled || !ExpeditionPreview.OwnsSession) return;
-        _party.Clear(); _party.AddRange(E.Roster.Take(4).Select(h => h.Id));
+        _party.Clear();
+        foreach (var h in E.Roster.Take(ExpeditionFormation.Places)) _party.Add(h.Id);
     }
 }

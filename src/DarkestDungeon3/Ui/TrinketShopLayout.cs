@@ -7,12 +7,14 @@ namespace DarkestDungeon3.Ui;
 /// <summary>Fixed stock and reading areas; a selected item survives other stock changes.</summary>
 internal readonly struct TrinketShopLayout
 {
-    internal const int Columns = 6, Capacity = 18;
+    // DD1's wagon never carries more than twelve (nomad_wagon.numitems), so one page of large cells holds them.
+    internal const int Columns = 4, Capacity = 12;
+    private const float RowPitch = 178;
     internal readonly Rect Header, Stock, Details, Description, Purchase, Status;
     internal TrinketShopLayout(Rect area)
     {
-        Header = new Rect(area.x, area.y, area.width, 46);
-        float stockWidth = area.width - 390;
+        float stockWidth = area.width - 410;
+        Header = new Rect(area.x, area.y, stockWidth - 14, 46);
         Stock = new Rect(area.x, area.y + 68, stockWidth, area.height - 132);
         Details = new Rect(area.x + stockWidth + 18, area.y + 58, area.width - stockWidth - 18, area.height - 58);
         Description = new Rect(Details.x + 20, Details.y + 158, Details.width - 40, Details.height - 274);
@@ -22,9 +24,9 @@ internal readonly struct TrinketShopLayout
 
     internal Rect Cell(int index)
     {
-        float pitch = Stock.width / Columns, size = Math.Min(108, pitch - 8);
+        float pitch = Stock.width / Columns, size = Math.Min(112, pitch - 8);
         return new Rect(Stock.x + index % Columns * pitch + (pitch - size) / 2,
-            Stock.y + index / Columns * 150, size, size);
+            Stock.y + index / Columns * RowPitch, size, size);
     }
 
     internal Rect Price(int index)

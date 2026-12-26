@@ -74,5 +74,5 @@ internal static class ExpeditionPartyCheck
 
 internal sealed partial class EmbarkUi
 {
-    internal System.Collections.Generic.IReadOnlyList<string> CheckParty => _party;
+    internal System.Collections.Generic.IReadOnlyList<string> CheckParty => _party.Heroes;
 }

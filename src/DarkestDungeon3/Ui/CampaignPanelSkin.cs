@@ -89,11 +89,19 @@ internal static class CampaignPanelSkin
         ExpeditionSkin.Rule(new Rect(rect.x + 12, rect.y, rect.width - 24, 5), new Color(.46f, .42f, .31f));
     }
 
+    private const float SoftEdge = 70;
+
     internal static void ServiceWindow(Rect window, Texture background)
     {
         Frame(window, background, .64f);
         // Preserve the keeper's painted surroundings; the interactive work area gets a quiet, legible surface.
-        Gui.Fill(new Rect(window.x + 586, window.y + 10, window.width - 600, window.height - 20), Coal);
+        // It comes in over a hand's width, so no hard edge runs down the picture.
+        var work = new Rect(window.x + 586, window.y + 10, window.width - 600, window.height - 20);
+        Gui.Fill(new Rect(work.x + SoftEdge, work.y, work.width - SoftEdge, work.height), Coal);
+        var old = GUI.color;
+        GUI.color = Coal * old;
+        GUI.DrawTexture(new Rect(work.x - SoftEdge, work.y, 2 * SoftEdge, work.height), Darkness.FromLeft);
+        GUI.color = old;
         ExpeditionSkin.Banner(new Rect(window.x + 107, window.y + 22, 324, 104), new Color(.58f, .48f, .31f));
     }
 

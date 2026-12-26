@@ -48,7 +48,6 @@ internal sealed partial class HamletUi
             DrawTownLoading(stage);
             return;
         }
-        HamletLoadingTorch.Hide();
         if (_panel != Panel.Memorial || _memorialEstate != E) Dd1Audio.StopNarration();
         var recruit = _panel == Panel.StageCoach && _recruitSheet ? E.Recruits.FirstOrDefault(r => r.Id == _heroId) : null;
         bool enabled = GUI.enabled;
@@ -77,6 +76,7 @@ internal sealed partial class HamletUi
 
         // DD1's town crier announces the week's event once per visit.
         bool eventOpen = E.TownEventId != null && _eventSeenWeek != E.Week;
+        FollowWindow(eventOpen);
         bool windowOpen = _panel != Panel.Town || eventOpen;
         DrawTown(interactive: !windowOpen && !(HeroSheet.RealmOpen && RealmInventory.Panel.Contains(Event.current.mousePosition)));
         DrawEstateTitle();
@@ -97,12 +97,10 @@ internal sealed partial class HamletUi
             bool realm = HeroSheet.RealmOpen;
             bool overRealm = realm && Event.current.type != EventType.Repaint && RealmInventory.Panel.Contains(Event.current.mousePosition);
             var sheetHero = _panel == Panel.Hero ? E.Hero(_heroId) : null;
-            if (sheetHero != null || windowOpen || realm) Gui.Fill(new Rect(0, 0, 1550, 958), new Color(0, 0, 0, sheetHero != null || windowOpen ? 0.55f : 0.4f));
-            if (!overRealm)
-            {
-                if (sheetHero != null) HeroSheet.Draw(sheetHero, id => _heroId = id, () => { _panel = Panel.Town; _heroId = null; });
-                else if (windowOpen) DrawWindow(hamlet);
-            }
+            float shade = Mathf.Max(windowOpen ? .55f * Opening : .55f * Closing, realm ? .4f : 0f);
+            if (shade > 0f) Gui.Fill(new Rect(0, 0, 1550, 958), new Color(0, 0, 0, shade));
+            DrawLeavingWindow(hamlet);
+            if (!overRealm && windowOpen) DrawGrowingWindow(hamlet);
             if (realm) RealmInventory.Draw(sheetHero, () => HeroSheet.RealmOpen = false);
         }
     }
@@ -331,7 +329,7 @@ internal sealed partial class HamletUi
         if (Gui.Hotspot(regionsButton)) _regionsOpen = !_regionsOpen;
         var leave = new Rect(14, BarY + 62, 110, 34);
         Gui.Text(leave, "Leave", 20, leave.Contains(Event.current.mousePosition) ? Color.white : Gui.Dd1Class, TextAnchor.MiddleLeft);
-        if (Gui.Hotspot(leave)) Driver.Instance.LeaveHamlet();
+        if (Gui.Hotspot(leave)) UiRoot.Turn(Driver.Instance.LeaveHamlet);
     }
 
     private void NavButton(float centreX, Texture2D icon, string tip, bool selected, System.Action click)
@@ -400,20 +398,19 @@ internal sealed partial class HamletUi
         string building = _panel == Panel.Hero || _panel == Panel.Log ? null : _building;
         var bg = building != null ? Art.BuildingBackground(building)
             : _panel == Panel.Log ? Art.Dd1("campaign", "town", "activity_log", "activitylog_bg.png") : null;
-        if (_panel == Panel.Wagon) CampaignPanelSkin.Frame(Window);
-        else CampaignPanelSkin.ServiceWindow(Window, bg);
+        CampaignPanelSkin.ServiceWindow(Window, bg);
 
         // Left: the building's keeper (or the hero), as DD1 frames it.
-        if (building != null && _panel != Panel.Wagon)
+        if (building != null)
         {
-            var keeper = Art.Dd1("campaign", "town", "buildings", building, building + ".character.png");
-            if (keeper != null)
+            // The wagon is DD2's Hoarder's.
+            if (_panel == Panel.Wagon) ExpeditionSkin.Sprite(W(18, 112, 400, 650), "npc_hoarder", fit: true);
+            else if (Art.Dd1("campaign", "town", "buildings", building, building + ".character.png") is { } keeper)
             {
                 float k = Mathf.Min(1f, (Window.height - 4) / keeper.height);
                 GUI.DrawTexture(new Rect(Window.x + 2, Window.yMax - keeper.height * k - 2, keeper.width * k, keeper.height * k), keeper);
             }
-            // DD1's nameplate: the two lines at the top left of every building's background (105..407, 30..120).
-            Gui.Text(new Rect(Window.x + 120, Window.y + 30, 290, 92), Name(building), Name(building).Length > 10 ? 32 : 38, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+            Nameplate(Name(building));
         }
         else if (_panel == Panel.Hero && E.Hero(_heroId) is { } hero)
         {
@@ -442,13 +439,13 @@ internal sealed partial class HamletUi
             case Panel.Abbey: DrawActivities(area, hamlet, Buildings.Abbey); break;
             case Panel.Tavern: DrawActivities(area, hamlet, Buildings.Tavern); break;
             case Panel.Sanitarium: DrawSanitarium(area, hamlet); break;
-            case Panel.Wagon: DrawWagon(area, hamlet); break;
+            case Panel.Wagon: DrawWagon(hamlet); break;
             case Panel.Graveyard: DrawGraveyard(area); break;
             case Panel.Memorial: DrawMemorial(); break;
             case Panel.Upgrades: break;   // a building not built yet: only its upgrades
             case Panel.Hero: DrawHero(area); break;
             case Panel.Blacksmith: DrawBlacksmith(area, hamlet); break;
-            case Panel.Survivalist: DrawSurvivalist(area, hamlet); break;
+            case Panel.Survivalist: DrawSurvivalist(hamlet); break;
             case Panel.Guild: DrawGuild(area, hamlet); break;
         }
         if (building != null && hasTrees && (_upgradesOpen || _panel == Panel.Upgrades)) DrawUpgrades(hamlet, building);
@@ -472,6 +469,10 @@ internal sealed partial class HamletUi
         Runtime.Dd1Audio.Play(_upgradesOpen ? "/ui/town/button_page_open" : "/ui/town/button_page_close");
     }
 
+    /// <summary>The window's name on DD1's plate, the two lines at the top left of every building's background
+    /// (105..407, 30..120). It starts beside the upgrades and is outlined: the keeper's head reaches over the plate.</summary>
+    private static void Nameplate(string name) => ExpeditionSkin.OutlinedHeading(new Rect(Window.x + 134, Window.y + 28, 290, 92), name, 40, CampaignPanelSkin.Brass);
+
     private static void Frame(Rect area) => Gui.Fill(area, new Color(0, 0, 0, 0.55f));
 
     private void DrawNotYet(Rect area)
@@ -481,11 +482,14 @@ internal sealed partial class HamletUi
             "This building's own services are coming. Its upgrades are already in effect.", 26, Gui.Dd1Text);
     }
 
+    /// <summary>One line at the foot of a building's page on what to do there.</summary>
+    private static void Help(string text) => Gui.Text(W(636, 732, 740, 30), text, 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
+
     /// <summary>A point of the building window (DD1's building layouts are relative to its top-left).</summary>
     private static Rect W(float x, float y, float w, float h) => new(Window.x + x, Window.y + y, w, h);
 
     /// <summary>DD1 text with its colour markup ({colour_start|...}...{colour_end}) taken out.</summary>
-    private static string Plain(string dd1) => dd1 == null ? null : System.Text.RegularExpressions.Regex.Replace(dd1, @"\{colour_(start\|[^}]*|end)\}", "");
+    internal static string Plain(string dd1) => dd1 == null ? null : System.Text.RegularExpressions.Regex.Replace(dd1, @"\{colour_(start\|[^}]*|end)\}", "");
 
     /// <summary>
     /// DD1's hero slot at the top right of the Blacksmith and Guild (hero_slot.background, 85 x 85): the hero
@@ -720,61 +724,6 @@ internal sealed partial class HamletUi
         if (tip != null) Gui.Tip(tip);
     }
 
-    private void DrawSurvivalist(Rect area, Hamlet hamlet)
-    {
-        Frame(area);
-        if (Drag.Hovering<HeroDrag>(area)) Gui.Fill(new Rect(area.x, area.y, area.width, 4), Gui.Gold);
-        if (Drag.Drop<HeroDrag>(area, out var dropped)) _heroId = dropped.HeroId;   // DD1: drop a hero on the building
-        var hero = E.Hero(_heroId);
-        if (hero == null)
-        {
-            Gui.Text(new Rect(area.x + 20, area.y + 60, area.width - 40, 120), "Choose a hero from the roster: the Survivalist teaches the camping skills they don't know yet.", 24, Gui.Dd1Text);
-            return;
-        }
-        var icon = Art.HeroIcon(hero.ClassId);
-        if (icon != null) Art.DrawSprite(new Rect(646, 140, 72, 72), icon);
-        Gui.Text(new Rect(730, 140, 500, 40), hero.Name, 30, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(730, 178, 600, 30), $"{Pretty(hero.ClassId)}  ·  knows {hero.CampingSkills.Count} camping skills  ·  drop another hero here to switch", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
-
-        // DD1's camping trainer (camping_trainer.layout): the class's own skills in a grid of four per row, 110 x 90
-        // apart, the shared ones in a second grid below; known ones lit, the others dark with their cost under
-        // them (32,90); click one to learn it.
-        var all = S.Content.Camping.ForClass(hero.ClassId);
-        string dd1Class = S.Campaign.HeroUpgrades.Dd1Class(hero.ClassId);
-        var own = all.Where(id => S.Content.Camping.Get(id)?.Classes.Contains(dd1Class) == true && S.Content.Camping.Get(id).Classes.Count == 1).ToList();
-        var shared = all.Except(own).ToList();
-        void Grid(List<string> ids, float x0, float y0, string title)
-        {
-            Gui.Text(new Rect(x0, y0 - 34, 400, 30), title, 22, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-            for (int i = 0; i < ids.Count; i++)
-            {
-                var skill = S.Content.Camping.Get(ids[i]);
-                if (skill == null) continue;
-                bool known = hero.CampingSkills.Contains(skill.Id);
-                var r = new Rect(x0 + (i % 4) * 110, y0 + (i / 4) * 110, 72, 72);
-                var tex = Art.Dd1("raid", "camping", "skill_icons", $"camp_skill_{skill.Id}.png");
-                var old = GUI.color;
-                if (!known) GUI.color = new Color(0.4f, 0.4f, 0.4f, 1f);
-                if (tex != null) GUI.DrawTexture(r, tex); else Gui.Fill(r, new Color(0.15f, 0.12f, 0.09f));
-                GUI.color = old;
-                string why = known ? null : hamlet.WhyCantLearnCampSkill(hero, skill.Id);
-                if (known) Gui.Fill(new Rect(r.x + 4, r.yMax + 3, r.width - 8, 3), Gui.Gold);
-                else Gui.Text(new Rect(r.x - 10, r.yMax + 2, r.width + 20, 20), Gui.Num(hamlet.CampSkillCost(skill), "#,0"), 15, why == null ? Gui.Gold : Gui.Dim, TextAnchor.MiddleCenter);
-                if (r.Contains(Event.current.mousePosition))
-                    Gui.Tip($"{Dd1Text.CampSkillName(skill.Id)}\nCosts {skill.Cost} respite\n" + string.Join("\n", S.Content.Camping.DescribeAll(skill))
-                        + "\n" + (known ? "Known" : why ?? "Click to learn"));
-                if (!known && why == null && Gui.Hotspot(r))
-                {
-                    hamlet.LearnCampSkill(hero.Id, skill.Id);
-                    Dd1Audio.Play("/town/trainer_purchase_skill");
-                    S.Persist();
-                }
-            }
-        }
-        Grid(own, 656, 270, Pretty(dd1Class) + " skills");
-        Grid(shared, 656, 270 + 110 * System.Math.Max(1, (own.Count + 3) / 4) + 60, "Skills any hero can learn");
-    }
-
     /// <summary>
     /// DD1's stagecoach (stage_coach.layout): the recruits from body + (450,80), 100 apart, each on its dark band
     /// (hero_background at -100,-8) with the resolve level to the left of the portrait, the name at (100,12) and the
@@ -784,9 +733,8 @@ internal sealed partial class HamletUi
     {
         var band = Art.Dd1("campaign", "town", "buildings", "stage_coach", "stage_coach.hero_background.png");
         var origin = new Vector2(596 + 450, 102 + 80);
-        Gui.Text(new Rect(origin.x - 100, origin.y - 70, 600, 40),
-            hamlet.CanRecruit ? "Drag a recruit onto the roster to hire them." : $"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).",
-            20, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        Help(hamlet.CanRecruit ? "Drag a recruit onto the roster to hire them. Click one to read about them."
+            : $"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).");
         if (E.Recruits.Count == 0)
             Gui.Text(new Rect(origin.x - 100, origin.y + 200, 600, 40), "No one has come this week.", 22, Gui.Dd1Class, TextAnchor.MiddleCenter);
         for (int i = 0; i < E.Recruits.Count && i < 7; i++)
@@ -896,6 +844,9 @@ internal sealed partial class HamletUi
         }
     }
 
+    /// <summary>"4.5", or "3-6" when the amount varies.</summary>
+    private static string Span(float low, float high) => Gui.Num(low) == Gui.Num(high) ? Gui.Num(low) : $"{Gui.Num(low)}-{Gui.Num(high)}";
+
     private void DrawActivities(Rect area, Hamlet hamlet, string building)
     {
         var rows = new List<ActivityRow>();
@@ -907,13 +858,13 @@ internal sealed partial class HamletUi
             rows.Add(new ActivityRow
             {
                 Key = a.Key, Building = building, Name = Pretty(a.Id), Icon = $"{building}.{a.Id}.icon.png", Slots = a.Slots(E), Cost = cost,
-                Description = $"Relieves {Gui.Num(lo / 10f)}-{Gui.Num(hi / 10f)} stress\n{(cost == null || cost.Amount == 0 ? "Free this week" : $"{Gui.Num(cost.Amount, "#,0")} {cost.Type}")}",
+                Description = $"Relieves {Span(lo / 10f, hi / 10f)} stress\n{(cost == null || cost.Amount == 0 ? "Free this week" : $"{Gui.Num(cost.Amount, "#,0")} {cost.Type}")}",
                 WhyNot = h => hamlet.WhyCantDo(h, act),
                 Start = h => hamlet.StartActivity(h.Id, act.Key),
             });
         }
         DrawSlotRows(hamlet, building, rows);
-        Gui.Text(new Rect(Window.x + 596 + 40, Window.yMax - 40, 700, 30), "Drag a hero from the roster into a slot. They stay for the week.", 17, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        Help("Drag a hero from the roster into a slot. They stay for the week.");
     }
 
     private void DrawSanitarium(Rect area, Hamlet hamlet)
@@ -943,7 +894,7 @@ internal sealed partial class HamletUi
         };
         DrawSlotRows(hamlet, Buildings.Sanitarium, rows);
         if (_treatHero != null) DrawTreatmentChoice(hamlet);
-        else Gui.Text(new Rect(Window.x + 596 + 40, Window.yMax - 40, 700, 30), "Drag a hero into a slot, then choose what to treat.", 17, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        else Help("Drag a hero into a slot, then choose what to treat.");
     }
 
     /// <summary>DD1's quirk choice: positive quirks to lock on the left, negative ones to treat on the right (diseases alone for a cure).</summary>

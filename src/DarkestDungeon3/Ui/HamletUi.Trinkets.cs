@@ -12,12 +12,9 @@ internal sealed partial class HamletUi
     private Estate _wagonEstate;
     private int _wagonPage;
 
-    private void DrawWagon(Rect area, Hamlet hamlet)
+    private void DrawWagon(Hamlet hamlet)
     {
-        area = new Rect(Window.x + 244, Window.y + 92, Window.width - 278, Window.height - 116);
-        ExpeditionSkin.Sprite(new Rect(Window.x + 12, Window.y + 170, 218, 480), "npc_hoarder", fit: true);
-        Gui.Text(new Rect(Window.x + 24, Window.y + 104, 190, 56), "Nomad Wagon", 30,
-            CampaignPanelSkin.Brass, TextAnchor.MiddleCenter, heading: true);
+        var area = W(446, 62, 926, 696);
         if (_wagonEstate != E)
         {
             _wagonEstate = E;
@@ -30,9 +27,7 @@ internal sealed partial class HamletUi
         int pages = Mathf.Max(1, (E.WagonStock.Count + TrinketShopLayout.Capacity - 1) / TrinketShopLayout.Capacity);
         _wagonPage = Mathf.Clamp(_wagonPage, 0, pages - 1);
         Gui.Text(layout.Header, "This week's finds", 30, CampaignPanelSkin.Ivory, heading: true);
-        Gui.Text(new Rect(area.xMax - 220, area.y + 4, 220, 32), Gui.Num(E.Get(Currency.Gold), "#,0") + " gold", 24,
-            CampaignPanelSkin.Brass, TextAnchor.MiddleRight);
-        ExpeditionSkin.Rule(new Rect(area.x, area.y + 44, area.width, 6));
+        ExpeditionSkin.Rule(new Rect(layout.Header.x, area.y + 44, layout.Header.width, 6));
         for (int i = 0; i < TrinketShopLayout.Capacity; i++)
         {
             var cell = layout.Cell(i);

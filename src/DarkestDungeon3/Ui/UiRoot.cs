@@ -1,4 +1,5 @@
 using Assets.Code.Game;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -16,7 +17,31 @@ internal sealed class UiRoot : MonoBehaviour
     private readonly CrawlUi _crawl = new();
     private bool _embarking;
 
-    private void Awake() => gameObject.AddComponent<CampaignMenu>();
+    private static readonly PageTurn PageTurn = new();
+    private string _page;
+
+    private void Awake()
+    {
+        gameObject.AddComponent<CampaignMenu>();
+        EmbarkUi.TurnPage = Turn;
+    }
+
+    /// <summary>Leave this page for the next through black: the change happens in the dark.</summary>
+    internal static void Turn(System.Action change) => PageTurn.To(change);
+
+    private void Update() => PageTurn.Advance(Time.unscaledDeltaTime);
+
+    /// <summary>The page on screen. The dungeon and its battles are one: a battle begins and ends where the party stands,
+    /// and nothing may darken there.</summary>
+    private string PageOf(Driver d) => d.Phase switch
+    {
+        Phase.Hamlet when d.OpeningDue => "the old road",
+        Phase.Embarking when d.Expedition?.Quest?.MapName == "@opening" => "the old road",
+        Phase.Hamlet when _embarking => "the quest map",
+        Phase.Hamlet => HamletStage.Instance?.Ready == true ? "the Hamlet" : "the way to the Hamlet",
+        Phase.Crawling or Phase.Fighting => "the dungeon",
+        _ => d.Phase.ToString(),
+    };
 
     private int? _openingFrame;
 
@@ -50,6 +75,11 @@ internal sealed class UiRoot : MonoBehaviour
     {
         var d = Driver.Instance;
         if (d == null) return;
+        // A page that changed by itself (the road is ready, the town is loaded) comes up from black as well.
+        string page = PageOf(d);
+        if (page != _page && _page != null) PageTurn.FromBlack();
+        _page = page;
+        if (PageTurn.Leaving && (Event.current.isMouse || Event.current.isKey)) Event.current.Use();
         Drag.Begin();
         GUI.depth = -1000;
 
@@ -84,7 +114,7 @@ internal sealed class UiRoot : MonoBehaviour
                         if (_embark.WantsBack)
                         {
                             _embark.WantsBack = false;
-                            _embarking = false;
+                            Turn(() => _embarking = false);
                         }
                     }
                     else
@@ -93,19 +123,13 @@ internal sealed class UiRoot : MonoBehaviour
                         if (_hamlet.WantsEmbark)
                         {
                             _hamlet.WantsEmbark = false;
-                            _embarking = true;
+                            Turn(() => _embarking = true);
                         }
                     }
                     break;
                 case Phase.Embarking:
-                    if (d.Expedition?.Quest?.MapName == "@opening")
-                    {
-                        DrawOldRoad();
-                        break;
-                    }
-                    Gui.Fill(new Rect(0f, 0f, 1920f, 1080f), Color.black);
-                    Gui.Text(new Rect(460f, 480f, 1000f, 70f), "The party sets out...", 48f, Gui.Dd1Name,
-                        TextAnchor.MiddleCenter, heading: true);
+                    if (d.Expedition?.Quest?.MapName == "@opening") DrawOldRoad();
+                    else LoadingPage.SettingOut(d.Expedition?.Quest);
                     _embarking = false;
                     break;
                 case Phase.Recovery:
@@ -153,6 +177,8 @@ internal sealed class UiRoot : MonoBehaviour
         }
         Drag.Overlay();
         Gui.DrawTip();
+        if (PageTurn.Dark > 0f && Event.current.type == EventType.Repaint)
+            Gui.Fill(new Rect(-Gui.W, -Gui.H, 3 * Gui.W, 3 * Gui.H), new Color(0, 0, 0, PageTurn.Dark));   // wider than the canvas: ultrawide bars too
         DrawSaveFailure(d);
     }
 

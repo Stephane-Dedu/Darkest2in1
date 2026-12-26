@@ -14,15 +14,13 @@ internal sealed partial class HamletUi
 
     private static void DrawTownLoading(HamletStage stage)
     {
-        HamletLoadingTorch.Show();
-        ExpeditionSkin.Text(new Rect(360, 728, 1200, 90), "Returning to the Hamlet", 48,
-            ExpeditionSkin.Ivory, TextAnchor.MiddleCenter, heading: true);
+        LoadingPage.Homeward(E.Week);
         string error = stage == null ? "Town scenery is unavailable." : stage.Failure;
         if (error == null) return;
-        ExpeditionSkin.Text(new Rect(460, 824, 1000, 90), error, 26, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
-        if (stage != null && ExpeditionSkin.Button(new Rect(710, 920, 500, 65), "Retry scenery", size: 26)) stage.Retry();
-        if (!HamletPreview.OwnsSession && ExpeditionSkin.Button(new Rect(80, 996, 360, 60), "Main menu", size: 24))
-        { HamletLoadingTorch.Hide(); Driver.Instance?.LeaveHamlet(); }
+        Gui.Fill(new Rect(460, 500, 1000, 90), new Color(0, 0, 0, .8f));
+        ExpeditionSkin.Text(new Rect(480, 500, 960, 90), error, 26, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
+        if (stage != null && ExpeditionSkin.Button(new Rect(710, 604, 500, 65), "Retry scenery", size: 26)) stage.Retry();
+        if (!HamletPreview.OwnsSession && ExpeditionSkin.Button(new Rect(80, 996, 360, 60), "Main menu", size: 24)) UiRoot.Turn(() => Driver.Instance?.LeaveHamlet());
     }
 
     private void DrawTownControls()

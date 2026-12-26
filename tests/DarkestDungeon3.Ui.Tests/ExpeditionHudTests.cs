@@ -1,3 +1,4 @@
+using DarkestDungeon3.Core.Campaign;
 using System.Reflection;
 using DarkestDungeon3.Ui;
 using Xunit;
@@ -18,8 +19,8 @@ public class ExpeditionHudTests
     {
         var ui = new EmbarkUi();
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        var party = (List<string>)typeof(EmbarkUi).GetField("_party", flags).GetValue(ui);
-        party.AddRange(Enumerable.Range(0, count).Select(i => "hero-" + i));
+        var party = (ExpeditionFormation)typeof(EmbarkUi).GetField("_party", flags).GetValue(ui);
+        for (int i = 0; i < count; i++) party.Add("hero-" + i);
         Assert.Equal(expected, typeof(EmbarkUi).GetMethod("PartyHeroAtCell", flags).Invoke(ui, new object[] { cell }));
     }
 }

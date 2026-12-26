@@ -96,7 +96,7 @@ internal sealed partial class EmbarkUi
     internal static EmbarkUi ForPreview(Estate estate)
     {
         var ui = new EmbarkUi { Preview = true };
-        ui._party.AddRange(estate.Roster.Take(4).Select(h => h.Id));
+        foreach (var h in estate.Roster.Take(ExpeditionFormation.Places)) ui._party.Add(h.Id);
         ui.FocusArea("dd2_coast");
         return ui;
     }
