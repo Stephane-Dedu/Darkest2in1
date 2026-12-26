@@ -146,14 +146,15 @@ internal static class HeroSheet
         var c = Dd2.Dd2Catalog.Tables.Classes.TryGetValue(h.ClassId, out var cs) ? cs : null;
         if (c == null) return;
         int armourHp = new[] { 0, 10, 20, 30, 45 }[Mathf.Clamp(h.ArmorRank, 0, 4)];
-        int weaponSpd = new[] { 0, 0, 1, 1, 2 }[Mathf.Clamp(h.WeaponRank, 0, 4)];
+        int rank = Mathf.Clamp(h.WeaponRank, 0, 4);
         var lines = new List<(string, string)>
         {
             ("Max HP", Gui.Num(Mathf.Round(c.Get("health_max") * (1f + armourHp / 100f)), "0")),
-            ("Speed", Gui.Num(c.Get("speed") + weaponSpd, "0")),
-            ("Stress", "Resolve at 100 · heart attack at 200"),
-            ("Death's door", Gui.Num(c.Get("deaths_door_chance") * 100f, "0") + "%"),
+            ("Speed", Gui.Num(c.Get("speed") + new[] { 0, 0, 1, 1, 2 }[rank], "0")),
+            ("Stress", Gui.Num(h.Stress * 10f, "0") + " / 200"),
+            ("Damage", $"+{new[] { 0, 10, 15, 30, 45 }[rank]}%"),
         };
+        if (At(250, 422, 220, 28).Contains(Event.current.mousePosition)) Tip("At 100 stress a hero's resolve is tested. At 200 the heart gives out.");
         for (int i = 0; i < lines.Count; i++)
         {
             var (k, v) = lines[i];

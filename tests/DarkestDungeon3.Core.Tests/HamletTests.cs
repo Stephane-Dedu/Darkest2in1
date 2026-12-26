@@ -413,6 +413,11 @@ public class HamletTests
         h.Estate.TownEventId = "free_abbey";
         var meditation = B.Activities.First(a => a.Id == "meditation");
         Assert.Equal(0, h.ActivityCost(meditation).Amount);
+        var (low, high) = h.StressRelief(meditation);
+        h.Estate.TownEventId = "in_activity_buff_stress_heal_buff";         // "A Ray of Sunlight": a third more restful
+        Assert.Equal(((int)System.Math.Round(low * 1.33), (int)System.Math.Round(high * 1.33)), h.StressRelief(meditation));
+        h.Estate.TownEventId = "lock_meditation_discount_abbey";
+        Assert.True(h.Locked(meditation));
         // The resolve limit lifted for the week.
         h.Estate.TownEventId = "remove_quest_hero_level_restriction";
         Assert.True(h.AnyResolveCanEmbark);

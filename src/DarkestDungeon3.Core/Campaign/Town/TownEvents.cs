@@ -91,8 +91,12 @@ public sealed class TownEvents
 
     public TownEvent Get(string id) => id == null ? null : Events.FirstOrDefault(e => e.Id == id);
 
-    public bool Eligible(TownEvent e, Estate estate)
+    /// <param name="joins">Whether heroes of a class can join this campaign (null: every class can). DD1 has events for
+    /// classes that DD2 lacks (the Archery Tournament's Arbalests), and nothing would come of them.</param>
+    public bool Eligible(TownEvent e, Estate estate, System.Func<string, bool> joins = null)
     {
+        var classes = e.Data.Where(d => d.Type is "bonus_recruit" or "idle_resolve_level").Select(d => d.Str).ToList();
+        if (joins != null && classes.Count > 0 && !classes.Any(joins)) return false;
         if (estate.Week < e.MinimumWeek || estate.Graveyard.Count < e.DeadHeroes) return false;
         if (e.Unique && estate.TownEventLastWeek.ContainsKey(e.Id)) return false;
         if (estate.TownEventLastWeek.TryGetValue(e.Id, out int last) && estate.Week - last <= e.Cooldown) return false;
@@ -101,10 +105,10 @@ public sealed class TownEvents
     }
 
     /// <summary>This visit's event, or null. Updates the estate's miss counter and cooldowns.</summary>
-    public TownEvent Roll(Estate estate, Rng rng)
+    public TownEvent Roll(Estate estate, Rng rng, System.Func<string, bool> joins = null)
     {
         float chance = ChanceByMisses[System.Math.Min(estate.TownEventMisses, ChanceByMisses.Count - 1)];
-        var candidates = Events.Where(e => Eligible(e, estate) && e.BaseChance > 0).ToList();
+        var candidates = Events.Where(e => Eligible(e, estate, joins) && e.BaseChance > 0).ToList();
         if (candidates.Count == 0 || !rng.Chance(chance))
         {
             estate.TownEventMisses++;

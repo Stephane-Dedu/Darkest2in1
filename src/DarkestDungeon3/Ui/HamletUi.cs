@@ -156,17 +156,28 @@ internal sealed partial class HamletUi
         var frame = EventArt($"town_event.tone_frame_{ev.Tone}.png");
         if (frame != null) GUI.DrawTexture(new Rect(cx - frame.width / 2f, Window.y + 115 - 20, frame.width, frame.height), frame);
         string title = Dd1Text.Get("miscellaneous", "town_event_title_" + ev.Id) ?? Pretty(ev.Id);
-        Gui.Text(new Rect(cx - 300, Window.y + 128, 600, 48), title, 40, ev.Tone == "bad" ? Gui.Blood : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+        Gui.Text(new Rect(cx - 300, Window.y + 128, 600, 48), title, 40, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
         var image = EventArt($"town_event.image_{ev.Id}.png");
         if (image != null) GUI.DrawTexture(new Rect(cx - 250, Window.y + 216, 500, 240), image);
         string text = Dd1Text.Get("miscellaneous", "town_event_description_" + ev.Id) ?? "";
         text = Markup.Replace(text, "");
-        var ink = new Color(0.16f, 0.1f, 0.06f);   // the description sits on parchment
-        Gui.Text(new Rect(cx - 242, Window.y + 476, 485, 150), text, 21, ink, TextAnchor.UpperCenter);
-        Gui.Text(new Rect(cx - 242, Window.y + 630, 485, 30), "This week only", 18, new Color(0.3f, 0.2f, 0.12f), TextAnchor.MiddleCenter);
-        if (Gui.DdButton(new Rect(cx - 110, Window.y + 676, 220, 54), "Continue", true, 26)
+        var ink = new Color(21 / 255f, 14 / 255f, 5 / 255f);   // the description sits on parchment
+        Gui.Text(new Rect(cx - 242, Window.y + 476, 485, 130), text, 21, ink, TextAnchor.UpperCenter);
+        // What it does for the week, in the dark band DD1 keeps for it (result_pos).
+        var lines = TownEventLines.Of(ev, S.Hamlet.Dd1.Buffs, id => Dd1Text.Get("miscellaneous", id),
+            c => hamlet.CanJoin(c) ? Pretty(c) : null, RegionsOf, q => Dd1Text.Get("miscellaneous", "town_quest_name_" + q) ?? Pretty(q));
+        for (int i = 0; i < lines.Count; i++)
+            Gui.Text(new Rect(cx - 256, Window.y + 652 - lines.Count * 11 + i * 22, 512, 22), lines[i], 18, Gui.Dd1Name, TextAnchor.MiddleCenter);
+        if (Gui.DdButton(new Rect(cx - 110, Window.y + 688, 220, 50), "Continue", true, 26)
             || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.Escape)))
             _eventSeenWeek = E.Week;
+    }
+
+    /// <summary>The campaign's open regions that stand for one of DD1's dungeons ("The Sprawl" for its Ruins).</summary>
+    private static string RegionsOf(string dungeon)
+    {
+        var open = CampaignRegions.AtLocation(E, dungeon);
+        return open.Count > 0 ? string.Join(" and ", open.Select(S.Zones.ZoneName)) : S.Zones.ZoneName(dungeon);
     }
 
     private bool IsOpen(string building) =>
@@ -485,8 +496,8 @@ internal sealed partial class HamletUi
             "This building's own services are coming. Its upgrades are already in effect.", 26, Gui.Dd1Text);
     }
 
-    /// <summary>One line at the foot of a building's page on what to do there.</summary>
-    private static void Help(string text) => Gui.Text(W(636, 732, 740, 30), text, 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
+    /// <summary>One line at the foot of a building's page on what to do there, clear of the Ancestor's subtitles.</summary>
+    private static void Help(string text) => Gui.Text(W(636, 714, 740, 30), text, 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
 
     /// <summary>A point of the building window (DD1's building layouts are relative to its top-left).</summary>
     private static Rect W(float x, float y, float w, float h) => new(Window.x + x, Window.y + y, w, h);
@@ -736,8 +747,9 @@ internal sealed partial class HamletUi
     {
         var band = Art.Dd1("campaign", "town", "buildings", "stage_coach", "stage_coach.hero_background.png");
         var origin = new Vector2(596 + 450, 102 + 80);
-        Help(hamlet.CanRecruit ? "Drag a recruit onto the roster to hire them. Click one to read about them."
-            : $"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).");
+        // Up to seven recruits fill the page to its foot: what to do with them stands above the list.
+        Gui.Text(new Rect(origin.x - 100, origin.y - 40, 500, 28), hamlet.CanRecruit ? "Drag a recruit onto the roster to hire them. Click one to read about them."
+            : $"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).", 17, Gui.Dd1Class, TextAnchor.MiddleLeft);
         if (E.Recruits.Count == 0)
             Gui.Text(new Rect(origin.x - 100, origin.y + 200, 600, 40), "No one has come this week.", 22, Gui.Dd1Class, TextAnchor.MiddleCenter);
         for (int i = 0; i < E.Recruits.Count && i < 7; i++)
@@ -761,14 +773,25 @@ internal sealed partial class HamletUi
             Gui.Text(new Rect(x + 100, y + 62, 390, 24), string.Join(", ", h.Quirks.Select(QuirkName)), 15, Gui.Dim, TextAnchor.MiddleLeft);
             if (Gui.Hotspot(row) && !Drag.JustDropped) { _heroId = h.Id; _recruitSheet = true; Drag.Cancel(); }
         }
+        if (Dd2.SoulsHeroClasses.Available && Dd2.ActorResources.Has(ExperimentalHeroes.VilhelmDonor) == true && ExperimentalHeroes.CanInviteVilhelm(E))
+            DrawInvitation(new Rect(origin.x - 100, origin.y + E.Recruits.Count * 100 - 8, 600, 101), band, hamlet);
         // Hiring: a recruit dropped on the roster.
-        if (Dd2.SoulsHeroClasses.Available && Dd2.ActorResources.Has(Core.Campaign.Town.ExperimentalHeroes.VilhelmDonor) == true
-            && ExpeditionSkin.Button(new Rect(origin.x-100,930,600,44), "Invite Sir Vilhelm",
-                Core.Campaign.Town.ExperimentalHeroes.CanInviteVilhelm(E),size:24))
-        {
-            if (Core.Campaign.Town.ExperimentalHeroes.InviteVilhelm(hamlet,new Core.Rng(E.Seed ^ E.Week))!=null) S.Persist();
-        }
         if (Drag.Hovering<RecruitDrag>(RosterColumn.Area)) Gui.Fill(new Rect(RosterColumn.Area.x, RosterColumn.Area.yMax, RosterColumn.Area.width, 4), Gui.Gold);
+    }
+
+    /// <summary>Sir Vilhelm waits for a word: he stands behind the week's recruits, in the shade until he is sent for.</summary>
+    private static void DrawInvitation(Rect row, Texture2D band, Hamlet hamlet)
+    {
+        bool hover = row.Contains(Event.current.mousePosition);
+        var colour = GUI.color;
+        GUI.color = Gui.Dimmed(hover ? 1f : 0.6f);
+        if (band != null) GUI.DrawTexture(row, band); else Gui.Fill(row, new Color(0.06f, 0.05f, 0.05f, 0.95f));
+        if (Art.HeroIcon(ExperimentalHeroes.Vilhelm) is { } icon) Art.DrawSprite(new Rect(row.x + 100, row.y + 8, 86, 86), icon);
+        Gui.Text(new Rect(row.x + 30, row.y + 20, 60, 60), "+", 40, Gui.Gold, TextAnchor.MiddleCenter, heading: true);
+        Gui.Text(new Rect(row.x + 200, row.y + 12, 380, 36), "Invite " + ExperimentalHeroes.VilhelmName, 28, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        Gui.Text(new Rect(row.x + 200, row.y + 46, 380, 28), "A knight in black steel, waiting for a word from you", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        GUI.color = colour;
+        if (Gui.Hotspot(row) && !Drag.JustDropped && ExperimentalHeroes.InviteVilhelm(hamlet, new Core.Rng(E.Seed ^ E.Week)) != null) S.Persist();
     }
 
     private bool _recruitSheet;
@@ -847,8 +870,12 @@ internal sealed partial class HamletUi
         }
     }
 
-    /// <summary>"4.5", or "3-6" when the amount varies.</summary>
-    private static string Span(float low, float high) => Gui.Num(low) == Gui.Num(high) ? Gui.Num(low) : $"{Gui.Num(low)}-{Gui.Num(high)}";
+    /// <summary>"45", or "30-60" when the amount varies.</summary>
+    private static string Span(float low, float high) => Gui.Num(low, "0") == Gui.Num(high, "0") ? Gui.Num(low, "0") : $"{Gui.Num(low, "0")}-{Gui.Num(high, "0")}";
+
+    /// <summary>What DD1 calls a service ("Cloister" for meditation), and its line about it.</summary>
+    private static string ServiceName(string id) => Dd1Text.Get("miscellaneous", "town_activity_name_" + id) ?? Pretty(id);
+    private static string ServiceLine(string id) => Dd1Text.Get("miscellaneous", "town_activity_description_" + id) is { } line ? line + "\n" : "";
 
     private void DrawActivities(Rect area, Hamlet hamlet, string building)
     {
@@ -856,12 +883,14 @@ internal sealed partial class HamletUi
         foreach (var a in S.Buildings.Activities.Where(a => a.Building == building))
         {
             var cost = hamlet.ActivityCost(a);
-            var (lo, hi) = a.StressHeal(E);
+            var (lo, hi) = hamlet.StressRelief(a);
             var act = a;
+            bool shut = hamlet.Locked(a);   // the week's event closes it: every place is barred
+            string price = shut ? "Locked this week" : cost == null || cost.Amount == 0 ? "Free this week" : $"{Gui.Num(cost.Amount, "#,0")} {cost.Type}";
             rows.Add(new ActivityRow
             {
-                Key = a.Key, Building = building, Name = Pretty(a.Id), Icon = $"{building}.{a.Id}.icon.png", Slots = a.Slots(E), Cost = cost,
-                Description = $"Relieves {Span(lo / 10f, hi / 10f)} stress\n{(cost == null || cost.Amount == 0 ? "Free this week" : $"{Gui.Num(cost.Amount, "#,0")} {cost.Type}")}",
+                Key = a.Key, Building = building, Name = ServiceName(a.Id), Icon = $"{building}.{a.Id}.icon.png", Slots = shut ? 0 : a.Slots(E), Cost = cost,
+                Description = $"{ServiceLine(a.Id)}Relieves {Span(lo, hi)} stress\n{price}",
                 WhyNot = h => hamlet.WhyCantDo(h, act),
                 Start = h => hamlet.StartActivity(h.Id, act.Key),
             });
@@ -882,14 +911,14 @@ internal sealed partial class HamletUi
         {
             new()
             {
-                Key = "sanitarium.treatment", Building = Buildings.Sanitarium, Name = "Quirk treatment", Icon = "sanitarium.slots.icon.png",
+                Key = "sanitarium.treatment", Building = Buildings.Sanitarium, Name = ServiceName("treatment"), Icon = "sanitarium.slots.icon.png",
                 Slots = S.Buildings.SanitariumSlots(E, "treatment"),
                 Description = "Treat a negative quirk, or lock in a positive one. Takes the week.",
                 WhyNot = h => Why(h, false), Start = h => { _treatHero = h.Id; _treatKind = "treatment"; },
             },
             new()
             {
-                Key = "sanitarium.disease_treatment", Building = Buildings.Sanitarium, Name = "Disease treatment", Icon = "sanitarium.disease_quirk_cost.icon.png",
+                Key = "sanitarium.disease_treatment", Building = Buildings.Sanitarium, Name = ServiceName("disease_treatment"), Icon = "sanitarium.disease_quirk_cost.icon.png",
                 Slots = S.Buildings.SanitariumSlots(E, "disease_treatment"),
                 Description = "Cure a disease. Takes the week.",
                 WhyNot = h => Why(h, true), Start = h => { _treatHero = h.Id; _treatKind = "disease_treatment"; },

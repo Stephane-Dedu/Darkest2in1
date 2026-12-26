@@ -177,7 +177,7 @@ public sealed class Hamlet
         if (UsedSlots(activity.Key) >= activity.Slots(Estate)) return "No free slot.";
         var banned = activity.ForbiddenQuirks.Select(Catalog.MapDd1Quirk).Where(q => q != null);
         if (hero.Quirks.Any(banned.Contains)) return "Refuses: a quirk forbids it.";
-        if (EventData("activity_lock").Any(d => d.Str == activity.Id)) return "Closed this week.";
+        if (Locked(activity)) return "Closed this week.";
         var cost = ActivityCost(activity);
         if (cost != null && Estate.Get(cost.Type) < cost.Amount) return "Not enough " + cost.Type + ".";
         return null;
@@ -483,11 +483,7 @@ public sealed class Hamlet
     private void FinishActivity(HeroRecord hero, ActivityDef activity, Rng rng, List<string> log)
     {
         var (low, high) = activity.StressHeal(Estate);
-        int dd1Heal = rng.Range(low, high);
-        // Town events can make an activity more (or less) restful this week.
-        float bonus = EventData("in_activity_buff").Where(d => d.Str.Contains("_in_activity_" + activity.Id + "_"))
-                                                 .Sum(d => Dd1.Buffs?.Get(d.Str)?.Amount ?? 0f);
-        dd1Heal = (int)Math.Round(dd1Heal * Math.Max(0f, 1f + bonus));
+        int dd1Heal = (int)Math.Round(rng.Range(low, high) * Restfulness(activity));
         float points = ToDd2Points(dd1Heal, rng);
         float before = hero.Stress;
         hero.Stress = Math.Max(0, hero.Stress - points);
@@ -664,10 +660,13 @@ public sealed class Hamlet
 
     private void RollTownEvent(Rng rng)
     {
-        var ev = Dd1.TownEvents?.Roll(Estate, rng);
+        var ev = Dd1.TownEvents?.Roll(Estate, rng, CanJoin);
         Estate.TownEventId = ev?.Id;
         StartTownEvent(rng);
     }
+
+    /// <summary>Whether heroes of this class can come to the estate, or already have.</summary>
+    public bool CanJoin(string classId) => Catalog.RecruitableClasses.Contains(classId) || Estate.Roster.Any(h => h.ClassId == classId);
 
     /// <summary>The current town event's effects that land as the visit starts.</summary>
     public void StartTownEvent(Rng rng)
@@ -720,6 +719,21 @@ public sealed class Hamlet
         float k = 1f + EventData("activity_cost_change").Where(d => d.Str == activity.Id).Sum(d => d.Num);
         return new Reward(cost.Type, (int)Math.Round(cost.Amount * Math.Max(0f, k)));
     }
+
+    /// <summary>Whether the week's event keeps an activity closed.</summary>
+    public bool Locked(ActivityDef activity) => EventData("activity_lock").Any(d => d.Str == activity.Id);
+
+    /// <summary>The stress an activity relieves this week, in DD1's points.</summary>
+    public (int Low, int High) StressRelief(ActivityDef activity)
+    {
+        var (low, high) = activity.StressHeal(Estate);
+        float k = Restfulness(activity);
+        return ((int)Math.Round(low * k), (int)Math.Round(high * k));
+    }
+
+    // Town events can make an activity more (or less) restful for the week.
+    private float Restfulness(ActivityDef activity) =>
+        Math.Max(0f, 1f + EventData("in_activity_buff").Where(d => d.Str.Contains("_in_activity_" + activity.Id + "_")).Sum(d => Dd1.Buffs?.Get(d.Str)?.Amount ?? 0f));
 
     /// <summary>Town events can lift the resolve limits on quests for the week.</summary>
     public bool AnyResolveCanEmbark => EventData("remove_quest_hero_level_restriction").Any();
