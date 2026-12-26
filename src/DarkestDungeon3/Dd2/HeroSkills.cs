@@ -48,6 +48,7 @@ internal static class HeroSkills
         if (res == null) return null;
         var library = SingletonMonoBehaviour<Library<string, ActorDataSkill>>.Instance;
         bool complete = library != null && library.IsInitializationFinished();
+        if (complete) HeroStuns.Apply();
         if (Lists.TryGetValue(classId, out (object, object, bool, List<Skill>) made) && made.Item1 == res
             && made.Item2 == HeroPathBridge.Catalog && made.Item3 == complete)
             return made.Item4;

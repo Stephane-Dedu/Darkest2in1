@@ -113,7 +113,7 @@ internal static class SoulsHeroClasses
                     var stats=new ActorDataStats(id,statsText); stats.Init(id);
                     SingletonMonoBehaviour<Library<string,ActorDataStats>>.Instance.AddLibraryElement(stats,overrideCSV:true);
                 }
-                string effectsText=Dd1SkillData.Text<ActorDataEffects>(source);
+                string effectsText=Core.Dd2Data.OpenStuns.Rewrite(Dd1SkillData.Text<ActorDataEffects>(source));
                 if (effectsText.Length>0)
                 {
                     var effects=new ActorDataEffects(id,effectsText); effects.Init(id);

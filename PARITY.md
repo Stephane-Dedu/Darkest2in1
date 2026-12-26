@@ -1342,7 +1342,7 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Vilhelm: no stutter at his strikes; he winds up while the target is picked and the hit lands with the sword.
 - [?] No searches through the whole scene while playing (10 ms each, four a second before).
 - [?] A fallen hero's place on the road closes up, as in the fight.
-- [ ] Monsters die at once. Stuns without a combo.
+- [?] Monsters die at once. The heroes' stuns need no combo (monsters' still do).
 - [ ] Apprentice quests for a new estate; the Old Road easier, with DD2's enemies and scenery.
 - [ ] DD1's expedition screen: gold, a torch seen burning down, the quest-won page, the way out that no longer enters the left room.
 - [ ] Hunger as rare as in DD1 and never at the start. Gold, gems and trinkets as in DD1.

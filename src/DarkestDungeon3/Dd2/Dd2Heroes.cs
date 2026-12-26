@@ -29,6 +29,7 @@ internal static class Dd2Heroes
         var map = new Dictionary<string, uint>();
         if (roster == null) { Plugin.Log.LogError("BuildParty: no RosterManager (is a run active?)"); return map; }
 
+        HeroStuns.Apply();
         // Everyone DD2 put in the party goes back to the bench; their actors stay in the library untouched.
         var entries = Entries(roster);
         foreach (var e in entries.Where(e => e.GetRosterStatus() == RosterStatusType.PARTY))

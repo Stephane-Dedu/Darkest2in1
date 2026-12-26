@@ -13032,3 +13032,14 @@ strips of the first four fights showed, with the cause of each:
   flame (sword raised at .60, down .80–.93, left hand stretched toward the foe 1.0–1.4: the Dark Hand's thrust is in it).
 - A fallen hero: the road keeps only the living (`Driver.Standing`), who step up at the fight's end (`HeroStage.CloseRanks`).
 - Stand-in: `die=index` lets a hero of the party fall (0 = front).
+
+## 2026-12-26 (23:15): the owner's list, fights
+- **Death's door for monsters** comes from one token only, `deaths_door_armor` (1 to 3 at the spawn of the stronger ones,
+  more from some skills); no monster has a `deaths_door_chance`. `MonstersJustDie` keeps the token off them
+  (`TokenDefinition.ClampAddAmount`) and shuts both ways in, in our fights only. Heroes keep DD2's rule.
+- **Stuns that asked for a Combo**: effects `combo_add_1_stun`, `..._hidden`, `..._if_performer_defensive` and
+  `combo_add_1_daze`, in the `ActorDataEffects` of 12 hero skills (Stunning Blow, Disorienting Blast+, Barbaric Yawp+,
+  Rampart+, Hold the Line+, Pistol Shot, Bash p3+, The Boot p2, Cuff+, Flashbang). `OpenStuns` (Core) rewrites those lines:
+  the stun is plain, the daze it replaces goes, and `end_combo` goes when nothing else in the skill feeds on a Combo.
+  `HeroStuns` puts them into DD2's library; an `ActorDataSkill` holds on to its effects from `Init`, so it is made again
+  too. The Guild's own texts (`TrinketDescriptions`) read the same rule. Monsters' Combo stuns stay as DD2 has them.

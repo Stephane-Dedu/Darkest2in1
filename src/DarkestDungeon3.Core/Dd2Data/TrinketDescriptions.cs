@@ -38,7 +38,8 @@ public sealed class TrinketDescriptions
             if (type == "Effect" && !data._blocks.ContainsKey((type, id))) data._blocks[(type, id)] = lines;
         if (includeHeroes)
             foreach (string file in HeroPathCatalog.Files(excel))
-                foreach (var (id, type, _, lines) in Dd2Tables.BlockLines(file)) data._blocks[(type, id)] = lines;
+                foreach (var (id, type, _, lines) in Dd2Tables.BlockLines(file))
+                    data._blocks[(type, id)] = type == "ActorDataEffects" ? OpenStuns.Rewrite(lines) : lines;
         string sources = Path.Combine(streamingAssets, "Localization", "Sources");
         // Sources are DD2's English fallback. Runtime localization takes precedence in Text.
         foreach (string file in Directory.Exists(sources) ? Directory.GetFiles(sources, "*.txt") : Array.Empty<string>())
