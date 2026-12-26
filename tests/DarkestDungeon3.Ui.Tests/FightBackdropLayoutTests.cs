@@ -40,4 +40,24 @@ public class FightBackdropLayoutTests
         var strip = FightBackdropLayout.SceneStrip(1920, 1080);
         Assert.Equal(1f, strip.yMax, 4);
     }
+
+    [Theory]
+    [InlineData(1600f, 2f, 2f)]        // the test window with scenery drawn twice as fine
+    [InlineData(1600f, 1f, 1f)]
+    [InlineData(1600f, .5f, 1f)]       // never coarser than the window
+    [InlineData(2560f, 2f, 1.5f)]      // no wider than 3840 pixels
+    [InlineData(3840f, 2f, 1f)]
+    [InlineData(5120f, 2f, 1f)]
+    public void TheSnapshotIsAsFineAsTheSceneryUpTo4K(float window, float detail, float fine) =>
+        Assert.Equal(fine, FightBackdropLayout.Fineness(window, detail), 4);
+
+    [Theory]
+    [InlineData(1600, 900, 2f, 3200, 1800)]
+    [InlineData(1920, 1080, 1f, 1920, 1080)]
+    [InlineData(2560, 1080, 1f, 1920, 1080)]   // ultrawide: only the page, without the bars
+    [InlineData(1280, 1024, 2f, 2560, 1440)]
+    public void ThePageBehindTheFightHasTheSnapshotsPixels(int width, int height, float detail, int x, int y)
+    {
+        Assert.Equal((x, y), FightBackdropLayout.PageSize(width, height, detail));
+    }
 }

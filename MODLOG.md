@@ -12984,3 +12984,37 @@ banks lie in `dlc/*/audio/secondary_banks`, two of them deeper). `FmodEvents.Ban
   2.05, the hero under his own camera with the label and `meltdown_slam` until 4.2, a bark until 5.33. It asks only
   `StressManager.GetFirstOverstressedActorGuid`/`ProcessOverstressedActor` and `ActorInstance.ApplyPendingOverstress`.
 - Stand-in: `scout=n` scouts n squares from the party; a trace takes `PICK=x,y`; its FMOD log has the pitch.
+
+## 2026-12-26 (22:00): the owner's second test, build 78687c0, and what made it slow and ugly
+41 minutes: the Old Road, Vilhelm's arrival, the Foetor, the Tangle. What `scenery-check/speed.txt`, the log and the film
+strips of the first four fights showed, with the cause of each:
+- **3.76 s at the first fight of the Tangle, 2.44 s when Vilhelm joined**: `Dd1SkillData.Text` asked for a text table that
+  loaded itself again at every missing line. Now each table is read once.
+- **Every fight's end 190–440 ms**: DD2 runs `MemoryCleanup` (unload unused assets, collect) between its modes.
+  `NoMemoryCleanupAroundAFightInPlace` leaves it out while there is room (`Core/Expedition/FightMemory.cs`, 600 MB).
+- **Fight start**: a whole arena (1,700 renderers, 436 effects) loaded and hidden behind our place. A fight in place now
+  asks for `combat_arena_hero_story_occultist_origin_2`, DD2's emptiest (`FightPlan.BareArena`); a battle with its own
+  arena (`m_BackgroundSceneOverride`: bosses) still brings it.
+- **Our own test pictures** (`Ui/SceneryReport`) stopped the graphics card twelve times in each filmed fight start:
+  `ScreenCapture` into a texture, `AsyncGPUReadback`, and the JPG on another thread.
+- **Blur, flashes**: DD2 mixes its volumes anew for every camera (`VolumeManager.Update(stack, trigger, layers)`), so
+  switching fields off on the volumes only lasted until the next one was made. `FightEffects` takes blur, lens and colour
+  effects out of the finished mix instead; of the exposure DD2 throws up at a hit (.8 to 1.5 EV) three tenths stay.
+- **Figures that grow while the place stands still**: DD2's camera leans to the side whose turn it is (189 → 203–219 px),
+  comes in for skills (221–240), an act out (252), a resolve (281) and an affinity (327). The picture behind them hung on the
+  camera. It now hangs in the arena at the fighters' own row (`FightCamera`): `push = (away + 6) / away` along the lines of
+  sight, so it grows, slides and leans with them whatever the camera does. DD2's camera is held at its rest while our cover
+  shows and once the battle is over, and let go over half a second.
+- **Yellow heroes**: `RenderUtils.ShouldRenderLastCameraPass` lets DD2's colour table run for the last camera of the main
+  camera's stack, or for every camera while nothing is stacked. The combat scene stacks its cameras as soon as it loads, and
+  the road's heroes, still filmed by ours, lost the table: `RoadTint` alone is yellow. `ColourThePartysCameras` keeps it.
+  On greys the table does R ×1.02–1.07, G ×1.13–1.18, B ×1.33–1.43; the fight has none, so its tint was fitted to it
+  (`FightTint` (1, .985, .985), saturation .95: RMS .0098, it was .063).
+- **The ambient light** (`RenderSettings.ambientProbe`) changes with every scene DD2 loads (road .158 .144 .127; between
+  scenes .037 .042 .055), and the hero shader multiplies with it: `RoadAmbient` holds the road's for a fight in place.
+- **Portraits instead of figures after a resumed fight**: the fight started from the loading page, before anyone stood on the
+  stage. The way goes through the loading page's own wait now.
+- DD2's order of scripts, from its MonoScripts: CombatPresentationBhv −5, ActorBhv 5, CinemachineBrain 100, SkyboxBhv 110,
+  CopyCameraFrustumBhv 150, UIFollowWorldTargetBhv 200, impulse listener 200, UIClampWithinScreenBhv 250,
+  MaterialPropertyBhv 300. `FightCameraHold` runs at 120, `FightScene` at 9000, `HeroStage` at 10000.
+- Stand-in: `cam=x,y,z,turn,view[,seconds]` moves the pretend fight's camera as DD2 does, `cam=` sends it home.

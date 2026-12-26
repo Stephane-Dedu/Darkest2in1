@@ -178,7 +178,8 @@ internal sealed partial class CrawlUi
         var crawl = D.Crawl;
         var exp = D.Expedition;
         if (crawl == null || exp == null || Event.current.type != EventType.Repaint) return null;
-        var rt = again != null ? again : new RenderTexture(Screen.width, Screen.height, 0,
+        float fine = FightBackdropLayout.Fineness(Screen.width, ExpeditionViewStage.PictureDetail);
+        var rt = again != null ? again : new RenderTexture(Mathf.RoundToInt(Screen.width * fine), Mathf.RoundToInt(Screen.height * fine), 0,
             RenderTextureFormat.ARGB32) { name = "DD3SceneSnapshot" };
         var mouse = Event.current.mousePosition;
         try
@@ -208,7 +209,7 @@ internal sealed partial class CrawlUi
         finally { if (again != null) Event.current.mousePosition = mouse; }
     }
 
-    /// <summary>Draw a part of the page into a picture as large as the window.</summary>
+    /// <summary>Draw a part of the page into a picture of the whole window, however fine that is.</summary>
     private static void Paint(RenderTexture picture, Action draw)
     {
         var previous = RenderTexture.active;

@@ -1328,3 +1328,25 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] DD1's party names on the quest map; scouted squares light up one after the other under DD1's banner.
 - [ ] DD1's moments: the camera goes in on the hero for a tested resolve, a curio, a trap, rubble (`scripts/timescript`). In a fight DD2 has its own stage for a tested resolve; the mod still shows a line of text.
 - [ ] The Sprawl gate's vault is painted black above the arch.
+
+## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
+
+Decided by him: no blur in fights; no death's door for monsters; a skill that needed a combo to stun just stuns; the
+expedition screen, its gold and the quest-won page as in DD1; difficulty, gold and jewels as in DD1; DD1's trinket feel.
+
+- [?] No freezes at a fight's start and end, at a hero's arrival, or from the mod's own test pictures.
+- [?] No blur, lens or colour effects in a fight; three tenths of DD2's flash at a hit.
+- [?] The place moves, zooms and leans with the figures when DD2's camera does.
+- [?] Heroes keep the road's colours into and through the fight (DD2's table, tint, ambient light, lamps).
+- [ ] Figures instead of portraits when a save resumes in a fight.
+- [ ] Vilhelm: no stutter at his strikes, and the hit lands with the sword.
+- [ ] A fallen hero's place on the road closes up, as in the fight.
+- [ ] Monsters die at once. Stuns without a combo.
+- [ ] Apprentice quests for a new estate; the Old Road easier, with DD2's enemies and scenery.
+- [ ] DD1's expedition screen: gold, a torch seen burning down, the quest-won page, the way out that no longer enters the left room.
+- [ ] Hunger as rare as in DD1 and never at the start. Gold, gems and trinkets as in DD1.
+- [ ] Curios and obstacles in DD2's style, all in place when a hall is entered.
+- [ ] Finer ground in every region.
+- [ ] Hamlet: red for what can't be paid, closed buildings take no hero, a better Guild.
+- [ ] Quest map: depth, camera, regions told apart.
+- [ ] Vilhelm: onyx sweep with black flame, the Dark Hand as his great spell.

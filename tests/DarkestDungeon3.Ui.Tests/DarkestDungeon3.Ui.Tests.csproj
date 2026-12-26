@@ -32,7 +32,6 @@
     <Compile Include="../../src/DarkestDungeon3/Ui/ActivityLogLayout.cs" Link="ActivityLogLayout.cs" />
     <Compile Include="../../src/DarkestDungeon3/Ui/MemorialJournalLayout.cs" Link="MemorialJournalLayout.cs" />
     <Compile Include="../../src/DarkestDungeon3/Ui/MemorialNarrationLayout.cs" Link="MemorialNarrationLayout.cs" />
-    <Compile Include="../../src/DarkestDungeon3/Dd2/PostEffectGuard.cs" Link="PostEffectGuard.cs" />
     <Compile Include="../../src/DarkestDungeon3/Dd2/DeferredPoll.cs" Link="DeferredPoll.cs" />
     <Compile Include="../../src/DarkestDungeon3/Dd2/AssetPrewarmLeases.cs" Link="AssetPrewarmLeases.cs" />
     <Compile Include="../../src/DarkestDungeon3/Dd2/FightBackdropLayout.cs" Link="FightBackdropLayout.cs" />

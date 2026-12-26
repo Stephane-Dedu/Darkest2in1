@@ -187,6 +187,10 @@ internal sealed class HeroStage : MonoBehaviour
         UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= OnEndCamera;
     }
 
+    /// <summary>This camera draws the party on the road or under a fight's cover.</summary>
+    internal static bool Films(Camera camera) => camera != null
+        && (Instance != null && camera == Instance._camera || camera == ExpeditionViewStage.Instance?.PartyCamera);
+
     private void OnBeginCamera(UnityEngine.Rendering.ScriptableRenderContext ctx, Camera cam)
     {
         bool expedition = cam == ExpeditionViewStage.Instance?.PartyCamera;
@@ -674,7 +678,7 @@ internal sealed class HeroStage : MonoBehaviour
         var exp = Driver.Instance?.Expedition;
         var light = _camping && (view is null || !view.LightsCamp(exp))
             ? HeroLight.Campfire((960f - x) / 100f, HeroLight.Flicker(Time.unscaledTime), view?.ShowsCamp(exp) ?? false)
-            .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightAt(x) : HeroLight.None);
+            .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightOnFigure(x) : HeroLight.None);
         if (slot == _heroes[0].slot) _firstLight = light;
         _palette.Light(actor, in light, FittedHeight * HeroScale);
     }

@@ -21,14 +21,17 @@ internal sealed class HeroCombatPalette
     private static IResourceLocation _presetLocation;
     private bool _started, _reported;
     private readonly Dictionary<ActorBhv, int> _applied = new();
-    // The arena preset assumes DD2's final scene grading. Fights in place and the corridor omit that grading:
-    // its 1.6 grey tint intensity and 1.5 brightness wash out the ungraded models. Keep the warm shadow palette,
-    // lower the lift and retain a little more texture colour in both presentations.
-    private readonly MaterialPropertyOverride[] _ungraded = { new MaterialPropertyOverride("_ColorTintIntensity", 1f),
-        new MaterialPropertyOverride("_Saturation", 1.1f) };
+    // The arena preset assumes DD2's final scene grading: its 1.6 grey tint intensity and 1.5 brightness wash out the
+    // models here. Keep the warm shadow palette, lower the lift.
+    private readonly MaterialPropertyOverride[] _ungraded;
 
+    // The road's cameras finish their picture with the menu's colour table, which turns neutral cloth blue, brightens
+    // blue by a third and pales warm colours; its tint balances that. A fight in place is not graded, so its tint and
+    // saturation are what the two come to together: a hero keeps his colours from one picture to the other (fitted to
+    // the table over cloth, leather, steel and skin in every place's light, at most 3 of 100 apart).
     private static readonly Color RoadTint = new(0.96f, 0.9f, 0.74f, 1f);
-    private static readonly Color ArenaTint = new(0.89f, 0.89f, 0.89f, 1f);
+    private static readonly Color FightTint = new(1f, 0.985f, 0.985f, 1f);
+    private const float RoadSaturation = 1.1f, FightSaturation = 0.95f;
     private readonly Color _tint;
     private float _gain = 1.25f;
     internal const float LampLevel = 1.4f;
@@ -37,10 +40,9 @@ internal sealed class HeroCombatPalette
     internal HeroCombatPalette(Object source, bool corridor = false)
     {
         _source = source;
-        // The road's cameras finish their picture with the menu's colour table, which turns neutral cloth blue.
-        // Balance the material tint against it. Keep this off fight actors: a fight in place is not graded, and
-        // they would come out yellow.
-        _tint = corridor ? RoadTint : ArenaTint;
+        _tint = corridor ? RoadTint : FightTint;
+        _ungraded = new[] { new MaterialPropertyOverride("_ColorTintIntensity", 1f),
+            new MaterialPropertyOverride("_Saturation", corridor ? RoadSaturation : FightSaturation) };
     }
 
     private sealed class Own
@@ -70,7 +72,8 @@ internal sealed class HeroCombatPalette
     {
         if (!(actor == null) && _own.TryGetValue(actor, out var own))
         {
-            var tint = _tint.linear;
+            // A lamp's colour is the place's own, whatever balances the picture as a whole.
+            var tint = RoadTint.linear;
             float level = LampLevel / (1f + _gain);
             own.Lamps.Follow(actor, in light, height, new Color(level / tint.r, level / tint.g, level / tint.b));
             var now = own.Lamps.Now.Unlit();

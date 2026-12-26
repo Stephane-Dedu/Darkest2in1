@@ -201,13 +201,23 @@ internal static class Dd2Combat
     /// <summary>A fight that started in place has ended and is handing the party's scene back.</summary>
     public static bool Returning => InFight && _returnClock >= 0;
 
+    private const float CameraPatience = 0.6f;
+
     /// <summary>The fight is over: cover it with the party's own scene, glide back to the corridor layout, then go
     /// back to the road (see Tick).</summary>
     internal static void ReturnInPlace()
     {
+        _returnStart = Now;
+        HandBack();
+    }
+
+    /// <summary>DD2's camera first comes back to where the crawl saw the party (see FightCamera), so that the two
+    /// pictures fit.</summary>
+    private static void HandBack()
+    {
+        if (_returnStart < 0f || _returnClock >= 0f || !FightCamera.Rests && Now - _returnStart < CameraPatience) return;
         Dd1Backdrop.RefreshHeroTargets();
         Dd1Backdrop.MatchIdle(stageLeads: false);
-        _returnStart = Now;
         _returnClock = _clock;
         _returnPending = true;
     }
@@ -219,6 +229,7 @@ internal static class Dd2Combat
         AdvanceClock();
         Ready();
         StuckDeath.Tick();
+        HandBack();
         if (!_returnPending || !FightTransition.ReturnDone(_clock - _returnClock)) return;
         _returnPending = false;
         Dd2Api.Modes.SetMode(GameModeType.DRIVING, isLoad: false, Assets.Code.UI.Transitions.SceneTransition.SKIP, showTransitionThrobberOverride: false);

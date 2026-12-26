@@ -79,6 +79,26 @@ public readonly struct HeroLight
         Lamp More(in Lamp l) => new Lamp(l.R * strength, l.G * strength, l.B * strength, l.X, l.Y, l.Z);
     }
 
+    /// <summary>The same light with less of its colour (0: grey, 1: as it is). A wall may glow like the fire beside it;
+    /// a figure lit as strongly loses the colours it is known by.</summary>
+    public HeroLight Calm(float colour, float lamps)
+    {
+        var (r, g, b) = Paler(R, G, B, colour);
+        return new HeroLight(r, g, b, Pale(in Right), Pale(in Left));
+
+        Lamp Pale(in Lamp l)
+        {
+            var (red, green, blue) = Paler(l.R, l.G, l.B, lamps);
+            return new Lamp(red, green, blue, l.X, l.Y, l.Z);
+        }
+    }
+
+    private static (float R, float G, float B) Paler(float r, float g, float b, float left)
+    {
+        float grey = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        return (Lerp(grey, r, left), Lerp(grey, g, left), Lerp(grey, b, left));
+    }
+
     public HeroLight Burning(float flicker) => new HeroLight(R, G, B, Right.Dimmed(flicker), Left.Dimmed(flicker));
 
     public bool Near(in HeroLight other)

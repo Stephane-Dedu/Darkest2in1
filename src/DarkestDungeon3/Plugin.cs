@@ -126,6 +126,8 @@ public class Plugin : BaseUnityPlugin
         DontDestroyOnLoad(host);
         host.hideFlags = HideFlags.HideAndDontSave;
         host.AddComponent<Driver>();
+        host.AddComponent<Dd2.FightCameraHold>();
+        host.AddComponent<Dd2.FightScene>();
         host.AddComponent<Dd2.HeroStage>();
         host.AddComponent<Dd2.ExpeditionViewStage>();
         host.AddComponent<Dd2.ExportedHeroes>();

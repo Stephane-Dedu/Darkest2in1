@@ -1,6 +1,8 @@
 using System.Reflection;
 using Assets.Code.Actor;
+using HarmonyLib;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -25,5 +27,19 @@ internal static class Dd2Grading
     {
         get => Shader.GetGlobalTexture(CurrentTable);
         set => Shader.SetGlobalTexture(CurrentTable, value);
+    }
+}
+
+/// <summary>
+/// DD2 colours the last camera of its stack, or any camera while nothing is stacked. Its fight stacks cameras from the
+/// moment its scene loads, so the party under the cover lost the road's colours there and turned yellow until the fight
+/// showed. The party's own cameras always get them.
+/// </summary>
+[HarmonyPatch(typeof(global::Code.Rendering.Shaders.RenderUtils), nameof(global::Code.Rendering.Shaders.RenderUtils.ShouldRenderLastCameraPass))]
+internal static class ColourThePartysCameras
+{
+    private static void Postfix(ref RenderingData renderingData, ref bool __result)
+    {
+        if (!__result) __result = HeroStage.Films(renderingData.cameraData.camera);
     }
 }

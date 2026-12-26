@@ -8,14 +8,15 @@ using Assets.Code.Utils;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace DarkestDungeon3.Dd2;
 
 /// <summary>
 /// DD1 fights where the party stands: the arena DD2 loaded for the fight has its scenery hidden (its lights stay, so
-/// the actors are lit as usual) and a screen-filling quad behind the actors shows the DD1 room or hallway square the
-/// fight started in, its floor at the heroes' feet. The quad hangs from the camera that drew the scenery.
+/// the actors are lit as usual) and a curtain behind the actors shows the DD1 room or hallway square the fight started
+/// in, its floor at the heroes' feet (see FightCamera.Hang).
 /// </summary>
 internal static class Dd1Backdrop
 {
@@ -25,6 +26,11 @@ internal static class Dd1Backdrop
     public static Mesh SharedQuad => QuadMesh();
     private static bool _failed;
     private static float _startedAt;
+    // DD2's own fight scenes: the battle's and its arena's. Its road lies hidden in another one.
+    private const string FightScenes = "combat";
+    private static readonly List<Renderer> Found = new();
+    private static readonly List<GameObject> Roots = new();
+    private static Camera[] _cameras = new Camera[8];
     // Every other frame or so: the fight shows as soon as DD2's heroes are in place (the scan is cheap until then).
     private static readonly DeferredPoll SetupPoll = new(0.03f);
     private static readonly List<Renderer> Hidden = new();
@@ -37,7 +43,6 @@ internal static class Dd1Backdrop
     private static readonly Dictionary<Camera, int> Masks = new();
     private static int _sceneryMask, _sceneryLayers, _quadLayer = 31;
     private static Camera _sceneryCamera;
-    private static float _distance = 15f;
     private static HeroCombatPalette _heroPalette;
     private static readonly List<ActorBhv> PaletteActors = new();
     private const float SceneLoadWait = 8f;
@@ -203,17 +208,7 @@ internal static class Dd1Backdrop
                 GiveUpAfter(30f, "no hero models yet");
                 return;
             }
-            var spared = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("ForUI"),
-                LayerMask.NameToLayer("UI") };
-            var scenes = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt)
-                .Where(sc => sc.isLoaded).ToList();
-            var renderers = scenes.SelectMany(sc => sc.GetRootGameObjects())
-                .Where(g => !g.name.StartsWith("DD3", StringComparison.Ordinal))
-                .SelectMany(g => g.GetComponentsInChildren<Renderer>(true)).ToList();
-            var scenery = renderers.Where(r => r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer
-                && !spared.Contains(r.gameObject.layer) && r.GetComponentInParent<ActorBhv>() == null).ToList();
-            Plugin.Log.LogInfo("[backdrop] scenes: "
-                + string.Join(", ", scenes.Select(sc => $"{sc.name} ({scenery.Count(renderer => renderer.gameObject.scene == sc)})")));
+            LookAtDd2(out var scenery, out var props, out var ambient);
             if (scenery.Count == 0)
             {
                 GiveUpAfter(15f, "no scenery found");
@@ -221,26 +216,8 @@ internal static class Dd1Backdrop
             }
             int layer = scenery.GroupBy(renderer => renderer.gameObject.layer).OrderByDescending(g => g.Count()).First()
                 .Key;
-            if (_snapshot != null)
-            {
-                int characters = LayerMask.NameToLayer("Characters");
-                var props = renderers.Where(r => r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer
-                    && r.gameObject.layer == characters && r.GetComponentInParent<ActorBhv>() == null
-                    && r.gameObject.scene.name.StartsWith("combat_arena", StringComparison.Ordinal)).ToList();
-                if (props.Count > 0)
-                {
-                    Plugin.Log.LogInfo($"[backdrop] {props.Count} arena props on the characters' layer hidden: "
-                        + string.Join(", ", props.Select(renderer => renderer.name).Distinct().Take(12)));
-                }
-                scenery.AddRange(props);
-                var kept = renderers.Where(renderer => spared.Contains(renderer.gameObject.layer)
-                    && renderer.GetComponentInParent<ActorBhv>() == null && !props.Contains(renderer) && renderer.enabled
-                    && renderer.gameObject.activeInHierarchy).ToList();
-                Plugin.Log.LogInfo($"[backdrop] {kept.Count} non-actor renderers kept on the characters/UI layers: "
-                    + string.Join(", ", kept.Select(renderer => renderer.name + " ("
-                    + LayerMask.LayerToName(renderer.gameObject.layer) + ", " + renderer.gameObject.scene.name + ")")
-                    .Distinct().Take(15)));
-            }
+            // The arena's own figures would stand in the party's scene.
+            if (_snapshot != null) scenery.AddRange(props);
             var cam = Camera.allCameras.Where(c => c.enabled && c.targetTexture == null
                 && (c.cullingMask & (1 << layer)) != 0).OrderBy(c => c.depth).FirstOrDefault() ?? Camera.main;
             if (cam == null)
@@ -250,10 +227,6 @@ internal static class Dd1Backdrop
             }
             float feetY = heroRenderers.Average(renderer => cam.WorldToScreenPoint(new Vector3(renderer.bounds.center.x,
                 renderer.bounds.min.y, renderer.bounds.center.z)).y);
-            float distance = (_distance = Mathf.Min(actors.SelectMany(a => a.GetComponentsInChildren<Renderer>())
-                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer)
-                .Select(renderer => Vector3.Dot(renderer.bounds.center - cam.transform.position, cam.transform.forward))
-                .DefaultIfEmpty(10f).Max() + 6f, cam.farClipPlane * 0.9f));
             var material = Material();
             if (material == null)
             {
@@ -267,45 +240,19 @@ internal static class Dd1Backdrop
                 return;
             }
             material.mainTexture = _texture;
-            MeasureHeroes(cam, actors.Where(a => heroes.Contains(a.GetActorGuid())));
-            foreach (var r in scenery)
-            {
-                if (r != null && r.enabled && !r.forceRenderingOff)
-                {
-                    r.forceRenderingOff = true;
-                    Hidden.Add(r);
-                }
-            }
-            int ambient = 0;
-            foreach (var r2 in renderers)
-            {
-                string type = r2.GetType().Name;
-                if ((type == "ParticleSystemRenderer" || type == "VFXRenderer") && r2.enabled && !r2.forceRenderingOff
-                    && r2.GetComponentInParent<ActorBhv>() == null)
-                {
-                    r2.forceRenderingOff = true;
-                    Hidden.Add(r2);
-                    ambient++;
-                }
-            }
-            Plugin.Log.LogInfo($"[backdrop] {ambient} ambient particle/VFX renderers hidden");
+            var party = actors.Where(a => heroes.Contains(a.GetActorGuid())).ToList();
+            var row = party.Aggregate(Vector3.zero, (sum, hero) => sum + hero.transform.position) / party.Count;
+            FightCamera.Begin(cam, row, holds: _snapshot != null);
+            MeasureHeroes(cam, party);
+            foreach (var r in scenery) Hide(r);
+            foreach (var r in ambient) Hide(r);
             SetDd2Fog(restore: false);
-            SetDepthOfField(restore: false);
+            FightEffects.Forget();
             if (_snapshot != null) SetDd2Lut(restore: false);
-            if (UrpCameraData != null)
-            {
-                var camData = cam.GetComponent(UrpCameraData);
-                if (camData is not null)
-                {
-                    Plugin.Log.LogInfo("[backdrop] fight camera anti-aliasing: "
-                        + UrpCameraData.GetProperty("antialiasing")?.GetValue(camData));
-                }
-            }
             var keep = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("Deferred"),
                 LayerMask.NameToLayer("Foreground"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI"), 0 };
-            foreach (var p in renderers) if (p.GetType().Name == "ParticleSystemRenderer") keep.Add(p.gameObject.layer);
-            var array = UnityEngine.Object.FindObjectsOfType<Light>();
-            foreach (var light in array) keep.Add(light.gameObject.layer);
+            keep.UnionWith(_particleLayers);
+            foreach (var light in UnityEngine.Object.FindObjectsOfType<Light>()) keep.Add(light.gameObject.layer);
             _sceneryMask = 0;
             _sceneryLayers = 0;
             foreach (var l in scenery.Select(renderer => renderer.gameObject.layer).Distinct())
@@ -322,7 +269,7 @@ internal static class Dd1Backdrop
             Ready = true;
             Tick();
             Plugin.Log.LogInfo($"[combat timing] DD1 backdrop setup {setupWatch.ElapsedMilliseconds} ms, ready after {(Time.unscaledTime - _startedAt) * 1000f:0} ms");
-            Plugin.Log.LogInfo($"[backdrop] DD1 scene behind the fight: {Hidden.Count} arena renderers hidden, scenery layers 0x{_sceneryMask:X} culled, backdrop on layer {_quadLayer}, camera {cam.name}, distance {distance:0.0}, feet at {feetY:0}px");
+            Plugin.Log.LogInfo($"[backdrop] DD1 scene behind the fight: {Hidden.Count} arena renderers hidden, scenery layers 0x{_sceneryMask:X} culled, backdrop on layer {_quadLayer}, camera {cam.name}, feet at {feetY:0}px");
         }
         catch (Exception ex)
         {
@@ -344,14 +291,22 @@ internal static class Dd1Backdrop
             FightLight.Tick(_heroPalette, PaletteActors, _sceneryCamera);
         }
         HideNewScenery();
-        SetDepthOfField(false);
-        UndoExposure();
+        if (_snapshot != null)
+        {
+            // DD2 brightens the whole picture by its resting exposure: the scene goes in as much darker.
+            float gain = Mathf.Pow(2f, -FightEffects.RestExposure);
+            if (_material.color.r != gain) _material.color = new Color(gain, gain, gain, 1f);
+        }
         try
         {
             RefreshAtmosphere();
-            foreach (var cam in Camera.allCameras)
+            int count = Camera.allCamerasCount;
+            if (_cameras.Length < count) _cameras = new Camera[count];
+            count = Camera.GetAllCameras(_cameras);
+            for (int i = 0; i < count; i++)
             {
-                if (cam == null || !cam.enabled || cam.targetTexture != null || !IsBaseCamera(cam)) continue;
+                var cam = _cameras[i];
+                if (cam.targetTexture != null || !IsBaseCamera(cam)) continue;
                 // Only cameras that film the fight (the one that drew the scenery, or any drawing scenery or
                 // characters): never DD2's interface cameras.
                 int original = Masks.TryGetValue(cam, out var m0) ? m0 : cam.cullingMask;
@@ -363,21 +318,14 @@ internal static class Dd1Backdrop
                 if (!Quads.TryGetValue(cam, out var quad) || quad == null)
                 {
                     quad = new GameObject("DD3Backdrop") { layer = _quadLayer };
-                    quad.transform.SetParent(cam.transform, false);
-                    quad.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
+                    quad.AddComponent<MeshFilter>().sharedMesh = Curtain();
                     var mr = quad.AddComponent<MeshRenderer>();
                     mr.sharedMaterial = _material;
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                     mr.receiveShadows = false;
                     Quads[cam] = quad;
                 }
-                float d = Mathf.Min(_distance, cam.farClipPlane * 0.9f);
-                quad.transform.localPosition = new Vector3(0, 0, d);
-                quad.transform.localRotation = Quaternion.identity;
-                float h = cam.orthographic ? cam.orthographicSize * 2f : 2f * d * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-                // DD1's art may run a little past the screen edges; the party's own scene sits exactly where it was.
-                float over = _snapshot != null ? 1.002f : 1.02f;
-                quad.transform.localScale = new Vector3(h * cam.aspect * over, h * over, 1f);
+                FightCamera.Hang(cam, quad.transform);
             }
         }
         catch (Exception e) { Plugin.Log.LogWarning("[backdrop] tick: " + e.Message); }
@@ -412,7 +360,66 @@ internal static class Dd1Backdrop
 
     private static float _nextScan;
     private static readonly HashSet<int> Seen = new();
-    private static readonly Type ParticleSystemType = Type.GetType("UnityEngine.ParticleSystem, UnityEngine.ParticleSystemModule");
+    private static readonly HashSet<int> _particleLayers = new();
+
+    /// <summary>The layers of DD2's figures and interface, which are never scenery.</summary>
+    private static int Spared()
+    {
+        int mask = 0;
+        foreach (string name in new[] { "Characters", "ForUI", "UI" })
+            if (LayerMask.NameToLayer(name) is >= 0 and var layer) mask |= 1 << layer;
+        return mask;
+    }
+
+    private static void Hide(Renderer r)
+    {
+        if (r == null || !r.enabled || r.forceRenderingOff) return;
+        r.forceRenderingOff = true;
+        Hidden.Add(r);
+    }
+
+    /// <summary>One walk over all that DD2 has loaded: its scenery, the figures standing about in its arenas, and the
+    /// smoke and dust no fighter brings.</summary>
+    private static void LookAtDd2(out List<Renderer> scenery, out List<Renderer> props, out List<Renderer> ambient)
+    {
+        scenery = new List<Renderer>();
+        props = new List<Renderer>();
+        ambient = new List<Renderer>();
+        _particleLayers.Clear();
+        int spared = Spared(), characters = LayerMask.NameToLayer("Characters");
+        var told = new List<string>();
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            var scene = SceneManager.GetSceneAt(i);
+            if (!scene.isLoaded) continue;
+            bool arena = scene.name.StartsWith("combat_arena", StringComparison.Ordinal);
+            int before = scenery.Count;
+            scene.GetRootGameObjects(Roots);
+            foreach (var root in Roots)
+            {
+                if (root.name.StartsWith("DD3", StringComparison.Ordinal)) continue;
+                root.GetComponentsInChildren(true, Found);
+                foreach (var r in Found)
+                {
+                    int layer = r.gameObject.layer;
+                    if (r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer)
+                    {
+                        var kind = (spared & (1 << layer)) == 0 ? scenery : arena && layer == characters ? props : null;
+                        if (kind != null && r.GetComponentInParent<ActorBhv>() == null) kind.Add(r);
+                    }
+                    else if (r is ParticleSystemRenderer || r.GetType().Name == "VFXRenderer")
+                    {
+                        if (r is ParticleSystemRenderer) _particleLayers.Add(layer);
+                        if (r.enabled && r.GetComponentInParent<ActorBhv>() == null) ambient.Add(r);
+                    }
+                }
+            }
+            told.Add($"{scene.name} ({scenery.Count - before})");
+        }
+        Found.Clear();
+        Roots.Clear();
+        Plugin.Log.LogInfo($"[backdrop] scenes: {string.Join(", ", told)}; {props.Count} figures of the arena, {ambient.Count} particle effects");
+    }
 
     /// <summary>
     /// DD2 adds scenery during a fight (skill close-up backgrounds, props): twice a second, hide any new scenery
@@ -425,29 +432,30 @@ internal static class Dd1Backdrop
         _nextScan = Time.unscaledTime + 0.5f;
         try
         {
-            var spared = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI") };
-            int hidden = 0;
-            for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            int spared = Spared(), hidden = 0;
+            for (int i = 0; i < SceneManager.sceneCount; i++)
             {
-                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
-                if (!scene.isLoaded) continue;
-                foreach (var root in scene.GetRootGameObjects())
+                var scene = SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded || !scene.name.StartsWith(FightScenes, StringComparison.OrdinalIgnoreCase)) continue;
+                scene.GetRootGameObjects(Roots);
+                foreach (var root in Roots)
                 {
                     if (root.name.StartsWith("DD3", StringComparison.Ordinal)) continue;
-                    foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    root.GetComponentsInChildren(true, Found);
+                    foreach (var r in Found)
                     {
                         if (!Seen.Add(r.GetInstanceID())) continue;
                         if (!(r is MeshRenderer or SkinnedMeshRenderer or SpriteRenderer) || !r.enabled || r.forceRenderingOff) continue;
                         // Only the layers the arena's scenery used (skill close-ups and props), never an actor's part.
-                        if (spared.Contains(r.gameObject.layer) || (_sceneryLayers & (1 << r.gameObject.layer)) == 0) continue;
+                        int layer = 1 << r.gameObject.layer;
+                        if ((spared & layer) != 0 || (_sceneryLayers & layer) == 0) continue;
                         if (r.GetComponentInParent<ActorBhv>() != null) continue;
                         string n = r.gameObject.name.ToLowerInvariant();
                         if (n.Contains("vfx") || n.Contains("fx_") || n.StartsWith("fx")) continue;
                         string shader = r.sharedMaterial != null && r.sharedMaterial.shader != null ? r.sharedMaterial.shader.name.ToLowerInvariant() : "";
                         if (shader.Contains("vfx") || shader.Contains("particle") || shader.Contains("additive") || shader.Contains("/fx")) continue;
-                        if (ParticleSystemType != null && r.GetComponentInParent(ParticleSystemType) != null) continue;
-                        r.forceRenderingOff = true;
-                        Hidden.Add(r);
+                        if (r.GetComponentInParent<ParticleSystem>() != null) continue;
+                        Hide(r);
                         hidden++;
                     }
                 }
@@ -457,16 +465,9 @@ internal static class Dd1Backdrop
         catch (Exception e) { Plugin.Log.LogWarning("[backdrop] scan: " + e.Message); }
     }
 
-    private static readonly Type UrpCameraData = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
-
     /// <summary>URP overlay cameras draw on top of a base camera: only base cameras get a backdrop.</summary>
-    private static bool IsBaseCamera(Camera cam)
-    {
-        if (UrpCameraData == null) return true;
-        var data = cam.GetComponent(UrpCameraData);
-        var type = data == null ? null : UrpCameraData.GetProperty("renderType")?.GetValue(data);
-        return type == null || Convert.ToInt32(type) == 0;
-    }
+    private static bool IsBaseCamera(Camera cam) =>
+        !cam.TryGetComponent<UniversalAdditionalCameraData>(out var data) || data.renderType == CameraRenderType.Base;
 
     private static readonly System.Reflection.FieldInfo FogPassEnabled =
         typeof(ActorBhv).Assembly.GetType("Assets.Code.Rendering.DDFog")?.GetField("FogPassEnabled", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
@@ -492,43 +493,6 @@ internal static class Dd1Backdrop
         }
     }
 
-    private static readonly Type VolumeManagerType = Type.GetType("UnityEngine.Rendering.VolumeManager, Unity.RenderPipelines.Core.Runtime");
-    private static readonly Type ColorAdjustmentsType = Type.GetType("UnityEngine.Rendering.Universal.ColorAdjustments, Unity.RenderPipelines.Universal.Runtime");
-    private static float _loggedExposure = float.NaN;
-
-    /// <summary>The post exposure DD2's volumes apply this frame (EV), which our unlit backdrop must not receive.</summary>
-    private static float PostExposure()
-    {
-        try
-        {
-            var manager = VolumeManagerType?.GetProperty("instance")?.GetValue(null);
-            var stack = manager?.GetType().GetProperty("stack")?.GetValue(manager);
-            var adjustments = stack?.GetType().GetMethod("GetComponent", new[] { typeof(Type) })?.Invoke(stack, new object[] { ColorAdjustmentsType });
-            if (adjustments == null) return 0f;
-            if (adjustments.GetType().GetProperty("active")?.GetValue(adjustments) is false) return 0f;
-            var parameter = adjustments.GetType().GetField("postExposure")?.GetValue(adjustments);
-            if (parameter?.GetType().GetProperty("overrideState")?.GetValue(parameter) is false) return 0f;
-            return parameter?.GetType().GetProperty("value")?.GetValue(parameter) is float ev ? ev : 0f;
-        }
-        catch { return 0f; }
-    }
-
-    /// <summary>In place: the backdrop is drawn 2^-EV as bright, so DD2's exposure brings it back to the scene's own
-    /// colours (HDR camera target; DD2's tone mapping is off for these fights).</summary>
-    private static void UndoExposure()
-    {
-        if (_snapshot == null || _material == null) return;
-        float ev = PostExposure();
-        float gain = Mathf.Pow(2f, -ev);
-        _material.color = new Color(gain, gain, gain, 1f);
-        if (float.IsNaN(_loggedExposure) || Mathf.Abs(ev - _loggedExposure) > 0.01f)
-        {
-            _loggedExposure = ev;
-            bool hdr = _sceneryCamera != null && _sceneryCamera.allowHDR;
-            Plugin.Log.LogInfo($"[backdrop] DD2 post exposure {ev:0.00} EV: backdrop drawn x{gain:0.00} (camera HDR {hdr})");
-        }
-    }
-
     /// <summary>DD2's fog pass (DDFog.FogPassEnabled) off while our backdrop shows, back to what it was after.</summary>
     private static void SetDd2Fog(bool restore)
     {
@@ -543,72 +507,6 @@ internal static class Dd1Backdrop
             FogPassEnabled.SetValue(null, was);
             _fogWas = null;
         }
-    }
-
-    /// <summary>
-    /// DD2's post-processing volumes blur by depth (URP DepthOfField). Our DD1 backdrop and monsters are drawn
-    /// without depth, so they counted as far background and came out blurred. Off while the DD1 scene is up (DD1 has
-    /// no depth blur), back on after. By reflection: URP isn't referenced.
-    /// </summary>
-    // DD2's post effects that smear flat DD1 art: off while the DD1 scene is up. DD2 switches them per skill on each
-    // volume's own profile copy (PostProcessingManager.SetEffects), so they are held off every frame, on the shared
-    // profile and on the copy, and put back as they were found when the fight ends.
-    private static readonly string[] FlatArtSpoilers =
-    {
-        "DepthOfField", "MotionBlur", "LensDistortion", "ChromaticAberration", "PaniniProjection", "FilmGrain",
-        // DD2's per-arena colour grading (the forest exterior's red cast): DD1 shows its art as painted.
-        "ColorLookup", "ChannelMixer", "ColorCurves", "LiftGammaGain", "ShadowsMidtonesHighlights",
-        "SplitToning", "WhiteBalance", "Bloom", "Vignette",
-    };
-    private static readonly PostEffectGuard Effects = new();
-    private static float _nextVolumeScan;
-    private static readonly Type VolumeType = Type.GetType("UnityEngine.Rendering.Volume, Unity.RenderPipelines.Core.Runtime");
-
-    private static void SetDepthOfField(bool restore)
-    {
-        try
-        {
-            if (restore)
-            {
-                Effects.Restore();
-                _nextVolumeScan = 0f;
-                return;
-            }
-            if (VolumeType == null) return;
-            if (Time.unscaledTime >= _nextVolumeScan)
-            {
-                _nextVolumeScan = Time.unscaledTime + 1f;
-                int before = Effects.Count;
-                foreach (var volume in UnityEngine.Object.FindObjectsOfType(VolumeType))
-                {
-                    // The shared profile and the volume's own copy (profileRef; reading "profile" would make a copy).
-                    var profiles = new[] { VolumeType.GetField("sharedProfile")?.GetValue(volume), VolumeType.GetProperty("profileRef")?.GetValue(volume) };
-                    foreach (var profile in profiles.Where(p => p != null).Distinct())
-                    {
-                        if (profile.GetType().GetField("components")?.GetValue(profile) is not System.Collections.IEnumerable components) continue;
-                        foreach (var c in components)
-                        {
-                            if (c == null) continue;
-                            if (c.GetType().Name == "ColorAdjustments")
-                            {
-                                // Keep native postExposure and active state: DD2 hero materials depend on them.
-                                Effects.NeutralParameter(c, "colorFilter", Color.white);
-                                Effects.NeutralParameter(c, "contrast", 0f);
-                                Effects.NeutralParameter(c, "hueShift", 0f);
-                                Effects.NeutralParameter(c, "saturation", 0f);
-                            }
-                            else if (FlatArtSpoilers.Contains(c.GetType().Name)) Effects.Disable(c);
-                            // In place the backdrop must keep the scene's own colours: no tone curve either.
-                            else if (_snapshot != null && c.GetType().Name == "Tonemapping") Effects.Disable(c);
-                        }
-                    }
-                }
-                if (Effects.Count != before)
-                    Plugin.Log.LogInfo($"[backdrop] holding {Effects.Count} post-effect fields; native exposure preserved, bloom/vignette off");
-            }
-            Effects.Apply();
-        }
-        catch (Exception e) { Plugin.Log.LogWarning("[backdrop] post effects: " + e.Message); }
     }
 
     private static void GiveUpAfter(float seconds, string why)
@@ -631,9 +529,8 @@ internal static class Dd1Backdrop
         Seen.Clear();
         SetDd2Fog(true);
         SetDd2Lut(true);
-        SetDepthOfField(true);
+        FightCamera.End();
         if (_material != null) _material.color = Color.white;
-        _loggedExposure = float.NaN;
         foreach (var r in Hidden) if (r != null) r.forceRenderingOff = false;
         Hidden.Clear();
         foreach (var kv in Masks) if (kv.Key != null) kv.Key.cullingMask = kv.Value;
@@ -659,7 +556,10 @@ internal static class Dd1Backdrop
         if (exp == null || crawl == null) return null;
         bool memory = Core.Expedition.FadedMemory.Active(exp);
         string zone = Core.Dungeon.ZoneBase.Of(memory ? exp.FadedMemory.Dungeon : exp.Quest.Dungeon);
-        var rt = new RenderTexture(1920, 1080, 0, RenderTextureFormat.ARGB32) { name = "DD3Backdrop" };
+        var size = FightBackdropLayout.PageSize(Screen.width, Screen.height, ExpeditionViewStage.PictureDetail);
+        // A camera that leans aside looks past the picture's edge: it goes on mirrored there.
+        var rt = new RenderTexture(size.X, size.Y, 0, RenderTextureFormat.ARGB32)
+            { name = "DD3Backdrop", wrapMode = TextureWrapMode.Mirror };
         rt.Create();
         var prev = RenderTexture.active;
         RenderTexture.active = rt;
@@ -718,17 +618,23 @@ internal static class Dd1Backdrop
         return rt;
     }
 
-    private static Mesh _mesh;
+    private static Mesh _mesh, _curtain;
+    private const float Margin = 0.35f;
 
-    private static Mesh QuadMesh()
+    private static Mesh QuadMesh() => _mesh != null ? _mesh : _mesh = Flat("DD3BackdropQuad", 0f);
+
+    /// <summary>The scene's page with a third of it more on every side.</summary>
+    private static Mesh Curtain() => _curtain != null ? _curtain : _curtain = Flat("DD3BackdropCurtain", Margin);
+
+    private static Mesh Flat(string name, float margin)
     {
-        if (_mesh != null) return _mesh;
-        _mesh = new Mesh { name = "DD3BackdropQuad" };
-        _mesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0), new Vector3(-0.5f, 0.5f, 0), new Vector3(0.5f, 0.5f, 0), new Vector3(0.5f, -0.5f, 0) };
-        _mesh.uv = new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) };
-        _mesh.triangles = new[] { 0, 1, 2, 2, 3, 0 };
-        _mesh.RecalculateBounds();
-        return _mesh;
+        float side = 0.5f + margin, from = -margin, to = 1f + margin;
+        var mesh = new Mesh { name = name };
+        mesh.vertices = new[] { new Vector3(-side, -side, 0), new Vector3(-side, side, 0), new Vector3(side, side, 0), new Vector3(side, -side, 0) };
+        mesh.uv = new[] { new Vector2(from, from), new Vector2(from, to), new Vector2(to, to), new Vector2(to, from) };
+        mesh.triangles = new[] { 0, 1, 2, 2, 3, 0 };
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     /// <summary>An unlit textured material DD2's pipeline draws (in its transparent pass, depth-tested so actors stay in front).</summary>

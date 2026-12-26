@@ -76,7 +76,10 @@ internal sealed partial class ExpeditionViewStage
         }
     }
 
-    private float Detail => _painted ? Mathf.Clamp(Plugin.SceneryDetail?.Value ?? 2f, 1f, 3f) : 0f;
+    /// <summary>How many pixels the scenery's picture has for each of the window's.</summary>
+    internal static float PictureDetail => Mathf.Clamp(Plugin.SceneryDetail?.Value ?? 2f, 1f, 3f);
+
+    private float Detail => _painted ? PictureDetail : 0f;
 
     private static ExpeditionViewPack ReadCatalog(string folder, string region, bool painted)
     {

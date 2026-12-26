@@ -14,6 +14,19 @@ internal static class FightBackdropLayout
     /// <summary>The whole page of such a picture, without the bars beside or above it.</summary>
     public static Rect Canvas(float width, float height) => Part(width, height, CanvasHeight);
 
+    // Fine enough for a window of twice the size, no larger than a 4K screen's picture.
+    private const float Widest = 3840f;
+
+    /// <summary>How many pixels a picture gets for each of the window's: more where the scenery is drawn finer.</summary>
+    public static float Fineness(float window, float detail) => Mathf.Max(1f, Mathf.Min(detail, Widest / Mathf.Max(1f, window)));
+
+    /// <summary>The size of the whole 1920x1080 page, as it stands in the window, drawn that fine.</summary>
+    public static (int X, int Y) PageSize(float width, float height, float detail)
+    {
+        float s = Mathf.Min(width / CanvasWidth, height / CanvasHeight) * Fineness(width, detail);
+        return ((int)(CanvasWidth * s + .5f), (int)(CanvasHeight * s + .5f));
+    }
+
     private static Rect Part(float width, float height, float rows)
     {
         float s = Mathf.Min(width / CanvasWidth, height / CanvasHeight);

@@ -177,6 +177,12 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         return light.Scaled(LightStrength);
     }
 
+    // Beside the Sprawl's pyre a steel harness came out as gold.
+    private const float FigureColour = 0.6f, FigureLamps = 0.75f;
+
+    /// <summary>The place's light as it falls on whoever stands there.</summary>
+    internal HeroLight LightOnFigure(float px) => LightAt(px).Calm(FigureColour, FigureLamps);
+
     internal static float LightStrength => Mathf.Clamp(Plugin.SceneLight?.Value ?? 1f, 0f, 2f);
 
     internal string ShownPlace(Driver driver)

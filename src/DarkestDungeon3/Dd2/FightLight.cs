@@ -10,7 +10,9 @@ namespace DarkestDungeon3.Dd2;
 internal static class FightLight
 {
     private const float ActorHeight = 1.9f;
-    private static readonly Color EnemyGlass = new(0.75f, 0.75f, 0.75f, 1f);
+    // The scenery's picture went through the road's colour table, which gives a flame's light more green and blue; what
+    // falls on the enemies does not, so they get it so.
+    private static readonly Color EnemyGlass = new(0.75f, 0.9f, 1.2f, 1f);
     private static readonly Dictionary<ActorBhv, ActorLamps> Enemies = new();
     private static Matrix4x4 _rest;
     private static float _nextLook;
@@ -30,7 +32,7 @@ internal static class FightLight
         try
         {
             foreach (var hero in heroes)
-                if (hero != null) palette.Light(hero, place.LightAt(ScreenX(hero.transform.position)), ActorHeight);
+                if (hero != null) palette.Light(hero, place.LightOnFigure(ScreenX(hero.transform.position)), ActorHeight);
             if (Time.unscaledTime >= _nextLook)
             {
                 _nextLook = Time.unscaledTime + 1f;
@@ -50,7 +52,7 @@ internal static class FightLight
             {
                 if (enemy.Key != null)
                 {
-                    enemy.Value.Follow(enemy.Key, place.LightAt(ScreenX(enemy.Key.transform.position)), ActorHeight,
+                    enemy.Value.Follow(enemy.Key, place.LightOnFigure(ScreenX(enemy.Key.transform.position)), ActorHeight,
                         EnemyGlass);
                 }
             }
