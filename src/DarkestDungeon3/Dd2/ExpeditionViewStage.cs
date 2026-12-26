@@ -40,6 +40,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private AsyncOperationHandle<Shader> _paintHandle;
     private Camera _camera;
     private RenderTexture _target;
+    private readonly SceneColours _colours = new();
     private GameObject _root, _geometry;
     private int _inspectFrame = -100;
     private float _focus;
@@ -77,6 +78,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         RenderPipelineManager.endCameraRendering -= OnCameraEnded;
         ResetCatalog();
         ReleaseRun();
+        _colours.Dispose();
         if (Instance == this) Instance = null;
     }
 
@@ -212,9 +214,15 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     private void OnCameraEnded(ScriptableRenderContext _, Camera camera)
     {
-        if (camera == _roadCamera) { _roadRendered = true; return; }
+        if (camera == _roadCamera)
+        {
+            _colours.Finish(_roadTarget);
+            _roadRendered = true;
+            return;
+        }
         if (camera == _fightCamera && camera != null)
         {
+            _colours.Finish(_fightTarget);
             FightPicture++;
             return;
         }
@@ -226,6 +234,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             _partyRenderedAt = Time.frameCount;
         }
         if (camera != _camera || _geometry == null) return;
+        _colours.Finish(_target);
         _frames.Complete();
     }
 
@@ -266,7 +275,11 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             _catalogLoad = null;
             _painted = _catalog?.Painted ?? false;
         }
-        if (driver.Phase == Phase.Embarking && _catalogLoad == null && exp.Map != null) Stock(exp, null, null);
+        if (driver.Phase == Phase.Embarking)
+        {
+            _colours.Ready();
+            if (_catalogLoad == null && exp.Map != null) Stock(exp, null, null);
+        }
         TickPassage(exp);
         DrawRoad(exp);
         // EnterDoor can start a fight before the destination room has rendered its first frame.
@@ -502,6 +515,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     private bool TryPaintShader()
     {
+        if (!_colours.Ready()) return false;
         if (!_vertexPaintHandle.IsValid() && _vertexPaint == null)
         {
             _vertexPaint = Shader.Find("Universal Render Pipeline/Particles/Unlit");
