@@ -13018,3 +13018,17 @@ strips of the first four fights showed, with the cause of each:
   CopyCameraFrustumBhv 150, UIFollowWorldTargetBhv 200, impulse listener 200, UIClampWithinScreenBhv 250,
   MaterialPropertyBhv 300. `FightCameraHold` runs at 120, `FightScene` at 9000, `HeroStage` at 10000.
 - Stand-in: `cam=x,y,z,turn,view[,seconds]` moves the pretend fight's camera as DD2 does, `cam=` sends it home.
+- **`FindObjectsOfType` costs 8–12 ms a call on the owner's PC**, a fight or not: Unity walks through everything DD2 has loaded.
+  Ours asked four times a second for actors (`ExportedHeroes`), once a second in fights (`FightLight`), and Vilhelm's patch once
+  for every particle clip of a strike (his 125–150 ms stutter). `Dd2Figures` now keeps DD2's figures as they come and go
+  (`ActorBhv.Awake`, `CombatActorBhv.PreLoadInitialize`); look there, never with a search.
+- **When a DD2 blow lands**: while the player picks a target the hero stands in the skill's *antic* state; the click starts a
+  timeline whose **first frame is the blow** (hit marker at 0), about a second of action, then 2 to 3 s of recovery (Crusader:
+  smite 1.017 + 2.05, reap 1.067 + 2.93, radiance 1.05 + 2.1, battle heal 1.067 + 2.8, holy lance 1.083 + 1.93). Vilhelm's own
+  clips swing for half a second first, so he used to hit after the damage. `ExportedStrike` cuts each clip: wind-up and
+  held stance while the target is picked, blow within .1 s, the way home stretched to the end of DD2's skill.
+- **Vilhelm's clips**, measured on the tip of his sword: `a025_030000` slash (drawn .36, blow .60, home from 1.36);
+  `a025_030010` sweep (starts low, blow .53, home from 1.27); `a025_030100` is a kick (foot out at .53); `a245_038700` black
+  flame (sword raised at .60, down .80–.93, left hand stretched toward the foe 1.0–1.4: the Dark Hand's thrust is in it).
+- A fallen hero: the road keeps only the living (`Driver.Standing`), who step up at the fight's end (`HeroStage.CloseRanks`).
+- Stand-in: `die=index` lets a hero of the party fall (0 = front).

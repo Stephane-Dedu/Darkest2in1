@@ -13,8 +13,12 @@ public static class VilhelmKit
         public string Key { get; }
         public string Name { get; }
         public string Donor { get; }
-        public string Id => Dd1SkillToDd2.GeneratedId(Donor, ExperimentalHeroes.Vilhelm, Key);
-        internal Skill(string key, string name, string donor) { Key=key; Name=name; Donor=donor; }
+        public string Id { get; }
+        internal Skill(string key, string name, string donor)
+        {
+            (Key, Name, Donor) = (key, name, donor);
+            Id = Dd1SkillToDd2.GeneratedId(donor, ExperimentalHeroes.Vilhelm, key);
+        }
     }
     public static IReadOnlyList<Skill> Skills { get; } = new[]
     {
@@ -24,7 +28,11 @@ public static class VilhelmKit
         new Skill("blackflame", "Elfriede's Blackflame", "cru_radiance"),
         new Skill("advance", "Advancing Strike", "cru_holy_lance")
     };
-    public static Skill Find(string id) => Skills.FirstOrDefault(s => id == s.Id || id == s.Id+"_u");
+    // Asked for several times a frame by everything that shows him in a fight.
+    private static readonly Dictionary<string, Skill> ById =
+        Skills.SelectMany(s => new[] { (s.Id, s), (Id: s.Id + "_u", s) }).ToDictionary(p => p.Id, p => p.s);
+
+    public static Skill Find(string id) => id != null && ById.TryGetValue(id, out var skill) ? skill : null;
     public static string[] Loadout => Skills.Select(s => s.Id).ToArray();
 
     /// <summary>Retain donor targeting/conditions, but own history, cooldowns and Guild mastery.</summary>

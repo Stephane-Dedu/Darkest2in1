@@ -127,10 +127,17 @@ internal sealed partial class Driver : MonoBehaviour
         {
             float waited = Time.unscaledTime - _enteredAt;
             Arriving = waited < FirstSightSeconds && (ExpeditionViewStage.Instance?.SceneComing(this) == true || HeroStage.Coming);
-            if (Arriving) return;   // nobody walks and nothing attacks before the player can see it
+            if (Arriving)   // nobody walks and nothing attacks before the player can see it
+            {
+                if (FightComing) Gui.HoldAnnouncement();
+                return;
+            }
             Plugin.Log.LogInfo($"[dd3] first sight of {Expedition.Quest.Dungeon} after {waited:0.00} s");
             if (_setsOut) Ancestor.Arrive(Expedition.Quest);
             _setsOut = false;
+            // a save that goes on in the middle of a fight: the player sees where, then it begins
+            if (_comingFight is { } saved) _comingFight = (saved.Kind, saved.Heroes, saved.Monsters, Time.unscaledTime);
+            _fightNotBefore = Time.unscaledTime + ResumeBeat;
         }
         StartComingFight();
         if (Phase != Phase.Crawling) return;
@@ -141,13 +148,37 @@ internal sealed partial class Driver : MonoBehaviour
         if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
     }
 
+    private readonly List<string> _standing = new();
+    private int _standingAt = -1;
+
+    /// <summary>Who stands, from the front: the living close up behind a hero who fell, as DD1's ranks do.</summary>
+    public IReadOnlyList<string> Standing
+    {
+        get
+        {
+            if (_standingAt == Time.frameCount) return _standing;
+            _standingAt = Time.frameCount;
+            _standing.Clear();
+            if (Expedition == null || Party == null) return _standing;
+            foreach (var id in Expedition.Party)
+                if (Party.Guid(id) is var guid && guid != 0 && !Dd2Api.IsDead(guid)) _standing.Add(id);
+            return _standing;
+        }
+    }
+
+    private readonly List<uint> _ranks = new();
+    private readonly List<float> _rankX = new();
+
     private void PlaceParty(HeroStage stage, bool camping)
     {
-        var guids = Expedition.Party.Select(Party.Guid).ToList();
-        var alive = guids.Where(g => g != 0 && !Dd2Api.IsDead(g)).ToList();
-        var xs = guids.Select((g, i) => (g: g, x: HeroFormation.X(i, camping))).Where(t => alive.Contains(t.g))
-            .Select(t => t.x).ToList();
-        stage.SetParty(alive, xs, camping);
+        _ranks.Clear();
+        _rankX.Clear();
+        foreach (var id in Standing)
+        {
+            _rankX.Add(HeroFormation.X(_ranks.Count, camping));
+            _ranks.Add(Party.Guid(id));
+        }
+        stage.SetParty(_ranks, _rankX, camping);
     }
 
     /// <summary>The party of the next estate must not walk on through the gate the last one had chosen.</summary>
@@ -320,7 +351,8 @@ internal sealed partial class Driver : MonoBehaviour
         }
     }
 
-    private const float FirstSightSeconds = 10f;
+    private const float FirstSightSeconds = 10f, ResumeBeat = .8f;
+    private float _fightNotBefore;
     private float _enteredAt;
     private bool _setsOut;   // a new expedition, not one that goes on from a save
 
@@ -694,7 +726,7 @@ internal sealed partial class Driver : MonoBehaviour
             monstersSurprised = checkpoint.MonstersSurprised;
         }
         CapturePartyState();
-        var guids = Expedition.Party.Select(Party.Guid).Where(g => g != 0 && !Dd2Api.IsDead(g)).ToList();
+        var guids = Standing.Select(Party.Guid).ToList();
         var buffs = Crawl.FightBuffs().Select(b => (Party.Guid(b.Hero), b.Buff)).Where(b => b.Item1 != 0).ToList();
         if (Dd2Combat.Start(plan, guids, Expedition.Light, heroesSurprised, buffs, monstersSurprised,
                 (battle, arena) =>
@@ -1002,7 +1034,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
     {
-        if (CombatAssetPrewarm.Ready && PartyStands && !StarsComing)
+        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing)
         {
             StartFight(kind, heroesSurprised, monstersSurprised);
             return;
@@ -1018,7 +1050,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (_comingFight is not { } coming) return;
         float waited = Time.unscaledTime - coming.Since;
-        if (!PartyStands && waited < RunOutPatience || StarsComing && waited < StarPatience
+        if (Time.unscaledTime < _fightNotBefore || !PartyStands && waited < RunOutPatience || StarsComing && waited < StarPatience
             || !CombatAssetPrewarm.Ready && waited < _fightPatience)
         {
             Gui.HoldAnnouncement();

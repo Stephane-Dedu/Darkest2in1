@@ -217,6 +217,7 @@ internal static class Dd2Combat
     {
         if (_returnStart < 0f || _returnClock >= 0f || !FightCamera.Rests && Now - _returnStart < CameraPatience) return;
         Dd1Backdrop.RefreshHeroTargets();
+        HeroStage.Instance?.CloseRanks();
         Dd1Backdrop.MatchIdle(stageLeads: false);
         _returnClock = _clock;
         _returnPending = true;

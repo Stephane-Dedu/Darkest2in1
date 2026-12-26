@@ -121,7 +121,7 @@ internal sealed class ExportedBoss : MonoBehaviour
     private static void TryPlace()
     {
         var party = new HashSet<uint>(Runtime.Driver.Instance?.Party?.Guids ?? Enumerable.Empty<uint>());
-        var actors = FindObjectsOfType<CombatActorBhv>().Where(a => a != null && a.ActorInstance != null).ToList();
+        var actors = Dd2Figures.Fighting.Where(a => a != null && a.ActorInstance != null).ToList();
         var knight = actors.FirstOrDefault(a => !party.Contains(a.GetActorGuid()) && a.ActorInstance.ActorDataClass?.Id == Donor);
         if (knight == null) return;
         var natives = knight.GetComponentsInChildren<Renderer>(true).Where(r => r is SkinnedMeshRenderer || r is MeshRenderer).ToList();

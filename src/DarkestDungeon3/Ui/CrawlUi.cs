@@ -41,12 +41,12 @@ internal sealed partial class CrawlUi
         var exp = D.Expedition;
         if (crawl == null || exp == null) return;
         string zone = Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon);   // DD1 props and art fallback
-        if (D.SelectedHeroId == null || !D.Party.Alive.Contains(D.SelectedHeroId)) D.SelectedHeroId = D.Party.Alive.FirstOrDefault();
+        if (Rank(D.SelectedHeroId) < 0) D.SelectedHeroId = D.Standing.Count > 0 ? D.Standing[0] : null;
         // While a hero sheet is open, the dungeon under it is only painted: clicks belong to the sheet.
         if (_sheetHeroId != null && Event.current.type != EventType.Repaint && S.Save.Estate.Hero(_sheetHeroId) is { } open)
         {
             UiRoot.ModalOpen = true;
-            HeroSheet.Draw(open, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: exp.Party);
+            HeroSheet.Draw(open, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing);
             return;
         }
 
@@ -86,7 +86,7 @@ internal sealed partial class CrawlUi
         {
             UiRoot.ModalOpen = true;
             Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), new Color(0, 0, 0, 0.55f));
-            HeroSheet.Draw(sheetHero, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: exp.Party);
+            HeroSheet.Draw(sheetHero, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing);
             Gui.DrawAnnouncement();
             return;
         }
@@ -630,27 +630,26 @@ internal sealed partial class CrawlUi
         if (models != null && marks <= 0f) return;
         var page = GUI.color;
         if (models != null) GUI.color = new Color(page.r, page.g, page.b, page.a * marks);
-        for (int rank = 0; rank < exp.Party.Count && rank < 4; rank++)
+        var standing = D.Standing;
+        for (int rank = 0; rank < standing.Count && rank < 4; rank++)
         {
-            string id = exp.Party[rank];
+            string id = standing[rank];
             var hero = S.Save.Estate.Hero(id);
             uint guid = D.Party.Guid(id);
             var actor = Dd2Api.Actor(guid);
-            bool dead = actor == null || Dd2Api.IsDead(guid);
+            if (actor == null) continue;
             float x = Core.Presentation.HeroFormation.X(rank, camping);
             var contact = partyInScene ? ExpeditionViewStage.Instance?.PartyContact(x) : null;
             x = contact?.x ?? x;
             float feet = contact?.y ?? Feet;
 
             if (shadow != null) GUI.DrawTexture(new Rect(x - 85, feet - 30, 170, 50), shadow);
-            bool aim = !dead && _campSkillPending != null && id != _campSkillUser;
+            bool aim = _campSkillPending != null && id != _campSkillUser;
             if (aim && target != null) GUI.DrawTexture(new Rect(x - 87f, feet - 196f, 175f, 206f), target);
-            else if (!dead && id == D.SelectedHeroId && selected != null)
+            else if (id == D.SelectedHeroId && selected != null)
                 GUI.DrawTexture(new Rect(x - 87f, feet - 196f, 175f, 206f), selected);
 
-            var old = GUI.color;
-            if (dead) GUI.color = new Color(0.3f, 0.3f, 0.3f, 0.6f * old.a);
-            bool shownModel = models != null && !dead && Dd2.HeroStage.Instance.HasHeroModel(guid);
+            bool shownModel = models != null && Dd2.HeroStage.Instance.HasHeroModel(guid);
             var sprite = shownModel ? null : Art.HeroFigure(hero?.ClassId);
             bool large = sprite != null && sprite != Art.Portrait(hero?.ClassId);
             // At camp the two front ranks sit on the far side of the fire, facing back toward it.
@@ -660,25 +659,20 @@ internal sealed partial class CrawlUi
                 ? Mathf.Abs(Mathf.Sin((float)D.SceneTravel / 50 + rank * 1.3f)) * -9f : 0;
             if (sprite != null) Art.DrawSprite(large ? new Rect(x - 120, feet - 420 + bob, 240, 430) : new Rect(x - 80, feet - 230 + bob, 160, 220), sprite, flipX: facingLeft);
             else if (models == null) Gui.Text(new Rect(x - 80, feet - 150, 160, 60), hero?.Name, 26, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            GUI.color = old;
 
-            if (!dead)
-            {
-                // DD1: a red health bar and ten stress pips at the hero's feet.
-                Gui.Bar(new Rect(x - 55, feet + 10, 110, 9), Dd2Api.HpFraction(actor), Gui.Dd1Health);
-                DrawStressPips(x - 50, feet + 24, actor.Stress, actor.StressMax);
-                Gui.Tip(new Rect(x-55,feet+22,110,18).Contains(Event.current.mousePosition) ? Dd1Stress.Description(actor) : null);
-                DrawTray(id, actor, x, feet);
-            }
-            else Gui.Text(new Rect(x - 80, feet + 6, 160, 30), "Dead", 22, Gui.Blood, TextAnchor.UpperCenter, heading: true);
+            // DD1: a red health bar and ten stress pips at the hero's feet.
+            Gui.Bar(new Rect(x - 55, feet + 10, 110, 9), Dd2Api.HpFraction(actor), Gui.Dd1Health);
+            DrawStressPips(x - 50, feet + 24, actor.Stress, actor.StressMax);
+            Gui.Tip(new Rect(x-55,feet+22,110,18).Contains(Event.current.mousePosition) ? Dd1Stress.Description(actor) : null);
+            DrawTray(id, actor, x, feet);
 
             var hit = new Rect(x - 80, feet - 240, 160, 290);
             if (RightClicked(hit)) _sheetHeroId = id;   // DD1: right-click a hero for their sheet
-            if (!dead && Drag.Hovering<PackStack>(hit)) Gui.Fill(new Rect(x - 60, feet + 40, 120, 4), Gui.Gold);
-            if (!dead && Drag.Drop<PackStack>(hit, out var supply)) UseItemOn(id, supply.Key, D.Crawl);
+            if (Drag.Hovering<PackStack>(hit)) Gui.Fill(new Rect(x - 60, feet + 40, 120, 4), Gui.Gold);
+            if (Drag.Drop<PackStack>(hit, out var supply)) UseItemOn(id, supply.Key, D.Crawl);
             if (aim && hit.Contains(Event.current.mousePosition))
                 Gui.Fill(new Rect(x - 60f, feet + 40f, 120f, 4f), new Color(0.35f, 0.85f, 0.2f));
-            if (!dead && Gui.Hotspot(hit))
+            if (Gui.Hotspot(hit))
             {
                 if (aim)
                 {

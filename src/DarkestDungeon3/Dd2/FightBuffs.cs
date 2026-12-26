@@ -68,11 +68,7 @@ internal static class FightBuffs
         for (int tries = 0; tries < 40 && Dd2Combat.InFight; tries++)
         {
             if (heroesActFirst) actors = party.Select(Dd2Api.Actor).Where(a => a != null).ToList();
-            else
-            {
-                var combat = UnityEngine.Object.FindObjectOfType<Assets.Code.Combat.Presentation.CombatPresentationBhv>();
-                actors = combat?.AllActors.Select(a => a?.ActorInstance).Where(a => a != null && !heroes.Contains(a.ActorGuid)).ToList();
-            }
+            else actors = Dd2Figures.InFight.Select(f => f.ActorInstance).Where(a => a != null && !heroes.Contains(a.ActorGuid)).ToList();
             if (actors != null && actors.Count > 0) break;
             yield return new UnityEngine.WaitForSeconds(0.25f);
         }

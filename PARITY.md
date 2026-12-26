@@ -1338,9 +1338,10 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] No blur, lens or colour effects in a fight; three tenths of DD2's flash at a hit.
 - [?] The place moves, zooms and leans with the figures when DD2's camera does.
 - [?] Heroes keep the road's colours into and through the fight (DD2's table, tint, ambient light, lamps).
-- [ ] Figures instead of portraits when a save resumes in a fight.
-- [ ] Vilhelm: no stutter at his strikes, and the hit lands with the sword.
-- [ ] A fallen hero's place on the road closes up, as in the fight.
+- [?] Figures instead of portraits when a save resumes in a fight.
+- [?] Vilhelm: no stutter at his strikes; he winds up while the target is picked and the hit lands with the sword.
+- [?] No searches through the whole scene while playing (10 ms each, four a second before).
+- [?] A fallen hero's place on the road closes up, as in the fight.
 - [ ] Monsters die at once. Stuns without a combo.
 - [ ] Apprentice quests for a new estate; the Old Road easier, with DD2's enemies and scenery.
 - [ ] DD1's expedition screen: gold, a torch seen burning down, the quest-won page, the way out that no longer enters the left room.

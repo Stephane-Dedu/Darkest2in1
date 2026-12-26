@@ -125,13 +125,8 @@ internal sealed class ExportedHeroes : MonoBehaviour
         _reading = Task.Run(delegate 
         {
             var model = GltfModel.Load(path);
-            var array = new[] { "a002_000000", "a002_004000", "a025_030000", "a025_030010", "a025_030100", "a245_038700",
-                "a000_042003", "a000_042103", "a000_042303", "a000_005002", "a000_017002", "a000_018002" };
-            foreach (var clip in array)
-            {
-                if (!model.Animations.Any(a => a.Name == clip))
-                    throw new FormatException("Missing Vilhelm animation " + clip);
-            }
+            foreach (var clip in VilhelmMoves.Clips)
+                if (!model.Animations.Any(a => a.Name == clip)) throw new FormatException("Missing Vilhelm animation " + clip);
             float num = ExportedGrip.Seat(model);
             if (num > 0f)
                 Plugin.Log.LogInfo($"[vilhelm] the export mounts his sword {num:0} degrees out of his grip; it now sits in it");
@@ -187,7 +182,7 @@ internal sealed class ExportedHeroes : MonoBehaviour
     {
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime+.25f;
-        foreach (var actor in FindObjectsOfType<ActorBhv>())
+        foreach (var actor in Dd2Figures.All)
             if (SoulsHeroClasses.IsVilhelm(actor) && actor.GetComponent<ExportedHeroModel>() == null)
                 actor.gameObject.AddComponent<ExportedHeroModel>().Actor = actor;
     }
@@ -224,8 +219,8 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         new("_SOFT_RIM",false,true),new("_Use_Soft_Rim",0f),new("_Soft_Rim_Blend",0f) };
     private VilhelmBlackflame _flame;
     private AnimatorCullingMode _culling;
-    private Vector3[] _fromPosition;
-    private Quaternion[] _fromRotation;
+    private Vector3[] _fromPosition, _restPosition, _position;
+    private Quaternion[] _fromRotation, _restRotation, _rotation;
     private string _state;
     private float _stateAt, _blendAt, _retryAt, _bodyHeight, _scanAt, _walkClock;
 
@@ -255,7 +250,6 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         var watch = Stopwatch.StartNew();
         _model = pack.Model;
         _walk = pack.Walk;
-        _combat=FindObjectsOfType<CombatActorBhv>().FirstOrDefault(c => c.CachedActorBhv==Actor);
         _clips = _model.Animations.GroupBy(c => c.Name).ToDictionary(g => g.Key,g => g.First());
         _root = new GameObject("DD3 Sir Vilhelm");
         _root.layer = body.gameObject.layer;
@@ -327,6 +321,9 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         _root.transform.position = new Vector3(body.bounds.center.x,ground.position.y-extent.Bottom*_root.transform.localScale.y,body.bounds.center.z);
         _root.transform.SetParent(ground,true);
         _fromPosition = new Vector3[_nodes.Length]; _fromRotation = new Quaternion[_nodes.Length];
+        _position = new Vector3[_nodes.Length]; _rotation = new Quaternion[_nodes.Length];
+        _restPosition = _model.Nodes.Select(n => V(n.Translation)).ToArray();
+        _restRotation = _model.Nodes.Select(n => Q(n.Rotation)).ToArray();
         _gait = MakeGait();
         var leftArm = _leftArm;
         var leftArm2 = _leftArm;
@@ -348,106 +345,125 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private void LateUpdate()
     {
         if (!Ready || _animator == null) return;
+        bool stage = HeroStage.Owns(Actor);
+        if (stage && !HeroStage.Presenting) return;
         HideDonor();
         // Native controllers only discover their prefab renderers. Apply their picture
         // overrides to the added meshes too, preserving the export's textures.
         foreach (var block in Actor.MaterialPropertyBlocks)
             if (block != null && block.isActiveAndEnabled) foreach (var renderer in _renderers) block.Apply(renderer,false,false);
-        bool stage = HeroStage.Owns(Actor);
         float now = stage ? Time.unscaledTime : Time.time;
-        var nativeFrame = stage ? (Name:"crusader_idle_A",Progress:0f,Timeline:false) : _clock.Read(Actor,_animator);
-        string native=nativeFrame.Name;
-        var split = ExportedMoveset.Split(native,"crusader");
-        if (nativeFrame.Timeline && split.Part=="") split=(split.Move,"action");
-        var actor=Dd2Api.Actor(Actor.GetActorGuid());
-        string selected=VilhelmKit.Find(actor?.GetSelectedSkillId())?.Key;
-        string action=VilhelmKit.Find(_combat?.CurrentSkillPresentation?.SkillId)?.Key;
-        if (split.Move=="idle") _skill=null;
-        else if (action!=null || selected!=null) _skill=action ?? selected;
-        bool castingFlame=!stage && _skill=="blackflame" && !split.Move.Contains("impact") && !split.Move.Contains("death");
-        if (castingFlame)
-            foreach (var block in Actor.MaterialPropertyBlocks.Where(b => b!=null && b.isActiveAndEnabled))
-            {
-                // Native controllers apply again at beginContextRendering, after
-                // LateUpdate. Register an owned override in that same stack.
-                foreach (var value in _castPalette) block.AddOverride(value,uint.MaxValue,1,this);
-                _castBlocks.Add(block);
-            }
-        else ClearCastPalette();
-        bool walking=stage && Mathf.Abs(HeroStage.WalkDistancePixels)>.0001f;
+        var moment = stage ? ExportedHeroClock.Standing : _clock.Read(Actor, _animator);
+        if (moment.Name != _splitOf) (_splitOf, _split) = (moment.Name, ExportedMoveset.Split(moment.Name, "crusader"));
+        var (move, part) = _split;
+        if (moment.Timeline && part == "") part = "action";
+        bool impact = move.Contains("impact"), death = move.Contains("death");
+        var actor = Dd2Api.Actor(Actor.GetActorGuid());
+        string selected = VilhelmKit.Find(actor?.GetSelectedSkillId())?.Key;
+        string action = stage ? null : PerformedSkill?.Key;
+        if (move == "idle") _skill = null;
+        else if (action != null || selected != null) _skill = action ?? selected;
+        KeepCastPalette(!stage && _skill == "blackflame" && !impact && !death);
+
+        bool walking = stage && Mathf.Abs(HeroStage.WalkDistancePixels) > .0001f;
         bool seated = stage && !walking && _gait != null && HeroStage.Camping;
-        string state = seated ? "camp" : (!stage ? native
-            : (!walking ? "idle" : (HeroStage.WalkDistancePixels < 0f != HeroStage.TurnedBack > 0.5f ? "walk-back"
-            : "walk-forward")));
-        bool changed=state!=_state;
+        string state = seated ? "camp" : !stage ? moment.Name : !walking ? "idle"
+            : HeroStage.WalkDistancePixels < 0f != HeroStage.TurnedBack > 0.5f ? "walk-back" : "walk-forward";
+        bool resting = stage || move == "idle";
+        var strike = resting || impact || death ? null : VilhelmMoves.Of(_skill);
+        bool struck = strike != null && part is "action" or "recover";
+        bool changed = state != _state || _skill != _posed;
         if (changed)
         {
             if (walking) _gait?.Begin(HeroStage.WalkDistancePixels, Time.unscaledDeltaTime);
-            for (int i=0;i<_nodes.Length;i++) { _fromPosition[i]=_nodes[i].localPosition; _fromRotation[i]=_nodes[i].localRotation; }
-            _blendAt = _state == null ? now-.15f : now; _stateAt = now; _state = state;
+            for (int i = 0; i < _nodes.Length; i++) { _fromPosition[i] = _nodes[i].localPosition; _fromRotation[i] = _nodes[i].localRotation; }
+            // DD2 changes from the drawn-back stance to the blow in one picture: his sword must be there as soon.
+            _blendFor = struck && part == "action" ? .05f : .15f;
+            _blendAt = _state == null ? now - _blendFor : now;
+            (_stateAt, _state, _posed) = (now, state, _skill);
         }
-        bool impact=split.Move.Contains("impact"), death=split.Move.Contains("death");
-        bool healing=_skill=="heal" && !impact && !death;
-        string clipName = walking ? _walk?.Clip ?? "a002_004000" : stage || split.Move == "idle" ? "a002_000000"
-            : impact ? "a000_005002" : death ? "a000_017002"
-            : _skill=="blackflame" ? "a245_038700" : _skill=="sweep" ? "a025_030010"
-            : _skill=="advance" ? "a025_030100"
-            : healing ? split.Part=="antic" ? "a000_042003" : split.Part=="recover" ? "a000_042303" : "a000_042103"
-            : _skill=="slash" ? "a025_030000" : "a002_000000";
-        if (!_clips.TryGetValue(clipName,out var clip)) return;
-        float duration=clip.Duration;
-        bool loop=clipName=="a002_000000" || walking;
-        float windup=impact || death ? 0 : clipName=="a245_038700" ? .5f : Mathf.Min(.7f,duration*.3f);
-        float strike=death ? duration : clipName=="a245_038700" ? 1.4f : Mathf.Min(1.3f,duration*.65f);
-        if (walking && _gait != null) _walkClock = _gait.Arms * duration;
-        else if (walking)
-        {
-            _walkClock = _walk == null ? ExportedHeroMotion.AdvanceWalk(_walkClock, HeroStage.WalkDistancePixels, 100f,
-                duration) : ExportedHeroMotion.AdvanceWalkByMotion(_walkClock, HeroStage.WalkDistancePixels,
-                _root.transform.TransformVector(Vector3.forward).magnitude * 100f, duration, _walk.Distances);
-        }
-        float t=walking ? _walkClock%Mathf.Max(.01f,duration)
-            : healing && !stage ? nativeFrame.Progress*duration : loop ? Time.unscaledTime%Mathf.Max(.01f,duration)
-            : split.Part=="" ? Mathf.Min(now-_stateAt,duration)
-            : ExportedHeroMotion.TimeInClip(split.Part,nativeFrame.Progress,windup,strike,duration);
-        SampledClip=clipName; SampledTime=t;
-        if (changed) Plugin.Log.LogInfo($"[vilhelm pose] {Actor.GetActorGuid()} {state}; {_skill ?? "stance"} -> {clipName} at {t:0.000}s; {split.Part} {nativeFrame.Progress:0.00}; timeline={nativeFrame.Timeline}");
-        SetPose(clip, t);
-        float blend = Mathf.SmoothStep(0,1,Mathf.Clamp01((now-_blendAt)/.15f));
-        if (blend < 1f)
-        {
-            for (int i2 = 0; i2 < _nodes.Length; i2++)
-            {
-                _nodes[i2].localPosition = Vector3.Lerp(_fromPosition[i2], _nodes[i2].localPosition, blend);
-                _nodes[i2].localRotation = Quaternion.Slerp(_fromRotation[i2], _nodes[i2].localRotation, blend);
-            }
-        }
+
+        var (clipName, t) = walking ? Walked(HeroStage.WalkDistancePixels)
+            : resting ? (VilhelmMoves.Stance, -1f)
+            : impact || death ? Timed(impact ? VilhelmMoves.Struck : VilhelmMoves.Falls, part, moment.Progress, impact ? .65f : 1f)
+            : _skill == "heal" ? Prayed(part, moment.Progress)
+            : strike == null ? (VilhelmMoves.Stance, -1f)
+            : !struck ? strike.Drawn(now - _stateAt)
+            : moment.Timeline ? strike.Struck(moment.Since, moment.Total)
+            : strike.Struck(part == "recover" ? 1f + 2f * moment.Progress : moment.Progress, 3f);
+        if (!_clips.TryGetValue(clipName, out var clip)) return;
+        if (t < 0f) t = Time.unscaledTime % Mathf.Max(.01f, clip.Duration);
+        SampledClip = clipName; SampledTime = t;
+        if (changed) Plugin.Log.LogInfo($"[vilhelm pose] {Actor.GetActorGuid()} {state}; {_skill ?? "stance"} -> {clipName} at {t:0.000}s; {part} {moment.Progress:0.00}; timeline={moment.Timeline}");
+        float blend = Mathf.SmoothStep(0, 1, Mathf.Clamp01((now - _blendAt) / _blendFor));
+        SetPose(clip, t, blend);
         if (walking) _gait?.Pose(HeroStage.WalkDistancePixels, Time.unscaledDeltaTime, blend);
         if (seated) _gait.Sit(_leftArm[0], _leftArm[1], _leftArm[2], blend);
-        bool buff=actor?.BuffContainer?.GetInstances().Any(b => b.Definition.Id=="cru_radiance_melee_bonus"
-            || b.Definition.Id=="cru_radiance_u_melee_bonus")==true;
-        bool ignition=!stage && clipName=="a245_038700" && t>=.5666667f && t<=1.4f;
-        _flame?.Update(!stage && buff || ignition,ignition,Time.unscaledDeltaTime);
-        SampledFrame=Time.frameCount;
-        if (Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check")) Ui.VilhelmCombatCheck.ObserveModel(this);
+        if (!stage && Time.unscaledTime >= _buffAt)
+        {
+            _buffAt = Time.unscaledTime + .2f;
+            _burning = actor?.BuffContainer?.GetInstances().Any(b => b.Definition.Id is "cru_radiance_melee_bonus" or "cru_radiance_u_melee_bonus") == true;
+        }
+        bool ignition = struck && VilhelmMoves.Ignites(clipName, t);
+        _flame?.Update(!stage && _burning || ignition, ignition, Time.unscaledDeltaTime);
+        SampledFrame = Time.frameCount;
+        if (SoulsHeroClasses.Checking) Ui.VilhelmCombatCheck.ObserveModel(this);
     }
 
-    private void SetPose(GltfModel.Clip clip, float t)
+    private string _splitOf, _posed;
+    private (string Move, string Part) _split = ("", "");
+    private float _blendFor = .15f, _buffAt, _combatAt;
+    private bool _burning;
+
+    /// <summary>The skill of his own that DD2 shows him perform right now.</summary>
+    internal VilhelmKit.Skill PerformedSkill
     {
-        for (int i = 0; i < _nodes.Length; i++)
+        get
         {
-            _nodes[i].localPosition = V(_model.Nodes[i].Translation);
-            _nodes[i].localRotation = Q(_model.Nodes[i].Rotation);
-            _nodes[i].localScale = V(_model.Nodes[i].Scale);
+            if (_combat == null && Time.unscaledTime >= _combatAt)
+            {
+                _combatAt = Time.unscaledTime + .5f;
+                _combat = Dd2Figures.Fighting.FirstOrDefault(c => c.CachedActorBhv == Actor);
+            }
+            return VilhelmKit.Find(_combat?.CurrentSkillPresentation?.SkillId);
         }
+    }
+
+    private (string, float) Walked(float pixels)
+    {
+        string name = _walk?.Clip ?? "a002_004000";
+        if (!_clips.TryGetValue(name, out var clip)) return (name, 0f);
+        float duration = Mathf.Max(.01f, clip.Duration);
+        _walkClock = _gait != null ? _gait.Arms * duration
+            : _walk == null ? ExportedHeroMotion.AdvanceWalk(_walkClock, pixels, 100f, duration)
+            : ExportedHeroMotion.AdvanceWalkByMotion(_walkClock, pixels, _root.transform.TransformVector(Vector3.forward).magnitude * 100f, duration, _walk.Distances);
+        return (name, _walkClock % duration);
+    }
+
+    // Being hit and falling keep to DD2's own parts.
+    private (string, float) Timed(string name, string part, float progress, float strike) => _clips.TryGetValue(name, out var clip)
+        ? (name, ExportedHeroMotion.TimeInClip(part, progress, 0f, clip.Duration * strike, clip.Duration)) : (name, 0f);
+
+    private (string, float) Prayed(string part, float progress)
+    {
+        string name = part switch { "antic" => VilhelmMoves.Kneels, "recover" => VilhelmMoves.Rises, _ => VilhelmMoves.Prays };
+        return (name, _clips.TryGetValue(name, out var clip) ? progress * clip.Duration : 0f);
+    }
+
+    private void SetPose(GltfModel.Clip clip, float t, float blend = 1f)
+    {
+        for (int i = 0; i < _nodes.Length; i++) (_position[i], _rotation[i]) = (_restPosition[i], _restRotation[i]);
         foreach (var channel in clip.Channels)
         {
             GltfModel.Sample(channel, t, _sample);
-            var node = _nodes[channel.Node];
-            if (channel.Path == 'r') node.localRotation = Q(_sample);
-            else if (channel.Path == 't') node.localPosition = V(_sample);
-            else node.localScale = V(_sample);
+            if (channel.Path == 'r') _rotation[channel.Node] = Q(_sample);
+            else if (channel.Path == 't') _position[channel.Node] = V(_sample);
+            else _nodes[channel.Node].localScale = V(_sample);
         }
+        for (int i = 0; i < _nodes.Length; i++)
+            if (blend >= 1f) _nodes[i].SetLocalPositionAndRotation(_position[i], _rotation[i]);
+            else _nodes[i].SetLocalPositionAndRotation(Vector3.Lerp(_fromPosition[i], _position[i], blend),
+                Quaternion.Slerp(_fromRotation[i], _rotation[i], blend));
     }
 
     private HeroGait MakeGait()
@@ -595,6 +611,19 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         _made.Clear(); _hidden.Clear(); _renderers.Clear();
     }
     private void OnDestroy() => Release();
+
+    private void KeepCastPalette(bool casting)
+    {
+        if (!casting) { if (_castBlocks.Count > 0) ClearCastPalette(); return; }
+        foreach (var block in Actor.MaterialPropertyBlocks)
+        {
+            if (block == null || !block.isActiveAndEnabled) continue;
+            // Native controllers apply again at beginContextRendering, after
+            // LateUpdate. Register an owned override in that same stack.
+            foreach (var value in _castPalette) block.AddOverride(value, uint.MaxValue, 1, this);
+            _castBlocks.Add(block);
+        }
+    }
 
     private void ClearCastPalette()
     {

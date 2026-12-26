@@ -78,13 +78,20 @@ internal sealed partial class CrawlUi
             Colour = change > 0 ? more : less, At = now, Row = row });
     }
 
+    private static int Rank(string hero)
+    {
+        var standing = D.Standing;
+        for (int i = 0; i < standing.Count; i++) if (standing[i] == hero) return i;
+        return -1;
+    }
+
     private void DrawNumbers(ExpeditionState exp, bool partyInScene)
     {
         if (_numbers.Count == 0 || Event.current.type != EventType.Repaint) return;
         bool camping = ExpeditionViewStage.Seated(exp);
         foreach (var number in _numbers)
         {
-            int rank = exp.Party.IndexOf(number.Hero);
+            int rank = Rank(number.Hero);
             if (rank < 0 || rank > 3) continue;
             float x = HeroFormation.X(rank, camping);
             float feet = 680f;

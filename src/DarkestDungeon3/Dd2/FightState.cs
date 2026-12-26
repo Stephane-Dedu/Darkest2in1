@@ -43,7 +43,7 @@ internal static class FightState
         }
         var combat = SingletonMonoBehaviour<CombatBhv>.Instance;
         yield return $"state {combat.CurrentBattleState?.GetName()}, round {combat.CurrentRound}, turn of {combat.GetCurrentActorGuid()}, running {combat.IsBattleRunning}";
-        var shown = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>(true).Where(a => a != null).ToList();
+        var shown = Dd2Figures.InFight.Where(a => a != null).ToList();
         foreach (var item in Actors())
         {
             int team = item.Team;
@@ -68,7 +68,7 @@ internal static class FightState
 
     public static bool DeathIsSilent(uint guid)
     {
-        var figure = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>(true)
+        var figure = Dd2Figures.InFight
             .FirstOrDefault(a => a != null && a.GetActorGuid() == guid);
         if (figure == null) return true;
         object obj = KillTriggered?.GetValue(figure);

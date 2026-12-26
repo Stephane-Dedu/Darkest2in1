@@ -340,7 +340,7 @@ internal static class Dd1MonsterView
             && Dd2Api.Modes != null && !Dd2Api.Modes.IsChangingState();
         if (!BindPoll.Due(Time.unscaledTime, entered)) return;
         var party = new HashSet<uint>(Runtime.Driver.Instance?.Party?.Guids ?? Enumerable.Empty<uint>());
-        var actors = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
+        var actors = Dd2Figures.Fighting
             .Where(a => a != null && a.ActorInstance != null)
             .OrderBy(a => a.ActorInstance.TeamPosition).ToList();
         var used = new HashSet<CombatActorBhv>();
@@ -651,7 +651,7 @@ internal static class Dd1MonsterView
     private static bool Rebind(Monster m)
     {
         if (m.LostAt < 0f) m.LostAt = Time.unscaledTime;
-        var again = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
+        var again = Dd2Figures.Fighting
             .FirstOrDefault(a => a != null && a.ActorInstance != null && a.GetActorGuid() == m.Guid);
         if (again == null)
         {

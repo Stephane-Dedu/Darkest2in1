@@ -21,6 +21,7 @@ namespace Run
             menu = GameObject.Find("Main Camera"); var cam = menu.GetComponent<Camera>(); eye = (menu.transform.position, cam.fieldOfView, cam.cullingMask, cam.depth); menu.transform.position = new Vector3(0, .74f, -8.3f); menu.transform.rotation = Quaternion.identity; cam.fieldOfView = 38f; cam.nearClipPlane = .3f; cam.farClipPlane = 200f; cam.cullingMask = 1 << 7 | 1 << 10 | 1; cam.allowHDR = true;
             var team = new GameObject("Team 0").transform; team.SetParent(scene.transform, false); team.localRotation = Quaternion.Euler(0, 90, 0); int n = 0;
             foreach (var g in D.Party.Guids.Where(g => g != 0)) { var a = Figures.Make(g, team, 10, null); a.transform.localPosition = new Vector3(0, 0, Ranks[Math.Min(n++, 3)]); a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = g; shown.Add(a); }
+            scene.AddComponent<Director>().film = cam; Director.Goal = null;
             Dd2Combat._revealedAt = Time.unscaledTime; Plugin.Log.LogInfo("[sim] DD2 entered its fight");
         }
         static readonly List<ActorBhv> shown = new(); static readonly HashSet<ActorBhv> awake = new();
@@ -31,10 +32,20 @@ namespace Run
             foreach (var a in shown) if (a != null && a.IsInitialized && awake.Add(a)) a.Show();
             if (runsAt >= 0 && Time.unscaledTime >= runsAt && entersAt < 0) { runsAt = -1; Ring.Running = true; }
         }
-        public static void End() => Dd2Combat.ReturnInPlace();
+        public static void End() { SingletonMonoBehaviour<CombatBhv>.s_instance = null; Dd2Combat.ReturnInPlace(); }
         /// <summary>The player quits in the middle of it.</summary>
         public static void Drop() { entersAt = runsAt = -1; if (scene != null) Leave(); }
         /// <summary>The whole party is dead: DD2 goes to its menu, not back to the road.</summary>
         public static void Lost() { Leave(); Dd2Combat.OnFightOver(true); }
+    }
+    /// <summary>DD2's own camera (Cinemachine, order 100): it glides to a pose, like its shots for a turn, a skill, a crisis. cam=x,y,z,turn,view[,seconds]</summary>
+    [DefaultExecutionOrder(100)] public class Director : MonoBehaviour
+    {
+        public Camera film; public static float[] Goal; float[] now = { 0, .74f, -8.3f, 0, 38 };
+        void LateUpdate()
+        {
+            var to = Goal ?? new[] { 0, .74f, -8.3f, 0, 38 }; float t = Mathf.Clamp01(Time.unscaledDeltaTime / (to.Length > 5 ? Math.Max(.01f, to[5]) : .3f) * 2f); for (int i = 0; i < 5; i++) now[i] += (to[i] - now[i]) * t;
+            film.transform.SetPositionAndRotation(new Vector3(now[0], now[1], now[2]), Quaternion.Euler(0, now[3], 0)); film.fieldOfView = now[4];
+        }
     }
 }

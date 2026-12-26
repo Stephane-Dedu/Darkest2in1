@@ -167,7 +167,7 @@ internal sealed class VilhelmBlackflame : IDisposable
         _weight=Mathf.MoveTowards(_weight,active ? 1 : 0,Mathf.Max(0,delta)*8);
         var emission=_particles.emission; emission.rateOverTime=_weight*(ignition ? 35 : 20);
         var coreEmission=_coreParticles.emission; coreEmission.rateOverTime=_weight*(ignition ? 85 : 50);
-        if (_weight>.5f && _diagnosed<3 && Time.unscaledTime>_diagnoseAt && Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check"))
+        if (_weight>.5f && _diagnosed<3 && Time.unscaledTime>_diagnoseAt && SoulsHeroClasses.Checking)
         {
             _diagnoseAt=Time.unscaledTime+1; _diagnosed++;
             var renderer=_particles.GetComponent<ParticleSystemRenderer>();

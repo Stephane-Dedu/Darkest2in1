@@ -321,10 +321,11 @@ internal sealed class HeroStage : MonoBehaviour
     /// only a newcomer to the party has everyone made again.</summary>
     public void SetParty(IReadOnlyList<uint> guids, IReadOnlyList<float> rankX, bool camping = false)
     {
-        if (!SameParty(guids) && _heroes.Count > 0 && guids.Count > 0 && guids.All(g => _heroes.Any(h => h.guid == g && h.slot != null)))
-            Regroup(guids);
+        if (!SameParty(guids) && AllHere(guids)) Regroup(guids);
         if (SameParty(guids))
         {
+            // On the road the others step up when someone falls; to the camp and back they are put there in the dark.
+            bool stepUp = _presentingHeroes && !camping && !_camping;
             _camping = camping;
             // Camp entry, leaving camp and changing a living hero's rank must move the existing actor.
             // Actor loading is independent of formation; rebuilding here loses pose and flashes the fallback art.
@@ -332,8 +333,10 @@ internal sealed class HeroStage : MonoBehaviour
                 for (int i = 0; i < _heroes.Count && i < rankX.Count; i++)
                 {
                     var slot = _heroes[i].slot;
-                    if (slot != null)
-                        slot.localPosition = new Vector3(rankX[i] / PixelsPerUnit, (720f - FeetY) / PixelsPerUnit, 0f);
+                    if (slot == null) continue;
+                    float x = rankX[i] / PixelsPerUnit;
+                    if (stepUp) x = Mathf.MoveTowards(slot.localPosition.x, x, StepUpSpeed * Time.unscaledDeltaTime);
+                    slot.localPosition = new Vector3(x, (720f - FeetY) / PixelsPerUnit, 0f);
                 }
             return;
         }
@@ -384,6 +387,11 @@ internal sealed class HeroStage : MonoBehaviour
         LookAgain();
     }
 
+    private const float StepUpSpeed = 5.5f;   // a rank in a third of a second
+
+    private bool AllHere(IReadOnlyList<uint> guids) =>
+        _heroes.Count > 0 && guids.Count > 0 && guids.All(g => _heroes.Any(h => h.guid == g && h.slot != null));
+
     private bool SameParty(IReadOnlyList<uint> guids)
     {
         if (_party.Count == 0 || _party.Count != guids.Count) return false;
@@ -401,6 +409,17 @@ internal sealed class HeroStage : MonoBehaviour
         _heroes.AddRange(standing);
         _party.Clear();
         _party.AddRange(guids);
+    }
+
+    /// <summary>A fight ends and some of the party fell in it: the others go back to the road in closed ranks, as they
+    /// stand in the fight, and nobody slides on the way.</summary>
+    internal void CloseRanks()
+    {
+        if (_heroes.TrueForAll(h => !Dd2Api.IsDead(h.guid))) return;
+        Regroup(_heroes.Where(h => !Dd2Api.IsDead(h.guid)).Select(h => h.guid).ToList());
+        for (int i = 0; i < _heroes.Count; i++)
+            if (_heroes[i].slot is { } slot && _steps.TryGetValue(slot, out var step))
+                step.X = HeroFormation.X(i, camping: false) / PixelsPerUnit;
     }
 
     private void Dismiss(Transform slot, ActorBhv actor)
@@ -450,6 +469,7 @@ internal sealed class HeroStage : MonoBehaviour
     }
 
     private bool _presentingHeroes;
+    internal static bool Presenting => Instance != null && Instance._presentingHeroes;
 
     public void SetVisible(bool visible)
     {

@@ -24,7 +24,8 @@ internal static class SoulsHeroClasses
     private static Sprite _portrait;
     internal static string Folder => Path.Combine(Plugin.HeroModelPath?.Value ?? "",ExperimentalHeroes.Vilhelm);
     internal static string ModelPath => Path.Combine(Folder,"sir_vilhelm.gltf");
-    internal static bool Available => (Plugin.VilhelmHero?.Value == true || Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check")) && File.Exists(ModelPath);
+    internal static readonly bool Checking = Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check");
+    internal static bool Available => (Plugin.VilhelmHero?.Value == true || Checking) && File.Exists(ModelPath);
     internal static bool IsVilhelm(ActorBhv actor) => actor != null
         && Dd2Api.Actor(actor.GetActorGuid())?.ActorDataId == ExperimentalHeroes.Vilhelm;
     internal static ResourceActor Resource(string id) => id == ExperimentalHeroes.Vilhelm ? _resource : null;

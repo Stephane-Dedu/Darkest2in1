@@ -53,7 +53,7 @@ internal static class StuckDeath
     private static void TakeOff(ActorInstance actor)
     {
         foreach (var line in FightState.Describe()) Plugin.Log.LogWarning("[combat] stuck death: " + line);
-        var figure = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>(true)
+        var figure = Dd2Figures.InFight
             .FirstOrDefault(a => a != null && a.GetActorGuid() == actor.ActorGuid);
         try
         {

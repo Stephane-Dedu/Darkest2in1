@@ -41,7 +41,7 @@ internal static class FightLight
                     Enemies[gone].Remove();
                     Enemies.Remove(gone);
                 }
-                foreach (var actor in UnityEngine.Object.FindObjectsOfType<CombatActorBhv>().Select(a => a.CachedActorBhv))
+                foreach (var actor in Dd2Figures.Fighting.Select(a => a.CachedActorBhv))
                 {
                     if (actor != null && actor.IsInitialized && !actor.IsLoading && !heroes.Contains(actor)
                         && !Enemies.ContainsKey(actor))

@@ -24,8 +24,18 @@ internal static class Dd2Api
 
     public static IReadOnlyList<uint> Party => Roster?.GetActorGuids(RosterStatusType.PARTY) ?? new List<uint>();
 
-    public static bool IsDead(uint guid) =>
-        Roster != null && (Roster.GetActorGuids(RosterStatusType.DEAD).Contains(guid) || Actor(guid) == null);
+    public static bool IsDead(uint guid) => Roster is { } roster && (Actor(guid) is not { IsLiving: true } || Dead(roster).Contains(guid));
+
+    private static IReadOnlyList<uint> _dead;
+    private static int _deadAt = -1;
+
+    // DD2 makes this list anew for everyone who asks, and the pages ask for every hero several times a frame.
+    private static IReadOnlyList<uint> Dead(RosterManager roster)
+    {
+        if (_dead != null && _deadAt == UnityEngine.Time.frameCount) return _dead;
+        _deadAt = UnityEngine.Time.frameCount;
+        return _dead = roster.GetActorGuids(RosterStatusType.DEAD);
+    }
 
     /// <summary>DD2's torch (0-100), which drives its own light rules in combat.</summary>
     public static float Torch

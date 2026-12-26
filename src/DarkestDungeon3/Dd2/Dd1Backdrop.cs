@@ -114,7 +114,7 @@ internal static class Dd1Backdrop
     private static List<CombatActorBhv> HeroesInFight()
     {
         var heroes = Driver.Instance?.Party?.Guids?.ToHashSet() ?? new HashSet<uint>();
-        return UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
+        return Dd2Figures.Fighting
             .Where(a => a != null && a.ActorInstance != null && heroes.Contains(a.GetActorGuid())).ToList();
     }
 
@@ -195,7 +195,7 @@ internal static class Dd1Backdrop
                 return;
             }
             var heroes = Driver.Instance?.Party?.Guids?.ToHashSet() ?? new HashSet<uint>();
-            var actors = UnityEngine.Object.FindObjectsOfType<CombatActorBhv>()
+            var actors = Dd2Figures.Fighting
                 .Where(a => a != null && a.ActorInstance != null).ToList();
             PaletteActors.Clear();
             PaletteActors.AddRange(actors.Where(a => heroes.Contains(a.GetActorGuid())).Select(a => a.CachedActorBhv)
@@ -252,7 +252,7 @@ internal static class Dd1Backdrop
             var keep = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("Deferred"),
                 LayerMask.NameToLayer("Foreground"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI"), 0 };
             keep.UnionWith(_particleLayers);
-            foreach (var light in UnityEngine.Object.FindObjectsOfType<Light>()) keep.Add(light.gameObject.layer);
+            keep.UnionWith(LightLayers);
             _sceneryMask = 0;
             _sceneryLayers = 0;
             foreach (var l in scenery.Select(renderer => renderer.gameObject.layer).Distinct())
@@ -361,6 +361,8 @@ internal static class Dd1Backdrop
     private static float _nextScan;
     private static readonly HashSet<int> Seen = new();
     private static readonly HashSet<int> _particleLayers = new();
+    private static readonly HashSet<int> LightLayers = new();
+    private static readonly List<Light> Lights = new();
 
     /// <summary>The layers of DD2's figures and interface, which are never scenery.</summary>
     private static int Spared()
@@ -386,6 +388,7 @@ internal static class Dd1Backdrop
         props = new List<Renderer>();
         ambient = new List<Renderer>();
         _particleLayers.Clear();
+        LightLayers.Clear();
         int spared = Spared(), characters = LayerMask.NameToLayer("Characters");
         var told = new List<string>();
         for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -413,10 +416,13 @@ internal static class Dd1Backdrop
                         if (r.enabled && r.GetComponentInParent<ActorBhv>() == null) ambient.Add(r);
                     }
                 }
+                root.GetComponentsInChildren(false, Lights);
+                foreach (var light in Lights) LightLayers.Add(light.gameObject.layer);
             }
             told.Add($"{scene.name} ({scenery.Count - before})");
         }
         Found.Clear();
+        Lights.Clear();
         Roots.Clear();
         Plugin.Log.LogInfo($"[backdrop] scenes: {string.Join(", ", told)}; {props.Count} figures of the arena, {ambient.Count} particle effects");
     }
