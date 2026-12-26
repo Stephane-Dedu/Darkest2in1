@@ -24,20 +24,12 @@ internal sealed class HeroStage : MonoBehaviour
     private static int _layer = -1;
     private static int Layer => _layer >= 0 ? _layer : _layer = LayerMask.NameToLayer("Characters") is var l && l >= 0 ? l : 31;
 
-    /// <summary>The heroes are lit and shown (the search for a camera setup that lights them succeeded).</summary>
-    public static bool Lit
-    {
-        get
-        {
-            if (Instance != null && Instance._checked && !RendersBlack && Instance._search == null)
-                return Time.frameCount > Instance._checkedFrame;
-            return false;
-        }
-    }
+    /// <summary>The party's models have been seen in the stage's picture and may be shown.</summary>
+    public static bool Lit => Instance is { } stage && stage != null && stage._checked && !RendersBlack && Time.frameCount > stage._checkedFrame;
 
-    // The camera setups to try: each URP renderer DD2 has, with DD2's character layer and its UI-character layer.
-    private List<(int Renderer, int Layer, bool Post)> _search;
-    private readonly List<(int Renderer, int Layer, bool Post, float Brightness)> _results = new();
+    /// <summary>The party's models are still on their way: loading, or not seen in the stage's picture yet.</summary>
+    internal static bool Coming => Plugin.HeroModels.Value && Instance != null && !RendersBlack && !Lit;
+
     private Component _urpData;
     private System.Reflection.MethodInfo _setRenderer;
     private int _mainRenderer = -1;
@@ -58,7 +50,7 @@ internal sealed class HeroStage : MonoBehaviour
         return mask;
     }
 
-    /// <summary>The models came out black (checked once they loaded): the crawl uses DD2's flat art instead.</summary>
+    /// <summary>The models drew nothing (looked at once they loaded): the crawl uses DD2's flat art instead.</summary>
     public static bool RendersBlack { get; private set; }
 
     internal static bool Camping => Instance != null && Instance._camping;
@@ -76,7 +68,6 @@ internal sealed class HeroStage : MonoBehaviour
     }
 
     internal static int Recent(int next) => Mathf.Max(next, FootfallCount - Footfalls.Length / 2);
-    private float _loadedAt = -1f;
     private bool _checked;
     private int _checkedFrame = int.MaxValue;
     internal const float PixelsPerUnit = 100f;         // 1920x720 virtual pixels = 19.2 x 7.2 world units
@@ -86,7 +77,7 @@ internal sealed class HeroStage : MonoBehaviour
     private RenderTexture _texture;
     private Transform _root;
     private readonly List<(uint guid, Transform slot, ActorBhv actor)> _heroes = new();
-    private string _partyKey;
+    private readonly List<uint> _party = new();
     private bool _camping;
     private bool _waitingForCreator;
     private readonly Dictionary<ActorBhv, bool> _campPoses = new();
@@ -166,9 +157,8 @@ internal sealed class HeroStage : MonoBehaviour
         {
             var type = _urpData.GetType();
             var data = owner.GetComponent(type) ?? owner.AddComponent(type);
-            int renderer = _best?.Renderer ?? _mainRenderer;
-            if (renderer >= 0) _setRenderer?.Invoke(data, new object[] { renderer });
-            type.GetProperty("renderPostProcessing")?.SetValue(data, _best?.Post ?? false);
+            if (_mainRenderer >= 0) _setRenderer?.Invoke(data, new object[] { _mainRenderer });
+            type.GetProperty("renderPostProcessing")?.SetValue(data, false);
             type.GetProperty("renderShadows")?.SetValue(data, false);
         }
         return camera;
@@ -212,7 +202,7 @@ internal sealed class HeroStage : MonoBehaviour
         _savedAmbientNoShadow = Shader.GetGlobalColor(AmbientNoShadow);
         _savedUnityFog = RenderSettings.fog;
         Shader.SetGlobalFloat(FogEnabled, 0f);
-        float lighting = _exposure * (expedition ? Plugin.HeroModelBrightness.Value : 1f);
+        float lighting = expedition ? Plugin.HeroModelBrightness.Value : 1f;
         var ambient = StageAmbient;
         if (expedition)
         {
@@ -315,11 +305,13 @@ internal sealed class HeroStage : MonoBehaviour
         return $"{path}: opaque {opaque}, partial {partial}";
     }
 
-    /// <summary>Show these actors, rank 1 first, at DD1's rank positions. Re-spawns only if the party changed.</summary>
+    /// <summary>Show these actors, rank 1 first, at DD1's rank positions. A hero already standing here keeps the model:
+    /// only a newcomer to the party has everyone made again.</summary>
     public void SetParty(IReadOnlyList<uint> guids, IReadOnlyList<float> rankX, bool camping = false)
     {
-        string key = string.Join(",", guids);
-        if (key == _partyKey)
+        if (!SameParty(guids) && _heroes.Count > 0 && guids.Count > 0 && guids.All(g => _heroes.Any(h => h.guid == g && h.slot != null)))
+            Regroup(guids);
+        if (SameParty(guids))
         {
             _camping = camping;
             // Camp entry, leaving camp and changing a living hero's rank must move the existing actor.
@@ -344,7 +336,7 @@ internal sealed class HeroStage : MonoBehaviour
             return;
         }
         _waitingForCreator = false;
-        _partyKey = key;
+        _party.AddRange(guids);
 
         for (int i = 0; i < guids.Count && i < rankX.Count; i++)
         {
@@ -376,10 +368,45 @@ internal sealed class HeroStage : MonoBehaviour
             _keyLights.Add(keyLight);
         }
         Plugin.Log.LogInfo($"[stage] spawning {_heroes.Count} hero models");
-        _loadedAt = -1f;
-        _checked = false;
-        _tries = 0;
-        RendersBlack = false;   // a new party gets a fresh try (the exposure found so far is kept)
+        LookAgain();
+    }
+
+    private bool SameParty(IReadOnlyList<uint> guids)
+    {
+        if (_party.Count == 0 || _party.Count != guids.Count) return false;
+        for (int i = 0; i < guids.Count; i++) if (_party[i] != guids[i]) return false;
+        return true;
+    }
+
+    /// <summary>Someone fell, or the ranks changed: the dead leave the stage and the others take their new order.</summary>
+    private void Regroup(IReadOnlyList<uint> guids)
+    {
+        foreach (var hero in _heroes)
+            if (!guids.Contains(hero.guid)) Dismiss(hero.slot, hero.actor);
+        var standing = guids.Select(g => _heroes.First(h => h.guid == g)).ToList();
+        _heroes.Clear();
+        _heroes.AddRange(standing);
+        _party.Clear();
+        _party.AddRange(guids);
+    }
+
+    private void Dismiss(Transform slot, ActorBhv actor)
+    {
+        if (actor != null)
+        {
+            if (_motion.TryGetValue(actor, out var motion)) { motion.Release(); _motion.Remove(actor); }
+            _motionUnavailable.Remove(actor);
+            _campPoses.Remove(actor);
+            _formFailed.Remove(actor);
+            _shown.Remove(actor);
+            _showFailed.Remove(actor);
+            _fitted.Remove(actor);
+            foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true)) _fallbackVisibility.Remove(renderer);
+        }
+        if (slot == null) return;
+        _corridorPlaces.Remove(slot);
+        _feet.Remove(slot);
+        Destroy(slot.gameObject);
     }
 
     public void Clear()
@@ -406,7 +433,7 @@ internal sealed class HeroStage : MonoBehaviour
         _corridorPlaces.Clear();
         _feet.Clear();
         _blending = false;
-        _partyKey = null;
+        _party.Clear();
     }
 
     private bool _presentingHeroes;
@@ -575,9 +602,9 @@ internal sealed class HeroStage : MonoBehaviour
     {
         WalkContactErrorPixels = 0;
         ShowCombatPose();
-        if (_light != null) _light.intensity = LightIntensity * _exposure;
-        foreach (var k in _keyLights) if (k != null) k.intensity = LightIntensity * 2f * _exposure;
-        CheckNotBlack();
+        if (_light != null) _light.intensity = LightIntensity;
+        foreach (var k in _keyLights) if (k != null) k.intensity = LightIntensity * 2f;
+        LookForParty();
         bool bindMotion = Time.unscaledTime >= _nextMotionBind;
         for (int i = 0; i < _heroes.Count; i++)
         {
@@ -593,7 +620,7 @@ internal sealed class HeroStage : MonoBehaviour
             if (ShieldbreakerModel.IsShieldbreaker(actor))
             {
                 bool fallback = !ShieldbreakerModel.IsReady(actor);
-                foreach (var r in actor.GetComponentsInChildren<Renderer>(true))
+                if (fallback || _fallbackVisibility.Count > 0) foreach (var r in actor.GetComponentsInChildren<Renderer>(true))
                 {
                     if (fallback) { if (!_fallbackVisibility.ContainsKey(r)) _fallbackVisibility[r] = r.forceRenderingOff; r.forceRenderingOff = true; }
                     else if (_fallbackVisibility.TryGetValue(r, out bool original)) { r.forceRenderingOff = original; _fallbackVisibility.Remove(r); }
@@ -709,7 +736,6 @@ internal sealed class HeroStage : MonoBehaviour
         else if (wasCamping && !_blending) motion?.Turn(0f);
     }
 
-    private (int Renderer, int Layer, bool Post)? _best;
     private const float FittedHeight = 4f;
 
     /// <summary>DD1 heroes stand about 400 px tall in the 720 px scene: scale each model's body to that.</summary>
@@ -736,151 +762,102 @@ internal sealed class HeroStage : MonoBehaviour
         Plugin.Log.LogInfo($"[stage] hero {actor.GetActorGuid()}: body {unscaled:0.00} units -> scale {fit:0.00}");
     }
 
-    private static int RendererCount()
-    {
-        try
-        {
-            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
-            var field = asset?.GetType().GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            return field?.GetValue(asset) is System.Array list ? list.Length : 0;
-        }
-        catch (System.Exception) { return 0; }
-    }
-
-    private void StartSearch()
-    {
-        int count = RendererCount();
-        var renderers = new List<int>();
-        if (_mainRenderer >= 0) renderers.Add(_mainRenderer);
-        for (int i = 0; i < count; i++) if (!renderers.Contains(i)) renderers.Add(i);
-        if (renderers.Count == 0) renderers.Add(-1);
-        var layers = new List<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("ForUI") }.Where(l => l >= 0).Distinct().ToList();
-        if (layers.Count == 0) layers.Add(Layer);
-        // DD2 may rely on its post-processing (tonemapping, exposure) to bring characters up: try with and without.
-        _search = renderers.SelectMany(r => layers.SelectMany(l => new[] { (r, l, false), (r, l, true) })).ToList();
-        _results.Clear();
-        Plugin.Log.LogInfo($"[stage] looking for a camera setup that lights the heroes: {renderers.Count} renderers x {layers.Count} layers");
-        Apply(_search[0]);
-    }
-
-    /// <summary>Film the heroes with this URP renderer, on this layer (camera and lights follow).</summary>
-    private void Apply((int Renderer, int Layer, bool Post) setup)
-    {
-        if (setup.Renderer >= 0 && _urpData != null) _setRenderer?.Invoke(_urpData, new object[] { setup.Renderer });
-        _urpData?.GetType().GetProperty("renderPostProcessing")?.SetValue(_urpData, setup.Post);
-        _layer = setup.Layer;
-        int mask = DeferredMask() | (1 << setup.Layer);
-        if (_camera != null) _camera.cullingMask = mask;
-        if (_light != null) _light.cullingMask = mask;
-        foreach (var k in _keyLights) if (k != null) k.cullingMask = mask;
-        _nextLayerFix = 0f;   // re-layer the heroes now
-    }
-
     private readonly List<Light> _keyLights = new();
-    private float _exposure = 1f;
-    private int _tries;
-    private float _nextCheck;
-    private int _lastHeroFrame = -1;
-    private int _firstProbeFrame = -1;
+
+    // ---- The first picture of a party ----
+
+    private const float LastModelSeconds = 2.5f;   // wait this long for the slowest model once the first is there
+    private const float DrawnSeconds = 1.2f;       // and this long for them to show up in the picture
+    private const int GlanceWidth = 240, GlanceHeight = 90, Seen = 24;
+    private int _lastHeroFrame = -1, _probeAfter = -1;
+    private float _firstReady = -1f, _probeFrom = -1f;
+    private Texture2D _glance;
+
+    /// <summary>A party just made: nothing of it has been seen yet.</summary>
+    private void LookAgain()
+    {
+        _firstReady = _probeFrom = -1f;
+        _checked = false;
+        RendersBlack = false;
+    }
 
     /// <summary>
-    /// Once the models have loaded, read the picture back now and then and raise the stage's lights and ambient until
-    /// the heroes look lit (DD2's own lighting is set up per arena, which this far-away stage doesn't have). Only if
-    /// even that stays near black does the crawl fall back to DD2's flat hero art.
+    /// Look for the party in the stage's own picture. Its models are shown as soon as they draw at all. Only if nothing
+    /// appears does the crawl fall back to DD2's flat hero art, after one more try in the road pose.
     /// </summary>
-    private void CheckNotBlack()
+    private void LookForParty()
     {
         if (_checked || _texture == null || _camera == null || !_camera.enabled) return;
-        if (!_heroes.Any(h => PresentationReady(h.actor))) { _loadedAt = -1f; return; }
-        if (_loadedAt < 0)
+        float now = Time.unscaledTime;
+        if (!_heroes.Any(h => PresentationReady(h.actor))) { _firstReady = _probeFrom = -1f; return; }
+        if (_firstReady < 0f) _firstReady = now;
+        if (_probeFrom < 0f)
         {
-            _loadedAt = Time.unscaledTime;
-            _nextCheck = _loadedAt + 1f;
-            _firstProbeFrame = Time.frameCount;
+            if (now - _firstReady < LastModelSeconds && _heroes.Any(h => h.actor != null && !_showFailed.Contains(h.actor) && !PresentationReady(h.actor))) return;
+            _probeFrom = now;
+            _probeAfter = Time.frameCount;
             return;
         }
         // A hidden Unity window can keep updating the crawl without rendering cameras.
-        // Wait for a fresh frame of this party before testing the target's alpha.
-        if (_lastHeroFrame <= _firstProbeFrame || Time.frameCount - _lastHeroFrame > 1) return;
-        if (Time.unscaledTime < _nextCheck) return;
-        _nextCheck = Time.unscaledTime + 0.6f;
-        var prev = RenderTexture.active;
-        RenderTexture.active = _texture;
-        var tex = new Texture2D(_texture.width, _texture.height, TextureFormat.RGBA32, false);
-        tex.ReadPixels(new Rect(0, 0, _texture.width, _texture.height), 0, 0);
-        tex.Apply();
-        RenderTexture.active = prev;
-        var px = tex.GetPixels32();
-        Destroy(tex);
-        long sum = 0;
-        int count = 0, visible = 0;
-        for (int i = 0; i < px.Length; i += 7)
-        {
-            if (px[i].a > 20) visible++;
-            if (px[i].a > 200) { sum += px[i].r + px[i].g + px[i].b; count++; }
-        }
-        float brightness = count == 0 ? 0f : sum / (count * 3f * 255f);
-        // DD2's heroes are inked: fully opaque pixels are mostly outlines and shadows, so "dark" says nothing.
-        // Show the models as soon as they draw at all; fall back only if nothing drew.
+        // Wait for a fresh frame of this party before looking at the picture.
+        if (_lastHeroFrame <= _probeAfter || Time.frameCount - _lastHeroFrame > 1) return;
+        int visible = Glance();
+        if (visible < Seen && now - _probeFrom < DrawnSeconds) return;
         _checked = true;
         _checkedFrame = Time.frameCount;
-        _search = null;
-        RendersBlack = visible < 200;
-        if (RendersBlack && Ui.CrawlSceneryCheck.OwnsSession)
-        {
-            foreach (var (_, slot, actor) in _heroes)
-            {
-                if (actor == null || slot == null) continue;
-                var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                    .OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
-                if (body == null) continue;
-                Plugin.Log.LogInfo($"[stage check] {actor.GetActorGuid()} layer={body.gameObject.layer}, active={body.gameObject.activeInHierarchy}, enabled={body.enabled}, hidden={body.forceRenderingOff}, body={body.bounds}, viewport={_camera.WorldToViewportPoint(body.bounds.center)}, shader={body.sharedMaterial?.shader?.name}, camera mask={_camera.cullingMask}");
-            }
-        }
+        RendersBlack = visible < Seen;
+        if (RendersBlack) ReportUnseen();
         if (RendersBlack && !_combatPoseFailed && Plugin.HeroModelPose.Value != "neutral")
         {
             // The combat pose drew nothing: spawn the party again in the road pose before giving up on the models.
             _combatPoseFailed = true;
             Plugin.Log.LogInfo($"[stage] hero models: {visible} visible samples in the combat pose -> trying the road pose");
-            _partyKey = null;
-            _checked = false;
-            RendersBlack = false;
+            _party.Clear();
+            LookAgain();
             return;
         }
-        if (!RendersBlack) FitToDd1();
-        Plugin.Log.LogInfo($"[stage] hero models: {visible} visible samples (opaque brightness {brightness:0.000}) -> {(RendersBlack ? "nothing drawn, using DD2's flat art" : "shown")}");
-        return;
-        if (_search != null)
+        if (!RendersBlack)
         {
-            var setup = _search[_results.Count];
-            // Post-processing may make the whole picture opaque: count only setups that keep the background clear.
-            bool clear = count < px.Length / 7 * 0.6f;
-            _results.Add((setup.Renderer, setup.Layer, setup.Post, count >= 200 && clear ? brightness : 0f));
-            Plugin.Log.LogInfo($"[stage] renderer {setup.Renderer}, layer {LayerMask.LayerToName(setup.Layer)}, post {setup.Post}: brightness {brightness:0.000} ({count} samples{(clear ? "" : ", opaque background")})");
-            if (_results.Count < _search.Count) { Apply(_search[_results.Count]); return; }
-            var best = _results.OrderByDescending(r => r.Brightness).First();
-            _search = null;
-            _best = (best.Renderer, best.Layer, best.Post);
-            Apply(_best.Value);
-            Plugin.Log.LogInfo($"[stage] best: renderer {best.Renderer}, layer {LayerMask.LayerToName(best.Layer)}, post {best.Post} ({best.Brightness:0.000})");
-            _nextCheck = Time.unscaledTime + 0.6f;
-            return;
+            FitToDd1();
+            _nextMotionBind = 0f;   // and let them walk from the first step
         }
-        _tries++;
-        if (count >= 200 && brightness >= 0.15f)
+        Plugin.Log.LogInfo($"[stage] hero models: {visible} of {GlanceWidth * GlanceHeight} samples drawn {now - _firstReady:0.00} s after the first loaded -> "
+            + (RendersBlack ? "nothing there, using DD2's flat art" : "shown"));
+    }
+
+    /// <summary>How many points of a small copy of the picture have a hero on them. Small, so reading it back is cheap.</summary>
+    private int Glance()
+    {
+        var small = RenderTexture.GetTemporary(GlanceWidth, GlanceHeight, 0, RenderTextureFormat.ARGB32);
+        var before = RenderTexture.active;
+        try
         {
-            _checked = true;
-            Plugin.Log.LogInfo($"[stage] hero models lit: brightness {brightness:0.000} at exposure {_exposure:0.0}");
-            return;
+            Graphics.Blit(_texture, small);
+            RenderTexture.active = small;
+            if (_glance == null) _glance = new Texture2D(GlanceWidth, GlanceHeight, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            _glance.ReadPixels(new Rect(0, 0, GlanceWidth, GlanceHeight), 0, 0);
         }
-        if (_tries < 8 && count >= 200 && _exposure < 40f)
+        finally
         {
-            _exposure = Mathf.Min(40f, _exposure * Mathf.Clamp(0.25f / Mathf.Max(brightness, 0.01f), 1.5f, 4f));
-            Plugin.Log.LogInfo($"[stage] hero models too dark ({brightness:0.000}), exposure -> {_exposure:0.0}");
-            return;
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(small);
         }
-        _checked = true;
-        RendersBlack = count < 200 || brightness < 0.05f;
-        Plugin.Log.LogInfo($"[stage] hero models: {count} opaque samples, brightness {brightness:0.000} at exposure {_exposure:0.0} -> {(RendersBlack ? "too dark, using DD2's flat art" : "shown")}");
+        int visible = 0;
+        foreach (var point in _glance.GetPixels32()) if (point.a > 20) visible++;
+        return visible;
+    }
+
+    /// <summary>QA fixtures: say what each model that did not show up looks like to Unity.</summary>
+    private void ReportUnseen()
+    {
+        if (!Ui.CrawlSceneryCheck.OwnsSession) return;
+        foreach (var (_, slot, actor) in _heroes)
+        {
+            if (actor == null || slot == null) continue;
+            var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (body == null) continue;
+            Plugin.Log.LogInfo($"[stage check] {actor.GetActorGuid()} layer={body.gameObject.layer}, active={body.gameObject.activeInHierarchy}, enabled={body.enabled}, hidden={body.forceRenderingOff}, body={body.bounds}, viewport={_camera.WorldToViewportPoint(body.bounds.center)}, shader={body.sharedMaterial?.shader?.name}, camera mask={_camera.cullingMask}");
+        }
     }
 }

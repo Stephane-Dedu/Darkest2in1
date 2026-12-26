@@ -115,13 +115,20 @@ internal sealed partial class Driver : MonoBehaviour
         if (fighting) HeroStage.WalkSpeed = 0f;
         stage?.SetVisible((Phase == Phase.Crawling || fightCover) && Plugin.HeroModels.Value && !HeroStage.RendersBlack);
         stage?.SetBattleBlend(Dd1Backdrop.HeroTargets, fighting ? Dd2Combat.LayoutBlend : 0f, fighting ? Dd2Combat.TurnBlend : 0f);
-        if (Phase != Phase.Crawling || Crawl == null) { _sceneMotion.Reset(); _comingFight = null; _pace = 0f; return; }
+        if (Phase != Phase.Crawling || Crawl == null) { Arriving = false; _sceneMotion.Reset(); _comingFight = null; _pace = 0f; return; }
         if (FinishExplorationDefeat()) return;
         LockRoadInput();
         if (stage != null && Plugin.HeroModels.Value)
         {
             HeroStage.HeroScale = Plugin.HeroModelScale.Value;
             PlaceParty(stage, ExpeditionViewStage.Seated(Expedition));
+        }
+        if (Arriving)
+        {
+            float waited = Time.unscaledTime - _enteredAt;
+            Arriving = waited < FirstSightSeconds && (ExpeditionViewStage.Instance?.SceneComing(this) == true || HeroStage.Coming);
+            if (Arriving) return;   // nobody walks and nothing attacks before the player can see it
+            Plugin.Log.LogInfo($"[dd3] first sight of {Expedition.Quest.Dungeon} after {waited:0.00} s");
         }
         StartComingFight();
         if (Phase != Phase.Crawling) return;
@@ -296,6 +303,13 @@ internal sealed partial class Driver : MonoBehaviour
         }
     }
 
+    private const float FirstSightSeconds = 10f;
+    private float _enteredAt;
+
+    /// <summary>The party has come to the dungeon, but its scenery or its heroes are still being made. The loading page
+    /// stays up until both can be seen, so nothing appears bit by bit.</summary>
+    public bool Arriving { get; private set; }
+
     private int _roadArtCallback;
     private void OnRoadReady()
     {
@@ -342,6 +356,8 @@ internal sealed partial class Driver : MonoBehaviour
         CapturePartyState();
         Dd2Api.Torch = Expedition.Light;
         Phase = Phase.Crawling;
+        Arriving = true;
+        _enteredAt = Time.unscaledTime;
         Say($"{(resuming ? "Returned to" : "Entered")} {S.Zones.ZoneName(Expedition.Quest.Dungeon)}.");
         FadedMemoryController.Place(Expedition);
         if (FadedMemory.Active(Expedition)) { StartFight(FightKind.Room, false); return; }

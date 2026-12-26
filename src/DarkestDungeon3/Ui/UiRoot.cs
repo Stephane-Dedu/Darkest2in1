@@ -36,12 +36,15 @@ internal sealed class UiRoot : MonoBehaviour
     private string PageOf(Driver d) => d.Phase switch
     {
         Phase.Hamlet when d.OpeningDue => "the old road",
-        Phase.Embarking when d.Expedition?.Quest?.MapName == "@opening" => "the old road",
+        _ when SettingOut(d) => d.Expedition?.Quest?.MapName == "@opening" ? "the old road" : "the way out",
         Phase.Hamlet when _embarking => "the quest map",
         Phase.Hamlet => HamletStage.Instance?.Ready == true ? "the Hamlet" : "the way to the Hamlet",
         Phase.Crawling or Phase.Fighting => "the dungeon",
         _ => d.Phase.ToString(),
     };
+
+    /// <summary>The party is on its way: the road is opening, or the place is not ready to be seen.</summary>
+    private static bool SettingOut(Driver d) => d.Phase == Phase.Embarking || d.Phase == Phase.Crawling && d.Arriving;
 
     private int? _openingFrame;
 
@@ -128,6 +131,7 @@ internal sealed class UiRoot : MonoBehaviour
                     }
                     break;
                 case Phase.Embarking:
+                case Phase.Crawling when d.Arriving:
                     if (d.Expedition?.Quest?.MapName == "@opening") DrawOldRoad();
                     else LoadingPage.SettingOut(d.Expedition?.Quest);
                     _embarking = false;
