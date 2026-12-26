@@ -130,6 +130,11 @@ public sealed class ZoneEncounters
         return Finish(plan);
     }
 
+    /// <summary>DD2's bandits of the Old Road, in place of DD1's (front rank first): one on the road, two at its end.
+    /// Null for a fight the road has no line-up for.</summary>
+    public List<string> OldRoadEnemies(FightKind kind) =>
+        (_root["old_road"]?[kind == FightKind.Room ? "room" : "hall"] as JArray)?.Select(e => (string)e).ToList();
+
     /// <summary>The fight with a rare visitor (DD1's wandering bosses) in a hall of this zone: DD2's own battle with
     /// them, where the party stands. Null when nobody in DD2 stands in for them.</summary>
     public FightPlan VisitorPlan(string zone, int difficulty, string dd1Monster, Rng rng)

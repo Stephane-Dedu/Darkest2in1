@@ -32,6 +32,7 @@ internal static class LoadingPage
             Gui.Text(new Rect(460, 480, 1000, 70), "The party sets out...", 48, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
             return;
         }
+        if (quest.MapName == PlotMap.Opening) { OldRoad(); return; }
         if (!ReferenceEquals(_place, quest)) { _place = quest; _since = Time.unscaledTime; }
         string zone = quest.Dungeon;
         var painted = Painting(quest);
@@ -44,9 +45,17 @@ internal static class LoadingPage
             + $"  ·  {quest.DifficultyName} {quest.Size}", tip);
     }
 
+    /// <summary>A new estate's first road, on DD1's own page for it (starting_save/persist.loading_screen.json).</summary>
+    internal static void OldRoad()
+    {
+        Begin();
+        if (Picture("old_road") is { } road) GUI.DrawTexture(Screen, road, ScaleMode.ScaleAndCrop);
+        End(Dd1Text.Get("PSN", "dungeon_name_old_road") ?? "The Old Road", null, Dd1Text.Get("PSN", "str_old_road_tip"));
+    }
+
     /// <summary>DD1's own painting of a quest's place; DD2's regions have none.</summary>
     internal static Texture2D Painting(QuestOffer quest) =>
-        quest.MapName == "@opening" ? Picture("old_road")
+        quest.MapName == PlotMap.Opening ? Picture("old_road")
         : (quest.IsPlot && quest.PlotId != null ? Picture(quest.PlotId) : null)
             ?? (ZoneBase.IsExtra(quest.Dungeon) ? null : Picture(quest.Dungeon + "_0"));
 

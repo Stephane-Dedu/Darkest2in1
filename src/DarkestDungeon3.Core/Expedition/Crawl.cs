@@ -47,7 +47,7 @@ public sealed class Crawl
         if (curio == FadedMemory.CurioId) return null; // the encounter controller owns entry; supplies cannot consume it
 
         bool isGoal = State.InRoom ? CurrentRoom.IsQuestGoal : CurrentTile.IsQuestGoal;
-        if (isGoal && State.Goal != null)
+        if (isGoal && State.Goal?.CurioName != null)   // the opening raid's goal is a room, and the chest in it a chest
         {
             var questReport = InteractQuestCurio(curio, heroId, itemId);
             overflow.AddRange(questReport.LeftBehind);

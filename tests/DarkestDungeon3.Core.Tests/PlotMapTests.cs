@@ -181,6 +181,13 @@ public class PlotMapTests
         last.Cleared = true;
         crawl.CheckQuest();
         Assert.True(state.QuestComplete);
+
+        // The quest's goal is the room: the bandits' chest in it opens like any other.
+        state.RoomId = last.Id;
+        var chest = crawl.InteractCurio("r", null, out _);
+        Assert.NotEqual("Quest", chest.OutcomeType);
+        Assert.DoesNotContain("Quest objective", chest.Text ?? "");
+        Assert.True(last.CurioTaken);
     }
 
     [Fact]

@@ -49,7 +49,8 @@ public sealed class Hamlet
 
     /// <summary>
     /// DD1's opening raid for this new estate (scripts/starting_save): the quest, its party in DD1's order (Reynauld in
-    /// front, then Dismas) and its pack (2 provisions). Null once it has been played.
+    /// front, then Dismas) and its pack (2 provisions). Null once it has been played. The road runs through DD2's region
+    /// in the Weald's place, unless the player has closed that one.
     /// </summary>
     public (QuestOffer Quest, List<HeroRecord> Party, Expedition.Inventory Pack)? OpeningRaid()
     {
@@ -57,6 +58,7 @@ public sealed class Hamlet
         var start = StartingSave.Load(Dd1.Install);
         var quest = start.OpeningQuest(Estate.NextSeed());
         if (quest == null) return null;
+        if (CampaignRegions.MainFor(quest.Dungeon) is { } region && CampaignRegions.Enabled(Estate, region)) quest.Dungeon = region;
         var party = start.Opening.PartyOrder.Select(i => i < start.Heroes.Count ? Estate.Roster.FirstOrDefault(h => h.Name == start.Heroes[i].Name) : null)
                          .Where(h => h != null).ToList();
         if (party.Count == 0) party = Estate.Roster.Take(4).ToList();

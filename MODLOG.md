@@ -13043,3 +13043,19 @@ strips of the first four fights showed, with the cause of each:
   the stun is plain, the daze it replaces goes, and `end_combo` goes when nothing else in the skill feeds on a Combo.
   `HeroStuns` puts them into DD2's library; an `ActorDataSkill` holds on to its effects from `Init`, so it is made again
   too. The Guild's own texts (`TrinketDescriptions`) read the same rule. Monsters' Combo stuns stay as DD2 has them.
+
+## 2026-12-26 (23:35): difficulty that follows the party, and the Old Road in DD2's Tangle
+- **Difficulty**: DD2 balances a fight for four rested heroes; ours walk through four or five in a row, and a new estate sends
+  beginners. `ExpeditionCombatBalance.Strength` (Core) weighs the party's average resolve against the quest: each level short
+  of outgrowing it (an apprentice quest at resolve 2, a veteran's at 4, a champion's at 6; two levels at most) takes an eighth
+  off the enemies' health and damage, a tenth off a boss's. The region's own share of health still counts on top. Memories
+  and custom line-ups keep DD2's numbers.
+- How it reaches DD2: a child line of the actor's stats. `StatDataContainer.SetFromCsv` takes `key_map` / `add_stats`,
+  `multiply_stat` and `sub_stat` lines mixed in one text: `health_max` multiplied, `health_damage_dealt_percent` added to,
+  `dot_effect_value_dealt_multiplier` per kind (bleed, blight, burn), which `DotContainer.Add` multiplies damage over time by.
+- **The Old Road** is laid in the region that stands for the Weald (the Tangle; DD1's Weald only while the Tangle is switched
+  off, `Hamlet.OpeningRaid`). Its fights are DD2's pillagers (`old_road` in `data/zones.json`): one on the road, two at its end,
+  at `OldRoad` = 70 % health and 60 % damage. DD1's brigand pictures are no longer used there.
+- Its goal is a room, so the bandits' chest at the end opens as any chest (it said "Quest objective 1/0").
+- `LoadingPage.OldRoad`: DD1's painting on the plates with the torch, the road's name and its tip.
+- Stand-in: `opening[=picture]` starts a new estate's Old Road through the pages and waits until the road is seen.

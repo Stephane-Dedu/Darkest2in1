@@ -8,6 +8,7 @@
     "city = Fanatics, coast = Coastal crews, caves = Swine, mountain = the Cult.",
     "visitors are DD1's wandering bosses, by monster class without its tier: the DD2 battle that stands in for them,",
     "and 'star_field' when the place gives way to the stars while they are there.",
+    "old_road is DD1's opening raid in DD2's Tangle: who waits on the road ('hall') and at its end ('room'), front first.",
     "dd2_* zones are the main destinations, with DD1 areas optional: 'dd1_zone' is the DD1 zone whose maps,",
     "curios, quest tables and loot they borrow; 'region_boss' is the lair boss their kill-boss quests send you to,",
     "and 'boss_trinkets' are the DD2 trinkets only that boss leaves (one for its strongest quest, as DD1's bosses do)."
@@ -191,6 +192,10 @@
         "leviathan": { "battle": "config:coast_dungeon_3", "arena": "combat_arena_coast_dungeon_interior" }
       }
     }
+  },
+  "old_road": {
+    "hall": ["shared_pillager_melee"],
+    "room": ["shared_pillager_melee", "shared_pillager_ranged"]
   },
   "visitors": {
     "shambler": { "battle": "config:shambler", "star_field": true },

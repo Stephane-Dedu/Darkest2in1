@@ -37,6 +37,15 @@ public class ZoneEncounterTests
     }
 
     [Fact]
+    public void OneBanditOnTheOldRoadAndTwoAtItsEnd()
+    {
+        Assert.Single(Zones.OldRoadEnemies(FightKind.Hall));
+        Assert.Equal(2, Zones.OldRoadEnemies(FightKind.Room).Count);
+        Assert.All(Zones.OldRoadEnemies(FightKind.Room), e => Assert.StartsWith("shared_pillager_", e));
+        Assert.Null(ZoneEncounters.Parse("{}").OldRoadEnemies(FightKind.Hall));
+    }
+
+    [Fact]
     public void EveryDd1BossHasADd2Fight()
     {
         // The progression bosses and the crow (its quest comes with a town event).

@@ -36,6 +36,7 @@ Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. Orders, in the orde
 
 - set up: `zone=dd2_city[,length number[,seed]]`, `quest=type,goal`, `party=` (rank 1 first), `light=`, `home[=town]`,
   `rich[=weeks]`, `event=<town event>`, `vilhelm`, `calm`, `peace`, `clear`, `put=Content[,id[,scouted]]`, `go`
+  (or `opening[=picture]`: a new estate's Old Road, through its own pages)
 - move: `stand=<roomId>`, `rooms`, `cast`, `room=n`, `door=n`, `travel=n`, `to=n`, `tile=corridor,tile`, `hold=-1|0|1`, `leave`
 - time and pictures: `wait=sec` (no cameras), `film=sec` (cameras run), `still` (cameras keep their last picture), `shot=name`,
   `flat=name`, `strip=name,count,gap[,cols]`, `ui=name,count,frames[,cols]`, `nofilm`

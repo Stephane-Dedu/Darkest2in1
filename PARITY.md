@@ -1343,7 +1343,10 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] No searches through the whole scene while playing (10 ms each, four a second before).
 - [?] A fallen hero's place on the road closes up, as in the fight.
 - [?] Monsters die at once. The heroes' stuns need no combo (monsters' still do).
-- [ ] Apprentice quests for a new estate; the Old Road easier, with DD2's enemies and scenery.
+- [?] Enemies follow the party's resolve (DD1's apprentice monsters): 75 % health and damage for beginners, all of it once they
+      have outgrown the quest.
+- [?] The Old Road in the Tangle, with DD2's bandits (one, then two) at 70 % health and 60 % damage.
+- [ ] A wrecked stagecoach at the Old Road's start.
 - [ ] DD1's expedition screen: gold, a torch seen burning down, the quest-won page, the way out that no longer enters the left room.
 - [ ] Hunger as rare as in DD1 and never at the start. Gold, gems and trinkets as in DD1.
 - [ ] Curios and obstacles in DD2's style, all in place when a hall is entered.

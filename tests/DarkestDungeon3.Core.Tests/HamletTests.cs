@@ -101,9 +101,12 @@ public class HamletTests
         // Then the opening raid on the road (persist.raid.json): Reynauld in front, Dismas behind, 2 provisions.
         Assert.True(h.Estate.OpeningRaidPending);
         var opening = h.OpeningRaid().Value;
-        Assert.Equal(("weald", "tutorial_final_room"), (opening.Quest.Dungeon, opening.Quest.GoalId));
+        Assert.Equal(("dd2_forest", "tutorial_final_room"), (opening.Quest.Dungeon, opening.Quest.GoalId));
         Assert.Equal(new[] { "Reynauld", "Dismas" }, opening.Party.Select(p => p.Name));
         Assert.Equal(2, opening.Pack.Count(Supply.Food));
+        // With DD2's region closed the road runs through DD1's Weald, as it did.
+        h.Estate.Toggles["zone.dd2_forest"] = false;
+        Assert.Equal("weald", h.OpeningRaid().Value.Quest.Dungeon);
         h.Estate.OpeningRaidPending = false;
         Assert.Null(h.OpeningRaid());
     }

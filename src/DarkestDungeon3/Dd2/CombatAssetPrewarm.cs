@@ -90,7 +90,9 @@ internal static class CombatAssetPrewarm
             _expedition = expedition;
             _started = Time.unscaledTime;
             var quest = expedition.Quest;
-            object obj = Session.Current?.Zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, quest.BossId).ToList();
+            var zones = Session.Current?.Zones;
+            bool oldRoad = quest.MapName == Core.Dungeon.PlotMap.Opening && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon);
+            var plans = zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, quest.BossId).ToList() ?? new List<FightPlan>();
             QueueBeats();
             QueueScene("combat");
             _battles = new List<string>();
@@ -104,11 +106,12 @@ internal static class CombatAssetPrewarm
                 _battles.Add("config:" + saved.BattleId);
                 if (saved.Enemies != null) _enemies.AddRange(saved.Enemies);
             }
-            if (obj == null) obj = new List<FightPlan>();
-            foreach (var plan in (List<FightPlan>)obj)
+            foreach (var plan in plans)
             {
                 QueueArena(plan);
-                _battles.Add(plan.Battle);
+                // Only the road's own bandits wait there.
+                if (oldRoad) _enemies.AddRange(zones.OldRoadEnemies(plan.Kind) ?? new List<string>());
+                else _battles.Add(plan.Battle);
             }
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
         }

@@ -342,7 +342,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (!OpeningDue) return;
         var opening = S.Hamlet.OpeningRaid();
         if (opening is not { } o) { S.Save.Estate.OpeningRaidPending = false; S.Persist(); return; }
-        Plugin.Log.LogInfo($"[opening] {string.Join(" and ", o.Party.Select(h => h.Name))} set out on DD1's opening raid ({o.Quest.Dungeon}, {o.Quest.GoalId})");
+        Plugin.Log.LogInfo($"[opening] {string.Join(" and ", o.Party.Select(h => h.Name))} set out on the Old Road ({o.Quest.Dungeon}, {o.Quest.GoalId})");
         string why = Embark(o.Quest, o.Party, o.Pack, opening: true);
         if (why != null)
         {
@@ -699,6 +699,7 @@ internal sealed partial class Driver : MonoBehaviour
         var quest = Expedition.Quest;
         var rng = new Rng(Expedition.Seed * 7 + Expedition.BattlesWon * 131 + Expedition.StepsTaken);
         var plan = S.Zones.Plan(quest.Dungeon, quest.Difficulty, kind, rng, quest.BossId);
+        if (quest.MapName == Core.Dungeon.PlotMap.Opening && plan.NativePresentation) plan.Enemies = S.Zones.OldRoadEnemies(kind);
         if (_exportedBossFight) plan.Enemies = new List<string> { ExportedBoss.Donor };
         var checkpoint = _exportedBossFight ? null : ExpeditionFight.Current(Expedition);
         bool memory = FadedMemory.Active(Expedition);
@@ -742,7 +743,7 @@ internal sealed partial class Driver : MonoBehaviour
             // DD1's own monster art over the DD2 stand-ins (only for a translated DD1 encounter).
             Dd1Audio.Play(kind == FightKind.CampAmbush ? "/general/combat/ambush" : "/general/combat/start",
                 ("start_condition", heroesSurprised ? 2f : monstersSurprised ? 1f : 0f));
-            Dd1MonsterView.Prepare(memory ? new[] { Expedition.FadedMemory.BossId } : !_exportedBossFight && plan.Enemies != null && Dd2Combat.LastBattleId == "dd3_dd1_encounter" ? Expedition.FightMonsters : null, plan.Enemies);
+            Dd1MonsterView.Prepare(memory ? new[] { Expedition.FadedMemory.BossId } : !_exportedBossFight && !plan.NativePresentation && plan.Enemies != null && Dd2Combat.LastBattleId == "dd3_dd1_encounter" ? Expedition.FightMonsters : null, plan.Enemies);
             if (_exportedBossFight) ExportedBoss.Arm();
             // Heroes drawn with DD1's art: a memory's whole party, and DD1-only classes (the Shieldbreaker) always.
             var heroArt = Dd1HeroClasses.Dd1Art(Expedition.Party, Party.Guid);

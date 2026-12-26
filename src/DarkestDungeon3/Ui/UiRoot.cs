@@ -54,16 +54,6 @@ internal sealed class UiRoot : MonoBehaviour
 
     private int? _openingFrame;
 
-    /// <summary>DD1's loading screen for the opening raid (starting_save/persist.loading_screen.json: loading_screen.old_road.png).</summary>
-    private static void DrawOldRoad()
-    {
-        Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
-        if (Art.Dd1("loading_screen", "loading_screen.old_road.png") is { } art) GUI.DrawTexture(new Rect(0, 0, Gui.W, Gui.H), art, ScaleMode.ScaleAndCrop);
-        Gui.Text(new Rect(0, 60, Gui.W, 80), Dd1Text.Get("PSN", "dungeon_name_old_road") ?? "The Old Road", 56, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-        if (Dd1Text.Get("PSN", "str_old_road_tip") is { } tip)
-            Gui.Text(new Rect(260, Gui.H - 170, Gui.W - 520, 110), tip, 24, Gui.Dd1Text, TextAnchor.MiddleCenter);
-    }
-
     private void OnGUI()
     {
         if (Driver.Instance == null) return;
@@ -115,7 +105,7 @@ internal sealed class UiRoot : MonoBehaviour
                     if (d.OpeningDue)
                     {
                         _openingFrame ??= Time.frameCount;
-                        DrawOldRoad();
+                        LoadingPage.OldRoad();
                         if (Time.frameCount > _openingFrame.Value && Event.current.type == EventType.Repaint)
                         {
                             _openingFrame = null;
@@ -143,8 +133,7 @@ internal sealed class UiRoot : MonoBehaviour
                     break;
                 case Phase.Embarking:
                 case Phase.Crawling when d.Arriving:
-                    if (d.Expedition?.Quest?.MapName == "@opening") DrawOldRoad();
-                    else LoadingPage.SettingOut(d.Expedition?.Quest);
+                    LoadingPage.SettingOut(d.Expedition?.Quest);
                     _embarking = false;
                     break;
                 case Phase.Recovery:

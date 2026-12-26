@@ -1,4 +1,5 @@
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 
 namespace DarkestDungeon3.Core.Tests;
@@ -43,23 +44,76 @@ public sealed class ExpeditionCombatBalanceTests
         Party = { "a" }, PartyStates = { ["a"] = new() { Hp = 10, HpMax = 40, Outcome = new() { HeroId = "a" } } }
     };
 
+    /// <summary>Heroes who have outgrown an apprentice quest: only the region's own rule is left.</summary>
+    private static readonly int[] Grown = { 2, 2, 2, 2 }, Beginners = { 0, 0, 0, 0 };
+
     [Fact]
     public void Scope_requires_a_live_native_expedition_and_no_custom_lineup()
     {
         var state = State(); var plan = new FightPlan { NativePresentation = true, Kind = FightKind.Hall };
-        Assert.Equal(.75f, ExpeditionCombatBalance.For(state, plan));
+        void Is(float health, ExpeditionState at, FightPlan of)
+        {
+            var strength = ExpeditionCombatBalance.Strength(at, of, Grown);
+            Assert.Equal(health, strength.Health, 3);
+            Assert.Equal(1f, strength.Damage, 3);
+        }
+        Is(.75f, state, plan);
         plan.Enemies = new() { "lost_battalion_knight" }; // exported test boss uses this ordinary donor
-        Assert.Equal(1f, ExpeditionCombatBalance.For(state, plan));
+        Is(1f, state, plan);
         plan.Enemies = null;
         plan.NativePresentation = false;
-        Assert.Equal(1f, ExpeditionCombatBalance.For(state, plan));
+        Is(1f, state, plan);
         plan.NativePresentation = true;
         state.Ended = true;
-        Assert.Equal(1f, ExpeditionCombatBalance.For(state, plan));
+        Is(1f, state, plan);
         state.Ended = false; state.Started = false;
-        Assert.Equal(1f, ExpeditionCombatBalance.For(state, plan));
-        Assert.Equal(1f, ExpeditionCombatBalance.For(null!, plan));
-        Assert.Equal(1f, ExpeditionCombatBalance.For(State(), null!));
+        Is(1f, state, plan);
+        Is(1f, null!, plan);
+        Is(1f, State(), null!);
+    }
+
+    [Theory]
+    [InlineData(1, new[] { 0, 0, 0, 0 }, 2f)]
+    [InlineData(1, new[] { 1, 1, 1, 1 }, 1f)]
+    [InlineData(1, new[] { 0, 0, 2, 2 }, 1f)] // two veterans pull two recruits up half the way
+    [InlineData(1, new[] { 2, 2, 2, 2 }, 0f)]
+    [InlineData(1, new[] { 5, 5, 5, 5 }, 0f)] // never harder than DD2
+    [InlineData(3, new[] { 3, 3, 3, 3 }, 1f)]
+    [InlineData(3, new[] { 0, 0, 0, 0 }, 2f)] // nor softer than two levels
+    [InlineData(5, new[] { 6, 6, 6, 6 }, 0f)]
+    [InlineData(1, new int[0], 0f)]
+    public void The_enemies_wait_for_the_party_to_outgrow_the_quest(int difficulty, int[] resolve, float shortfall) =>
+        Assert.Equal(shortfall, ExpeditionCombatBalance.Shortfall(difficulty, resolve), 3);
+
+    [Fact]
+    public void Beginners_meet_weaker_enemies_in_every_kind_of_fight()
+    {
+        var state = State();
+        FoeStrength Of(FightKind kind) => ExpeditionCombatBalance.Strength(state, new FightPlan { NativePresentation = true, Kind = kind }, Beginners);
+        Assert.Equal(.5625f, Of(FightKind.Hall).Health, 3);   // three quarters of the region's three quarters
+        Assert.Equal(.75f, Of(FightKind.Hall).Damage, 3);
+        Assert.Equal(.75f, Of(FightKind.Room).Health, 3);
+        Assert.Equal(.8f, Of(FightKind.Boss).Health, 3);      // a boss keeps more of itself
+        Assert.Equal(.8f, Of(FightKind.Boss).Damage, 3);
+        Assert.True(ExpeditionCombatBalance.Strength(state, new FightPlan { NativePresentation = true, Kind = FightKind.Room }, Grown).IsNative);
+    }
+
+    [Fact]
+    public void The_old_road_is_a_lesson_whoever_walks_it_and_whatever_stands_on_it()
+    {
+        var state = State();
+        state.Quest!.MapName = PlotMap.Opening;
+        var plan = new FightPlan { NativePresentation = true, Kind = FightKind.Hall, Enemies = new() { "shared_pillager_melee" } };
+        Assert.Equal(ExpeditionCombatBalance.OldRoad, ExpeditionCombatBalance.Strength(state, plan, Grown));
+        Assert.False(ExpeditionCombatBalance.OldRoad.IsNative);
+    }
+
+    [Fact]
+    public void A_strength_out_of_bounds_leaves_the_enemies_as_they_are()
+    {
+        Assert.True(new FoeStrength(float.NaN, 1.5f).IsNative);
+        Assert.True(new FoeStrength(0f, .1f).IsNative);
+        Assert.False(new FoeStrength(1f, .6f).IsNative);
     }
 
     [Fact]
@@ -71,7 +125,8 @@ public sealed class ExpeditionCombatBalanceTests
         var saved = new SaveFile { Expedition = state }.ToJson();
         var loaded = SaveFile.FromJson(saved).Expedition;
         var restoredPlan = ExpeditionFight.Current(loaded)!.Plan();
-        Assert.Equal(.75f, ExpeditionCombatBalance.For(loaded, restoredPlan));
+        Assert.Equal(ExpeditionCombatBalance.Strength(state, plan, Beginners), ExpeditionCombatBalance.Strength(loaded, restoredPlan, Beginners));
+        Assert.Equal(.75f, ExpeditionCombatBalance.Strength(loaded, restoredPlan, Grown).Health, 3);
         Assert.Null(restoredPlan.Enemies);
         Assert.Equal(10, loaded.PartyStates["a"].Hp);
         Assert.Equal(saved, new SaveFile { Expedition = state }.ToJson());
@@ -80,7 +135,7 @@ public sealed class ExpeditionCombatBalanceTests
     [Fact]
     public void Initial_enemy_slots_are_claimed_once_and_later_summons_corpses_and_repeated_hooks_are_excluded()
     {
-        var budget = new ExpeditionEnemyBudget(.75f, new[] { "fanatic_whipper", "fanatic_whipper", "fanatic_pit_fighter" });
+        var budget = new ExpeditionEnemyBudget(new FoeStrength(.75f, .75f), new[] { "fanatic_whipper", "fanatic_whipper", "fanatic_pit_fighter" });
         Assert.False(budget.TryClaim(1, "fanatic_whipper_corpse"));
         Assert.False(budget.TryClaim(0, "fanatic_whipper"));
         Assert.False(budget.TryClaim(99, "hero"));
@@ -90,8 +145,8 @@ public sealed class ExpeditionCombatBalanceTests
         Assert.False(budget.TryClaim(3, "fanatic_whipper"));
         budget.Seal(); // native combat has reached the first round
         Assert.False(budget.TryClaim(4, "fanatic_pit_fighter"));
-        var restart = new ExpeditionEnemyBudget(.75f, new[] { "fanatic_whipper" });
+        var restart = new ExpeditionEnemyBudget(new FoeStrength(.75f, 1f), new[] { "fanatic_whipper" });
         Assert.True(restart.TryClaim(1, "fanatic_whipper"));
-        Assert.False(new ExpeditionEnemyBudget(1f, new[] { "fanatic_whipper" }).TryClaim(1, "fanatic_whipper"));
+        Assert.False(new ExpeditionEnemyBudget(FoeStrength.Native, new[] { "fanatic_whipper" }).TryClaim(1, "fanatic_whipper"));
     }
 }
