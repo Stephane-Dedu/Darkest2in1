@@ -64,6 +64,7 @@ internal sealed partial class HamletUi
         var hovered = keyboardAllowed && _townKeyboardFocus!=null ? _townKeyboardFocus : canHit ? stage.Pick(mouse) : null;
         stage.Hover(hovered);
         _hovered = hovered;
+        if (hovered != null && canHit) ButtonSounds.Note(new Rect(mouse.x, mouse.y, 1, 1), false, hovered, ButtonSounds.OverHouse);
         if (canHit) stage.HandleViewInput(Event.current);
         if (hovered == null) return;
         var anchor = stage.Anchor(hovered);

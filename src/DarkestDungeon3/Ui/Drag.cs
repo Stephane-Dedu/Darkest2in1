@@ -19,6 +19,9 @@ internal static class Drag
     private static int _droppedFrame = -1;
     private static bool _releasedThisPass;
 
+    /// <summary>Told of whatever is picked up.</summary>
+    public static Action<object> PickedUp;
+
     public static bool Active => _payload != null;
     public static object Payload => _payload;
     public static bool Carrying<T>() => _payload is T;
@@ -45,6 +48,7 @@ internal static class Drag
             _pending = null;
             _pendingDraw = null;
             GUIUtility.hotControl = 0;
+            PickedUp?.Invoke(_payload);
         }
         // Drop targets use the captured release. Ordinary buttons must never see a carried drag or release, even
         // when they are drawn before the source/target (the Hamlet roster, for example).

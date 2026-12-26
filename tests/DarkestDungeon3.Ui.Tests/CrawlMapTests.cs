@@ -311,4 +311,27 @@ public class CrawlMapTests : IDisposable
         Draw(raid, 1420, 900);
         Assert.Equal("Curio", Assert.Single(Gui.Tips));
     }
+
+    [Fact]
+    public void WhatWasJustScoutedShowsOnceItsLightComesOn()
+    {
+        var raid = Raid(RoomContent.Battle);
+        var room = raid.Map.Rooms[1];
+        room.Scouted = raid.Map.Corridors[0].Tiles[0].Scouted = false;
+        Event.current = new Event { type = EventType.Repaint, rawType = EventType.Repaint };
+        Time.unscaledTime = 100f;
+        Assert.False(_mapUi.Watch(raid));
+        room.Scouted = raid.Map.Corridors[0].Tiles[0].Scouted = true;
+        Dd1Audio.Heard.Clear();
+        Assert.True(_mapUi.Watch(raid));
+        Draw(raid, 1420, 900);
+        Assert.Empty(Gui.Tips);
+        Assert.Empty(Dd1Audio.Heard);
+
+        Time.unscaledTime = 103f;
+        Assert.False(_mapUi.Watch(raid));
+        Draw(raid, 1420, 900);
+        Assert.Equal("Battle", Assert.Single(Gui.Tips));
+        Assert.Equal(new[] { "/general/map/scout_hallway", "/general/map/scout_room" }, Dd1Audio.Heard);
+    }
 }

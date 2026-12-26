@@ -18,11 +18,19 @@ internal static partial class Dd1Audio
     private static readonly HashSet<string> Missing = new();
     private const float GroundLevel = .7f, WornLevel = .5f;
 
+    /// <summary>How many events were asked for so far: whoever has a plain sound to add can tell that a better one was played.</summary>
+    public static int Played { get; private set; }
+
     /// <summary>Plays an event. Some of its sounds may ask for a value ("result_category"); one that is not given is 0.</summary>
     public static void Play(string name, params (string Parameter, float Value)[] values) => Play(name, 1f, 0f, values);
 
-    public static void Play(string name, float level, float pan, params (string Parameter, float Value)[] values)
+    public static void PlayAfter(float seconds, string name) => Play(name, 1f, 0f, seconds);
+
+    public static void Play(string name, float level, float pan, params (string Parameter, float Value)[] values) => Play(name, level, pan, 0f, values);
+
+    private static void Play(string name, float level, float pan, float after, params (string Parameter, float Value)[] values)
     {
+        Played++;
         if (!Ensure() || level <= 0f) return;
         if (!_events.TryGetValue(name, out var sound))
         {
@@ -31,7 +39,7 @@ internal static partial class Dd1Audio
         }
         foreach (var layer in sound.Sounding(values))
             if (!layer.Round)   // what goes round belongs to a place, and is one of its beds
-                PlaySample(layer.Samples[Rng.Next(layer.Samples.Count)], level * layer.Loudness, pan, layer.At);
+                PlaySample(layer.Samples[Rng.Next(layer.Samples.Count)], level * layer.Loudness, pan, after + layer.At);
     }
 
     /// <summary>The banks these events play from are opened in the background, so that the first of them is not late.</summary>
@@ -47,6 +55,15 @@ internal static partial class Dd1Audio
     {
         string way = opens ? "/general/map/door_open_" : "/general/map/door_close_";
         Play(way + (CurrentZone != null && _events.ContainsKey(way + CurrentZone) ? CurrentZone : "crypts"));
+    }
+
+    private static float _torch;
+
+    /// <summary>The last of the torch is heard going.</summary>
+    private static void HearTorch(bool inside, float light)
+    {
+        if (inside && _torch > 0f && light <= 0f) Play("/general/map/torch_out");
+        _torch = inside ? light : 0f;
     }
 
     private static void PlaySample(string sample, float loudness, float pan, float after)

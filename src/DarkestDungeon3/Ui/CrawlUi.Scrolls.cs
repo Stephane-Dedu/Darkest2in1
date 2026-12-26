@@ -72,7 +72,7 @@ internal sealed partial class CrawlUi
         if (_curioPanel != here) curio = null;   // DD1: a curio waits until it is clicked
         if (curio == null && !obstacle && !trap && !battleStuck) return;
 
-        using var _ = _entrance.Enter((curio ?? tile?.ContentId ?? "fight") + here);
+        using var _ = _entrance.Enter((curio ?? tile?.ContentId ?? "fight") + here, "/ui/dungeon/prop_interaction");
         if (battleStuck) DrawHeldWay();
         else if (curio != null) DrawCurioPrompt(crawl, curio);
         else if (obstacle) DrawObstaclePrompt(exp, tile);
@@ -168,7 +168,7 @@ internal sealed partial class CrawlUi
     {
         if (!exp.Hungry || exp.Camp != null) return false;
         var page = Page.Basic;
-        using var _ = _entrance.Enter("hunger");
+        using var _ = _entrance.Enter("hunger", "/ui/shared/window_popup");
         page.Draw(Words("str_ui_hunger_title", "Hunger"));
         var food = Scroll("inset_hunger.png");
         if (food != null) GUI.DrawTexture(page.At(-food.width / 2f, 145f, food.width, food.height), food);
@@ -190,7 +190,7 @@ internal sealed partial class CrawlUi
         if (spoils.Taken.Count == 0 && spoils.LeftBehind.Count == 0) { _spoilsDismissed = spoils; D.DismissSpoils(spoils); return false; }
 
         var page = Page.Loot;
-        using var _ = _entrance.Enter(spoils);
+        using var _ = _entrance.Enter(spoils, spoils.Kind == "camp" ? "/ui/dungeon/loot_popup_camping" : "/ui/dungeon/loot_popup_battle");
         string kind = spoils.Kind == "camp" ? "chest" : "battle";
         page.Draw(Words($"str_overlay_loot_{kind}_title", "Victory!"));
         page.Say(Words($"str_overlay_loot_{kind}_description", "You have found:"));
@@ -199,6 +199,7 @@ internal sealed partial class CrawlUi
         if (LootDone(page, spoils.LeftBehind))
         {
             _spoilsDismissed = spoils;
+            if (spoils.Taken.Count > 0) Dd1Audio.Play("/ui/dungeon/loot_take_all");
             D.DismissSpoils(spoils);
         }
         return true;
@@ -212,7 +213,7 @@ internal sealed partial class CrawlUi
         if (report != _resultShown) _resultShown = report;
 
         var page = Page.Loot;
-        using var _ = _entrance.Enter(report);
+        using var _ = _entrance.Enter(report, report.Loot.Count > 0 ? "/ui/dungeon/loot_popup_chest" : null);
         page.Draw(CurioName(report.CurioId));
         string who = S.Save.Estate.Hero(report.HeroId)?.Name ?? "";
         var lines = new List<string>();
@@ -229,6 +230,7 @@ internal sealed partial class CrawlUi
         if (LootDone(page, report.LeftBehind))
         {
             _resultDismissed = report;
+            if (report.Loot.Count > report.LeftBehind.Count) Dd1Audio.Play("/ui/dungeon/loot_take_all");
             D.DismissCurio(report);
         }
         return true;
@@ -263,7 +265,11 @@ internal sealed partial class CrawlUi
         bool complete = crawl.State.QuestComplete;
         if (crawl.TakeLeftBehind(left, index, taken))
         {
-            if (!complete && crawl.State.QuestComplete) Gui.Announce("Quest complete! You may return to the Hamlet.");
+            if (!complete && crawl.State.QuestComplete)
+            {
+                Gui.Announce("Quest complete! You may return to the Hamlet.");
+                Dd1Audio.Play("/general/party/quest_goal_complete");
+            }
             Dd1Audio.Play("/ui/dungeon/loot_take_" + drop.Type);
             S.Persist();
         }

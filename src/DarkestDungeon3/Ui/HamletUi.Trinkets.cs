@@ -78,6 +78,7 @@ internal sealed partial class HamletUi
             24, gold >= cost ? CampaignPanelSkin.Brass : CampaignPanelSkin.Red, TextAnchor.MiddleCenter);
         if (Gui.DdButton(layout.Purchase, "Purchase", gold >= cost, 28) && hamlet.BuyTrinket(selectedId))
         {
+            Runtime.Dd1Audio.Play("/ui/town/buy");
             S.Persist();
             Gui.Announce(details.Name + " added to the Trinket Inventory.");
             _wagonSelection.Reconcile(E.WagonStock);

@@ -111,6 +111,7 @@ internal sealed partial class CrawlUi
         DrawWayOut(crawl, exp, top);
         try { DrawHud(exp); }
         catch (NullReferenceException) { }   // DD2 tearing its actors down (leaving the dungeon)
+        if (_map.Watch(exp)) _inventoryTab = false;   // the scouts are back: the map is what they talk about
         if (_inventoryTab || LootWaiting(crawl)) DrawInventory(crawl, exp); else DrawMap(exp);
     }
 
@@ -888,7 +889,19 @@ internal sealed partial class CrawlUi
 
     private readonly CrawlMapUi _map = new();
 
-    private void DrawMap(ExpeditionState exp) => _map.Draw(exp, D.WalkToTile, D.SelectMapRoom);
+    private void DrawMap(ExpeditionState exp) => _map.Draw(exp, WalkTo, Choose);
+
+    private static void WalkTo(int hall, int tile)
+    {
+        Dd1Audio.Play("/ui/dungeon/button_room");
+        D.WalkToTile(hall, tile);
+    }
+
+    private static void Choose(int room)
+    {
+        Dd1Audio.Play("/ui/dungeon/button_room");
+        D.SelectMapRoom(room);
+    }
 
     // ---------------- inventory ----------------
 

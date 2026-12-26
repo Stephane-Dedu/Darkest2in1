@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
@@ -14,6 +15,7 @@ internal sealed partial class CrawlUi
     private static readonly Color Soothed = new(0.62f, 0.76f, 0.95f);
     private readonly List<Number> _numbers = new();
     private readonly Dictionary<string, (int Health, int Stress)> _condition = new();
+    private readonly Dictionary<string, float> _changesHeard = new();
     private ExpeditionState _conditionOf;
     private float _conditionAt;
 
@@ -43,7 +45,7 @@ internal sealed partial class CrawlUi
             var actor = Dd2Api.Actor(guid);
             if (actor == null || Dd2Api.IsDead(guid))
             {
-                _condition.Remove(id);
+                if (_condition.Remove(id) && actor != null) Dd1Audio.Play("/general/char/death_ally");
                 continue;
             }
             (int, int) state = (Mathf.RoundToInt(actor.HpRounded), Mathf.RoundToInt(ResolveStress.Dd1(actor.Stress)));
@@ -51,9 +53,19 @@ internal sealed partial class CrawlUi
             {
                 Rise(id, state.Item1 - before.Item1, "", Healed, Hurt);
                 Rise(id, state.Item2 - before.Item2, " stress", Stressed, Soothed);
+                if (state.Item1 > before.Item1) Hear("/general/status/heal_ally");
+                if (state.Item2 != before.Item2) Hear(state.Item2 > before.Item2 ? "/general/status/stress_up" : "/general/status/stress_down");
             }
             _condition[id] = state;
         }
+    }
+
+    /// <summary>What befalls the whole party at one moment is heard once.</summary>
+    private void Hear(string change)
+    {
+        if (_changesHeard.TryGetValue(change, out float at) && Time.unscaledTime - at < .3f) return;
+        _changesHeard[change] = Time.unscaledTime;
+        Dd1Audio.Play(change);
     }
 
     private void Rise(string hero, int change, string of, Color more, Color less)

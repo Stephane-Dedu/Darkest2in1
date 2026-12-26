@@ -784,6 +784,9 @@ internal sealed partial class Driver : MonoBehaviour
     /// <summary>DD1: the selected hero tries to disarm the spotted trap.</summary>
     public void DisarmTrap() => Handle(Crawl.DisarmTrap(SelectedHeroId));
 
+    /// <summary>The curio is heard first, then what it leaves on the hero.</summary>
+    private const float QuirkAfter = .9f;
+
     public void Investigate(string heroId, string itemId)
     {
         if (Crawl?.CurioHere == FadedMemory.CurioId)
@@ -814,6 +817,8 @@ internal sealed partial class Driver : MonoBehaviour
         {
             Say($"{S.Save.Estate.Hero(heroId)?.Name}: {report.Text ?? report.OutcomeType}" +
                 (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : ""));
+            if (report.Scouted) Dd1Audio.Play("/general/map/scout_start");
+            if (report.QuirkGained != null) Dd1Audio.PlayAfter(QuirkAfter, S.Catalog.IsPositive(report.QuirkGained) ? "/general/char/quirk_pos" : "/general/char/quirk_neg");
             foreach (var drop in overflow) Say($"No room for {drop}: make room in the pack to take it.");
             if (Expedition.QuestComplete) Say("The quest is complete! You may return to the Hamlet.");
             if (overflow.Count > 0) Ancestor.On("inventory_full");
@@ -908,6 +913,7 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (Crawl?.TryLeave() != true) { Say("The expedition cannot be left yet."); return; }
         if (Expedition.Retreated) Say("The party retreats.");
+        Dd1Audio.Play("/general/map/exit_dungeon");
         FinishExpedition();
     }
 

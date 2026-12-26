@@ -110,7 +110,7 @@ internal sealed partial class EmbarkUi
             if (picked != null && (picked == "darkestdungeon" || CampaignRegions.AtLocation(E, picked).Count > 0))
             {
                 pointed = picked;
-                if (Gui.Hotspot(new Rect(mouse.x - 6f, mouse.y - 6f, 12f, 12f)))
+                if (Gui.Hotspot(new Rect(mouse.x - 6f, mouse.y - 6f, 12f, 12f), what: picked, over: ButtonSounds.OverHouse))
                 {
                     string zone2 = picked == "darkestdungeon" ? picked : _mapAreas[picked];
                     if (zone2 != _focusedZone) FocusArea(zone2);

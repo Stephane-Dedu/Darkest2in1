@@ -1,4 +1,5 @@
 using System;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
@@ -15,10 +16,14 @@ internal sealed class ScrollEntrance
     private float _since;
     private int _seen = -10;
 
-    /// <summary>Draw the scroll within this, every frame it is up.</summary>
-    public Place Enter(object scroll)
+    /// <summary>Draw the scroll within this, every frame it is up. <paramref name="sound"/> is what it opens with.</summary>
+    public Place Enter(object scroll, string sound = null)
     {
-        if (!Equals(scroll, _scroll) || Time.frameCount - _seen > 1) _since = Time.unscaledTime;
+        if (!Equals(scroll, _scroll) || Time.frameCount - _seen > 1)
+        {
+            _since = Time.unscaledTime;
+            if (sound != null) Dd1Audio.Play(sound);
+        }
         (_scroll, _seen) = (scroll, Time.frameCount);
         float left = 1f - Mathf.Clamp01((Time.unscaledTime - _since) / Seconds);
         return new Place(left * left);

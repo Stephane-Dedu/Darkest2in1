@@ -167,13 +167,13 @@ internal static class ExpeditionSkin
         if (!Sprite(r, "ui_button_banner", colour ?? Ivory)) Gui.Fill(r, Ink);
     }
 
-    public static bool Button(Rect r, string text, bool enabled = true, int size = 30)
+    public static bool Button(Rect r, string text, bool enabled = true, int size = 30, string over = null)
     {
         bool hover = enabled && GUI.enabled && r.Contains(Event.current.mousePosition);
         Banner(r, !enabled ? Muted : hover ? Red : Brass);
         Text(new Rect(r.x + 16, r.y + 4, r.width - 32, r.height - 8), text, size,
             enabled ? Ivory : Muted, TextAnchor.MiddleCenter, heading: true);
-        return enabled && Gui.Hotspot(r);
+        return enabled && Gui.Hotspot(r, over: over);
     }
 
     public static void Slot(Rect r, bool selected = false)

@@ -137,8 +137,6 @@ internal static class CampaignPanelSkin
         ExpeditionSkin.Banner(rect, !enabled ? new Color(.32f, .33f, .30f) : hover ? ExpeditionSkin.Red : ExpeditionSkin.Brass);
         Text(new Rect(rect.x + 8, rect.y + 2, rect.width - 16, rect.height - 4), label, size,
             enabled ? Ivory : Muted, TextAnchor.MiddleCenter, heading: true);
-        bool clicked = enabled && GUI.enabled && Gui.Hotspot(rect);
-        if (clicked) Dd1Audio.Play("/ui/shared/button_click");
-        return clicked;
+        return enabled && GUI.enabled && Gui.Hotspot(rect);
     }
 }

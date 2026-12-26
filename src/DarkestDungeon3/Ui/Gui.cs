@@ -89,6 +89,7 @@ internal static partial class Gui
         bool old = GUI.enabled;
         GUI.enabled = enabled;
         bool clicked = GUI.Button(r, text, _button);
+        ButtonSounds.Note(r, clicked, null, null);
         GUI.enabled = old;
         return clicked;
     }
@@ -137,8 +138,16 @@ internal static partial class Gui
     /// <summary>The way out, on the road and in a fight (DD1 has one button for both).</summary>
     public static readonly Rect RetreatPlace = new(20, 112, 64, 64);
 
-    /// <summary>An invisible click area (for art that acts as a button).</summary>
-    public static bool Hotspot(Rect r) => GUI.Button(r, GUIContent.none, GUIStyle.none);
+    /// <summary>
+    /// An invisible click area (for art that acts as a button). The mouse is heard coming onto it: tell
+    /// <paramref name="what"/> it stands for if it moves with the mouse, and <paramref name="over"/> for another sound.
+    /// </summary>
+    public static bool Hotspot(Rect r, object what = null, string over = null)
+    {
+        bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none);
+        ButtonSounds.Note(r, pressed, what, over);
+        return pressed;
+    }
 
     // ---- announcements (DD1 shows events as a banner, not a log) ----
 

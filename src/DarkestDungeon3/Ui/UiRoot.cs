@@ -29,6 +29,7 @@ internal sealed class UiRoot : MonoBehaviour
         useGUILayout = false;
         gameObject.AddComponent<CampaignMenu>();
         EmbarkUi.TurnPage = Turn;
+        Drag.PickedUp = ButtonSounds.PickedUp;
     }
 
     /// <summary>Leave this page for the next through black: the change happens in the dark.</summary>
@@ -84,6 +85,7 @@ internal sealed class UiRoot : MonoBehaviour
     {
         var d = Driver.Instance;
         if (d == null) return;
+        ButtonSounds.Begin();
         // A page that changed by itself (the road is ready, the town is loaded) comes up from black as well.
         string page = PageOf(d);
         if (page != _page && _page != null) PageTurn.FromBlack();
@@ -190,6 +192,7 @@ internal sealed class UiRoot : MonoBehaviour
         }
         Subtitles.Draw(d, _embarking);
         Drag.Overlay();
+        ButtonSounds.End();
         Gui.DrawTip();
         if (PageTurn.Dark > 0f && Event.current.type == EventType.Repaint)
             Gui.Fill(Gui.WholeWindow, new Color(0, 0, 0, PageTurn.Dark));

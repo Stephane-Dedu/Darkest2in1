@@ -132,11 +132,16 @@ internal sealed partial class HamletUi
             Gui.Text(new Rect(cell.x + 124, cell.y + 12, 30, 34), toAmount.ToString(), 24, Gui.Dd1Text, TextAnchor.MiddleRight, heading: true);
             if (Icon(to) is { } ti) GUI.DrawTexture(new Rect(cell.x + 158, cell.y + 9, 40, 40), ti);
             GUI.color = old;
-            if (can && Gui.Hotspot(cell) && S.Hamlet.Exchange(from, to)) S.Persist();
+            if (can && Gui.Hotspot(cell) && S.Hamlet.Exchange(from, to))
+            {
+                Dd1Audio.Play("/ui/town/heirloom_exchange_confirm");
+                S.Persist();
+            }
         }
     }
 
     private int _eventSeenWeek = -1;
+    private bool _eventHeard;
     private static readonly System.Text.RegularExpressions.Regex Markup = new("\\{[^}]*\\}");
 
     private static Texture2D EventArt(string file) => Art.Dd1("campaign", "town", "town_event", file);
@@ -145,6 +150,11 @@ internal sealed partial class HamletUi
     {
         var ev = hamlet.CurrentEvent;
         if (ev == null) { _eventSeenWeek = E.Week; return; }
+        if (!_eventHeard)
+        {
+            _eventHeard = true;
+            Dd1Audio.Play("/town/town_event_display_" + (ev.Id == "plot_quest_town_invasion_0" ? "bandit_incursion" : ev.Tone));
+        }
         var bg = EventArt("town_event.background.png");
         if (bg != null) GUI.DrawTexture(Window, bg); else Gui.Fill(Window, new Color(0.04f, 0.035f, 0.03f, 0.96f));
         var crier = EventArt("town_event.character.png");
@@ -171,7 +181,10 @@ internal sealed partial class HamletUi
             Gui.Text(new Rect(cx - 256, Window.y + 652 - lines.Count * 11 + i * 22, 512, 22), lines[i], 18, Gui.Dd1Name, TextAnchor.MiddleCenter);
         if (Gui.DdButton(new Rect(cx - 110, Window.y + 688, 220, 50), "Continue", true, 26)
             || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.Escape)))
+        {
             _eventSeenWeek = E.Week;
+            _eventHeard = false;
+        }
     }
 
     /// <summary>The campaign's open regions that stand for one of DD1's dungeons ("The Sprawl" for its Ruins).</summary>
@@ -256,7 +269,7 @@ internal sealed partial class HamletUi
             }
             if (r.Contains(Event.current.mousePosition))
                 Gui.Text(new Rect(r.xMax + 12, r.y + 8, 300, 40), Name(b), 24, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-            if (Gui.Hotspot(r)) Open(b);
+            if (Gui.Hotspot(r, over: ButtonSounds.OverHouse)) Open(b);
         }
     }
 
@@ -267,11 +280,16 @@ internal sealed partial class HamletUi
         {
             if (S.Hamlet.Recruit(hired.HeroId))
             {
-                Runtime.Dd1Audio.Play("/ui/town/character_add");
+                Dd1Audio.Play("/ui/town/character_add");
+                Dd1Audio.Play("/town/stage_coach_purchase");
                 Ancestor.Welcome(E.Hero(hired.HeroId)?.ClassId);
                 S.Persist();
             }
-            else Gui.Announce($"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).");
+            else
+            {
+                Gui.Announce($"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).");
+                Dd1Audio.Play("/ui/town/character_add_full");
+            }
         }
         bool service = _panel is Panel.Blacksmith or Panel.Guild or Panel.Survivalist;
         bool slots = _panel is Panel.Abbey or Panel.Tavern or Panel.Sanitarium || service;
@@ -279,6 +297,7 @@ internal sealed partial class HamletUi
         if (Drag.Drop<HeroDrag>(RosterColumn.Area, out var back) && back.FromSlot >= SlotBase)
         {
             S.Hamlet.CancelActivity(back.HeroId);
+            Dd1Audio.Play("/ui/town/character_remove");
             S.Persist();
         }
         if (clicked != null)
@@ -326,7 +345,11 @@ internal sealed partial class HamletUi
         var heRect = new Rect(700, BarY + 22, 58, 59);
         if (he != null) GUI.DrawTexture(heRect, he, ScaleMode.ScaleToFit); else Gui.Fill(heRect, new Color(0.2f, 0.17f, 0.12f));
         if (heRect.Contains(Event.current.mousePosition)) Gui.Text(new Rect(heRect.x - 80, heRect.y - 30, 220, 28), "Heirloom exchange", 18, Gui.Dd1Text, TextAnchor.MiddleCenter);
-        if (Gui.Hotspot(heRect)) _exchangeOpen = !_exchangeOpen;
+        if (Gui.Hotspot(heRect))
+        {
+            _exchangeOpen = !_exchangeOpen;
+            Dd1Audio.Play(_exchangeOpen ? "/ui/town/heirloom_exchange_open" : "/ui/town/heirloom_exchange_close");
+        }
         if (_exchangeOpen) DrawHeirloomExchange();
 
         // Navigation buttons (113 px), centred from x 1800 leftwards every 110.
@@ -337,11 +360,19 @@ internal sealed partial class HamletUi
                       Runtime.Dd1Audio.Play(HeroSheet.RealmOpen ? "/ui/town/trinket_open" : "/ui/town/trinket_close");
                   });
         NavButton(1690, Art.Dd1("campaign", "town", "activity_log", "activity_log.icon.png"), "Activity log", _panel == Panel.Log,
-                  () => _panel = _panel == Panel.Log ? Panel.Town : Panel.Log);
+                  () =>
+                  {
+                      if (_panel != Panel.Log) Dd1Audio.Play("/ui/town/page_open");
+                      _panel = _panel == Panel.Log ? Panel.Town : Panel.Log;
+                  });
         if (E.TownEventId != null)
             NavButton(1580, EventArt("town_event.icon.png"), "The week's event", false, () => _eventSeenWeek = -1);
 
-        if (ExpeditionSkin.Button(new Rect(810, 978, 360, 76), "Embark", size: 38)) WantsEmbark = true;
+        if (ExpeditionSkin.Button(new Rect(810, 978, 360, 76), "Embark", size: 38, over: ButtonSounds.OverEmbark))
+        {
+            Dd1Audio.Play("/ui/town/embark_button");
+            WantsEmbark = true;
+        }
 
         // Ours, not DD1's: the DD2 regions option and the way back to DD2's menu, small at the bar's left end.
         var regionsButton = new Rect(14, BarY + 22, 110, 34);
@@ -735,6 +766,7 @@ internal sealed partial class HamletUi
                 {
                     if (hero.EquippedSkills.Count == 0) hero.EquippedSkills.AddRange(chosen);
                     if (equipped) hero.EquippedSkills.Remove(skill.Id); else hero.EquippedSkills.Add(skill.Id);
+                    Dd1Audio.Play(equipped ? "/ui/town/character_unequip" : "/ui/town/character_equip");
                     S.Persist();
                 }
             }
@@ -856,6 +888,7 @@ internal sealed partial class HamletUi
                     if (Gui.Hotspot(r) && !Drag.JustDropped && !h.ActivityLocked)
                     {
                         hamlet.CancelActivity(h.Id);
+                        Dd1Audio.Play("/ui/town/character_remove");
                         S.Persist();
                     }
                     continue;
@@ -869,7 +902,13 @@ internal sealed partial class HamletUi
                 if (Drag.Drop<HeroDrag>(r, out var dropped) && E.Hero(dropped.HeroId) is { } hero)
                 {
                     if (dropped.FromSlot >= SlotBase) hamlet.CancelActivity(hero.Id);   // moved between slots
-                    if (row.WhyNot(hero) == null) row.Start(hero);
+                    if (row.WhyNot(hero) == null)
+                    {
+                        row.Start(hero);
+                        Dd1Audio.Play("/ui/town/character_add");
+                        if (hero.Activity == row.Key) Dd1Audio.Play("/town/" + row.Key.Replace('.', '_'));
+                    }
+                    else Dd1Audio.Play("/ui/town/character_show_restriction");
                     S.Persist();
                 }
             }
@@ -972,6 +1011,7 @@ internal sealed partial class HamletUi
                 if (can && Gui.Hotspot(row))
                 {
                     hamlet.StartTreatment(hero.Id, q);
+                    Dd1Audio.Play("/town/sanitarium_" + _treatKind);
                     S.Persist();
                     _treatHero = null;
                     return;
@@ -1233,6 +1273,7 @@ internal sealed partial class HamletUi
             && S.Hamlet.Dismiss(h.Id))
         {
             Ancestor.On("dismiss_hero");
+            Dd1Audio.Play("/ui/town/let_go");
             S.Persist();
             _panel = Panel.Town;
         }

@@ -37,6 +37,7 @@ public sealed class Dd1Campaign
     public float AbandonStressDd1 { get; private set; } = 20f;
     public QuestGoals Goals { get; private set; }
     public Town.HeroUpgrades HeroUpgrades { get; private set; }
+    public Town.PartyNames PartyNames { get; private set; }
     public Town.TownEvents TownEvents { get; private set; }
     /// <summary>DD1's town backgrounds by state (town_render_data.json).</summary>
     public Town.TownRenderData TownRender { get; private set; } = new();
@@ -87,6 +88,7 @@ public sealed class Dd1Campaign
         if (File.Exists(exitPenalty)) c.AbandonStressDd1 = (float?)ReadJson(exitPenalty)["fail_penalty"]?["stress_damage"] ?? c.AbandonStressDd1;
         c.Goals = QuestGoals.Load(dd1);
         c.HeroUpgrades = Town.HeroUpgrades.Load(dd1);
+        c.PartyNames = Town.PartyNames.Load(dd1);
         c.TownEvents = Town.TownEvents.Load(dd1);
         c.TownRender = Town.TownRenderData.Load(dd1);
         c.Buffs = Dd1Buffs.Load(dd1);

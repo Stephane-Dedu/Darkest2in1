@@ -31,7 +31,7 @@ internal sealed partial class HamletUi
                 _openedAt = Time.unscaledTime;
                 _from = _townKeyboardFocus != null && Dd2.HamletStage.Instance is { } stage ? stage.Anchor(_townKeyboardFocus) : Event.current.mousePosition;
             }
-            else Dd1Audio.Play("/ui/town/page_close");
+            else Dd1Audio.Play(_shown.Building != null ? "/ui/town/building_zoomout" : "/ui/town/page_close");
         }
         _shown = now;
     }

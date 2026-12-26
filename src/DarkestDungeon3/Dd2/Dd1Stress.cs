@@ -114,6 +114,14 @@ internal static partial class Dd1Stress
                 };
                 Ui.Gui.Announce(message,3.5f);
                 Driver.Instance?.Say(message);
+                Dd1Audio.Play(result.Event switch
+                {
+                    ResolveEvent.HeartAttack or ResolveEvent.HeartAttackDeath => "/general/char/heart_attack",
+                    ResolveEvent.Affliction or ResolveEvent.Toxic => "/general/char/resolve_afflict",
+                    ResolveEvent.Virtue => "/general/char/resolve_virtue",
+                    ResolveEvent.Cured => "/general/status/cured",
+                    _ => "/general/status/debuff",
+                });
                 if (result.Event == ResolveEvent.Affliction) Ancestor.On("afflicted",binding.State.TraitId);
                 else if (result.Event == ResolveEvent.Virtue) Ancestor.On("virtue",binding.State.TraitId);
                 Plugin.Log.LogInfo($"[resolve] {binding.Hero.Id}: {result.Event}; trait={binding.State.TraitId}; stress={ResolveStress.Dd1(actor.Stress)}; hp={actor.HpRaw}");

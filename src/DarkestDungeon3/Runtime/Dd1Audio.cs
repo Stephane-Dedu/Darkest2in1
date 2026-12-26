@@ -213,6 +213,7 @@ internal static partial class Dd1Audio
             RestoreDd2();
             return;
         }
+        HearTorch(phase is Phase.Crawling or Phase.Fighting, light);
         // Under DD2's own volume settings (its Master/Music/SFX sliders), and mixed below the narrator: while he speaks,
         // the music steps back further.
         float mv = Plugin.Dd1MusicVolume.Value * 0.45f * MusicGain(), av = Plugin.Dd1SoundVolume.Value * 0.35f * SfxGain();

@@ -145,7 +145,7 @@ internal sealed partial class EmbarkUi
         if (clicked != null) Toggle(clicked);
         if (RosterColumn.RightClickedHero != null) _sheetHeroId = RosterColumn.RightClickedHero.Id;
         // A hero dragged out of the party back onto the roster leaves it.
-        if (Drag.Drop<HeroDrag>(RosterColumn.Area, out var back) && back.FromSlot >= 0) _party.Remove(back.HeroId);
+        if (Drag.Drop<HeroDrag>(RosterColumn.Area, out var back) && back.FromSlot >= 0) Leave(back.HeroId);
 
         var backRect = new Rect(30, 1000, 300, 60);
         if (_expeditionStyle ? ExpeditionButton(backRect, "Back to Hamlet", size: 24)
@@ -159,7 +159,10 @@ internal sealed partial class EmbarkUi
             why == null ? ExpeditionSkin.Ivory : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
         if (_expeditionStyle ? ExpeditionButton(provisionRect, "Provision", why == null, 38)
             : Gui.DdButton(provisionRect, why ?? "Provision", why == null, why == null ? 40 : 18))
+        {
+            Dd1Audio.Play("/ui/town/provision_button");
             TurnPage(() => { _provisioning = true; _error = null; Ancestor.On("enter_provision_select"); });
+        }
     }
 
     /// <summary>A hero dropped on a rank: from the roster it joins (whoever held the rank goes back), from another
@@ -173,20 +176,39 @@ internal sealed partial class EmbarkUi
             // The same selected hero can be picked up from either its portrait or the roster.
             _party.Drop(h.Id, rank);
             _error = null;
+            Dd1Audio.Play("/ui/town/character_add");
             return;
         }
-        if (drag.FromSlot >= 0 || !h.IsAvailable || h.MissingWeeks > 0) return;
-        if (_quest != null && !Homecoming.WillEmbark(h, _quest, S.Hamlet.AnyResolveCanEmbark)) { _error = $"{h.Name} refuses this quest."; return; }
+        if (drag.FromSlot >= 0 || Refuses(h)) return;
         _party.Drop(h.Id, rank);
         _error = null;
+        Dd1Audio.Play("/ui/town/character_add");
+    }
+
+    /// <summary>A hero who can't come says why, and is heard to refuse.</summary>
+    private bool Refuses(HeroRecord h)
+    {
+        bool free = h.IsAvailable && h.MissingWeeks <= 0;
+        if (free && (_quest == null || Homecoming.WillEmbark(h, _quest, S.Hamlet.AnyResolveCanEmbark))) return false;
+        _error = free ? $"{h.Name} refuses this quest." : h.MissingWeeks > 0 ? $"{h.Name} is missing." : $"{h.Name} is busy this week.";
+        Dd1Audio.Play("/ui/town/character_show_restriction");
+        return true;
+    }
+
+    private bool Leave(string heroId)
+    {
+        if (!_party.Remove(heroId)) return false;
+        Dd1Audio.Play("/ui/town/character_remove");
+        return true;
     }
 
     private void Toggle(HeroRecord h)
     {
-        if (_party.Remove(h.Id)) return;
-        if (_party.Count >= ExpeditionFormation.Places || !h.IsAvailable || h.MissingWeeks > 0) return;
-        if (_quest != null && !Homecoming.WillEmbark(h, _quest, S.Hamlet.AnyResolveCanEmbark)) return;
+        if (Leave(h.Id) || Refuses(h)) return;
+        if (_party.Count >= ExpeditionFormation.Places) { Dd1Audio.Play("/ui/town/character_add_full"); return; }
         _party.Add(h.Id);
+        _error = null;
+        Dd1Audio.Play("/ui/town/character_add");
     }
 
     private List<HeroRecord> Heroes() => _party.Heroes.Select(E.Hero).Where(h => h != null).ToList();
@@ -201,6 +223,7 @@ internal sealed partial class EmbarkUi
 
     private void SelectQuest(QuestOffer quest)
     {
+        if (quest != null && quest != _quest && Event.current?.isMouse == true) Dd1Audio.Play("/ui/town/dungeon_select");
         _quest = quest;
         if (quest != null)
         {
@@ -362,13 +385,38 @@ internal sealed partial class EmbarkUi
 
     private static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
+    private string _partyName;
+    private float _namedAt;
+
+    /// <summary>DD1 calls four heroes who belong together by a name; until then the page says how many have been chosen.</summary>
+    private void DrawPartyName(Rect at)
+    {
+        string name = null;
+        if (_party.Count == ExpeditionFormation.Places)
+        {
+            var classes = Enumerable.Range(0, ExpeditionFormation.Places).Select(cell => E.Hero(PartyHeroAtCell(cell))?.ClassId).ToList();
+            name = Dd1Text.Get("party_names", "party_name_" + S.Campaign.PartyNames.Of(classes));
+        }
+        if (name != _partyName)
+        {
+            (_partyName, _namedAt) = (name, Time.unscaledTime);
+            if (name != null) Dd1Audio.Play("/ui/town/party_comp");
+        }
+        if (name == null)
+        {
+            ExpeditionSkin.OutlinedHeading(at, $"The party  ·  {_party.Count}/4", 30f, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+            return;
+        }
+        float shown = Mathf.SmoothStep(0f, 1f, Time.unscaledTime - _namedAt);
+        ExpeditionSkin.OutlinedHeading(at, name, 34f, new Color(Gui.Dd1Name.r, Gui.Dd1Name.g, Gui.Dd1Name.b, shown), TextAnchor.MiddleCenter);
+    }
+
     private void DrawPartySlots(Vector2 at)
     {
         var plate = Art.Dd1("campaign", "town", "embark_party", "embark_party.background.png");
         if (plate != null) GUI.DrawTexture(new Rect(at.x, at.y, 412, 113), plate);
         else Gui.Fill(new Rect(at.x, at.y, 412, 113), new Color(0, 0, 0, 0.8f));
-        ExpeditionSkin.OutlinedHeading(new Rect(at.x, at.y - 66f, 412f, 36f), $"The party  ·  {_party.Count}/4", 30f,
-            ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+        DrawPartyName(new Rect(at.x - 60f, at.y - 66f, 532f, 36f));
         var slotBg = Art.Dd1("campaign", "town", "hero_slot", "hero_slot.background.png");
         // DD1 lines the party up facing right: rank 4 on the left, rank 1 on the right.
         for (int s = 0; s < 4; s++)
@@ -395,7 +443,7 @@ internal sealed partial class EmbarkUi
             if (sprite != null && !carried) Art.DrawSprite(new Rect(r.x + 4, r.y + 4, 72, 72), sprite);
             if (r.Contains(Event.current.mousePosition) && !Drag.Active)
                 ExpeditionSkin.Tip(r, $"{h.Name} · Rank {rank + 1}\nDrag onto another hero to swap · Click to remove\nRight-click to inspect equipment");
-            if (Gui.Hotspot(r) && !Drag.JustDropped) { _party.Remove(h.Id); break; }
+            if (Gui.Hotspot(r) && !Drag.JustDropped) { Leave(h.Id); break; }
         }
     }
 
@@ -443,6 +491,7 @@ internal sealed partial class EmbarkUi
             ResetWarnings();
             var bought = new Inventory { Layout = new List<string>(_cart.Layout) };   // keep the arrangement
             foreach (var kv in _cart.Items) bought.Add(kv.Key, kv.Value);
+            Dd1Audio.Play("/ui/town/set_off_button");
             TurnPage(() =>
             {
                 _error = Driver.Instance.Embark(_quest, heroes, bought);
@@ -461,6 +510,21 @@ internal sealed partial class EmbarkUi
 
     private int BuyAmount(string id, int wanted)
         => Embark.PurchaseAmount(S.Campaign, _quest, Heroes(), _cart, S.Provisioner, S.Content.Items, id, wanted);
+
+    private bool Buy(string id, int wanted)
+    {
+        int amount = BuyAmount(id, wanted);
+        Dd1Audio.Play(amount > 0 ? "/ui/town/buy" : "/ui/town/button_invalid");
+        if (amount <= 0) return false;
+        _cart.Add(id, amount);
+        return true;
+    }
+
+    private void Return(string id, int amount)
+    {
+        _cart.Add(id, -amount);
+        Dd1Audio.Play("/ui/town/sell");
+    }
 
     private void DrawStore(int length)
     {
@@ -481,15 +545,15 @@ internal sealed partial class EmbarkUi
             if (r.Contains(e.mousePosition) && e.type == EventType.MouseUp && !Drag.Active && !Drag.JustDropped)
             {
                 // Shift buys up to a full stack, and puts the last stack back.
-                if (e.button == 0 && left > 0) _cart.Add(id, BuyAmount(id, e.shift ? _cart.ToFullStack(id, left, items) : 1));
-                else if (e.button == 1 && have > 0) _cart.Add(id, -(e.shift ? _cart.LastStack(id, items) : 1));
+                if (e.button == 0 && left > 0) Buy(id, e.shift ? _cart.ToFullStack(id, left, items) : 1);
+                else if (e.button == 1 && have > 0) Return(id, e.shift ? _cart.LastStack(id, items) : 1);
                 e.Use();
             }
         }
         // A stack dragged back from the pack goes back on the shelf.
         if (Drag.Drop<PackStack>(StoreArea, out var back))
         {
-            _cart.Add(back.Key, -_cart.LastStack(back.Key, items));
+            Return(back.Key, _cart.LastStack(back.Key, items));
         }
         if (Drag.Hovering<PackStack>(StoreArea)) Gui.Fill(new Rect(StoreArea.x, StoreArea.yMax - 6, StoreArea.width, 4), Gui.Gold);
         string tip = hovered != null
@@ -522,15 +586,14 @@ internal sealed partial class EmbarkUi
                 var e = Event.current;
                 if (r.Contains(e.mousePosition) && e.type == EventType.MouseUp && !Drag.Active && !Drag.JustDropped && (e.button == 0 || e.button == 1))
                 {
-                    if (paid) _cart.Add(stack.Key, -1);
+                    if (paid) Return(stack.Key, 1);
                     e.Use();
                 }
                 if (!paid) ExpeditionSkin.Tip(r, "Starting supplies\nReserved for this expedition. Included at no cost.");
             }
             if (Drag.Drop<PackStack>(r, out var moved) && moved.Pack == _cart) _cart.Move(moved.Slot, i);
-            if (Drag.Drop<ShelfItem>(r, out var bought) && BuyAmount(bought.Id, 1) > 0)
+            if (Drag.Drop<ShelfItem>(r, out var bought) && Buy(bought.Id, 1))
             {
-                _cart.Add(bought.Id, 1);
                 // Put a brand new stack where it was dropped.
                 var placed = _cart.Arrange(items).FindLast(st => st.Key == bought.Id);
                 if (placed != null && placed.Slot != i && _cart.At(i) == null) _cart.Move(placed.Slot, i);

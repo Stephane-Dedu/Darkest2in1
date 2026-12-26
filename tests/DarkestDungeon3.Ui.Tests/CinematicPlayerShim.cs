@@ -43,7 +43,10 @@ namespace DarkestDungeon3.Runtime
     }
     internal static class Dd1Audio
     {
-        public static void Play(string path) { }
+        /// <summary>What was heard, in order.</summary>
+        public static readonly List<string> Heard = new();
+        public static void Play(string path) => Heard.Add(path);
+        public static void Door(bool opens) => Heard.Add(opens ? "door opens" : "door closes");
         public static bool Hush;
         public static readonly List<int> StartThreads = new();
         public static Stream Last;
@@ -88,6 +91,6 @@ namespace DarkestDungeon3.Ui
             return true;
         }
         public static void Fill(Rect rect, Color colour) { }
-        public static void Text(Rect rect, string text, float size, Color colour, TextAnchor align) => Texts.Add(text);
+        public static void Text(Rect rect, string text, float size, Color colour, TextAnchor align, bool heading = false) => Texts.Add(text);
     }
 }
