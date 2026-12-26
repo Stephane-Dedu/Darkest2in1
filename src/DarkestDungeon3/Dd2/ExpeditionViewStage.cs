@@ -90,6 +90,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             ? _target : null;
     }
 
+    /// <summary>The place is up, even if its camera has not drawn it yet: the dark holds for that frame, not a flat painting.</summary>
+    internal bool PlaceStands => _geometry != null && !_plateFailed;
+
     internal bool WaitingForBattleScene(Driver driver)
     {
         var exp = driver?.Expedition;

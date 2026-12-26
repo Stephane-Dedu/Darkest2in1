@@ -222,7 +222,7 @@ internal sealed partial class CrawlUi
         var regional = RegionalScenery.For(exp.Quest.Dungeon);
         var scenery = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         var stage = live != null ? live : scenery?.TextureFor(exp);
-        if (stage == null && waitFor3D && scenery is not null && scenery.SceneComing(D)) return false;
+        if (stage == null && waitFor3D && scenery is not null && (scenery.SceneComing(D) || scenery.PlaceStands)) return false;
         ExpeditionViewPack.FloorFrame? floor = null;
         if (stage != null)
         {
