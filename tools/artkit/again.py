@@ -444,7 +444,8 @@ class Again:
                 cells.append(np.column_stack([count, *(total(q[:, k]) / count for k in range(3)),
                                               *(total(self.normal[f, k]) / count for k in range(3)),
                                               *(total(a[:, k]) for a in (p, b) for k in range(3)),
-                                              total(p.mean(1) ** 2), total(p.mean(1) * b.mean(1)), total(b.mean(1) ** 2)]).astype(np.float32))
+                                              total(p.mean(1) ** 2), total(p.mean(1) * b.mean(1)), total(b.mean(1) ** 2),
+                                              *_most(at, n, b).T]).astype(np.float32))
                 dark = np.flatnonzero(p.max(1) < .0015)
                 if len(dark):
                     dark = dark[::max(1, len(dark) // 20000)]
@@ -503,9 +504,9 @@ class Again:
         self.rest = None
         light = self.gather(c[:, 1:4], c[:, 4:7])
         n = c[:, :1]
-        self.rest = c[:, 10:13] / n - light[:, :3] * c[:, 7:10] / n - light[:, 3:]
+        self.rest = c[:, 10:13] / n - light[:, :3] * c[:, 7:10] / n - light[:, 3:6]
         # how much single texels stray from it: the grain of the old bake
-        a, b = light[:, :3].mean(1), light[:, 3:].mean(1)
+        a, b = light[:, :3].mean(1), light[:, 3:6].mean(1)
         pp, po, oo, p, o, n = c[:, 13], c[:, 14], c[:, 15], c[:, 7:10].mean(1), c[:, 10:13].mean(1), c[:, 0]
         stray = np.maximum(oo - 2 * a * po - 2 * b * o + a * a * pp + 2 * a * b * p + n * b * b, 0) / n
         self.grain = (stray / n).astype(np.float32)
@@ -515,7 +516,7 @@ class Again:
         """At points q with normals n: how many times brighter than its paint the old bake was around them, and what else it added
         (haze, glow; in the second round also the sharper things the light alone does not explain)."""
         c, here = self.cells, self._warp(q, n)
-        out = np.zeros((len(q), 6), np.float32)
+        out = np.zeros((len(q), 9), np.float32)
         haze = self.haze(q)
         for i in range(0, len(q), 60000):
             part = slice(i, i + 60000)
@@ -527,14 +528,15 @@ class Again:
             near_ = c[at]
             h = np.minimum(haze[part], (near_[:, :, 10:13] / near_[:, :, :1]).min(1))
             out[part, :3] = np.maximum(s[:, 4:7] - s[:, :1] * h, 0) / (s[:, 1:4] + 1e-3 * s[:, :1])
-            out[part, 3:] = h
+            out[part, 3:6] = h
+            out[part, 6:] = near_[:, :9, 16:19].max(1)
             if self.rest is not None:
                 w = np.exp(-.5 * (far / np.maximum(1.5, far[:, 2] * .8)[:, None]) ** 2) * c[at][:, :, 0]
                 w /= w.sum(1, keepdims=True)
                 r = np.einsum('ij,ijk->ik', w, self.rest[at])
                 doubt = (w * w * self.grain[at]).sum(1)
                 sure = np.maximum(0, 1 - 4 * doubt / np.maximum((r.mean(1) ** 2 + (r * r).mean(1)) / 2, 1e-12))
-                out[part, 3:] += r * sure[:, None]
+                out[part, 3:6] += r * sure[:, None]
         return out
 
     # ---- ink for what no paint of DD2's was found for ----
@@ -596,11 +598,14 @@ class Again:
         along = (np.arange(len(which)) - np.repeat(np.cumsum(steps) - steps, steps) + .5) / steps[which]
         at = p[e[which]] + (q[e[which]] - p[e[which]]) * along[:, None]
         r = region[of[e[which]]]
-        wide = line[r] * np.clip(.25 + 1.5 * _noise(at * 1.9, seed) + .8 * (_noise(at * 9., seed + 1) - .5), .12, 2.)
+        wood = self.longer[r] > 2.3
+        wide = line[r] * np.where(wood, .72, 1.) * np.clip(.25 + 1.5 * _noise(at * 1.9, seed) + .8 * (_noise(at * 9., seed + 1) - .5), .12, 2.)
+        along_ = (q[e] - p[e]) / long[e][:, None]
+        half = long[e] / steps / 2
         # cracks: they start at an edge, run inwards and end in a point
         many = np.minimum(round_ * .9, 14) * (thick > .1) * ~self.busy
         starts = np.flatnonzero(dice.random(len(e)) < long[e] / np.maximum(round_[region[of[e]]], 1e-6) * many[region[of[e]]])
-        ink = [(at, r, wide)]
+        ink = [(at, r, wide, along_[which], half[which])]
         if len(starts):
             c = e[starts]
             here, own = p[c] + (q[c] - p[c]) * dice.random((len(c), 1)), region[of[c]]
@@ -617,8 +622,11 @@ class Again:
             zig = np.cumsum(dice.normal(0, .035, (len(c), 26)), 1)
             path = here[:, None] + (go[:, None] * s[None, :, None] + side[:, None] * ((bend[:, None] * s ** 2 + zig * s)[..., None])) * length[:, None, None]
             taper = (1 - s) ** .7 * line[own][:, None] * dice.uniform(.5, 1.15, len(c))[:, None]
-            ink.append((path.reshape(-1, 3), np.repeat(own, 26), taper.reshape(-1)))
-        self.inks = [(cKDTree(np.column_stack([a, r * 100.]).astype(np.float32)), w.astype(np.float32)) for a, r, w in ink]
+            step = np.gradient(path, axis=1)
+            far = np.maximum(np.linalg.norm(step, axis=2), 1e-6)
+            ink.append((path.reshape(-1, 3), np.repeat(own, 26), taper.reshape(-1), (step / far[..., None]).reshape(-1, 3), far.reshape(-1) / 2))
+        self.inks = [(cKDTree(np.column_stack([a, r * 100.]).astype(np.float32)), w.astype(np.float32), np.column_stack([a, d, h]).astype(np.float32))
+                     for a, r, w, d, h in ink]
         return self
 
     def _grain(self, t, region, whole, count):
@@ -650,17 +658,22 @@ class Again:
         line = np.clip(1 - np.abs(m - .5) * np.where(wood, 1 / 16., 1 / 9.) * far / np.maximum(np.where(wood, .0045, .004) * far, size * .5), 0, 1)
         line = line * np.clip((where - np.where(wood, .5, .66)) * 9, 0, 1) * .8
         big = np.clip((self.thick[r] / far - .05) / .05, 0, 1) * np.where(self.busy[r], .3, 1)
-        return 1 + (tone - 1) * big, line * big
+        return 1 + (tone - 1) * big, line * big * (~wood & (self.thick[r] < .8))
 
     def inked(self, f, q, size):
         """How much ink lies on points of untraced triangles, from 0 to 1; size: how wide one new texel is there."""
         out = np.zeros(len(f), np.float32)
         r = self.region[f]
         here = np.column_stack([q, r * 100.]).astype(np.float32)
-        for tree, wide in self.inks or ():
+        for tree, wide, piece in self.inks or ():
             far, at = tree.query(here, distance_upper_bound=.09, workers=2)
             ok = np.isfinite(far)
-            out[ok] = np.maximum(out[ok], np.clip((wide[at[ok]] - far[ok]) / size[ok] + .5, 0, 1))
+            at = at[ok]
+            # from the short stroke each point stands for, not from the point: or thin lines fall apart into dots
+            r = here[ok, :3] - piece[at, :3]
+            on = np.clip(np.einsum('ij,ij->i', r, piece[at, 3:6]), -piece[at, 6], piece[at, 6])
+            far = np.linalg.norm(r - on[:, None] * piece[at, 3:6], axis=1)
+            out[ok] = np.maximum(out[ok], np.clip((wide[at] - far) / size[ok] + .5, 0, 1))
         return out
 
     # ---- the new picture ----
@@ -672,7 +685,7 @@ class Again:
             self.calm(self.place.parts[i].image)
         self.place._pictures.clear()                    # the old pages take 64 MB each
         k = np.flatnonzero((self.known >= 0) & self.seen)
-        self.own = np.zeros((len(self.faces), 6), np.float32)       # light and haze in the middle of every triangle
+        self.own = np.zeros((len(self.faces), 9), np.float32)       # light and haze in the middle of every triangle
         self.own[k] = self.gather(self.corner[k].mean(1), self.normal[k])
         whole = np.linalg.norm(np.cross(self.corner[:, 1] - self.corner[:, 0], self.corner[:, 2] - self.corner[:, 0]), axis=1) / 2
         self.reach = np.sqrt(whole / np.maximum(self.new_area(), 1e-6))         # how wide a new texel is in the place
@@ -688,7 +701,7 @@ class Again:
             f, bary = mine[picture.face[y, x]], picture.bary[y, x]
             t = self.known[f] >= 0
             y, x, f, bary = y[t], x[t], f[t], bary[t]
-            light = np.zeros((h // low + 1, w // low + 1, 6), np.float32)
+            light = np.zeros((h // low + 1, w // low + 1, 9), np.float32)
             island = np.full((h // low + 1, w // low + 1), -1)
             light[y, x] = self.gather((self.corner[f] * bary[:, :, None]).sum(1), self.normal[f])
             island[y, x] = self.island[f]
@@ -711,7 +724,7 @@ class Again:
                         c = np.empty((len(f), 3), np.float32)
                         lit = _within(light, island, self.island[f[t]], (y[t] + .5) / low - .5, (x[t] + .5) / low - .5, self.own[f[t]])
                         paint = self.dd2(f[t], bary[t], self.native[f[t]] * self.ratio[f[t]])
-                        c[t] = paint[:, :3] * lit[:, :3] + lit[:, 3:]
+                        c[t] = np.clip(paint[:, :3] * lit[:, :3] + lit[:, 3:6], 0, lit[:, 6:] * 1.1)
                         c[~t] = self.before(u, bary[~t])
                         if cover is None:
                             colour[y, x] += c
@@ -936,6 +949,15 @@ def _noise(p, seed):
     return out
 
 
+def _most(at, n, value):
+    """The largest value of every group."""
+    order = np.argsort(at, kind='stable')
+    first = np.flatnonzero(np.r_[True, np.diff(at[order]) > 0])
+    out = np.zeros((n, value.shape[1]), np.float32)
+    out[at[order[first]]] = np.maximum.reduceat(value[order], first, axis=0)
+    return out
+
+
 def _within(picture, island, mine, y, x, otherwise):
     """Values between the dots of a coarse picture, taken only from the same island; without any, `otherwise`."""
     i, j = np.floor(y).astype(int), np.floor(x).astype(int)
@@ -984,7 +1006,7 @@ if __name__ == '__main__':
         print(_memory(), 'light', round(time.time() - t), 's', len(a.cells), 'cells', len(a.ink), 'ink')
         t = time.time()
         a.edges()
-        print(_memory(), 'edges', round(time.time() - t), 's', [len(w) for _, w in a.inks or ()])
+        print(_memory(), 'edges', round(time.time() - t), 's', [len(i[1]) for i in a.inks or ()])
         t = time.time()
         a.paint()
         print(_memory(), 'paint', round(time.time() - t), 's')

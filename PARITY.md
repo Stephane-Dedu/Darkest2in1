@@ -1369,10 +1369,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 2. [?] Heroes who speak: DD1's lines, and DD2's for the same moments, in DD1's balloons: what an affliction or virtue makes them do or
    refuse (with what they do above it), hits and misses, critical hits, wounds, bleeding, death's door, the falling light, curios,
    traps, setting out, camp skills, the talk round the fire before the night, a night ambush. Drawn in the stand-in; never in the game.
-   - [ ] The Hamlet: the roster and the stagecoach (rules in MODLOG 2026-12-27).
+   - [?] The Hamlet: a hero of the list speaks after 15 to 25 seconds and then every 20 to 30 (stress, affliction, pastime), and each
+     recruit has a word on the stagecoach's page (28 Dec). "Back from the Darkest Dungeon" waits for the Mountain.
    - [ ] `block_move`: an afflicted friend who will not give way when a hero is moved in a fight.
-   In the Hamlet a hero of the list speaks after 15 to 25 seconds and then every 20 to 30 (stress, affliction, pastime), and each
-   recruit has a word on the stagecoach's page (28 Dec). "Back from the Darkest Dungeon" waits for the Mountain.
 3. [ ] Close-ups for curios, traps and rubble.
 4. [?] More different fights: DD1's own groups hold two of three fights in DD2's regions (31 to 36 more groups a region for
    beginners), with DD1's skills, stress and minds on DD2's bodies ("DD1 skills on DD2 bodies first", 27 December 09:29). Whole
