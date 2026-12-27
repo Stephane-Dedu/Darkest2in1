@@ -1334,7 +1334,11 @@ pictures of the mod's own code (`tools/standin`) and by tests.
   pieces of the window's size (MODLOG 2026-12-27, 08:25).
 - [?] "there is a mist that goes off when hovering : a region, i prefer the hover look without the mist overall, lot more clear":
   the haze is taken out of the valley's paint itself, its banks of mist are gone, and pointing at a region darkens the others less.
-- [ ] "still some low quality textures that should be rebuilt like the ground": the Sprawl's gate with its posters first.
+- [?] "still some low quality textures that should be rebuilt like the ground". The Sprawl gate posters fade into
+  the arch from both directions. The gate and gatehouse recover fine ink from the city's 2048-square wall.
+  Two loose textures installed over the original packs. Checked offline at five camera positions.
+- [ ] Gates seen up close, especially the Sprawl's side walls and the Shroud. The wall audit measured 44 models
+  at 136 positions. On approach the worst Sprawl side panels span over five screen pixels per texel.
 - [?] "no mask if no status change": the results page masks no hero who gained and lost no quirk.
 - [?] "weaponsmithing first, 2nd armor, 3rd furnace": every building's upgrades stand in DD1's order.
 - [?] "font needs a rework i think to be more darkest dungeon and readable" (this replaces the wish for DD2's fonts of October 2026):

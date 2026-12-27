@@ -42,8 +42,9 @@ def write(folder, name, volume=VOLUME):
 
 
 class Pack:
-    def __init__(self, name):
+    def __init__(self, name, loose=None):
         self.name = name
+        self.loose = loose
         with open(f'{name}.000', 'rb') as first:
             kind, version, index, self.volume = HEAD.unpack(first.read(HEAD.size))
             assert kind == b'DD3V' and version == 1, name
@@ -51,6 +52,11 @@ class Pack:
         self.start = HEAD.size + index
 
     def read(self, file):
+        if self.loose is not None and os.path.basename(file) == file:
+            path = os.path.join(self.loose, file)
+            if os.path.isfile(path):
+                with open(path, 'rb') as part:
+                    return part.read()
         at, size = self.files[file]
         at += self.start
         out = bytearray()
@@ -58,7 +64,10 @@ class Pack:
             number, here = divmod(at + len(out), self.volume)
             with open(f'{self.name}.{number:03}', 'rb') as part:
                 part.seek(here)
-                out += part.read(min(size - len(out), self.volume - here))
+                chunk = part.read(min(size - len(out), self.volume - here))
+                if not chunk:
+                    raise EOFError(f'Truncated volume {self.name}.{number:03} while reading {file}')
+                out += chunk
         return bytes(out)
 
 

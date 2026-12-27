@@ -11,6 +11,8 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `props.py` | The expedition's objects: for every curio, obstacle and trap a recipe of DD2's models, before and after use |
 | `bake.py` | Lights the objects, paints sky, lamps and own glow into small maps, writes one `.prop` file each and `props.json` (`out-folder [id… \| missing \| index]`) |
 | `place.py` | Reads a painted place from its pack and draws what the expedition's camera sees of it (`packs pack file.gltf out.png [x] [scale]`) |
+| `wall_audit.py` | Ranks visible upright surfaces by how far a texel stretches across the screen |
+| `walls.py` | Restores the city wall's finer ink and shades the posters under the gate arch |
 | `ground.py` | Paints floors: finds a place's level ground and the light on it, then draws dirt, sand or forest floor under that light |
 | `floors.py` | Writes the floors of all places in its table (`packs out-folder [pack/place… \| index]`) and `floors.json` |
 | `skillicons.py` | Draws the icons of Sir Vilhelm's own skills from points (`<folder>`); they are in the repo's `data/ui` |
@@ -21,7 +23,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `look.py`, `inside.py`, `view.py` | Contact sheets of models, of the parts of big prefabs, and of things as the expedition's camera sees them |
 
 Environment: `DD2_BUNDLES` (folder with the game's `*.bundle` files), `KIT_CACHE` (where the renderer is built).
-Python packages: `UnityPy numpy scipy Pillow etcpak xatlas`.
+Python packages: `UnityPy numpy scipy Pillow etcpak xatlas texture2ddecoder`.
 
 Many of DD2's props are painted on one side only: if a model comes out black, turn it by 180 degrees.
 
@@ -33,3 +35,24 @@ After baking an object: `bake.py <folder> index`, then `pack.py write <folder> <
 
 After painting a floor: `floors.py <packs> <folder> index`, then `pack.py write <folder> <packs>/floors`. The mod lays a floor
 into its place while it reads the place; without the pack, or when a place was baked again, the old floor stays.
+
+## Walls
+
+Run from this directory. The city asset bundle must be in `DD2_BUNDLES`. Use a new private destination outside the packs.
+
+```sh
+python -m unittest discover -p 'test_wall*.py'
+python wall_audit.py "$packs" --csv "$private/walls.csv"
+python walls.py "$packs" "$private/candidate"
+python place.py "$packs" gates dd2_city.gltf "$private/before.png" -9.7 1
+python place.py "$packs" gates dd2_city.gltf "$private/after.png" -9.7 1 "$private/candidate"
+```
+
+The last argument to `place.py` is an optional root of loose files. Pass the installed packs directory again to
+see installed overrides. Omit it for the original volumes. Compare both gates at x = −9.7 and 10.2, both approaches
+at −5 and 5, and `dd2_city room-gatehouse.gltf` at 0. The isolated renderer omits actors and runtime foreground shading.
+
+The audit measures texture coverage in the original geometry. A large value can indicate a texture stretched across a
+wall. A small value can still hide a low-resolution source. Inspect the material and its source before changing it.
+The Sprawl repair keeps the atlas dimensions and only changes BC7 blocks wholly within the poster wall. Core reads the
+two loose files first. Keep both out of Git and keep the numbered volumes intact for rollback.

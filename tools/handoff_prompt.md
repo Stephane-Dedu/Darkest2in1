@@ -1,15 +1,17 @@
-# Handoff, 27 December 2026, 16:00 (Paris)
+# Handoff, 27 December 2026 · Codex continuation
 
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (1.2 MB: read its last ten entries, search the rest), the checklist
 is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are in `tools/handoff_history.md`.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
-- **Source:** `main` and `recover/painted-build` are the same. Work on `main`, push after every change.
+- **Source** on the owner's requested branch `codex/expedition-continuation` in the separate `dd3-codex`
+  worktree, based on `48cc100`. Leave the old `mod` checkout and its local changes intact.
 - **Installed on the owner's PC:** build `307d155`, 27 December 15:56. Nobody has played it yet. The build before it (`0f3fe7b`) lies beside
   it as `*.0f3fe7b-rollback`.
-- **Tests:** Core 1,828 of 1,828. Ui 269 of 270: `CinematicConversionTests.DuplicateActive…` needs Windows' `where.exe`. Hooks check: 107
-  patches fit, 14 cannot be checked under Mono (always the same ones, listed in MODLOG).
+- Windows passed 1,828 Core tests, 270 UI tests and 10 art checks. The two loose Sprawl wall textures are installed
+  over the packed art. The plugin remains at `307d155`. See MODLOG for the offline checks and rollback paths.
+  The previous Linux hooks check reported 107 fitting patches and 14 that cannot be checked under Mono.
 - `[?]` in PARITY means built and checked on drawn pictures, not yet confirmed by the owner. Most of December is `[?]`.
 
 ## The owner's words that rule now
@@ -44,11 +46,10 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **Blurry walls.** Worst: the Sprawl's gate (pack `gates`, `dd2_city.gltf`, part `Painted.Baked.1`, picture `paint-b8baff61c8a347e9`): its
-   poster wall ends in a hard black edge at y 4.86. Fade the wall's paint to black between y 3.4 and 4.86. Then `room-gatehouse` (pack
-   `dd2_city`), the wall with posters and the blue lantern. Then measure every place for surfaces with too few texels on the screen and
-   renew the worst: from DD2's own textures where they hold more, otherwise repainted with the ink lines kept, as `tools/artkit/ground.py`
-   does for floors. Limits: 20 pictures a place, 4096 a side, 32 MB a file.
+2. **Blurry walls.** The Sprawl gate posters and blue-lantern gatehouse are installed. The audit covered 44 places.
+   The close approaches still stretch, especially the side walls of the Sprawl and Shroud. See the art kit README.
+   Use DD2's own textures where they hold more, otherwise repaint with the ink lines kept. Limits are 20 pictures
+   a place, 4096 a side and 32 MB a file.
 3. **The scene baker.** The tool that built the painted places was lost on 25 December; the rest of the kit is back in `tools/artkit`. New
    rooms, corridors and the Sluice need it. Formats: MODLOG "The painted places" and "floors drawn anew"; `place.py` reads and draws a
    place, `bake.py` lights objects.
@@ -68,10 +69,9 @@ Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrifici
 quests' "trinket of rarity" rewards show "?"; the lit beacon's flame stands still; black shapes in front hide heroes at rest in some halls.
 
 ## Traps
-- **The clone on the PC is old.** `C:\Users\Piral\DarkestDungeon3\mod` stands at `b453e9d` with 130 changed files. All of them are commit
-  `fae1355` (compared file by file on 27 December). A build from there would put a two-week-old mod over the installed one. Before any work
-  there: `git stash push -u -m "v31 = fae1355"`, then `git pull --ff-only`. The 24 files under `data/expedition` are extracted art: they
-  stay in the stash and out of Git.
+- **The original checkout on the PC is old.** `C:\Users\Piral\DarkestDungeon3\mod` stands at `b453e9d`
+  with local changes and private art. A build from there would overwrite the installed mod. Use the separate
+  `dd3-codex` worktree. Leave the owner's original checkout intact.
 - **The PC's C: drive is nearly full** (1.4 GB free on 27 December). Put nothing big there. D: has 9.6 GB.
 - The painted packs are not in Git: `D:\CodexArtifacts\DarkestDungeon3\painted-scenery-1` (config `PaintedSceneryFolder`). Neither are
   Sir Vilhelm's model (`game\PrivateHeroModels`) and the letters (`letters.bundle`, made by `tools/artkit/letters.py`).
@@ -81,7 +81,8 @@ quests' "trinket of rarity" rewards show "?"; the lit beacon's flame stands stil
 - The stand-in's settings must say what the owner's game says (`SceneryDetail = 2`).
 
 ## How to work
-**On the PC:** `dotnet build src/DarkestDungeon3 -c Release` builds and installs, only while the game is closed. `dotnet test
+**On the PC:** `dd3-codex` defaults to offline builds through local props. Use `-p:Deploy=false` for checks.
+Only deploy with the game closed. `dotnet test
 tests/DarkestDungeon3.Core.Tests` and `tests/DarkestDungeon3.Ui.Tests`.
 
 **In the cloud** (Linux, no game):

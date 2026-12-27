@@ -1,12 +1,17 @@
 """The kit's own small renderer (soft.c): triangles into pictures, rays against triangles, paint from a texture."""
 import ctypes
 import os
+import shutil
 import subprocess
+import tempfile
 
 import numpy as np
 
 _here = os.path.dirname(os.path.abspath(__file__))
-_library = os.path.join(os.environ.get('KIT_CACHE', '/tmp'), 'dd3-soft.so')
+if os.name == 'nt' and shutil.which('gcc'):
+    # WinLibs puts the OpenMP runtime beside gcc. Keep the handle alive for ctypes.
+    _runtime = os.add_dll_directory(os.path.dirname(shutil.which('gcc')))
+_library = os.path.join(os.environ.get('KIT_CACHE', tempfile.gettempdir()), 'dd3-soft.so')
 if not os.path.exists(_library) or os.path.getmtime(_library) < os.path.getmtime(f'{_here}/soft.c'):
     subprocess.run(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', _library,
                     f'{_here}/soft.c', '-lm'], check=True)

@@ -1,6 +1,6 @@
 """A painted place of the mod's packs: its shapes and pictures as arrays, and how the expedition's camera sees it.
 
-    python place.py <packs> <pack> <file.gltf> <out.png> [camera x] [scale]
+    python place.py <packs> <pack> <file.gltf> <out.png> [camera x] [scale] [loose root]
 """
 import json
 import struct
@@ -41,8 +41,8 @@ class Part:
 
 
 class Place:
-    def __init__(self, packs, pack, file):
-        self.pack = Pack(f'{packs}/{pack}')
+    def __init__(self, packs, pack, file, loose=None):
+        self.pack = Pack(f'{packs}/{pack}', f'{loose}/{pack}' if loose else None)
         self.file = file
         self.gltf = json.loads(self.pack.read(file))
         self.bin = self.pack.read(self.gltf['buffers'][0]['uri'])
@@ -146,5 +146,5 @@ def _matrix(node):
 if __name__ == '__main__':
     packs, pack, file, out = sys.argv[1:5]
     x, scale = float(sys.argv[5]) if len(sys.argv) > 5 else 0., float(sys.argv[6]) if len(sys.argv) > 6 else 1.
-    shown = Place(packs, pack, file).shot(x, scale)
+    shown = Place(packs, pack, file, sys.argv[7] if len(sys.argv) > 7 else None).shot(x, scale)
     Image.fromarray((shown.clip(0, 1) * 255).astype(np.uint8)).save(out)

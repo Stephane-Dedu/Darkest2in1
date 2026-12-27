@@ -13362,3 +13362,20 @@ Played 15:22 to 15:49: two quests (Sprawl, Tangle), three fights won, no error o
 - **Hooks check, always the same 14**: HeroPathsCheck, CurioDesignPreview, CrawlSceneryCheck(Keys), ExpeditionMapEffectsLifetime,
   StraightBackToTheDungeon, SkillLightWeighed, SkillLightAdded, SetExpeditionCombatBudget, RoadResultsCopyStaysQuiet,
   PrepareCombatAssetsDuringExpedition, NoDd2LootInOurFights, HiddenWorld+LeaveOut, Dd1FoeClasses+KeepsItsOwnSkills. Only a new name matters.
+
+## 2026-12-27 · The Sprawl's poster walls
+
+- The city bundle holds two paintings named city_big_wall_main. The assigned one is 1024 square. The Buildings
+  variant is 2048 square, with some different ink. `tools/artkit/walls.py` uses the prefab's UVs, including on the
+  clipped gate triangles, and adds fine contrast where both drawings agree. The room keeps its baked light.
+- From either end the gate's overhang meets the wall near y = 4.55. The falloff from 3.4 to 4.86 covers all four mip
+  levels. At x = −9.7 the largest channel step across the seam fell from 202 to 2 on a scale of 255. At 10.2 it fell
+  from 147 to 1. In five offline views the changed pixels were confined to the intended wall triangles.
+- Installed two loose overrides with the player closed. Move `gates/paint-b8baff61c8a347e9.dd3t` and
+  `dd2_city/paint-c63d44ebe6ff786e.dd3t` out of the scenery folder to revert. The numbered packs, DLLs and saves
+  are unchanged. Both installed views rendered identically to their candidates. Core read 25 models and 105 pictures.
+- Release build, 1,828 Core tests, 270 UI tests and 10 art checks passed on Windows. The Linux stand-in and Mono
+  hook check were unavailable. No runtime code changed. In-game appearance awaits the owner's test.
+- `wall_audit.py` checked 44 models at 136 poses. The gatehouse's wall has 1.7 baked texels per pixel. The near
+  gate sides stretch badly at x = ±5. Revisit Sprawl faces 131 and 127 and the Shroud beside them. Depth tests here
+  include opaque geometry and omit the moving gate shade. See `tools/artkit/README.md` for repeated checks.
