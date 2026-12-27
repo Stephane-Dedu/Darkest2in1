@@ -37,7 +37,7 @@ class Part:
     @property
     def solid(self):
         words = self.name.split('.')
-        return words[1] == 'Baked' and 'cut' not in words
+        return words[1] in ('Baked', 'Hearth') and 'cut' not in words
 
 
 class Place:

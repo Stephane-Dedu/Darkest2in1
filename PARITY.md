@@ -1358,7 +1358,8 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
       the finds until they work.
 - [?] Curios, obstacles and traps as 3D objects made of DD2's own models, each before and after use, lit by the region's lamps
       and all in place when a hall is entered; a thin line of light round what the party can use.
-- [ ] Finer ground in every region.
+- [?] Finer ground: dirt (Foetor), sand (Shroud) and forest floor (Tangle) painted anew in 17 places and three camps, twice as
+      fine as the screen; stone and planks were fine already.
 - [ ] Hamlet: red for what can't be paid, closed buildings take no hero, a better Guild.
 - [ ] Quest map: depth, camera, regions told apart.
 - [ ] Vilhelm: onyx sweep with black flame, the Dark Hand as his great spell.

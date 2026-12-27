@@ -13134,3 +13134,19 @@ strips of the first four fights showed, with the cause of each:
   before they are cut (`Thing.faceted`), or the two halves are lit differently.
 - Stand-in: `furnish=[#hall,]crate,-,b:rubble,t:spikes*,room:id` puts objects on a hall's squares, `hall=corridor,tile[,back]`
   puts the party there. Wait 2.5 s after `hall=` for the fade.
+
+## 2026-12-27 (05:00): floors drawn anew
+
+- The places' own paint has 52 to 76 dots to a unit on the ground where the screen shows 167 (1600x900 window: 139). Stone slabs
+  and planks carry it, because their ink lines are drawn by DD2's own art; dirt, sand and forest floor were blurred grain.
+- `tools/artkit/ground.py` lays a sheet of paper on the place's level ground (across in units, down in picture rows, so a stroke
+  is as thick far away as near), takes the light that was baked there, without its strokes, and draws on it: `dirt` (wheel
+  tracks, straw, veins of flesh), `sand` (tide line, ripples, foam, weed, shells, footprints), `wood` (moss, roots, leaves,
+  puddles, grass). Lying things are painted on the paper; standing ones are cards, because paint on the ground leans with the
+  camera (x / 4.5 pixels a row). Loose stones get a thin ink rim made of triangles.
+- **`floors` pack** (74 MB, 20 places): per place one page 4096 wide with four sizes, a glTF with `Painted.Floor` (solid) and
+  `Painted.Floor.cut.k` (cards), and a line in `floors.json`: `of` (triangles the old parts must have), `without` (runs of
+  triangles that go), `before` (the old part each new one is drawn before). `SceneFloors.Lay` refuses a place whose numbers
+  differ, and the old floor stays. A small pack of its own, because one changed file in a region's pack moves all its volumes.
+- In a camp the ground is cut into rings `Painted.Hearth.N.*` that flicker with the fire; the new floor keeps them.
+- Drawn by the mod in the stand-in: all 17 places both ways round, two camps, the Tangle's road in a fight.

@@ -38,6 +38,9 @@ FLOORS = {
     'dd2_forest/room-coven': ('wood', {'moss': .42}),
     'dd2_forest/room-hollow': ('wood', {'moss': .40}),
     'dd2_forest/room-outpost': ('wood', {'moss': .28}),
+    'camp/dd2_farm': ('dirt', {'ruts': (3.75, 5.2)}),
+    'camp/dd2_forest': ('wood', {'wet': .02}),
+    'camp/dd2_coast': ('sand', {}),
 }
 BANDS = {'sand': [(-9, 40, 1.8)]}           # one paper where the floor is one surface
 TWO = [(-9, 4.65, 1.8), (4.65, 40, 1.4)]    # a road and the field behind it
@@ -73,7 +76,7 @@ def paint(packs, name):
     place = Place(packs, region, file + '.gltf')
     floor = ground.Floor(place, BANDS.get(kind, TWO), 100. if file.startswith('hall') else 60.)
     seed = zlib.crc32(name.encode()) % 100000
-    page, solid, standing = Page(), Shape(), []
+    page, solid, standing = Page(), {'Painted.Floor': Shape()}, []
     for band, (sheet, mine) in enumerate(floor.bands):
         rough, light, height = floor.light(band)
         tone, ink, things = getattr(ground, kind)(sheet, seed + 1000 * band, **how)
@@ -87,7 +90,8 @@ def paint(packs, name):
                 last = start + WIDE >= sheet.width
                 here = (x.mean(1) >= start + (OVERLAP / 2 if start else -1e9)) \
                     & (x.mean(1) < (1e9 if last else start + WIDE - OVERLAP / 2))
-                solid.add(part.points, at - [start, 0] + corner, faces[here])
+                if here.any():
+                    solid.setdefault(called(part.name), Shape()).add(part.points, at - [start, 0] + corner, faces[here])
         for card in things.cards(1.8):
             lit = rough.at(light, card.x, card.z)
             card.colour = lit * (1 + (card.colour - 1) * ground.clear(card.z))
@@ -95,11 +99,18 @@ def paint(packs, name):
             standing.append(card)
     corner = page.put(np.tile(ground.INK.astype(np.float32) * .8, (8, 8, 1)))
     points, faces = ground.contours(place, floor)
-    solid.add(points, np.tile(np.array(corner) + 4., (len(points), 1)), faces)
+    if len(faces):
+        solid['Painted.Floor'].add(points, np.tile(np.array(corner) + 4., (len(points), 1)), faces)
     standing.sort(key=lambda card: -card.z)
     cards = place_cards(page, standing, place)
     old = {part.name: runs(faces, part.faces) for part, faces in floor.faces}
     return page.picture(), solid, cards, old, place
+
+
+def called(old):
+    """The new part's name: what flickers with the camp's fire goes on doing so."""
+    words = old.split('.')
+    return f'Painted.Hearth.{words[2]}.floor' if words[1] == 'Hearth' else 'Painted.Floor'
 
 
 def place_cards(page, standing, place):
@@ -193,8 +204,10 @@ def write(folder, name, page, solid, cards, old, place):
                                                        'material': len(materials), 'mode': 4}]})
         nodes.append({'name': called, 'mesh': len(meshes) - 1})
         materials.append(material)
-    part(solid, 'Painted.Floor', False)
-    before = [0]
+    for name, shape in solid.items():
+        if shape.count:
+            part(shape, name, False)
+    before = [0] * len(nodes)
     for k, at in enumerate(sorted(cards)):
         part(cards[at], f'Painted.Floor.cut.{k}', True)
         before.append(at)
@@ -245,6 +258,6 @@ if __name__ == '__main__':
         for name in names or FLOORS:
             page, solid, cards, old, place = paint(packs, name)
             write(folder, name, page, solid, cards, old, place)
-            print(name, page.shape[:2], solid.count, 'points,', sum(c.count for c in cards.values()) // 4, 'cards,',
+            print(name, page.shape[:2], sum(s.count for s in solid.values()), 'points,', sum(c.count for c in cards.values()) // 4, 'cards,',
                   sum(len(r) for r in old.values()), 'runs', flush=True)
     print(index(folder), 'floors')

@@ -51,6 +51,10 @@ _Avoid_: Slot, anchor
 The thin line of light round an object the party can use from where it stands: gold for curios, red for traps.
 _Avoid_: Outline, highlight, glow
 
+**Floor**:
+The ground of a painted place drawn anew and laid into it when the place is read; the place itself stays as it was.
+_Avoid_: Ground texture, terrain, overlay
+
 **Rest**:
 The two rooms after setting out, eating or camping in which hunger keeps away.
 _Avoid_: Hunger buffer, hunger cooldown

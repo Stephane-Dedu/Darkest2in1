@@ -10,6 +10,9 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `soft.c`, `soft.py` | A small renderer (triangles into pictures, rays for light and shadow), built with gcc on first use |
 | `props.py` | The expedition's objects: for every curio, obstacle and trap a recipe of DD2's models, before and after use |
 | `bake.py` | Lights the objects, paints sky, lamps and own glow into small maps, writes one `.prop` file each and `props.json` (`out-folder [id… \| missing \| index]`) |
+| `place.py` | Reads a painted place from its pack and draws what the expedition's camera sees of it (`packs pack file.gltf out.png [x] [scale]`) |
+| `ground.py` | Paints floors: finds a place's level ground and the light on it, then draws dirt, sand or forest floor under that light |
+| `floors.py` | Writes the floors of all places in its table (`packs out-folder [pack/place… \| index]`) and `floors.json` |
 | `pack.py` | Writes, lists and reads the packs the mod loads (`write folder name`, `list name [word]`, `read name file`) |
 | `look.py`, `inside.py`, `view.py` | Contact sheets of models, of the parts of big prefabs, and of things as the expedition's camera sees them |
 
@@ -20,3 +23,6 @@ Many of DD2's props are painted on one side only: if a model comes out black, tu
 
 After baking an object: `bake.py <folder> index`, then `pack.py write <folder> <packs>/props`. The volumes `props.000`,
 `props.001` stand beside the regions' packs in `expedition-painted`.
+
+After painting a floor: `floors.py <packs> <folder> index`, then `pack.py write <folder> <packs>/floors`. The mod lays a floor
+into its place while it reads the place; without the pack, or when a place was baked again, the old floor stays.
