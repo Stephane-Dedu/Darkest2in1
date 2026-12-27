@@ -1337,8 +1337,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [ ] "still some low quality textures that should be rebuilt like the ground": the Sprawl's gate with its posters first.
 - [?] "no mask if no status change": the results page masks no hero who gained and lost no quirk.
 - [?] "weaponsmithing first, 2nd armor, 3rd furnace": every building's upgrades stand in DD1's order.
-- [ ] "font needs a rework i think to be more darkest dungeon and readable" (this replaces the wish for DD2's fonts of October 2026):
-  DD1's own lettering for headings, Ubuntu (DD1's text face) for texts.
+- [?] "font needs a rework i think to be more darkest dungeon and readable" (this replaces the wish for DD2's fonts of October 2026):
+  DD1's own lettering for headings, Ubuntu (DD1's text face) for texts. Installed 27 Dec 15:56; the log must say `[letters] headings
+  and texts in DD1's letters`.
 - [?] "look up dd1 menu, i think trinkets should be bottom right still": DD1's trinket button on the quest map and the provisions
   page, where the Hamlet has it. "Embark" stands beside the party, where "Provision" does.
 - [?] A monster killed by a critical hit leaves the field at once (it fell as a corpse and the fight waited up to 8 s for it: seen
@@ -1347,6 +1348,13 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [ ] "for later on, we need to make him more darkest dungeon 2 style if possible, maybe remaking his entire model if necessary": a
   picture first.
 - [x] "can you make a case study of darkest dungeon 1 too": https://claude.ai/artifact/Cc8Vq2967HEKqWvuxuGrH8
+
+### The owner's test of 27 December 2026, 15:22 (build 0f3fe7b); answered in build 307d155
+- [?] "background end of mission low quality": the results page stands in the real place the party just left.
+- [?] "when clicking in complete the mission after a battle, you can select the spells instead of cliking to return to hamlet": the page
+  takes every click and hides the tooltips under it; both choices have a wider area.
+- [?] From the log: a DD1 monster killed by blight or bleeding falls at once, and its kind's corpses go after three rounds.
+- [ ] From the log: single frames of 0.2 to 0.48 s on the loading pages, 0.28 and 0.38 s on the results page.
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at
@@ -1358,7 +1366,7 @@ pictures of the mod's own code (`tools/standin`) and by tests.
    fights played on the bench by DD2's rules, every group looked at in its place (MODLOG 2026-12-27, 15:30).
 5. [ ] A way back after a wipe: the Shrieker's quest gives lost trinkets back.
 6. [ ] Money that forces a choice, checked by play.
-7. [ ] Pages that read at a glance: the lettering.
+7. [?] Pages that read at a glance: the lettering (installed 27 December, 15:56).
 8. [ ] More places per region; the Sluice.
 9. [ ] The long goal: second bosses, the Mountain's own places, its four quests played through.
 

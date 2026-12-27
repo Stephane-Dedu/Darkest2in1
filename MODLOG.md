@@ -13336,3 +13336,29 @@ ones, after he has liked a picture. Every one of DD1's 48 regular families has f
 **The bench** (`tools/standin/run/Bench.cs`, README there): whole fights by DD2's own rules, without its pictures. `bench.sh` joins the
 libraries so that DD2's actors stay what they are and puts the mod's Harmony patches on. It taught all 113 monsters, played thousands of
 fights and found four faults no page could show. `fights.sh cost` and `fights.sh tell` are the two ways to use it.
+
+## 2026-12-27 (16:00): the owner's test of 0f3fe7b, the end of a mission, and the lettering
+
+Played 15:22 to 15:49: two quests (Sprawl, Tangle), three fights won, no error of ours but the first below.
+
+- **A DD1 monster killed by blight stood dead for eight seconds.** A death that is no skill's blow (`DeathType.EFFECT`, and `ROUND` for a corpse
+  after its third round) reaches the figure as `EventActorDeath`. `CombatActorBhv.HandleEventActorDeath` lets it fall only if the event's class is
+  the name of the resource it wears, and a foe in a borrowed body wears the donor's (`fungal…`, not `dd3_foe_…`). `Dd2/BorrowedBodies.cs` does what
+  DD2 does when both names stand at one address (`Dd1FoeClasses.Wears`). The corpses of such foes had the same fault.
+- **"background end of mission low quality"**: the page enlarged the quest map's 1074 pixel preview three times. `ExpeditionViewStage.Farewell` keeps
+  a copy of the place's own picture when the expedition ends (`Driver.CompleteHomecoming`) until the Hamlet is there; the old preview is only the
+  fallback.
+- **"you can select the spells instead of cliking to return to hamlet"**: IMGUI gives a click to what was drawn first, and the skill row lies under
+  the choices of the "Quest Complete" page. While that page asks, it alone sees every event but Repaint (`CrawlUi.Draw`), tooltips of what lies
+  below are forgotten (`Gui.ForgetTip`), and each choice answers on 300 x 87 pixels.
+- **Lettering** ("more darkest dungeon and readable"): `tools/artkit/letters.py` traces DD1's heading letters into a font, takes Ubuntu (DD1's text
+  face) for texts, gives both the line boxes of DD2's fonts so that no page moves, and writes them as Unity fonts into a copy of DD2's own font
+  bundle, `letters.bundle`, beside the painted packs. `Ui/Lettering.cs` opens it and proves both fonts with a letter only they have (U+E0DD, 1.5
+  wide); on any failure DD2's fonts stay. `letters.trying` beside the estates marks a start during which the engine opened the file: if it
+  is still there at the next start, the file is left alone. The game's own HUD and main menu (TextMeshPro) keep DD2's fonts.
+- The week's log tells stress in DD1's points and names DD1's places ("spent the week in the Bar: stress 120 → 60"); it wrote the save's own units.
+- Speed of that test: road 8.5 to 9 ms a frame, fights 10.8 to 11.2. The longest frames are on the loading pages (0.2 to 0.48 s:
+  `Update.ScriptRunBehaviourUpdate`, `ScriptRunDelayedDynamicFrameRate`, `EarlyUpdate.UpdatePreloading`) and the results page (0.28 and 0.38 s).
+- **Hooks check, always the same 14**: HeroPathsCheck, CurioDesignPreview, CrawlSceneryCheck(Keys), ExpeditionMapEffectsLifetime,
+  StraightBackToTheDungeon, SkillLightWeighed, SkillLightAdded, SetExpeditionCombatBudget, RoadResultsCopyStaysQuiet,
+  PrepareCombatAssetsDuringExpedition, NoDd2LootInOurFights, HiddenWorld+LeaveOut, Dd1FoeClasses+KeepsItsOwnSkills. Only a new name matters.
