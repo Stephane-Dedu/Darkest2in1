@@ -64,12 +64,14 @@ internal sealed partial class CrawlUi
             GUI.matrix = matrix * Matrix4x4.TRS(board.center, Quaternion.Euler(0f, 0f, tilt), Vector3.one)
                 * Matrix4x4.Translate(-board.center);
             float size = Mathf.Min(30f, board.height - 8f);
-            var icon = Art.MapIcon(CrawlMapUi.RoomIcon(exp.Map, target2));
+            // The board of a room nobody has seen or scouted tells only where the way goes.
+            var icon = target2.Visited || target2.Scouted ? Art.MapIcon(CrawlMapUi.RoomIcon(exp.Map, target2)) : null;
             if (icon is not null)
                 GUI.DrawTexture(new Rect(board.x + 14f, board.center.y - size / 2f, size, size), icon);
+            float left = icon is not null ? size + 20f : 14f;
             string name = GatePassage.Compass(room, target2);
             if (name.Length > 0) name = char.ToUpperInvariant(name[0]) + name.Substring(1);
-            ExpeditionSkin.OutlinedHeading(new Rect(board.x + 20f + size, board.y, board.width - size - 30f, board.height),
+            ExpeditionSkin.OutlinedHeading(new Rect(board.x + left, board.y, board.width - left - 14f, board.height),
                 name, name.Length > 6 ? 20 : 25, hover ? Gui.Gold : Gui.Dd1Name, TextAnchor.MiddleCenter);
             GUI.matrix = matrix;
             if (hover) Gui.PassageTip("Take this passage", board.center.x);

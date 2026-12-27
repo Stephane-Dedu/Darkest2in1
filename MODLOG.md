@@ -13225,3 +13225,7 @@ strips of the first four fights showed, with the cause of each:
   the object `old_road_coach` of the pack `props`, kind `scenery`: it belongs to a place, not to a square (`SceneStand.Scenery`),
   has no used state and is never lit up as something to touch. It stands behind the party's line at the left
   (`SceneStands.CoachAt`, `CoachBehind`).
+- **Pictures read on the spot**: `Art.Png` names every one that takes 12 ms or longer (`[art] x.png was read on the spot`). With
+  the 3D places the curios' and walls' flat pictures are no longer read at all; what is left are the loading pages' own
+  paintings (50 to 120 ms once, behind the page) and the title picture.
+- The signpost's boards show a room's icon only when the room has been seen or scouted.

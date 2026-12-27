@@ -105,6 +105,7 @@ internal static partial class Art
         tex = null;
         if (System.IO.File.Exists(path))
         {
+            var reading = System.Diagnostics.Stopwatch.StartNew();
             using (FrameTally.Time("pictures read on the spot"))
             {
                 tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Bilinear,
@@ -116,6 +117,8 @@ internal static partial class Art
                 }
                 else if (flameMask) tex = FlameMask(tex);
             }
+            if (reading.ElapsedMilliseconds >= 12)
+                Plugin.Log.LogInfo($"[art] {Path.GetFileName(path)} was read on the spot: {reading.ElapsedMilliseconds} ms");
         }
         Cache[key] = tex;
         return tex;
