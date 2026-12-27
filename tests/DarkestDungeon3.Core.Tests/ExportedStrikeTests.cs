@@ -90,18 +90,71 @@ public class ExportedStrikeTests
     }
 
     [Fact]
-    public void TheDarkHandIsDrawnBackThrustForwardAndTakenHome()
+    public void TheDarkHandHoldsItsFlameStrikesTakesAndGoesHome()
     {
         var waits = DarkHandPose.Of("hand", false, 2f, 0);
+        Assert.Equal((1f, 0f, 0f), (waits.Weight, waits.There, waits.Step));
+        Assert.True(waits.Holds.Palm.Up > .5f && waits.Fire > .7f);          // the flame lies in his open palm
+        Assert.Equal(waits.There, DarkHandPose.Of("hand", true, 0, 3f).There);
         var blow = DarkHandPose.Of("hand", true, .1f, 3f);
-        Assert.True(waits.Ahead < 0 && waits.Twist < 0 && waits.Weight == 1);
-        Assert.True(blow.Ahead > .9f && blow.Step > 1 && blow.Fire == 1);
-        Assert.Equal(waits.Ahead, DarkHandPose.Of("hand", true, 0, 3f).Ahead, 1);
+        Assert.Equal((1f, 0f, 1f), (blow.There, blow.Taken, blow.Fire));
+        Assert.True(blow.Strikes.Wrist.Ahead > .9f && blow.Step > 1);
+        Assert.Equal(1, DarkHandPose.Of("hand", true, 1.6f, 3f).Taken);      // the fist, before the arm goes home
+        Assert.Equal(0, DarkHandPose.Of("ward", true, 1.6f, 3f).Taken);      // a shield takes nothing
         var home = DarkHandPose.Of("hand", true, 3f, 3f);
         Assert.Equal((0f, 0f, 0f, 0f), (home.Weight, home.Twist, home.Step, home.Fire));
         Assert.Equal(0, DarkHandPose.Of("slash", true, .1f, 3f).Weight);
         float before = 0;
         for (float t = 0; t < 3; t += 1 / 60f) { float step = DarkHandPose.Of("hand", true, t, 3f).Step; Assert.True(Math.Abs(step - before) < .5f); before = step; }
+    }
+
+    [Theory]
+    [InlineData("hand")]
+    [InlineData("ward")]
+    public void ThePalmIsTurnedOnTheFoeAndNotTheBackOfTheHand(string skill)
+    {
+        var blow = DarkHandPose.Of(skill, true, .1f, 3f).Strikes;
+        Assert.True(Dot(blow.Palm, (1, 0, 0)) > .8f);
+        Assert.True(blow.Fingers.Up > .8f);
+        Assert.True(Thumb(blow).Out < -.9f);   // a left hand whose palm looks at the foe has its thumb on his right, to the viewer
+        Assert.InRange(blow.Curl, .1f, .6f);
+    }
+
+    [Fact]
+    public void EveryReachIsOneAnArmCanMake()
+    {
+        foreach (string skill in new[] { "hand", "ward" })
+            for (float t = 0; t < 3; t += .05f)
+            {
+                var at = DarkHandPose.Of(skill, true, t, 3f);
+                foreach (var reach in new[] { at.Holds, at.Strikes, at.Takes })
+                {
+                    Assert.InRange(reach.Wrist.Length, .3f, 1f);
+                    Assert.True(Math.Abs(Dot(reach.Fingers, reach.Palm)) < .1f);      // the palm stands square on the fingers
+                    Assert.True(Thumb(reach).Length > .9f);
+                    Assert.True(reach.Elbow.Up < 0);                                   // no elbow over the shoulder
+                    Assert.InRange(reach.Curl, 0f, 1f);
+                }
+            }
+    }
+
+    [Fact]
+    public void AClawBendsInTheMiddleAFistEverywhere()
+    {
+        var (knuckle, middle, tip) = HandReach.Bent(.35f);
+        Assert.True(knuckle < 12 && middle > 30 && tip > 20);
+        Assert.Equal((70f, 95f, 60f), HandReach.Bent(3f));
+        Assert.Equal((0f, 0f, 0f), HandReach.Bent(-1f));
+    }
+
+    private static float Dot(HandReach.Way a, HandReach.Way b) => (a.Ahead * b.Ahead + a.Up * b.Up + a.Out * b.Out) / a.Length / b.Length;
+
+    /// <summary>The thumb's side of a left hand: the fingers' way crossed with the palm's, as the game's axes lie.</summary>
+    private static HandReach.Way Thumb(HandReach hand)
+    {
+        var (f, p) = (hand.Fingers, hand.Palm);
+        float size = f.Length * p.Length;
+        return new((f.Up * p.Out - f.Out * p.Up) / size, (f.Out * p.Ahead - f.Ahead * p.Out) / size, (f.Ahead * p.Up - f.Up * p.Ahead) / size);
     }
 
     [Fact]

@@ -24,7 +24,8 @@ internal sealed class VilhelmBlackflame : IDisposable
     private ParticleSystemRenderer _renderer;
     private AsyncOperationHandle<Material> _template;
     private static IResourceLocation _templateLocation;
-    private float _weight, _size;
+    private float _weight, _size, _rises;
+    private Vector3 _centre;
     internal bool Visible => _weight>.01f;
     internal int ParticleCount => (_particles!=null ? _particles.particleCount : 0)+(_coreParticles!=null ? _coreParticles.particleCount : 0);
     internal bool MaterialReady => _body!=null;
@@ -43,17 +44,18 @@ internal sealed class VilhelmBlackflame : IDisposable
         var along=axis switch { 0 => Vector3.right,1 => Vector3.up,_ => Vector3.forward };
         return Make(weapon,blade.center,Quaternion.FromToRotation(Vector3.up,along),new Vector3(.025f,blade.size[axis]*.72f,.025f),1,loose:false);
     }
-    /// <summary>The flame that gathers in his left hand.</summary>
-    internal static VilhelmBlackflame InHand(Transform hand,Vector3 palm) =>
-        Make(hand,palm,Quaternion.identity,new Vector3(.08f,.08f,.08f),.8f,loose:false);
+    /// <summary>The flame that gathers in the hollow of his left hand and stands upright however the hand is turned: the
+    /// picture's flame begins at its lower edge.</summary>
+    internal static VilhelmBlackflame InHand(Transform hand,Vector3 hollow) =>
+        Make(hand,hollow,Quaternion.identity,new Vector3(.06f,.06f,.06f),.8f,loose:false,rises:.1f);
     /// <summary>Flame that stays where it was let go: see <see cref="Let"/>.</summary>
     internal static VilhelmBlackflame Loose(Transform owner) => Make(owner,Vector3.zero,Quaternion.identity,Vector3.one*.01f,1,loose:true);
 
-    private static VilhelmBlackflame Make(Transform parent,Vector3 centre,Quaternion turned,Vector3 box,float size,bool loose)
+    private static VilhelmBlackflame Make(Transform parent,Vector3 centre,Quaternion turned,Vector3 box,float size,bool loose,float rises=0)
     {
         string path=Path.Combine(SoulsHeroClasses.Folder,"vfx","blackflame.png");
         if (!File.Exists(path)) { Plugin.Log.LogWarning("[vilhelm] private black-flame atlas is missing"); return null; }
-        var result=new VilhelmBlackflame { _size=size };
+        var result=new VilhelmBlackflame { _size=size,_rises=rises,_centre=centre };
         try { result.Build(parent,centre,turned,box,loose,path); return result; }
         catch (Exception ex)
         {
@@ -190,6 +192,11 @@ internal sealed class VilhelmBlackflame : IDisposable
     {
         if (_particles==null) return;
         PrepareMaterial();
+        if (_rises>0)
+        {
+            var parent=_root.transform.parent;
+            _coreRoot.transform.position=_root.transform.position=parent.TransformPoint(_centre)+Vector3.up*(_rises*parent.lossyScale.y);
+        }
         _weight=Mathf.MoveTowards(_weight,Mathf.Clamp01(strength),Mathf.Max(0,delta)*8);
         var emission=_particles.emission; emission.rateOverTime=_weight*(ignition ? 35 : 20);
         var coreEmission=_coreParticles.emission; coreEmission.rateOverTime=_weight*(ignition ? 85 : 50);

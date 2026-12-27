@@ -173,7 +173,7 @@ internal sealed class HeroGait
         }
     }
 
-    internal void Sit(Transform upperArm, Transform foreArm, Transform hand, float weight)
+    internal void Sit(HeroArm arm, float weight)
     {
         var up = Vector3.up;
         var ahead = _slot.TransformDirection(_forward);
@@ -198,12 +198,12 @@ internal sealed class HeroGait
             leg.Ankle.rotation = Quaternion.Slerp(leg.Ankle.rotation,
                 _slot.rotation * Quaternion.AngleAxis(own * seat.ToesOut, up) * leg.FlatRotation, weight);
         }
-        if (!(upperArm == null) && !(foreArm == null) && !(hand == null))
+        if (arm != null)
         {
             float size = _slot.TransformVector(up * LegLength).magnitude;
             var rest = Vector3.Lerp(_left.Hip.position, _left.Knee.position, 0.72f)
                 + (-right * 0.035f + up * 0.115f - ahead * 0.035f) * size;
-            Bend(upperArm, foreArm, hand, Vector3.Lerp(hand.position, rest, weight), -right + up * 0.1f - ahead * 0.55f);
+            arm.Lay(rest, -right + up * 0.1f - ahead * 0.55f, _left.Knee.position - _left.Hip.position + right * (0.12f * size), -up, 0.3f, weight);
         }
         Vector3 Hips() => (_left.Hip.position + _right.Hip.position) * 0.5f;
     }
@@ -253,7 +253,7 @@ internal sealed class HeroGait
 
     /// <summary>Bends a limb of two bones so that its end comes to <paramref name="target"/>, or as near as it reaches, with
     /// the middle joint towards <paramref name="pole"/>.</summary>
-    internal static void Bend(Transform hip, Transform knee, Transform ankle, Vector3 target, Vector3 pole)
+    private static void Bend(Transform hip, Transform knee, Transform ankle, Vector3 target, Vector3 pole)
     {
         float upper = Vector3.Distance(hip.position, knee.position);
         float lower = Vector3.Distance(knee.position, ankle.position);

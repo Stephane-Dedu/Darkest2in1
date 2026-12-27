@@ -1393,3 +1393,6 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Quest map: it opens on the whole valley, flies down to the chosen region, shows only that region's quests there, and the
       quest's letter comes in from the left; closed regions and the Mountain say when they open.
 - [?] Vilhelm: eight skills. Onyx Sweep, Advancing Strike and Black Serpent set foes on fire; striking a burning foe gives Dark Sigils, and two or three of them pay for the Dark Hand, his great spell. Own motions, black fire and icons.
+- [?] Vilhelm's Dark Hand (owner, 27 December: "i think his hand uses wrongs axes"): the palm is turned on the foe, the elbow bends
+  as an elbow, the fingers close on what he takes. Seen in the stand-in from three sides.
+- [ ] Vilhelm in Darkest Dungeon 2's own style, "maybe remaking his entire model if necessary" (owner, 27 December, for later).

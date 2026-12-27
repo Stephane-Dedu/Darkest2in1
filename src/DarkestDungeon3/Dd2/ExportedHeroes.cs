@@ -225,8 +225,8 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private float _stateAt, _blendAt, _retryAt, _bodyHeight, _scanAt, _walkClock;
 
     private HeroGait _gait;
-    private readonly Transform[] _leftArm = new Transform[3];
-    private Transform _carrier, _fingers;
+    private HeroArm _arm;
+    private Transform _carrier;
     private Transform[] _chest = Array.Empty<Transform>(), _head = Array.Empty<Transform>();
     private Vector3 _looks;
     private readonly float[] _sample = new float[4];
@@ -328,8 +328,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         _restPosition = _model.Nodes.Select(n => V(n.Translation)).ToArray();
         _restRotation = _model.Nodes.Select(n => Q(n.Rotation)).ToArray();
         _gait = MakeGait();
-        (_leftArm[0], _leftArm[1], _leftArm[2]) = (N("L_UpperArm"), N("L_Forearm"), N("L_Hand"));
-        (_carrier, _fingers) = (N("Master"), N("L_Finger2"));
+        (_arm, _carrier) = (HeroArm.Left(N), N("Master"));
         _chest = new[] { N("Spine"), N("Spine1"), N("Spine2") }.Where(t => t != null).ToArray();
         _head = new[] { N("Neck"), N("Head") }.Where(t => t != null).ToArray();
         // As he was modelled he looks straight ahead: that says which way a turned head looks.
@@ -338,9 +337,9 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         Ready = true;
         int weapon=Array.FindIndex(_model.Joints,i => _nodes[i].name=="R_Weapon");
         if (weapon>=0) _flame=VilhelmBlackflame.Create(_nodes[_model.Joints[weapon]],_model,Matrix(_model.InverseBind[weapon]));
-        if (_leftArm[2]!=null)
+        if (_arm!=null)
         {
-            _handFlame=VilhelmBlackflame.InHand(_leftArm[2],_fingers!=null ? _fingers.localPosition*.8f : Vector3.zero);
+            _handFlame=VilhelmBlackflame.InHand(_arm.Hand,_arm.Hollow);
             _looseFlame=VilhelmBlackflame.Loose(_root.transform);
         }
         HideDonor();
@@ -403,7 +402,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         float blend = Mathf.SmoothStep(0, 1, Mathf.Clamp01((now - _blendAt) / _blendFor));
         SetPose(clip, t, blend);
         if (walking) _gait?.Pose(HeroStage.WalkDistancePixels, Time.unscaledDeltaTime, blend);
-        if (seated) _gait.Sit(_leftArm[0], _leftArm[1], _leftArm[2], blend);
+        if (seated) _gait.Sit(_arm, blend);
         var hand = strike == null ? default : DarkHandPose.Of(_skill, struck, since, total);
         LayDarkHand(hand, struck ? 1f : blend);
         if (!stage && Time.unscaledTime >= _buffAt)
@@ -431,18 +430,19 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     // In a fight his side stands on the left and strikes to the right, however far his stance turns him to the viewer.
     private static readonly Vector3 Foe = Vector3.right;
 
-    /// <summary>Lays the pose of the Dark Hand over the clip: his step, the turn of his chest, the arm, and a palm that
-    /// opens towards the foe.</summary>
+    /// <summary>Lays the pose of the Dark Hand over the clip: his step, the turn of his chest, the arm and the hand.</summary>
     private void LayDarkHand(DarkHandPose at, float weight)
     {
-        var (upper, fore, hand) = (_leftArm[0], _leftArm[1], _leftArm[2]);
-        if (at.Weight <= 0f || weight <= 0f || upper == null || fore == null || hand == null) return;
+        if (at.Weight <= 0f || weight <= 0f || _arm == null) return;
         Vector3 ahead = Foe, up = Vector3.up, left = Vector3.Cross(Foe, Vector3.up);
-        float arm = Vector3.Distance(upper.position, fore.position) + Vector3.Distance(fore.position, hand.position);
+        float arm = _arm.Length;
         if (_carrier != null) _carrier.position += ahead * (at.Step * arm * weight);
         foreach (var bone in _chest) bone.Rotate(up, at.Twist * weight / _chest.Length, Space.World);
-        var target = upper.position + (ahead * at.Ahead + up * at.Up + left * at.Out) * arm;
-        HeroGait.Bend(upper, fore, hand, Vector3.Lerp(hand.position, target, at.Weight * weight), left * .6f - up - ahead * .3f);
+        _arm.Begin();
+        Lay(at.Holds, 1f);
+        Lay(at.Strikes, at.There);
+        Lay(at.Takes, at.Taken);
+        _arm.End(at.Weight * weight);
         // The sword's clips look after the sword; here he looks at the one he reaches for, a little to the viewer's side.
         foreach (var bone in _head)
         {
@@ -450,9 +450,9 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             var turn = Quaternion.FromToRotation(last.rotation * _looks, (ahead - left * .35f - up * .06f).normalized);
             bone.rotation = Quaternion.Slerp(Quaternion.identity, turn, (bone == last ? .85f : .4f) * at.Weight * weight) * bone.rotation;
         }
-        if (_fingers == null) return;
-        var opened = Quaternion.FromToRotation(_fingers.position - hand.position, up * .9f + ahead * .45f) * hand.rotation;
-        hand.rotation = Quaternion.Slerp(hand.rotation, opened, at.Weight * weight * Mathf.Clamp01(at.Ahead * 1.2f));
+        Vector3 World(HandReach.Way way) => ahead * way.Ahead + up * way.Up + left * way.Out;
+        void Lay(HandReach reach, float share) => _arm.Lay(_arm.Shoulder + World(reach.Wrist) * arm, World(reach.Elbow), World(reach.Fingers),
+            World(reach.Palm), reach.Curl, share);
     }
 
     /// <summary>Flame that leaves him between two moments of a skill: the serpent runs along the ground to everyone it
@@ -465,14 +465,14 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         var ahead = Foe;
         if (_skill == "hand")
         {
-            if (_leftArm[2] == null) return;
-            var palm = _leftArm[2].position;
-            if (before < .06f && since >= .06f) _looseFlame.Let(palm, ahead * (size * .5f), size * .30f, .45f, 8);
-            for (float moment = Mathf.Max(.12f, Mathf.Ceil(before / .04f) * .04f); moment <= Mathf.Min(since, total - 1.5f); moment += .04f)
+            if (_arm == null) return;
+            var palm = _arm.Hand.TransformPoint(_arm.Hollow);
+            if (before < .06f && since >= .06f) _looseFlame.Let(palm + up * (size * .1f), ahead * (size * .5f), size * .30f, .45f, 8);
+            for (float moment = Mathf.Max(.12f, Mathf.Ceil(before / .03f) * .03f); moment <= Mathf.Min(since, total - 1.5f); moment += .03f)
             {
                 var victim = targets[0].transform.position + up * (size * UnityEngine.Random.Range(.35f, .8f));
                 const float way = .4f;
-                _looseFlame.Let(victim, (palm - victim) / way, size * .13f, way);
+                _looseFlame.Let(victim, (palm - victim) / way, size * .16f, way);
             }
             return;
         }

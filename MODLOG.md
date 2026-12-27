@@ -13282,3 +13282,19 @@ strips of the first four fights showed, with the cause of each:
   `str_<occasion>_<trait>`; Vilhelm's own lines are ours (`VilhelmLines.cs`). `Ui/Balloon.cs` draws DD1's balloon.
 - A moment that finds no picture for six seconds is only said, as before. A click goes on to the verdict, the next one back.
 - The stand-in's order `resolve=index,trait`; its clock starts with the first `shot`, because only a drawn picture opens the page.
+
+## 2026-12-27 (10:30): the Dark Hand's arm has its own axes
+
+- The owner: "vilhelm does something weird when using dark hand, i think his hand uses wrongs axes". True: the arm was laid by
+  turning each bone the shortest way to its goal. That leaves the roll open: the foe saw the back of his hand, the elbow bent
+  sideways and the wrist was wrung.
+- **The export's left arm** (as this game sees it, x mirrored): every bone lies along -x; the forearm turns only about y (a hinge,
+  positive = bent), `L_Elbow` by half as much; `L_ForeArmTwist` takes the whole roll of the hand against its rest (-90 degrees),
+  `L_ForeArmTwist1` half of it; the palm looks to -z, the thumb lies at -y; fingers bend about y (negative = closed). Measured over
+  306 pictures of all his clips. `L_UpArmTwist` follows nothing that could be found and is left to the clip.
+- `Dd2/HeroArm.cs` lays such an arm: wrist, side of the elbow, way of the fingers **and way of the palm**, and how far the hand is
+  closed (`HandReach.Bent`: a claw bends in the middle joint, a fist in all). Camp uses it too: the hand lies on his knee.
+- `Core DarkHandPose` is a small play of three reaches now: black flame in the open palm while the player picks a target, the palm
+  thrust at the foe, a claw that slowly closes while the life streams into it, and a fist that takes it home. The flame in his hand
+  stands upright in the hollow of the palm however the hand is turned (`VilhelmBlackflame.InHand`).
+- The stand-in's order `gallery=name,seconds,id[@turn][,id…]` photographs DD2's creatures side by side.

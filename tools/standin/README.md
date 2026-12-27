@@ -46,6 +46,8 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - time and pictures: `wait=sec` (no cameras), `film=sec` (cameras run), `still` (cameras keep their last picture), `shot=name`,
   `flat=name`, `strip=name,count,gap[,cols]`, `ui=name,count,frames[,cols]`, `nofilm`
 - portraits: `portrait=name,class,x,y,size[,turn[,pixels[,bone+bone…]]]` (a hero's model against nothing), `portraits=class` (the six the mod shows)
+- creatures: `gallery=name,seconds,id[@turn][,id…]` (DD2's enemies side by side as they stand in a fight, 2.45 units each)
+- Vilhelm's skills: `act=skill,seconds[,total[,x of each foe]]` poses him in the fight (`+seconds` lets it run); `ROOT=1` tells where his palm and fingers point
 - skills: `describe=vilhelm` or `describe=<skill id>` (DD2's own classes read the rules and write what a skill does), `act=<skill>,<seconds>[,<total>[,x of each foe]]` in a fight (Sir Vilhelm at a moment of a skill; negative: before the blow, `+0`: runs on)
 - pages: `click=x,y`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)
