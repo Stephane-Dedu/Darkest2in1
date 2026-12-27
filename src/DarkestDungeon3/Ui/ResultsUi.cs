@@ -291,7 +291,12 @@ internal sealed class ResultsUi
             WriteQuirks(hero, stain, Mathf.Clamp01((age - QuirkWait) / QuirkFade));
             return;
         }
-        bool lit = Changed(hero) && seconds >= ExperienceSeconds;
+        if (!Changed(hero))
+        {
+            Gui.Fill(new Rect(stain.x + 3f, stain.y + 3f, stain.width - 6f, stain.height - 6f), new Color(0f, 0f, 0f, .6f));   // nothing new: no mask, and the field rests
+            return;
+        }
+        bool lit = seconds >= ExperienceSeconds;
         SpineGui.Play("fx", "raid_results_quirk_reveal", lit ? "active_loop" : "disabled_loop", seconds, stain.center);
         if (!lit) return;
         if (stain.Contains(Event.current.mousePosition)) Gui.Tip("Uncover " + hero.Name + "'s new quirks");

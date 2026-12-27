@@ -126,7 +126,7 @@ internal sealed class UiRoot : MonoBehaviour
                         if (_embark.WantsBack)
                         {
                             _embark.WantsBack = false;
-                            Turn(() => _embarking = false);
+                            Turn(() => _embarking = HeroSheet.RealmOpen = false);
                         }
                     }
                     else
@@ -135,7 +135,7 @@ internal sealed class UiRoot : MonoBehaviour
                         if (_hamlet.WantsEmbark)
                         {
                             _hamlet.WantsEmbark = false;
-                            Turn(() => { _embarking = true; Ancestor.On("enter_quest_select"); });
+                            Turn(() => { _embarking = true; HeroSheet.RealmOpen = false; Ancestor.On("enter_quest_select"); });
                         }
                     }
                     break;

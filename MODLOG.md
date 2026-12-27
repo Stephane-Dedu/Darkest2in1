@@ -13235,7 +13235,7 @@ strips of the first four fights showed, with the cause of each:
   photographs of his painted model (stand-in: `portrait=name,vilhelm,x,y,size,turn,pixels,bones to leave out`). They lie in the
   pack `sir_vilhelm`. Our own pages draw DD2's packed sprites without their margins: `SoulsHeroClasses.Figure` does the same for his.
 
-## 2026-12-27 (08:40): the owner's test of d075c22: the place shrunk into the corner in every fight
+## 2026-12-27 (08:25): the owner's test of d075c22: the place shrunk into the corner in every fight
 
 - **What happened**: since `fab3bf8` the picture behind a fight is finer than the window (3200×1800 for 1600×900). Unity lays IMGUI
   out in the pixels of the picture it draws into, whatever `GL.LoadPixelMatrix` was told before: the page filled the upper left
@@ -13246,3 +13246,18 @@ strips of the first four fights showed, with the cause of each:
   session is held against the place itself (`FightBackdropLayout.ShowsWhole`); were it not whole, all pictures keep the window's size.
 - **Why the stand-in had not shown it**: its settings said `SceneryDetail = 1`, the owner's game has 2. It now has 2 as well, and
   the bug could be seen there at once. `NOCOPY=1` makes the pieces fail, to see the way back.
+
+## 2026-12-27 (09:10): the quest map without its haze, the trinket button, DD1's order of upgrades
+
+- **The valley's haze** was baked into its paint (not a layer): `tools/artkit/valley.py` measures how light the darkest paint is
+  in every block of the valley (cells of 22 by 5 by 22 units, its lower envelope), takes nine tenths of that away as light (six tenths
+  on the far Mountain, which else turns black), and gives the paint back what the haze hid. The banks of mist go; smoke stays.
+  Behind the Sprawl the bake had left a hole in the plain, hidden by the haze: a new part `Painted.Field` closes it.
+  A page needs 1.5 GB while it is worked on: three processes, started fresh (`spawn`; forked ones hung now and then).
+- **Pointing at a region** no longer darkens the rest to a third: .86 in the whole valley, .72 beside a region.
+- **Results page**: `Changed(hero)`, else the quirk field stays black without DD1's grey mask.
+- **Upgrades**: DD1's own file order (`upgrades/building/*.upgrades.json`), not the alphabet.
+- **`Ui/EstateButtons.cs`**: DD1's round buttons of the town's corner (first at x 1800, then 110 to the left), used by the Hamlet,
+  the quest map and the provisions page. The page below hears no click while the trinket window covers it. It closes when the page
+  changes.
+

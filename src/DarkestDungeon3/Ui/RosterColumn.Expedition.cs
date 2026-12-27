@@ -75,9 +75,10 @@ internal static partial class RosterColumn
                 (l.Note ?? "Click to select · Drag into the party") + "\nRight-click to inspect equipment");
             if (Gui.Hotspot(r) && !Drag.JustDropped) clicked = h;
         }
-        ExpeditionSkin.Text(new Rect(X + 6, 928, 350, 35), estate.Roster.Count > Visible
+        // Close under the last row, and left of the round buttons' names.
+        ExpeditionSkin.Text(new Rect(X + 8, FirstY + Spacing * Visible - 2, 240, 32), estate.Roster.Count > Visible
             ? $"{_top + 1}–{Mathf.Min(estate.Roster.Count, _top + Visible)} of {estate.Roster.Count} · Scroll roster"
-            : "Drag to form your party", 21, ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
+            : "Drag to form your party", 21, ExpeditionSkin.Muted, TextAnchor.MiddleLeft);
         return clicked;
     }
 }

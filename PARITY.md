@@ -1331,9 +1331,28 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 
 ## The owner's test of 27 December 2026 (build d075c22)
 - [?] "old road : bug": the place shrank into the upper left corner in every fight. The fight's finer picture is painted in
-  pieces of the window's size (MODLOG 2026-12-27, 08:40).
-- [ ] "there is a mist that goes off when hovering : a region, i prefer the hover look without the mist overall, lot more clear"
+  pieces of the window's size (MODLOG 2026-12-27, 08:25).
+- [?] "there is a mist that goes off when hovering : a region, i prefer the hover look without the mist overall, lot more clear":
+  the haze is taken out of the valley's paint itself, its banks of mist are gone, and pointing at a region darkens the others less.
 - [ ] "still some low quality textures that should be rebuilt like the ground": the Sprawl's gate with its posters first.
+- [?] "no mask if no status change": the results page masks no hero who gained and lost no quirk.
+- [?] "weaponsmithing first, 2nd armor, 3rd furnace": every building's upgrades stand in DD1's order.
+- [ ] "font needs a rework i think to be more darkest dungeon and readable" (this replaces the wish for DD2's fonts of October 2026):
+  DD1's own lettering for headings, Ubuntu (DD1's text face) for texts.
+- [?] "look up dd1 menu, i think trinkets should be bottom right still": DD1's trinket button on the quest map and the provisions
+  page, where the Hamlet has it. "Embark" stands beside the party, where "Provision" does.
+- [x] "can you make a case study of darkest dungeon 1 too": https://claude.ai/artifact/Cc8Vq2967HEKqWvuxuGrH8
+
+### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
+1. [ ] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line.
+2. [ ] Heroes who speak: DD1's lines in its balloons (resolve, acts and refusals, misses, camp, curios).
+3. [ ] Close-ups for curios, traps and rubble.
+4. [ ] More different fights for beginners (7 to 19 groups a region today, 31 to 36 in DD1).
+5. [ ] A way back after a wipe: the Shrieker's quest gives lost trinkets back.
+6. [ ] Money that forces a choice, checked by play.
+7. [ ] Pages that read at a glance: the lettering.
+8. [ ] More places per region; the Sluice.
+9. [ ] The long goal: second bosses, the Mountain's own places, its four quests played through.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
 

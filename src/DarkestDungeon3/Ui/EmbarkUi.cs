@@ -35,14 +35,26 @@ internal sealed partial class EmbarkUi
         Dd2.HamletStage.Instance?.KeepWarm();
         EstateStage.Instance?.KeepWarm();
         _party.RemoveAll(id => E.Hero(id) == null);
-        // While a hero sheet is open, the screen under it is only painted: clicks belong to the sheet.
-        if (_sheetHeroId == null || Event.current.type == EventType.Repaint)
-        {
-            if (_provisioning) DrawProvisioner(); else DrawQuestSelect();
-        }
-        DrawSheet();
+        // What lies under a hero's sheet or the trinkets is only painted: the mouse belongs to what is on top.
+        var mouse = Event.current.mousePosition;
+        bool trinkets = HeroSheet.RealmOpen, over = trinkets && RealmInventory.Panel.Contains(mouse);
+        DrawUnder(_sheetHeroId != null || over, () => { if (_provisioning) DrawProvisioner(); else DrawQuestSelect(); });
+        DrawUnder(over, () => DrawSheet());
+        EstateButtons.Trinkets(E);
+        if (trinkets) RealmInventory.Draw(E.Hero(_sheetHeroId), () => HeroSheet.RealmOpen = false);
         if (_error != null) ExpeditionSkin.Text(new Rect(560, 1040, 900, 36), _error, 23, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
         ExpeditionSkin.DrawTip();
+    }
+
+    /// <summary>Draw a page. Covered by another, it is only painted, and nothing on it answers to the mouse.</summary>
+    private static void DrawUnder(bool covered, System.Action page)
+    {
+        if (!covered) { page(); return; }
+        if (Event.current.type != EventType.Repaint) return;
+        var mouse = Event.current.mousePosition;
+        Event.current.mousePosition = new Vector2(-9999f, -9999f);
+        try { page(); }
+        finally { Event.current.mousePosition = mouse; }
     }
 
     // ================================================================ quest select
@@ -68,6 +80,10 @@ internal sealed partial class EmbarkUi
         catch (System.Exception e) { Plugin.Log.LogWarning("[embark] quest map layout: " + e.Message); }
         return _mapSpots;
     }
+
+    /// <summary>The button to the next step, between the party and the round buttons, on the map and at the shelves alike;
+    /// under it, what still holds the party back.</summary>
+    private static readonly Rect Onward = new(1190, 912, 330, 86), OnwardWhy = new(1120, 1002, 470, 60);
 
     private string _sheetHeroId;   // DD1: right-click a hero for their sheet (trinkets can be changed here)
 
@@ -157,14 +173,13 @@ internal sealed partial class EmbarkUi
         string why = Embark.WhyCantEmbark(E, _quest, heroes, S.Hamlet.AnyResolveCanEmbark);
         if (why == null && !Embark.PackFits(S.Campaign, _quest, heroes, _cart, S.Provisioner, S.Content.Items))
             why = "Make room for the quest items and starting supplies.";
-        var provisionRect = new Rect(1190, 905, 330, 90);
-        ExpeditionSkin.Text(new Rect(1190, 1006, 330, 40), why ?? "The party is ready to provision.", 22,
+        ExpeditionSkin.Text(OnwardWhy, why ?? "The party is ready to provision.", 22,
             why == null ? ExpeditionSkin.Ivory : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
-        if (_expeditionStyle ? ExpeditionButton(provisionRect, "Provision", why == null, 38)
-            : Gui.DdButton(provisionRect, why ?? "Provision", why == null, why == null ? 40 : 18))
+        if (_expeditionStyle ? ExpeditionButton(Onward, "Provision", why == null, 38)
+            : Gui.DdButton(Onward, why ?? "Provision", why == null, why == null ? 40 : 18))
         {
             Dd1Audio.Play("/ui/town/provision_button");
-            TurnPage(() => { _provisioning = true; _error = null; Ancestor.On("enter_provision_select"); });
+            TurnPage(() => { _provisioning = true; _error = null; HeroSheet.RealmOpen = false; Ancestor.On("enter_provision_select"); });
         }
     }
 
@@ -462,8 +477,8 @@ internal sealed partial class EmbarkUi
         var heroes = Heroes();
         string why = Embark.WhyCantEmbark(E, _quest, heroes, S.Hamlet.AnyResolveCanEmbark)
             ?? (GoldLeft < 0 ? "Not enough gold for these supplies." : null);
-        if (why != null) ExpeditionSkin.Text(new Rect(1080, 978, 480, 90), why, 22, ExpeditionSkin.Red, TextAnchor.MiddleRight);
-        if (!ExpeditionSkin.Button(new Rect(1580, 980, 320, 86), "Embark", why == null, 40)) return;
+        if (why != null) ExpeditionSkin.Text(OnwardWhy, why, 22, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
+        if (!ExpeditionSkin.Button(Onward, "Embark", why == null, 40)) return;
         if (Preview) { _error = "Read-only preview. No expedition started."; return; }
         AskInTurn(Lacks(length, heroes), (question, next) => AskBox.Ask(question, S.Lore?.Text("town_provision_embark_yes"),
             S.Lore?.Text("town_provision_embark_no"), next), () => SetOff(heroes));

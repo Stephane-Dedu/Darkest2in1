@@ -531,9 +531,9 @@ internal sealed class EstateStage : MonoBehaviour
         foreach (var pair in _regions)
         {
             var region = pair.Value;
-            // What is pointed at or stood before is lit, the rest of the valley steps back.
+            // What is pointed at or stood before is lit; the rest of the valley steps back a little and stays clear.
             bool chosen = pair.Key == _hover || pair.Key == _eye.Location;
-            float wanted = chosen ? 1.12f : _hover == null && _eye.Location == null ? 1f : _eye.Location == null ? .68f : .6f;
+            float wanted = chosen ? 1.3f : _hover == null && _eye.Location == null ? 1f : _eye.Location == null ? .86f : .72f;
             float light = Mathf.MoveTowards(region.Light, wanted, Time.unscaledDeltaTime * 2.2f);
             if (light == region.Light) continue;
             region.Light = light;

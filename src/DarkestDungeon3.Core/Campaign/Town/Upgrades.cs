@@ -42,13 +42,16 @@ public sealed class UpgradeTrees
         return trees;
     }
 
+    /// <summary>The trees of one building, first to last as DD1 lists them: the Blacksmith's weapons, armour, then furnace.</summary>
+    public List<string> Of(string building) => Trees.Keys.Where(t => t.StartsWith(building + ".", StringComparison.Ordinal)).ToList();
+
     public UpgradeLevel Find(string treeId, string code) =>
         Trees.TryGetValue(treeId, out var levels) ? levels.FirstOrDefault(l => l.Code == code) : null;
 
     /// <summary>DD1's building completion ratio, rounded as the Unity port's upgrade window does.</summary>
     public int Percent(Estate estate, string building)
     {
-        var levels = Trees.Where(t => t.Key.StartsWith(building + ".", StringComparison.Ordinal)).SelectMany(t => t.Value).ToList();
+        var levels = Of(building).SelectMany(t => Trees[t]).ToList();
         return levels.Count == 0 ? 0 : (int)Math.Round(100f * levels.Count(l => estate.Upgrades.Contains(l.Key)) / levels.Count);
     }
 

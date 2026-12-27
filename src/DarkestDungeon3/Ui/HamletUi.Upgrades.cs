@@ -51,7 +51,7 @@ internal sealed partial class HamletUi
         if (Art.Dd1("campaign", "town", "buildings", "blgupgradebg.png") is { } frame) GUI.DrawTexture(panel, frame);
         else Gui.Fill(panel, new Color(0.04f, 0.035f, 0.03f, 0.97f));
         var lore = S.Lore;
-        var trees = S.Buildings.Trees.Trees.Keys.Where(k => k.StartsWith(building + ".")).OrderBy(k => k).ToList();
+        var trees = S.Buildings.Trees.Of(building);
         int total = trees.Sum(t => S.Buildings.Trees.Trees[t].Count);
         // The panel's plaque says how far the building is upgraded; what it is good for stands beside it.
         Gui.Text(new Rect(588, 298, 200, 30), "Upgraded", 21, Gui.Dd1Class, TextAnchor.MiddleCenter);

@@ -53,6 +53,14 @@ public class HamletTests
     }
 
     [Fact]
+    public void BuildingUpgradesStandInDd1sOrder()
+    {
+        Assert.Equal(new[] { "blacksmith.weapon", "blacksmith.armour", "blacksmith.cost" }, B.Trees.Of(Buildings.Blacksmith));
+        Assert.Equal(new[] { "stage_coach.numrecruits", "stage_coach.rostersize", "stage_coach.upgraded_recruits" }, B.Trees.Of(Buildings.StageCoach));
+        Assert.Empty(B.Trees.Of(Buildings.Graveyard));
+    }
+
+    [Fact]
     public void FromBeyondOffersThreeFallenHeroesAndOnlyOneReturns()
     {
         var h = NewHamlet(41);

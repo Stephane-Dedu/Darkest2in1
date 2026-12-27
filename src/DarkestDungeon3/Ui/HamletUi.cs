@@ -380,21 +380,15 @@ internal sealed partial class HamletUi
         }
         if (_exchangeOpen) DrawHeirloomExchange();
 
-        // Navigation buttons (113 px), centred from x 1800 leftwards every 110.
-        NavButton(1800, Art.Dd1("campaign", "town", "realm_inventory", "realm_inventory.icon.png"), $"Trinkets ({E.Trinkets.Count})", HeroSheet.RealmOpen,
-                  () =>
-                  {
-                      HeroSheet.RealmOpen = !HeroSheet.RealmOpen;
-                      Runtime.Dd1Audio.Play(HeroSheet.RealmOpen ? "/ui/town/trinket_open" : "/ui/town/trinket_close");
-                  });
-        NavButton(1690, Art.Dd1("campaign", "town", "activity_log", "activity_log.icon.png"), "Activity log", _panel == Panel.Log,
+        EstateButtons.Trinkets(E);
+        EstateButtons.Draw(1, Art.Dd1("campaign", "town", "activity_log", "activity_log.icon.png"), "Activity log", _panel == Panel.Log,
                   () =>
                   {
                       if (_panel != Panel.Log) Dd1Audio.Play("/ui/town/page_open");
                       _panel = _panel == Panel.Log ? Panel.Town : Panel.Log;
                   });
         if (E.TownEventId != null)
-            NavButton(1580, EventArt("town_event.icon.png"), "The week's event", false, () => _eventSeenWeek = -1);
+            EstateButtons.Draw(2, EventArt("town_event.icon.png"), "The week's event", false, () => _eventSeenWeek = -1);
 
         if (ExpeditionSkin.Button(new Rect(810, 978, 360, 76), "Embark", size: 38, over: ButtonSounds.OverEmbark))
         {
@@ -409,18 +403,6 @@ internal sealed partial class HamletUi
         var leave = new Rect(14, BarY + 62, 110, 34);
         Gui.Text(leave, "Leave", 20, leave.Contains(Event.current.mousePosition) ? Color.white : Gui.Dd1Class, TextAnchor.MiddleLeft);
         if (Gui.Hotspot(leave)) UiRoot.Turn(Driver.Instance.LeaveHamlet);
-    }
-
-    private void NavButton(float centreX, Texture2D icon, string tip, bool selected, System.Action click)
-    {
-        var r = new Rect(centreX - 56, BarY + 45 - 56, 113, 113);
-        bool hover = r.Contains(Event.current.mousePosition);
-        if (selected || hover) r.y -= 5;   // DD1's "selected hop"
-        var overlay = Art.Dd1("campaign", "town", "estate_summary", "estate_summary.selected_overlay.png");
-        if (selected && overlay != null) GUI.DrawTexture(new Rect(r.x + 5, r.y - 13, 103, 139), overlay);
-        if (icon != null) GUI.DrawTexture(r, icon); else Gui.Fill(r, new Color(0.15f, 0.12f, 0.09f));
-        if (hover) Gui.Text(new Rect(centreX - 120, r.y - 30, 240, 26), tip, 18, Gui.Dd1Text, TextAnchor.MiddleCenter);
-        if (Gui.Hotspot(r)) click();
     }
 
     private bool _regionsOpen;
