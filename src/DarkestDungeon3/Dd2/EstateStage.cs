@@ -16,6 +16,7 @@ namespace DarkestDungeon3.Dd2;
 internal sealed class EstateStage : MonoBehaviour
 {
     private const int Layer = 31, MaxPages = 16, MaxParts = 700, Veils = 2501;
+    private const float NearPlane = 5f, Sparks = .45f;
     private const long MaxBytes = 314572800L;
     private static readonly Vector3 Origin = new(30000f, 26000f, 0f);
     private readonly HamletSceneLease _lease = new();
@@ -43,6 +44,7 @@ internal sealed class EstateStage : MonoBehaviour
     private float _started, _waited;
     private double _clock;
     private string _hover;
+    private Vector2 _tilt, _wantedTilt;
     private (Vector2 Point, Vector3 Eye, string Location) _picked;
     private int _shownFrame = -10;
 
@@ -124,14 +126,31 @@ internal sealed class EstateStage : MonoBehaviour
         catch (Exception ex) { Refuse(ex.Message); }
     }
 
-    internal void Lean(string location)
+    /// <summary>Flies to a region, or back over the whole valley.</summary>
+    internal void Fly(string location)
     {
-        if (_estate != null && !(location == _eye.Location))
-        {
-            _eye.Lean(_estate, location);
-            if (!HamletStage.MotionEnabled) _eye.Settle();
-        }
+        _eye.Fly(location);
+        if (!HamletStage.MotionEnabled) _eye.Settle();
     }
+
+    /// <summary>The map has just been opened: at a region the eye is there already, to the whole valley it comes down.</summary>
+    internal void Open(string location)
+    {
+        _eye.Enter();
+        if (location == null && HamletStage.MotionEnabled) return;
+        _eye.Fly(location);
+        _eye.Settle();
+    }
+
+    /// <summary>How close the eye is to a region, from 0 to 1.</summary>
+    internal float Near(string location) => _eye.Near(location);
+
+    /// <summary>Where on the page the middle of the view lies: what covers the page's sides moves it.</summary>
+    internal float Middle { get; set; } = 960f;
+
+    /// <summary>The eye gives way a little to the side the cursor is on, so that near and far things part.</summary>
+    internal void Follow(Vector2 cursor) =>
+        _wantedTilt = new Vector2(Mathf.Clamp(cursor.x / 960f - 1f, -1f, 1f), Mathf.Clamp(1f - cursor.y / 540f, -1f, 1f));
 
     internal void Hover(string location) => _hover = location;
 
@@ -164,9 +183,9 @@ internal sealed class EstateStage : MonoBehaviour
         var estate = (_estate = PaintedEstate.Load(packs)
             ?? throw new FileNotFoundException("The painted estate has no manifest"));
         _camera.fieldOfView = estate.FieldOfView;
-        _camera.nearClipPlane = estate.Near;
+        _camera.nearClipPlane = NearPlane;
         _camera.farClipPlane = estate.Far;
-        _eye.Lean(estate, null);
+        _eye.Fly(null);
         _packTask = Task.Run(() => Read(packs, estate));
     }
 
@@ -258,10 +277,18 @@ internal sealed class EstateStage : MonoBehaviour
 
     private void PlaceCamera()
     {
-        float now = (float)(_clock % 7200.0);
-        var sway = new Vector3(0.9f * Mathf.Sin(now * 0.23f), 0.35f * Mathf.Sin(now * 0.31f + 1.3f), 0f);
-        _camera.transform.localPosition = At(_eye.View.Eye) + sway;
-        _camera.transform.LookAt(Origin + At(_eye.View.Look));
+        Vector3 eye = At(_eye.View.Eye), look = At(_eye.View.Look);
+        if (HamletStage.MotionEnabled)
+        {
+            float now = (float)(_clock % 7200.0), reach = (look - eye).magnitude;
+            _tilt = Vector2.Lerp(_tilt, _wantedTilt, 1f - Mathf.Exp(-2.5f * Time.unscaledDeltaTime));
+            eye += reach * new Vector3(.012f * _tilt.x + .0025f * Mathf.Sin(now * 0.23f), .006f * _tilt.y + .001f * Mathf.Sin(now * 0.31f + 1.3f), 0f);
+        }
+        _camera.transform.localPosition = eye;
+        _camera.transform.LookAt(Origin + look);
+        float high = _camera.nearClipPlane * Mathf.Tan(_camera.fieldOfView * Mathf.Deg2Rad / 2f), wide = high * 16f / 9f;
+        float aside = wide * (Middle / 960f - 1f);
+        _camera.projectionMatrix = Matrix4x4.Frustum(-wide - aside, wide - aside, -high, high, _camera.nearClipPlane, _camera.farClipPlane);
     }
 
     private bool Advance()
@@ -421,7 +448,8 @@ internal sealed class EstateStage : MonoBehaviour
         main.loop = true;
         main.prewarm = true;
         main.duration = 8f;
-        main.maxParticles = ember.Count;
+        int count = Mathf.CeilToInt(ember.Count * Sparks);
+        main.maxParticles = count;
         main.simulationSpace = ParticleSystemSimulationSpace.Local;
         main.useUnscaledTime = true;
         main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 7f);
@@ -430,7 +458,7 @@ internal sealed class EstateStage : MonoBehaviour
         main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.62f, 0.2f, 0.95f),
             new Color(1f, 0.3f, 0.07f, 0.85f));
         var emission = sparks.emission;
-        emission.rateOverTime = (float)ember.Count / 6f;
+        emission.rateOverTime = count / 6f;
         var shape = sparks.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(ember.Width, 18f, 1f);
@@ -503,8 +531,9 @@ internal sealed class EstateStage : MonoBehaviour
         foreach (var pair in _regions)
         {
             var region = pair.Value;
-            float wanted = (_eye.Location == null || pair.Key == _eye.Location ? 1f : 0.74f)
-                * (pair.Key == _hover ? 1.22f : 1f);
+            // What is pointed at or stood before is lit, the rest of the valley steps back.
+            bool chosen = pair.Key == _hover || pair.Key == _eye.Location;
+            float wanted = chosen ? 1.12f : _hover == null && _eye.Location == null ? 1f : _eye.Location == null ? .68f : .6f;
             float light = Mathf.MoveTowards(region.Light, wanted, Time.unscaledDeltaTime * 2.2f);
             if (light == region.Light) continue;
             region.Light = light;
@@ -529,7 +558,7 @@ internal sealed class EstateStage : MonoBehaviour
             foreach (var place in _estate.Places.Values)
             {
                 var tuple = PaintedEstate.Project(_eye.View, _estate.FieldOfView, place.Hub);
-                float x = tuple.X;
+                float x = tuple.X + Middle - 960f;
                 float y = tuple.Y;
                 float scale = tuple.Scale;
                 float num = (point.x - x) / (place.Reach * scale);
@@ -546,11 +575,11 @@ internal sealed class EstateStage : MonoBehaviour
         return found;
     }
 
-    internal (Vector2 Point, float Reach)? Spot(string location)
+    /// <summary>Where on the page a region's name hangs over it.</summary>
+    internal Vector2 Sign(string location)
     {
-        if (_estate == null || location == null || !_estate.Places.TryGetValue(location, out var place)) return null;
-        var(x, y, scale) = PaintedEstate.Project(_eye.View, _estate.FieldOfView, place.Hub);
-        return (new Vector2(x, y), place.Reach * scale);
+        var (x, y, _) = PaintedEstate.Project(_eye.View, _estate.FieldOfView, EstateViews.Sign(location));
+        return new Vector2(x + Middle - 960f, y);
     }
 
     private void BeforeCamera(ScriptableRenderContext context, Camera camera)
@@ -619,6 +648,7 @@ internal sealed class EstateStage : MonoBehaviour
         _nextPage = (_nextPart = (_nextVeil = 0));
         _bytes = 0L;
         _hover = null;
+        _tilt = _wantedTilt = default;
         _picked = default;
         _eye.Reset();
         _lease.Reset();

@@ -43,6 +43,7 @@ namespace Run
                     case "trace": Painter.Trace.Clear(); Painter.Tracing = true; Stage.Film(3); Painter.Tracing = false; System.IO.File.WriteAllLines($"/tmp/trace-{v}.txt", Painter.Trace); break; case "camp": D.MakeCamp(); break; case "meal": D.EatMeal((Meal)I(v)); break; case "break": D.BreakCamp(); break; case "say": Say(); break; case "leave": D.Leave(); break; case "key": Loop.Inputs.Enqueue(new Loop.Input { type = EventType.KeyDown, key = Enum.Parse<KeyCode>(v) }); break;
                     case "click": Click(F(a[0]), F(a[1])); break; case "hover": Mouse(F(a[0]), F(a[1])); Stage.Step(2); break;
                     case "scout": { var x = D.Expedition; Console.WriteLine("scouted " + x.Map.ScoutFrom(x.InRoom ? x.RoomId : x.Map.Corridor(x.CorridorId).RoomA, I(a[0]), revealSecrets: true)); break; }
+                    case "valley": Valley(a); break;
                     case "gold": { var purse = Session.Current.Save.Estate; purse.Add(DarkestDungeon3.Core.Campaign.Currency.Gold, I(v) - purse.Get(DarkestDungeon3.Core.Campaign.Currency.Gold)); break; }
                     case "calm": Session.Current.Save.Estate.TownEventId = null; break; case "drag": Mouse(F(a[0]), F(a[1])); Stage.Step(1); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDown }); Stage.Step(1); Mouse(F(a[2]), F(a[3])); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDrag }); Stage.Step(2); if (a.Length < 5) { Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseUp }); Stage.Step(2); } break; case "rich": Rich(string.IsNullOrEmpty(v) ? 8 : I(v)); break; case "raw": Stage.Film(1); foreach (var (n, t) in new[] { ("scene", ExpeditionViewStage.Instance.TextureFor(D.Expedition)), ("party", ExpeditionViewStage.Instance.PartyTextureFor(D.Expedition)) }) if (t != null) Stage.Shot(v + "-" + n, Reg.Need<STex>(t)); break;
                     case "results": Results(v); break;
@@ -105,6 +106,19 @@ namespace Run
             typeof(Driver).GetMethod("CompleteHomecoming", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(D, new object[] { o });
         }
         /// <summary>An estate some weeks old: heroes of every class, upgrades, wounds, a grave, trinkets and coin.</summary>
+        /// <summary>The valley of the quest map alone, seen from its overview, from one of its regions or from any eye.</summary>
+        static void Valley(string[] a)
+        {
+            const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var stage = EstateStage.Instance; Stage.Until(() => stage.Ready, 40, "the valley");
+            object Own(object of, string field) => of.GetType().GetField(field, own).GetValue(of);
+            var eye = (DarkestDungeon3.Core.Presentation.EstateCamera)Own(stage, "_eye");
+            if (a.Length > 1) stage.Lean(a[1] == "-" ? null : a[1]);
+            if (a.Length > 7) { var to = (float[])Own(eye, "_to"); for (int i = 0; i < 6; i++) to[i] = F(a[2 + i]); }
+            eye.Settle(); if (a.Length > 8) ((Camera)Own(stage, "_camera")).fieldOfView = F(a[8]);
+            Stage.Film(2); Stage.Shot(a[0], Reg.Need<STex>((Texture)Own(stage, "_texture")));
+        }
+
         static void Rich(int weeks)
         {
             var s = Session.Current; var e = s.Save.Estate; var rng = new DarkestDungeon3.Core.Rng(23); e.QuestsCompleted = 14; foreach (var u in new[] { "stage_coach.rostersize:a", "stage_coach.rostersize:b", "stage_coach.numrecruits:a", "blacksmith.weapon:a", "blacksmith.armour:a", "guild.skill_levels:a", "tavern.bar.slots:a" }) e.Upgrades.Add(u);

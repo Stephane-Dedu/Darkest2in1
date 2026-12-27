@@ -83,8 +83,6 @@ internal sealed partial class EmbarkUi
     private void DrawQuestSelect()
     {
         if (_quest != null && !E.Quests.Contains(_quest)) _quest = null;
-        if (_focusedZone == null || (_focusedZone != QuestBoard.DarkestDungeon && !CampaignRegions.Enabled(E, _focusedZone)))
-            FocusArea(_quest?.Dungeon ?? E.Quests.FirstOrDefault()?.Dungeon);
         _expeditionStyle = true;
         ExpeditionSkin.Prepare();
         foreach (var location in CampaignRegions.Legacy)
@@ -94,6 +92,9 @@ internal sealed partial class EmbarkUi
                 _mapAreas[location] = areas[0];
         }
         bool num = DrawValley();
+        // Over the painted valley nothing is chosen until the player does; the flat maps lay out the first quest.
+        if (!num && (_focusedZone == null || (_focusedZone != QuestBoard.DarkestDungeon && !CampaignRegions.Enabled(E, _focusedZone))))
+            FocusArea(_quest?.Dungeon ?? E.Quests.FirstOrDefault()?.Dungeon);
         bool map3d = !num && DrawMap3DBackground();
         var paintedMap = num || map3d ? null : ExpeditionMapArt.Background;
         if (!num && !map3d)
@@ -128,7 +129,9 @@ internal sealed partial class EmbarkUi
                 DrawDungeon("darkestdungeon", darkestPos, new[] { "darkestdungeon" });
         }
 
-        if (_quest != null) DrawQuestScroll(_quest); else DrawEmptyQuestPanel();
+        if (num) DrawLetter();
+        else if (_quest != null) DrawQuestScroll(_quest);
+        else DrawEmptyQuestPanel();
 
         DrawPartySlots(PartyPlate);
 

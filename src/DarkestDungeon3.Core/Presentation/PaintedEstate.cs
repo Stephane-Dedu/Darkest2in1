@@ -17,11 +17,8 @@ public sealed class PaintedEstate
     public sealed class Place
     {
         public string Location { get; internal set; }
-        public View Lean { get; internal set; }
         public HamletLayout.Point Hub { get; internal set; }
         public float Reach { get; internal set; }
-        public float LabelX { get; internal set; }
-        public float LabelY { get; internal set; }
     }
 
     public sealed class Ember
@@ -46,7 +43,6 @@ public sealed class PaintedEstate
     public float FieldOfView { get; private set; }
     public float Near { get; private set; }
     public float Far { get; private set; }
-    public View Overview { get; private set; }
     public IReadOnlyDictionary<string, Place> Places { get; private set; }
     public IReadOnlyList<PaintedTown.Turn> Turns { get; private set; }
     public IReadOnlyList<PaintedTown.Flock> Birds { get; private set; }
@@ -72,31 +68,18 @@ public sealed class PaintedEstate
         {
             if (!(doc["places"]?[location] is JObject row))
                 throw new InvalidDataException("The painted estate misses " + location);
-            if (!(row["label"] is JArray { Count: 2 } label))
-                throw new InvalidDataException("A region of the painted estate needs a place for its name");
-            places.Add(location, new Place { Location = location, Lean = ReadView(row["lean"]),
-                Hub = PaintedTown.Point(row["hub"]), Reach = PaintedTown.Number(row["reach"], 1f, 1000f),
-                LabelX = PaintedTown.Number(label[0], 0f, 1920f), LabelY = PaintedTown.Number(label[1], 0f, 1080f) });
+            places.Add(location, new Place { Location = location, Hub = PaintedTown.Point(row["hub"]),
+                Reach = PaintedTown.Number(row["reach"], 1f, 1000f) });
         }
         var estate = new PaintedEstate { FieldOfView = PaintedTown.Number(doc["fov"], 10f, 80f),
             Near = PaintedTown.Number(doc["near"], 0.1f, 200f), Far = PaintedTown.Number(doc["far"], 100f, 4000f),
-            Overview = ReadView(doc["view"]), Places = places, Turns = PaintedTown.ReadTurns(doc["turns"]),
+            Places = places, Turns = PaintedTown.ReadTurns(doc["turns"]),
             Birds = PaintedTown.ReadBirds(doc["birds"]), Embers = PaintedTown.Rows(doc["embers"], 8)
             .Select(jToken => new Ember { At = PaintedTown.Point(jToken["at"]),
             Width = PaintedTown.Number(jToken["width"], 1f, 400f), Height = PaintedTown.Number(jToken["height"], 1f, 400f),
             Count = (int)PaintedTown.Number(jToken["count"], 1f, 200f) }).ToArray() };
         if (!(estate.Near < estate.Far)) throw new InvalidDataException("The painted estate has no depth");
         return estate;
-    }
-
-    private static View ReadView(JToken token)
-    {
-        if (!(token is JObject row))
-            throw new InvalidDataException("The painted estate needs an eye and what it looks at");
-        var view = new View(PaintedTown.Point(row["eye"]), PaintedTown.Point(row["look"]));
-        if (!(view.Look.Z - view.Eye.Z > 10f))
-            throw new InvalidDataException("The painted estate is seen from the Hamlet, looking up the valley");
-        return view;
     }
 
     public static (float X, float Y, float Scale) Project(in View view, float fieldOfView, HamletLayout.Point point)
