@@ -1117,6 +1117,7 @@ internal sealed partial class Driver : MonoBehaviour
     private void CompleteHomecoming(List<HeroOutcome> outcomes)
     {
         var exp = Expedition;
+        ExpeditionViewStage.Instance?.KeepFarewell(exp);
         var rng = new Rng(exp.Seed * 31 + exp.StepsTaken);
         LastReport = Homecoming.Report(S.Save.Estate, S.Campaign, exp, outcomes, S.Content.Items, rarity => S.Catalog.RandomTrinket(rarity, rng), EquipmentBuffs);
         HomecomingLog = LastReport.Log;

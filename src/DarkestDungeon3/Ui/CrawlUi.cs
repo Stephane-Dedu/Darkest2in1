@@ -50,6 +50,14 @@ internal sealed partial class CrawlUi
             return;
         }
 
+        // The page that asks whether the party goes home takes every click as well: the heroes' skills lie right under its choices.
+        if (_quest.Asking && Event.current.type != EventType.Repaint)
+        {
+            UiRoot.ModalOpen = true;
+            _quest.DrawPage();
+            return;
+        }
+
         if (DrawCloseUp(crawl, exp)) return;
         if (Event.current.type == EventType.Repaint && _curioPanel != null && _curioPanel == CrawlInventoryInput.CurioPanelKey(crawl))
             ExpeditionViewStage.Instance?.Inspect();
@@ -92,6 +100,7 @@ internal sealed partial class CrawlUi
         if (_sheetHeroId != null && S.Save.Estate.Hero(_sheetHeroId) is { } sheetHero)
         {
             UiRoot.ModalOpen = true;
+            Gui.ForgetTip();
             Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), new Color(0, 0, 0, 0.55f));
             HeroSheet.Draw(sheetHero, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing);
             Gui.DrawAnnouncement();
@@ -103,8 +112,12 @@ internal sealed partial class CrawlUi
         else if (exp.Camp != null) DrawCamp(crawl, exp);
         else if (!_quest.Asking) { DrawPrompt(crawl, exp); DrawSecretControls(crawl, exp); }
         Gui.DrawAnnouncement(exp.Camp != null ? CampNoticeY : Gui.NoticeY);
+        if (_quest.Asking)
+        {
+            UiRoot.ModalOpen = true;
+            Gui.ForgetTip();
+        }
         _quest.DrawPage();
-        if (_quest.Asking) UiRoot.ModalOpen = true;
         _pageBusy = UiRoot.ModalOpen;
         if (ResolveMoments.Next != null) UiRoot.ModalOpen = true;   // the party stops for whoever breaks
     }

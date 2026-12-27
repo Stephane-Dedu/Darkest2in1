@@ -43,7 +43,7 @@ internal static class ExpeditionSkin
 
     public static void Prepare()
     {
-        PrepareFonts();
+        if (Lettering.Of(heading: true) == null) PrepareFonts();
         if (_started || !HasCatalog()) return;
         _started = true;
         foreach (string name in new[] { "ui_button_banner", "ui_labelbg", "ui_divider_long", "ui_arrow",
@@ -87,8 +87,10 @@ internal static class ExpeditionSkin
         return handle;
     }
 
+    /// <summary>The font of the mod's pages, for headings or for texts: DD1's letters, else DD2's once they are loaded.</summary>
     internal static Font NativeFont(bool heading)
     {
+        if (Lettering.Of(heading) is { } own) return own;
         PrepareFonts();
         if (!_fontsStarted) return null;
         var h = heading ? _heading : _body;

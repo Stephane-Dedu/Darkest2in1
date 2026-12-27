@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -19,6 +20,7 @@ internal sealed class ResultsUi
     private const float TileWidth = 72f, TileHeight = 144f, TilePitch = 80f, FrameWidth = 533f;
     private const float ExperienceSeconds = 2f, QuirkWait = .666f, QuirkFade = .8f, WorthSeconds = 1f;
     private const float Middle = 960f, Settle = .45f;                        // the page comes up from black first
+    private const float BarTop = 958f;                                       // the way on lies on a bar across the page's foot
 
     private bool _heroes;
     private HomecomingReport _shown;
@@ -71,18 +73,19 @@ internal sealed class ResultsUi
 
     // ---------------- the page ----------------
 
+    /// <summary>The place the party has just left, or a painting of its region when nothing of it is kept.</summary>
     private static void DrawPlace(QuestOffer quest)
     {
-        var screen = new Rect(0, 0, Gui.W, Gui.H);
-        if (quest != null && (LoadingPage.Painting(quest) ?? ExpeditionMapArt.Region(quest.Dungeon)) is { } place)
-        {
-            var old = GUI.color;
-            GUI.color = new Color(.5f, .48f, .46f);
-            GUI.DrawTexture(screen, place, ScaleMode.ScaleAndCrop);
-            GUI.color = Color.black;
-            GUI.DrawTexture(screen, Darkness.Edges);
-            GUI.color = old;
-        }
+        var above = new Rect(0, 0, Gui.W, BarTop + 10f);
+        var seen = ExpeditionViewStage.Instance?.Farewell;
+        var place = seen != null ? seen : quest == null ? null : LoadingPage.Painting(quest) ?? ExpeditionMapArt.Region(quest.Dungeon);
+        if (place == null) return;
+        var old = GUI.color;
+        GUI.color = seen != null ? new Color(.74f, .72f, .7f) : new Color(.5f, .48f, .46f);
+        GUI.DrawTexture(above, place, ScaleMode.ScaleAndCrop);
+        GUI.color = new Color(0f, 0f, 0f, .8f);
+        GUI.DrawTexture(above, Darkness.Edges);
+        GUI.color = old;
     }
 
     private static void DrawOutcome(HomecomingReport report)
@@ -94,7 +97,7 @@ internal sealed class ResultsUi
             _ => ("raid_results.quest_not_completed_escape_background", Words("quest_result_was_not_completed_escape", "Escape"), Color.black),
         };
         if (Picture(picture) is { } page) GUI.DrawTexture(new Rect(Middle - page.width / 2f, 0, page.width, page.height), page);
-        if (Art.Dd1("shared", "progression", "progression_bar.png") is { } bar) GUI.DrawTexture(new Rect(0, 958, bar.width, bar.height), bar);
+        if (Art.Dd1("shared", "progression", "progression_bar.png") is { } bar) GUI.DrawTexture(new Rect(0, BarTop, bar.width, bar.height), bar);
         Gui.Text(new Rect(700, 82, 520, 64), words, 46, colour, TextAnchor.MiddleCenter, heading: true);
         if (report.Quest is not { } quest) return;
         string name = QuestText.Name(quest, id => S.Lore?.Text(id));
@@ -154,7 +157,7 @@ internal sealed class ResultsUi
         DrawTotal(_tally.HeirloomsAt(seconds), 712f, null, _tally.Heirlooms, seconds, 1.4f);
 
         if (Event.current.type == EventType.Repaint) Hear(seconds);
-        if (seconds < _tally.Seconds && Event.current.type == EventType.MouseDown && Event.current.mousePosition.y < 958f)
+        if (seconds < _tally.Seconds && Event.current.type == EventType.MouseDown && Event.current.mousePosition.y < BarTop)
         {
             _opened = Time.unscaledTime - _tally.Seconds;   // the player has seen enough of the counting
             Event.current.Use();

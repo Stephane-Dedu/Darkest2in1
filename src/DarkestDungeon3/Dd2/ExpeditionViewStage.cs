@@ -82,6 +82,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         RenderPipelineManager.endCameraRendering -= OnCameraEnded;
         ResetCatalog();
         ReleaseRun();
+        ReleaseFarewell();
         _colours.Dispose();
         _closeColours.Dispose();
         if (Instance == this) Instance = null;
@@ -257,6 +258,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (PartyCamera != null) PartyCamera.enabled = false;
         var driver = Driver.Instance;
         var exp = driver?.Expedition;
+        TickFarewell(driver?.Phase);
         TickStars(driver, exp);
         DrawFight(driver, exp);
         Shade = driver?.Phase is not (Phase.Crawling or Phase.Fighting) ? 0f : SceneComing(driver) ? 1f

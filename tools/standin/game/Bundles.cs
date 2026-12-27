@@ -27,7 +27,7 @@ namespace Sim
         public static IEnumerable<string> Names(string bundle) => Open(bundle)?.named.Keys ?? Enumerable.Empty<string>();
         static bool Suits(int cls, Type t) => cls switch { 1 => t == typeof(GameObject) || t == typeof(UObj), 21 => t.IsAssignableFrom(typeof(Material)), 28 => t.IsAssignableFrom(typeof(Texture2D)), 43 => t.IsAssignableFrom(typeof(Mesh)), 48 => t.IsAssignableFrom(typeof(Shader)), 128 => t.IsAssignableFrom(typeof(Font)), 213 => t.IsAssignableFrom(typeof(Sprite)), 74 => t.IsAssignableFrom(typeof(AnimationClip)), 114 => typeof(ScriptableObject).IsAssignableFrom(t) || t == typeof(UObj), _ => t == typeof(UObj) };
         public static UObj Follow(AssetsFileInstance f, F p) => Ref(f, p); static UObj Ref(AssetsFileInstance f, F p) { long id = p["m_PathID"].AsLong; if (id == 0) return null; var g = Follow(f, p["m_FileID"].AsInt); return g == null ? null : Get(g, id); }
-        static T New<T>() where T : class { var o = (T)RuntimeHelpers.GetUninitializedObject(typeof(T)); GC.SuppressFinalize(o); return o; }
+        internal static T New<T>() where T : class { var o = (T)RuntimeHelpers.GetUninitializedObject(typeof(T)); GC.SuppressFinalize(o); return o; }
         public static UObj Get(AssetsFileInstance f, long id)
         {
             var key = (f.name, id); if (made.TryGetValue(key, out var o)) return o; var info = f.file.GetAssetInfo(id); if (info == null) return null; if (!busy.Add(key)) return null; try { o = Make(f, info, key); } catch (Exception e) { Log.Error($"asset {f.name} {id} class {info.TypeId}: {e.GetType().Name}: {e.Message}\n" + string.Join("\n", (e.StackTrace ?? "").Split('\n').Take(4))); o = null; } finally { busy.Remove(key); } made[key] = o; return o;
@@ -145,5 +145,16 @@ namespace Sim
         {
             var p = Floats(c["m_Vertices"]); int n = p.Length / 3; m.pos = Enumerable.Range(0, n).Select(i => new Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])).ToArray(); if (c["m_Normals"]["m_NumItems"].AsUInt > 0) { var q = Floats(c["m_Normals"]); var s = Unpack(c["m_NormalSigns"]); m.nrm = Enumerable.Range(0, n).Select(i => { float x = q[i * 2], y = q[i * 2 + 1], z = 1 - x * x - y * y; if (z >= 0) z = MathF.Sqrt(z); else { z = 0; var e = new Vector2(x, y).normalized; x = e.x; y = e.y; } return new Vector3(x, y, s[i] == 0 ? -z : z); }).ToArray(); } uint info = c["m_UVInfo"].AsUInt; var uv = Floats(c["m_UV"]); int at = 0; if (info != 0) { for (int u = 0; u < 8; u++) { uint x = info >> (u * 4) & 15; if ((x & 4) == 0) continue; int d = 1 + (int)(x & 3); int a0 = at; m.uv[u] = d == 2 ? Enumerable.Range(0, n).Select(i => new Vector2(uv[a0 + i * 2], uv[a0 + i * 2 + 1])).ToArray() : Enumerable.Range(0, n).Select(i => new Vector4(uv[a0 + i * d], d > 1 ? uv[a0 + i * d + 1] : 0, d > 2 ? uv[a0 + i * d + 2] : 0, 0)).ToArray(); at += n * d; } } else if (uv.Length >= n * 2) m.uv[0] = Enumerable.Range(0, n).Select(i => new Vector2(uv[i * 2], uv[i * 2 + 1])).ToArray(); var idx = Unpack(c["m_Triangles"]); m.subs.Clear(); m.subs.Add((idx, MeshTopology.Triangles, 0)); Missing.Hit("compressed mesh " + m.name + " (one submesh only)");
         }
+    }
+}
+namespace N
+{
+    using Sim;
+    /// <summary>A bundle the mod opens itself.</summary>
+    public static class UnityEngine_AssetBundle
+    {
+        class SBundle : S { public string path; }
+        public static AssetBundle LoadFromFile_Internal(string path, uint crc, ulong offset) { if (!File.Exists(path)) return null; var b = Store.New<AssetBundle>(); Reg.Attach(b, new SBundle { name = Path.GetFileName(path), path = path }); return b; }
+        public static UObj[] LoadAssetWithSubAssets_Internal(AssetBundle b, string name, Type t) { string path = Reg.Need<SBundle>(b).path; return Store.Names(path).Where(n => name == "" || n.EndsWith(name, StringComparison.OrdinalIgnoreCase)).Select(n => Store.Load(path, n, t)).Where(o => o != null).ToArray(); }
     }
 }

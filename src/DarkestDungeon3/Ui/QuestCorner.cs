@@ -231,8 +231,8 @@ internal sealed class QuestCorner
             48f, new Color(Gui.Gold.r, Gui.Gold.g, Gui.Gold.b, GUI.color.a), TextAnchor.MiddleCenter);
         if (Art.Panel("quest_complete_choice_shared_frame.png") is { } frame)
             GUI.DrawTexture(new Rect(Crest.x - frame.width / 2f, Crest.y + 55f, frame.width, frame.height), frame);
-        bool home = Choice(-196f, "quest_return_to_hamlet.png", Words("str_return_to_hamlet_tooltip", "Return to Hamlet"));
-        bool on = Choice(46f, "quest_continue_raid.png", Words("str_continue_raid_tooltip", "Continue Adventuring"));
+        bool home = Choice(-300f, "quest_return_to_hamlet.png", Words("str_return_to_hamlet_tooltip", "Return to Hamlet"));
+        bool on = Choice(0f, "quest_continue_raid.png", Words("str_continue_raid_tooltip", "Continue Adventuring"));
         GUI.color = old;
         if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Event.current.Use(); on = true; }
         if (t < Appear || !home && !on) return;
@@ -241,10 +241,11 @@ internal sealed class QuestCorner
         if (home) D.Leave();
     }
 
-    private static bool Choice(float x, string picture, string words)
+    /// <summary>One half of the frame's band, from this far right of the crest: all of it takes the click.</summary>
+    private static bool Choice(float left, string picture, string words)
     {
-        var middle = new Vector2(Crest.x + x, Crest.y + 123f);   // the middle of the frame's band
-        var reach = new Rect(middle.x - 46f, middle.y - 36f, 214f, 72f);
+        var reach = new Rect(Crest.x + left, Crest.y + 80f, 300f, 87f);
+        var middle = new Vector2(reach.x + (left < 0f ? 104f : 46f), Crest.y + 123f);
         bool hover = reach.Contains(Event.current.mousePosition);
         float grow = hover ? 1.08f : 1f;
         if (Art.Panel(picture) is { } art)
