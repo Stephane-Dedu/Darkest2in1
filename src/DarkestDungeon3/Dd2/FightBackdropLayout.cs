@@ -27,6 +27,19 @@ internal static class FightBackdropLayout
         return ((int)(CanvasWidth * s + .5f), (int)(CanvasHeight * s + .5f));
     }
 
+    /// <summary>Whether a picture shows the whole of a place: both are as light at the same points. Null in a place too dark
+    /// to tell.</summary>
+    public static bool? ShowsWhole(float[] picture, float[] place)
+    {
+        float light = 0f, apart = 0f;
+        for (int i = 0; i < place.Length; i++)
+        {
+            light += place[i];
+            apart += Mathf.Abs(picture[i] - place[i]);
+        }
+        return light < place.Length * .02f ? null : apart < light * .35f;
+    }
+
     private static Rect Part(float width, float height, float rows)
     {
         float s = Mathf.Min(width / CanvasWidth, height / CanvasHeight);

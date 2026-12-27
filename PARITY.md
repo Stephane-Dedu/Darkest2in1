@@ -1329,6 +1329,12 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [ ] DD1's moments: the camera goes in on the hero for a tested resolve, a curio, a trap, rubble (`scripts/timescript`). In a fight DD2 has its own stage for a tested resolve; the mod still shows a line of text.
 - [ ] The Sprawl gate's vault is painted black above the arch.
 
+## The owner's test of 27 December 2026 (build d075c22)
+- [?] "old road : bug": the place shrank into the upper left corner in every fight. The fight's finer picture is painted in
+  pieces of the window's size (MODLOG 2026-12-27, 08:40).
+- [ ] "there is a mist that goes off when hovering : a region, i prefer the hover look without the mist overall, lot more clear"
+- [ ] "still some low quality textures that should be rebuilt like the ground": the Sprawl's gate with its posters first.
+
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
 
 Decided by him: no blur in fights; no death's door for monsters; a skill that needed a combo to stun just stuns; the

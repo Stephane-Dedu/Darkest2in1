@@ -60,4 +60,25 @@ public class FightBackdropLayoutTests
     {
         Assert.Equal((x, y), FightBackdropLayout.PageSize(width, height, detail));
     }
+
+    [Fact]
+    public void AFinerPictureIsOnlyKeptWhenItShowsTheWholePlace()
+    {
+        const int across = 16, down = 6;
+        var place = new float[across * down];
+        for (int i = 0; i < place.Length; i++) place[i] = .1f + .05f * (i * 7 % 9);
+
+        var withSign = (float[])place.Clone();
+        for (int row = 1; row < 4; row++) withSign[row * across + 12] = .5f;
+        Assert.True(FightBackdropLayout.ShowsWhole(withSign, place));
+
+        // The whole place in the upper left quarter, the rest black (the owner's fights of 27 December).
+        var shrunk = new float[place.Length];
+        for (int row = down / 2; row < down; row++)
+            for (int column = 0; column < across / 2; column++)
+                shrunk[row * across + column] = place[(row - down / 2) * 2 * across + column * 2];
+        Assert.False(FightBackdropLayout.ShowsWhole(shrunk, place));
+
+        Assert.Null(FightBackdropLayout.ShowsWhole(new float[place.Length], new float[place.Length]));
+    }
 }

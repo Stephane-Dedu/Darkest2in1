@@ -32,7 +32,9 @@ It shows layout, colours, movement and timing closely enough to find most faults
 
 ## Running it
 `. runs.sh` then `run <name> <orders…>`; the log goes to `/tmp/tour-<name>.txt`, pictures to `/home/user/look/sim/`.
-Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. Orders, in the order given:
+Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. The settings in `cfg/` must say
+what the owner's game says (`SceneryDetail = 2`): a lower one once hid a fight shrunk into the corner. `NOCOPY=1` makes
+copies between pictures fail. Orders, in the order given:
 
 - set up: `zone=dd2_city[,length number[,seed]]`, `quest=type,goal`, `party=` (rank 1 first), `light=`, `home[=town]`,
   `rich[=weeks]`, `event=<town event>`, `vilhelm`, `go`

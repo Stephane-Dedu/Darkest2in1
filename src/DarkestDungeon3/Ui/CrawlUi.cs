@@ -20,7 +20,6 @@ internal sealed partial class CrawlUi
     private readonly QuestCorner _quest = new();
     private bool _inventoryTab;
     private string _sheetHeroId;   // the hero whose DD1 sheet is open (right-click)
-    private int _fightPicture;
 
     /// <summary>A right-click on this rect (used up, so nothing else sees it).</summary>
     internal static bool RightClicked(Rect r)
@@ -185,86 +184,6 @@ internal sealed partial class CrawlUi
         if (ExpeditionViewStage.Instance?.Shade is { } shade && shade > 0f)
             Gui.Fill(new Rect(0, 0, Gui.W, 720 + Dd1Backdrop.SceneShift * layout), new Color(0, 0, 0, shade));
         DrawFrame(crawl, exp, 1f - Dd2Combat.TurnBlend);
-    }
-
-    public RenderTexture CaptureScene(RenderTexture again = null, Texture live = null)
-    {
-        var crawl = D.Crawl;
-        var exp = D.Expedition;
-        if (crawl == null || exp == null || Event.current.type != EventType.Repaint) return null;
-        float fine = FightBackdropLayout.Fineness(Screen.width, ExpeditionViewStage.PictureDetail);
-        var rt = again != null ? again : new RenderTexture(Mathf.RoundToInt(Screen.width * fine), Mathf.RoundToInt(Screen.height * fine), 0,
-            RenderTextureFormat.ARGB32) { name = "DD3SceneSnapshot" };
-        var mouse = Event.current.mousePosition;
-        try
-        {
-            if (again == null) rt.Create();
-            else Event.current.mousePosition = new Vector2(-9999f, -9999f);
-            bool uses3D = false;
-            Paint(rt, () => uses3D = DrawScene(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false, doorInput: false, null,
-                waitFor3D: false, live));
-            if (again != null) return rt;
-            if (uses3D) rt.name = "DD3Expedition3DSnapshot";
-            DungeonAtmosphereUi.Freeze(uses3D);
-            return rt;
-        }
-        catch (Exception ex)
-        {
-            if (again != null)
-            {
-                ExpeditionViewStage.Instance?.StopFight(ex.Message);
-                return null;
-            }
-            Plugin.Log.LogWarning("[backdrop] scene snapshot failed: " + ex.Message);
-            rt.Release();
-            UnityEngine.Object.Destroy(rt);
-            return null;
-        }
-        finally { if (again != null) Event.current.mousePosition = mouse; }
-    }
-
-    /// <summary>Draw a part of the page into a picture of the whole window, however fine that is.</summary>
-    private static void Paint(RenderTexture picture, Action draw)
-    {
-        var previous = RenderTexture.active;
-        var color = GUI.color;
-        var canvas = GUI.matrix;
-        bool pushed = false;
-        try
-        {
-            RenderTexture.active = picture;
-            GL.PushMatrix();
-            pushed = true;
-            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
-            GUI.matrix = Matrix4x4.identity;
-            GUI.matrix = canvas;
-            GL.Clear(clearDepth: true, clearColor: true, Color.black);
-            GUI.color = Color.white;
-            draw();
-        }
-        finally
-        {
-            GUI.color = color;
-            if (pushed) GL.PopMatrix();
-            RenderTexture.active = previous;
-            GUI.matrix = Matrix4x4.identity;
-            GUI.matrix = canvas;
-        }
-    }
-
-    public void KeepSceneMoving()
-    {
-        var view = ExpeditionViewStage.Instance;
-        if (!Dd1Backdrop.ShowsPartyScene || view == null || view.FightPicture == 0) _fightPicture = 0;
-        else if (view.FightPicture != _fightPicture)
-        {
-            var live = view.FightTexture;
-            if (live is not null && (_fightPicture != 0 || view.CheckFightPicture()))
-            {
-                _fightPicture = view.FightPicture;
-                CaptureScene(Dd1Backdrop.Snapshot, live);
-            }
-        }
     }
 
     private static bool DrawScene(Crawl crawl, ExpeditionState exp, string zone, bool atmosphere = true,

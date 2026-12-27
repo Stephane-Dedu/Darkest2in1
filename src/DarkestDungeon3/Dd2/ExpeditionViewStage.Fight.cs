@@ -69,27 +69,26 @@ internal sealed partial class ExpeditionViewStage
     {
         Texture live = FightTexture;
         if (live is null) return false;
-        var small = RenderTexture.GetTemporary(16, 6, 0, RenderTextureFormat.ARGB32);
-        var read = new Texture2D(16, 6, TextureFormat.RGBA32, mipChain: false);
+        var seen = Glance(live, new Rect(0f, 0f, 1f, 1f));
+        float low = Mathf.Min(seen), high = Mathf.Max(seen);
+        if (high - low >= 8f / 255f) return true;
+        StopFight($"the picture came out empty ({low * 255f:0} to {high * 255f:0})");
+        return false;
+    }
+
+    /// <summary>How light a part of a picture is at 16 by 6 points, from 0 to 1. The game waits for the graphics card.</summary>
+    internal static float[] Glance(Texture picture, Rect part)
+    {
+        const int Across = 16, Down = 6;
+        var small = RenderTexture.GetTemporary(Across, Down, 0, RenderTextureFormat.ARGB32);
+        var read = new Texture2D(Across, Down, TextureFormat.RGBA32, mipChain: false);
         var previous = RenderTexture.active;
         try
         {
-            Graphics.Blit(live, small);
+            Graphics.Blit(picture, small, part.size, part.position);
             RenderTexture.active = small;
-            read.ReadPixels(new Rect(0f, 0f, 16f, 6f), 0, 0);
-            int low = 255;
-            int high = 0;
-            var pixels = read.GetPixels32();
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                var pixel = pixels[i];
-                int brightest = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b));
-                low = Mathf.Min(low, brightest);
-                high = Mathf.Max(high, brightest);
-            }
-            if (high - low >= 8) return true;
-            StopFight($"the picture came out empty ({low} to {high})");
-            return false;
+            read.ReadPixels(new Rect(0f, 0f, Across, Down), 0, 0);
+            return Array.ConvertAll(read.GetPixels32(), p => Mathf.Max(p.r, Mathf.Max(p.g, p.b)) / 255f);
         }
         finally
         {

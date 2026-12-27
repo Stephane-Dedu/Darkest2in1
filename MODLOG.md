@@ -13234,3 +13234,15 @@ strips of the first four fights showed, with the cause of each:
   white and colour 400×400 (head about 270 high), glyph 291×331, bust 1200×1200. `tools/artkit/portraits.py` cuts all six from
   photographs of his painted model (stand-in: `portrait=name,vilhelm,x,y,size,turn,pixels,bones to leave out`). They lie in the
   pack `sir_vilhelm`. Our own pages draw DD2's packed sprites without their margins: `SoulsHeroClasses.Figure` does the same for his.
+
+## 2026-12-27 (08:40): the owner's test of d075c22: the place shrunk into the corner in every fight
+
+- **What happened**: since `fab3bf8` the picture behind a fight is finer than the window (3200×1800 for 1600×900). Unity lays IMGUI
+  out in the pixels of the picture it draws into, whatever `GL.LoadPixelMatrix` was told before: the page filled the upper left
+  quarter and the rest stayed black. `Graphics.DrawTexture` outside `OnGUI` (`Dd1Backdrop.Compose`, `RefreshAtmosphere`) does follow
+  the loaded matrix.
+- **Repair** (`CrawlUi.Pictures.cs`): only a picture of the window's own size is known to come out whole, so a finer one is painted
+  in pieces of that size (`GUI.matrix` moved and grown) and put together with `Graphics.CopyTexture`. The first finer picture of a
+  session is held against the place itself (`FightBackdropLayout.ShowsWhole`); were it not whole, all pictures keep the window's size.
+- **Why the stand-in had not shown it**: its settings said `SceneryDetail = 1`, the owner's game has 2. It now has 2 as well, and
+  the bug could be seen there at once. `NOCOPY=1` makes the pieces fail, to see the way back.
