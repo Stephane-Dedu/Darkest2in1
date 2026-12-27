@@ -15,7 +15,8 @@ namespace Run
             dice = new System.Random(seed); Stage.Real = false; Ring.Begin = _ => Battle.Begin();
             for (int w = 0; w < weeks; w++)
             {
-                if (!Town()) break; Dungeon(); if (!Back()) break;
+                if (w == 0 && D.Phase is Phase.Crawling or Phase.Fighting) quests++;   // already on the road (the Old Road)
+                else if (!Town()) break; Dungeon(); if (!Back()) break;
             }
             Tell($"played {quests} quests, {fights} fights, {camps} camps, {curios} curios, {wiped} parties lost, {quits} times quit and resumed, stopped {stuck} times; week {E.Week}, {E.Roster.Count} heroes, {E.Graveyard.Count} graves, gold {E.Get(Currency.Gold)}");
             Tell("met: " + string.Join(", ", seen.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value)));
