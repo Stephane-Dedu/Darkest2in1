@@ -67,6 +67,20 @@ _Avoid_: Bonus loot, base loot
 A monster that comes to a hall by itself instead of the pack that waits there: the Shambler in the dark, the Collector to a full pack.
 _Avoid_: Roaming boss, random boss
 
+## Hamlet
+
+**Academy**:
+The building where a hero takes up a path of their class; the Guild only teaches and masters skills.
+_Avoid_: Path tab, specialisation page
+
+**Seal**:
+DD2's wax seal that stands for one path of a class.
+_Avoid_: Path icon, badge
+
+**House**:
+A building that can be seen and entered in the 3D town; every service of the painted town has one.
+_Avoid_: Model, node
+
 ## Working without the game
 
 **Stand-in**:

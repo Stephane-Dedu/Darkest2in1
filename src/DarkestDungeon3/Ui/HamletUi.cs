@@ -751,11 +751,11 @@ internal sealed partial class HamletUi
 
     private sealed class ActivityRow
     {
-        public string Key, Name, Icon, Description, Building;
+        public string Key, Name, Icon, Description, Building, Price;
         public int Slots;
+        public bool ShortOfGold;
         public System.Func<HeroRecord, string> WhyNot;   // null = can take this hero
         public System.Action<HeroRecord> Start;
-        public Reward Cost;
     }
 
     private static Texture2D BuildingArt(string building, string file) => Art.Dd1("campaign", "town", "buildings", building, file);
@@ -771,7 +771,14 @@ internal sealed partial class HamletUi
             var icon = BuildingArt(building, row.Icon);
             if (icon != null) GUI.DrawTexture(new Rect(basePos.x + 70, basePos.y + 36, 72, 72), icon);
             Gui.Text(new Rect(basePos.x + 170, basePos.y + 22, 270, 36), row.Name, 26, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-            Gui.Text(new Rect(basePos.x + 170, basePos.y + 72, 260, 110), row.Description, 17, Gui.Dd1Text);
+            var says = new Rect(basePos.x + 170, basePos.y + 72, 260, 0);
+            says.height = Mathf.Min(Gui.TextHeight(row.Description, 17, says.width), 108);
+            Gui.Text(says, row.Description, 17, Gui.Dd1Text);
+            if (row.Price != null)
+            {
+                if (Art.Dd1("shared", "estate", "currency.gold.icon.png") is { } coin) GUI.DrawTexture(new Rect(says.x, says.yMax + 6, 24, 24), coin);
+                Gui.Text(new Rect(says.x + 28, says.yMax + 4, 230, 28), row.Price, 20, row.ShortOfGold ? Gui.Dd1Health : Gui.Gold, TextAnchor.MiddleLeft);
+            }
             var inside = E.Roster.Where(h => h.Activity == row.Key).OrderBy(h => h.Name).ToList();
             for (int j = 0; j < 3; j++)
             {
@@ -840,11 +847,12 @@ internal sealed partial class HamletUi
             var (lo, hi) = hamlet.StressRelief(a);
             var act = a;
             bool shut = hamlet.Locked(a);   // the week's event closes it: every place is barred
-            string price = shut ? "Locked this week" : cost == null || cost.Amount == 0 ? "Free this week" : $"{Gui.Num(cost.Amount, "#,0")} {cost.Type}";
             rows.Add(new ActivityRow
             {
-                Key = a.Key, Building = building, Name = ServiceName(a.Id), Icon = $"{building}.{a.Id}.icon.png", Slots = shut ? 0 : a.Slots(E), Cost = cost,
-                Description = $"{ServiceLine(a.Id)}Relieves {Span(lo, hi)} stress\n{price}",
+                Key = a.Key, Building = building, Name = ServiceName(a.Id), Icon = $"{building}.{a.Id}.icon.png", Slots = shut ? 0 : a.Slots(E),
+                Description = $"{ServiceLine(a.Id)}Relieves {Span(lo, hi)} stress",
+                Price = shut ? "Closed this week" : cost == null || cost.Amount == 0 ? "Free this week" : Gui.Num(cost.Amount, "#,0"),
+                ShortOfGold = shut || cost != null && E.Get(cost.Type) < cost.Amount,
                 WhyNot = h => hamlet.WhyCantDo(h, act),
                 Start = h => hamlet.StartActivity(h.Id, act.Key),
             });
@@ -891,9 +899,10 @@ internal sealed partial class HamletUi
         bool disease = _treatKind == "disease_treatment";
         var backdrop = BuildingArt(Buildings.Sanitarium, disease ? "disease_treatment_backdrop.png" : "quirk_treatment_backdrop.png");
         var header = BuildingArt(Buildings.Sanitarium, disease ? "diseaseheader.png" : "quirkheader.png");
-        var r = new Rect(960 - 420, 330, 840, 500);
+        const float middle = 1106;   // of the services' half of the window: the keeper stays in sight
+        var r = new Rect(middle - 420, 330, 840, 500);
         if (backdrop != null) GUI.DrawTexture(r, backdrop); else Gui.Fill(r, new Color(0.03f, 0.025f, 0.02f, 0.96f));
-        if (header != null) GUI.DrawTexture(new Rect(960 - 225, r.y - 30, 450, 51), header);
+        if (header != null) GUI.DrawTexture(new Rect(middle - 225, r.y - 30, 450, 51), header);
         Gui.Text(new Rect(r.x, r.y - 28, r.width, 46), $"{hero.Name}: {(disease ? "cure a disease" : "treat or lock a quirk")}", 26, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
         var lists = disease
             ? new[] { (hero.Quirks.Where(S.Catalog.IsDisease).ToList(), r.x + 210, "disease_highlight.png", "Cure") }
@@ -910,13 +919,14 @@ internal sealed partial class HamletUi
                 var cost = hamlet.TreatmentCost(hero, q);
                 bool lockedAlready = hero.LockedQuirks.Contains(q) && S.Catalog.IsPositive(q);
                 string noLock = lockedAlready ? null : hamlet.WhyCantLock(hero, q);   // DD1: at most 3 locked
-                bool can = cost != null && E.Get(cost.Type) >= cost.Amount && !lockedAlready && noLock == null;
+                bool shortOfGold = cost != null && E.Get(cost.Type) < cost.Amount;
+                bool can = cost != null && !shortOfGold && !lockedAlready && noLock == null;
                 if (noLock != null && row.Contains(Event.current.mousePosition)) Gui.Tip(noLock);
                 bool hover = can && row.Contains(Event.current.mousePosition);
                 var hl = BuildingArt(Buildings.Sanitarium, highlight);
                 if (hover && hl != null) GUI.DrawTexture(new Rect(row.x - 10, row.y, 380, 32), hl);
-                Gui.Text(new Rect(row.x, row.y, 230, 32), QuirkName(q) + (hero.LockedQuirks.Contains(q) ? " (locked)" : ""), 19, S.Catalog.IsPositive(q) ? Gui.Gold : Gui.Dd1Health, TextAnchor.MiddleLeft);
-                if (cost != null) Gui.Text(new Rect(row.x + 230, row.y, 130, 32), lockedAlready ? "" : $"{verb} {Gui.Num(cost.Amount, "#,0")}", 17, can ? Gui.Dd1Text : Gui.Dim, TextAnchor.MiddleRight);
+                Gui.Text(new Rect(row.x, row.y, 230, 32), QuirkName(q) + (hero.LockedQuirks.Contains(q) ? " (locked)" : ""), 21, S.Catalog.IsPositive(q) ? Gui.Gold : Gui.Dd1Health, TextAnchor.MiddleLeft);
+                if (cost != null) Gui.Text(new Rect(row.x + 230, row.y, 130, 32), lockedAlready ? "" : $"{verb} {Gui.Num(cost.Amount, "#,0")}", 19, can ? Gui.Dd1Text : shortOfGold ? Gui.Dd1Health : Gui.Dim, TextAnchor.MiddleRight);
                 if (can && Gui.Hotspot(row))
                 {
                     hamlet.StartTreatment(hero.Id, q);
@@ -926,7 +936,7 @@ internal sealed partial class HamletUi
                     return;
                 }
             }
-        if (Gui.DdButton(new Rect(960 - 90, r.yMax - 60, 180, 46), "Cancel", true, 22)) _treatHero = null;
+        if (Gui.DdButton(new Rect(middle - 90, r.yMax - 60, 180, 46), "Cancel", true, 22)) _treatHero = null;
     }
 
     private Memorial _memorial;

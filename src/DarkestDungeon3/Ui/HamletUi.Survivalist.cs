@@ -47,6 +47,7 @@ internal sealed partial class HamletUi
             if (Art.Dd1("raid", "camping", "skill_icons", $"camp_skill_{skill.Id}.png") is { } picture) GUI.DrawTexture(r, picture);
             else Gui.Fill(r, new Color(.15f, .12f, .09f));
             GUI.color = old;
+            if (why != null) Gui.Fill(r, CannotPay);
             if (hover && UpgradeArt("requirement_highlight_overlay.png") is { } glow) GUI.DrawTexture(r, glow);
             if (!known)
             {

@@ -10,6 +10,8 @@ namespace DarkestDungeon3.Ui;
 /// <summary>A building's upgrades over the left of its window, and the page of a building that is not open yet.</summary>
 internal sealed partial class HamletUi
 {
+    /// <summary>The wash over the picture of a thing that is for sale and cannot be paid for.</summary>
+    private static readonly Color CannotPay = new(.62f, .05f, .03f, .5f);
     private bool _upgradesOpen;
 
     private static Texture2D UpgradeArt(string file) => Art.Dd1("campaign", "town", "buildings", "upgrade", file);
@@ -19,7 +21,7 @@ internal sealed partial class HamletUi
     {
         if (UpgradeArt("requirement_purchasable_icon.png") is { } sign) GUI.DrawTexture(r, sign);
         if (affordable) return;
-        Gui.Fill(r, new Color(.62f, .05f, .03f, .5f));
+        Gui.Fill(r, CannotPay);
     }
 
     private void UpgradeToggle()

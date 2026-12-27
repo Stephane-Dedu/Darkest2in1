@@ -1360,6 +1360,8 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
       and all in place when a hall is entered; a thin line of light round what the party can use.
 - [?] Finer ground: dirt (Foetor), sand (Shroud) and forest floor (Tangle) painted anew in 17 places and three camps, twice as
       fine as the screen; stone and planks were fine already.
-- [ ] Hamlet: red for what can't be paid, closed buildings take no hero, a better Guild.
+- [?] Hamlet: red signs and prices for what can't be paid; closed buildings say when they open and take no hero; heroes can be
+      carried onto any building; the Guild shows every skill on one page.
+- [?] The Academy: a building of its own, with a house in the town, where heroes take up DD2's paths.
 - [ ] Quest map: depth, camera, regions told apart.
 - [ ] Vilhelm: onyx sweep with black flame, the Dark Hand as his great spell.

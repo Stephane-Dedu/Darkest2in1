@@ -13150,3 +13150,23 @@ strips of the first four fights showed, with the cause of each:
   differ, and the old floor stays. A small pack of its own, because one changed file in a region's pack moves all its volumes.
 - In a camp the ground is cut into rings `Painted.Hearth.N.*` that flicker with the fire; the new floor keeps them.
 - Drawn by the mod in the stand-in: all 17 places both ways round, two camps, the Tangle's road in a fight.
+
+## 2026-12-27 (05:20): the Hamlet's pages and the Academy
+
+- **Academy**: hero paths moved from the Guild to a building of their own (`Buildings.Academy`, not in `Buildings.All`: DD1 has no
+  data for it). It opens with the Guild, after three quests. DD2's paths are cards with their wax seal (`HeroSeals`:
+  `ResourceActorPath.m_SealIcon`); the chosen one shows its effects, its price and the class skills it changes, now and after.
+- **Its house**: the thatched cottage above the Sanitarium. The town was painted without one, so `AcademyHouse.Build` takes the
+  cottage's triangles (box in the town's coordinates, one corner above 17.25) out of `Painted.N` into `Town.academy.N` when the
+  town is read, and adds the service to `PaintedTown`. It refuses when 2,000 to 5,000 triangles are not found there, so another
+  painted town simply has no such house. `HamletStage.Houses` replaces `Services` wherever the present town is meant.
+- **Guild**: all skills on one page, each with its mastery and price; the plate below compares the skill now and mastered.
+- **Red**: `NextLevel(rect, affordable)` and `CannotPay` wash the sign or picture of what can't be paid, the missing heirlooms say
+  "8 deeds (you have 7)", services and treatments have their price beside a coin, red when the purse is short.
+- **Closed buildings** have a page that says after how many quests they open; `UpgradeTrees.Missing` names the levels another
+  building must have first (only `stage_coach.upgraded_recruits`). `Hamlet.BuyUpgrade` refuses for a closed building.
+- **Heroes can be carried** onto a building in the town or onto its sign: `Visit(building, heroId)`; closed buildings and those
+  without a place for a hero say so in red while the hero hangs over them.
+- A new estate starts with 20 crests, which pays no upgrade: closed and unpaid look alike until the first quest is done.
+- Stand-in: it reads DD2's English texts now; `paths` prints how high every path's text is, `gold=n` sets the purse,
+  `drag=x1,y1,x2,y2,hold` keeps the button down (`key=Escape` lets go).
