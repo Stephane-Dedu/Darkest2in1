@@ -38,6 +38,17 @@ public sealed class ExpeditionCombatBalanceTests
             Assert.Equal(1f, ExpeditionCombatBalance.HealthMultiplier(zone, 1, FightKind.Hall));
     }
 
+    // A fight with DD2's own road packs costs a party what one with DD1's monsters of the same dungeon does.
+    [Theory]
+    [InlineData(1, FightKind.Hall, .9f)]
+    [InlineData(1, FightKind.Room, .9f)]
+    [InlineData(3, FightKind.Room, .8f)]
+    [InlineData(5, FightKind.Hall, .8f)]
+    [InlineData(5, FightKind.Boss, 1f)]
+    [InlineData(1, FightKind.CampAmbush, 1f)]
+    public void Road_packs_strike_as_hard_as_the_monsters_of_the_first_game(int tier, FightKind kind, float expected) =>
+        Assert.Equal(expected, ExpeditionCombatBalance.DamageMultiplier(tier, kind));
+
     private static ExpeditionState State() => new()
     {
         Started = true, Quest = new QuestOffer { Dungeon = "dd2_city", Difficulty = 1 },
@@ -51,13 +62,13 @@ public sealed class ExpeditionCombatBalanceTests
     public void Scope_requires_a_live_native_expedition_and_no_custom_lineup()
     {
         var state = State(); var plan = new FightPlan { NativePresentation = true, Kind = FightKind.Hall };
-        void Is(float health, ExpeditionState at, FightPlan of)
+        void Is(float health, ExpeditionState at, FightPlan of, float damage = 1f)
         {
             var strength = ExpeditionCombatBalance.Strength(at, of, Grown);
             Assert.Equal(health, strength.Health, 3);
-            Assert.Equal(1f, strength.Damage, 3);
+            Assert.Equal(damage, strength.Damage, 3);
         }
-        Is(.75f, state, plan);
+        Is(.75f, state, plan, .9f);
         plan.Enemies = new() { "lost_battalion_knight" }; // exported test boss uses this ordinary donor
         Is(1f, state, plan);
         plan.Enemies = null;
@@ -91,11 +102,11 @@ public sealed class ExpeditionCombatBalanceTests
         var state = State();
         FoeStrength Of(FightKind kind) => ExpeditionCombatBalance.Strength(state, new FightPlan { NativePresentation = true, Kind = kind }, Beginners);
         Assert.Equal(.5625f, Of(FightKind.Hall).Health, 3);   // three quarters of the region's three quarters
-        Assert.Equal(.75f, Of(FightKind.Hall).Damage, 3);
+        Assert.Equal(.675f, Of(FightKind.Hall).Damage, 3);
         Assert.Equal(.75f, Of(FightKind.Room).Health, 3);
         Assert.Equal(.8f, Of(FightKind.Boss).Health, 3);      // a boss keeps more of itself
         Assert.Equal(.8f, Of(FightKind.Boss).Damage, 3);
-        Assert.True(ExpeditionCombatBalance.Strength(state, new FightPlan { NativePresentation = true, Kind = FightKind.Room }, Grown).IsNative);
+        Assert.True(ExpeditionCombatBalance.Strength(state, new FightPlan { NativePresentation = true, Kind = FightKind.Boss }, Grown).IsNative);
     }
 
     [Fact]

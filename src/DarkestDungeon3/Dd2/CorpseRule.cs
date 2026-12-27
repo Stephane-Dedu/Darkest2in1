@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Assets.Code.Actor;
 using Assets.Code.Skill;
+using Assets.Code.Skill.Events;
 using Assets.Code.Source;
 using HarmonyLib;
 
@@ -8,12 +9,12 @@ namespace DarkestDungeon3.Dd2;
 
 /// <summary>
 /// DD1's corpse rule in our fights: a DD1 monster leaves a corpse only if its class has one (death_class in its
-/// info.darkest; maggots don't), and never after a critical hit or bleed/blight (damage over time). Every death goes
-/// through ActorInstance.Kill: a lethal skill hit is killed there directly (SkillCalculation.ApplyActorResults, no
-/// ApplyHealthDamage), a damage-over-time or effect kill too. The rule is decided there from the skill's results or the
-/// killing damage, and DD2's own SetDeathClassIgnored keeps the corpse away for both of DD2's checks (the death itself
-/// and, later, the death presentation). Boss parts ("boss_..._corpse") and other death classes (phases like the
-/// Dreaming General's cadaver) are left alone.
+/// info.darkest; maggots don't), and never after a critical hit or bleed/blight (damage over time). DD2's own
+/// SetDeathClassIgnored keeps the corpse away. It has to know twice. A skill's blow is settled first, then shown, and only
+/// then done: the figure falls by what holds when it is shown (HandleEventSkillFinalizeResults), so a corpse forbidden
+/// only at the death itself would lie on the field with nobody behind it. Every other death goes straight through
+/// ActorInstance.Kill, damage over time and effects too. Boss parts ("boss_..._corpse") and other death classes (phases
+/// like the Dreaming General's cadaver) are left alone.
 /// </summary>
 internal static class CorpseRule
 {
@@ -38,6 +39,19 @@ internal static class CorpseRule
         string why = crit ? "a critical hit" : dot ? "bleed or blight" : "DD1 gives it no corpse";
         Plugin.Log.LogInfo($"[combat] {dd1 ?? actor.ActorDataId} slain ({why}): no corpse");
         return true;
+    }
+
+    /// <summary>A critical blow that will kill, before DD2 shows it.</summary>
+    [HarmonyPatch(typeof(ActorInstance), "HandleEventSkillFinalizeResults")]
+    private static class DecideBeforeItIsShown
+    {
+        private static void Postfix(ActorInstance __instance, EventSkillFinalizeResults skillFinalizeResult)
+        {
+            var results = skillFinalizeResult.ActorResults;
+            for (int i = 0; i < results.Count; i++)
+                if (results[i].m_TargetActorGuid == __instance.ActorGuid && results[i].IsDamageKill && results[i].IsCrit
+                    && __instance.IsLiving && NoCorpse(__instance, crit: true, dot: false)) __instance.SetDeathClassIgnored();
+        }
     }
 
     /// <summary>A skill's lethal hits are killed outright: remember which of them were critical.</summary>
@@ -75,9 +89,9 @@ internal static class CorpseRule
         new[] { typeof(DeathType), typeof(SourceType), typeof(IReadOnlyList<string>), typeof(float), typeof(IReadOnlyList<uint>) })]
     private static class DecideAtDeath
     {
-        private static void Prefix(ActorInstance __instance, SourceType sourceType)
+        private static void Prefix(ActorInstance __instance, DeathType deathType, SourceType sourceType)
         {
-            if (__instance == null || !__instance.IsLiving) return;
+            if (__instance == null || !__instance.IsLiving || !__instance.GetIsDeathClassValid(deathType)) return;
             uint guid = __instance.ActorGuid;
             bool hit = guid == _hitActor;
             bool crit = _critKills != null && _critKills.Contains(guid) || hit && _hitIsCrit;

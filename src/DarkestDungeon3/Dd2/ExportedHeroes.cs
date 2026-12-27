@@ -460,6 +460,13 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private void LetFlame(float before, float since, float total, IReadOnlyList<CombatActorBhv> targets)
     {
         if (_looseFlame == null || targets == null || targets.Count == 0 || _skill is not ("serpent" or "hand")) return;
+        if (before <= 0f) _struckAt.Clear();
+        if (targets.All(t => t != null))
+        {
+            _struckAt.Clear();
+            _struckAt.AddRange(targets.Select(t => t.transform.position));
+        }
+        if (_struckAt.Count == 0) return;
         var up = Vector3.up;
         float size = BodyHeight, ground = _root.transform.parent.position.y;
         var ahead = Foe;
@@ -470,14 +477,14 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             if (before < .06f && since >= .06f) _looseFlame.Let(palm + up * (size * .1f), ahead * (size * .5f), size * .30f, .45f, 8);
             for (float moment = Mathf.Max(.12f, Mathf.Ceil(before / .03f) * .03f); moment <= Mathf.Min(since, total - 1.5f); moment += .03f)
             {
-                var victim = targets[0].transform.position + up * (size * UnityEngine.Random.Range(.35f, .8f));
+                var victim = _struckAt[0] + up * (size * UnityEngine.Random.Range(.35f, .8f));
                 const float way = .4f;
                 _looseFlame.Let(victim, (palm - victim) / way, size * .16f, way);
             }
             return;
         }
         var start = _root.transform.position + ahead * (size * .45f);
-        var end = targets.Select(t => t.transform.position).OrderByDescending(p => Vector3.Dot(p, ahead)).First() + ahead * (size * .2f);
+        var end = _struckAt.OrderByDescending(p => Vector3.Dot(p, ahead)).First() + ahead * (size * .2f);
         float leaves = VilhelmMoves.Of("serpent").Lag;
         const float run = .32f, step = .045f;
         for (float way = Mathf.Ceil(Mathf.Clamp01((before - leaves) / run) / step) * step; way < Mathf.Clamp01((since - leaves) / run); way += step)
@@ -487,8 +494,11 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             _looseFlame.Let(at + up * (size * .10f), up * (size * .35f), size * Mathf.Lerp(.24f, .36f, way), .6f, 2);
         }
         if (before - leaves < run && since - leaves >= run)
-            foreach (var victim in targets) _looseFlame.Let(victim.transform.position + up * (size * .35f), up * (size * .6f), size * .38f, .7f, 7);
+            foreach (var victim in _struckAt) _looseFlame.Let(victim + up * (size * .35f), up * (size * .6f), size * .38f, .7f, 7);
     }
+
+    // Where the struck stood. Whoever falls is gone at once, or lies there as another figure, while the flame still streams.
+    private readonly List<Vector3> _struckAt = new();
 
     /// <summary>The skill of his own that DD2 shows him perform right now.</summary>
     internal VilhelmKit.Skill PerformedSkill

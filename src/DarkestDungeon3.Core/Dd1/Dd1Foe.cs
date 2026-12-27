@@ -64,10 +64,11 @@ public sealed class Dd1Foe
         return monster.EndsWith(Corpse, StringComparison.Ordinal) ? monster.Substring(0, monster.Length - Corpse.Length) : monster;
     }
 
-    // Against heroes of DD2, with about a third more life and stronger blows than DD1's. Most in the first regions, where
-    // DD1's monsters fall to two blows; later the party's own weapons and armour count as in DD1.
-    private static float Tougher(char tier) => tier switch { 'A' => 1.25f, 'B' => 1.1f, _ => 1.05f };
-    private static float Harder(char tier) => tier switch { 'A' => 1.35f, 'B' => 1.2f, _ => 1.1f };
+    // DD1's own numbers in the first dungeons. DD2's heroes have half as much life again as DD1's and stronger blows, but nobody
+    // misses them, where DD1's monsters miss three blows of ten: a fight comes out as dear as in DD1. Later monsters give a little
+    // away, because DD1's heroes gain more by every weapon and armour than DD2's do.
+    private static float Tougher(char tier) => tier switch { 'A' => 1f, 'B' => .85f, _ => .75f };
+    private static float Harder(char tier) => tier switch { 'A' => 1f, 'B' => .9f, _ => .8f };
 
     // DD1's monsters gain as much with every tier as its heroes do with their skills' levels. DD2's heroes gain about half.
     private static (float Resistance, float Dodge, int Speed) Growth(char tier) => tier switch

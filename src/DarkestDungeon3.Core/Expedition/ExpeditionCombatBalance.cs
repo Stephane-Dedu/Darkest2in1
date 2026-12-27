@@ -48,8 +48,15 @@ public static class ExpeditionCombatBalance
         if (state.Quest.MapName == PlotMap.Opening) return OldRoad;
         if (plan.Enemies != null) return FoeStrength.Native;
         float party = 1f - Shortfall(state.Quest.Difficulty, resolve) * (plan.Kind == FightKind.Boss ? BossLevel : Level);
-        return new FoeStrength(party * HealthMultiplier(state.Quest.Dungeon, state.Quest.Difficulty, plan.Kind), party);
+        return new FoeStrength(party * HealthMultiplier(state.Quest.Dungeon, state.Quest.Difficulty, plan.Kind),
+            party * DamageMultiplier(state.Quest.Difficulty, plan.Kind));
     }
+
+    /// <summary>What DD2's road packs keep of their damage, so that a fight with them costs a party about as much of its life
+    /// as one with DD1's own monsters in the same dungeon: a seventh in the first ones, a fifth in the second, less than a
+    /// third in the last.</summary>
+    public static float DamageMultiplier(int difficulty, FightKind kind) =>
+        kind is not (FightKind.Hall or FightKind.Room) ? 1f : difficulty == 1 ? .9f : .8f;
 
     /// <summary>Limits the excess durability of DD2's road packs, region by region.</summary>
     public static float HealthMultiplier(string region, int difficulty, FightKind kind)

@@ -125,7 +125,7 @@ public class FoeTests
         foreach (var rule in rabble.Rules) _out.WriteLine($"{rule.Kind} {rule.Id}\n  " + rule.Text.TrimEnd().Replace("\n", "\n  "));
         Assert.Equal("dd3_foe_skeleton_common_A", rabble.Id);
         Assert.Equal("skeleton_common_A", Dd1Foe.MonsterOf(rabble.CorpseId));
-        Assert.Contains("add_stats,10,1,1\n", rabble.Rules.Single(r => r.Kind == "ActorDataStats" && r.Id == rabble.Id).Text);
+        Assert.Contains("add_stats,8,1,1\n", rabble.Rules.Single(r => r.Kind == "ActorDataStats" && r.Id == rabble.Id).Text);
         Assert.Contains("resistance,bleed,2\n", rabble.Rules.Single(r => r.Kind == "ActorDataStats" && r.Id == rabble.Id).Text);
         Assert.Equal("Bone Rabble", rabble.Words[rabble.Id]);
         Assert.Contains("dd1_unholy", rabble.Rules.Single(r => r.Kind == "ActorDataClass" && r.Id == rabble.Id).Text);
