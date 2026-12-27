@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>FreeTypeSharp</AssemblyName></PropertyGroup><ItemGroup><Compile Include="../../FreeTypeSharp/FreeTypeSharp/**/*.cs" Exclude="../../FreeTypeSharp/FreeTypeSharp/obj/**;../../FreeTypeSharp/FreeTypeSharp/DummyApiDefinition.cs" /></ItemGroup></Project>

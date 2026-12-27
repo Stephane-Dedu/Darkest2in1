@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>StbImageWriteSharp</AssemblyName></PropertyGroup><ItemGroup><Compile Include="../../StbImageWriteSharp/src/**/*.cs" Exclude="../../StbImageWriteSharp/src/**/obj/**" /></ItemGroup></Project>

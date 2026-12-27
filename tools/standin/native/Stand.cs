@@ -25,6 +25,8 @@ namespace N
     public static class UnityEngine_InputSystem_InputControl_1 { public static T ReadValue<T>(object c) => typeof(T) == typeof(Vector2) ? (T)(object)new Vector2(Gui.Mouse.x, Gpu.Height - Gui.Mouse.y) : default; }
     public static class FMODUnity_RuntimeManager { public static FMOD.System get_CoreSystem() { FMOD.System s = default; s.handle = (IntPtr)1; return s; } public static FMOD.Studio.System get_StudioSystem() => default; }
     public static class HarmonyLib_Harmony { public static HarmonyLib.PatchClassProcessor CreateClassProcessor(HarmonyLib.Harmony h, Type t) => (HarmonyLib.PatchClassProcessor)RuntimeHelpers.GetUninitializedObject(typeof(HarmonyLib.PatchClassProcessor)); }
+    /// <summary>Harmony would first detour the runtime's own stack traces; .NET 8 dies of that, and nothing here needs it.</summary>
+    public static class HarmonyLib_Internal_RuntimeFixes_StackTraceFixes { public static void Install() { } }
     public static class HarmonyLib_PatchClassProcessor { public static List<MethodInfo> Patch(HarmonyLib.PatchClassProcessor p) => null; }
     public static class UnityEngine_ResourcesAPIInternal { public static UnityEngine.Object[] FindObjectsOfTypeAll(System.Type t) => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(System.Linq.Enumerable.Select(Sim.Reg.Snapshot(), x => x.managed as UnityEngine.Object), o => o is not null && t.IsInstanceOfType(o))); }
 }

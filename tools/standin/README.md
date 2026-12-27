@@ -18,21 +18,27 @@ It shows layout, colours, movement and timing closely enough to find most faults
   run; the colour pass (LUT) is drawn for the renderers that have it.
 
 ## Setting it up on a new machine
-1. Copy this folder to `/home/user/sim` (the paths in the code are fixed), the mod's repository to `/home/user/darkest2in1`.
-2. From the PC (read only): `BepInEx/core` and `Darkest Dungeon II_Data/Managed` libraries to `/home/user/refs/bepinex`,
-   `/home/user/refs/managed` and `extra/`; the bundles named in `game/Depot.cs` to `art/bundles/` (12 heroes,
-   characters_shared, fonts, shaders, monoscripts, biome_camp/common/basegame_data, node/sprite/item assets, ui assets,
-   `globalgamemanagers.assets`, `resources.assets`); DD2's `StreamingAssets` (Excel, Localization, Audio) to
-   `/home/user/dd2/Darkest Dungeon II_Data/`; DD1's data to `/home/user/dd1`; the painted packs to `/home/user/art/packs`
-   and the private art folders to `/home/user/art/pc`.
-3. `dotnet build` each folder with a project, `python3 -m venv venv` with UnityPy 1.25, numpy, Pillow, fsb5.
-4. `art/native.py` for each shader the pages use (hero, unlit, particles, LUT), then `FULL=1 ./wire.sh`.
+`offline/` does it (Ubuntu 24.04, about 25 minutes, most of it the copying). It also works where api.nuget.org cannot be reached: the libraries
+are then built from their official sources and the suites run with a small runner of our own.
+1. In the shell on the owner's PC run the steps `a` to `h` of `offline/pack_from_pc.sh`, one at a time, and stage the parts of each step
+   here; `empty` clears them again. Stage the painted packs as they are (`*.000` …, `letters.bundle`, the loose folders).
+2. `offline/setup.sh` puts everything in its place, builds it and checks it: Core 1,828 of 1,828, Ui 269 of 270 (one test needs Windows),
+   107 patches that fit and 14 that Mono cannot check, and a picture of the Hamlet. Its steps can be run one by one.
+3. The stand-in is built in `/home/user/sim` (the paths in the code are fixed). `offline/sync.sh in` copies changed sources there,
+   `out` brings them back. DD2's shaders are translated when a page first asks for one (`art/native.py`, kept in `art/glsl`).
+
+Compare a page with the owner's `scenery-check` pictures first. On 27 December 2026 the Hamlet, the gatehouse and the Sprawl's street came out like them.
 
 `build.sh` builds the plugin and rejoins it; `wire.sh` alone is enough after a change in `run/`.
 
+**Memory and speed.** The renderer works without a graphics card, so packed pictures are unpacked when they are loaded (`native/bc.c`); before
+that a frame of the Hamlet took ten seconds, now under one. Unpacked they need four times the memory: `LEAN=1` (what `runs.sh` sets) leaves
+out the finest size of pictures over 2048 a side, which keeps a place, a fight and the quest map within 6 GB. `LEAN=0` shows the paint as sharp
+as the game does: for one place at a time on a machine with 8 GB.
+
 ## Running it
 `. runs.sh` then `run <name> <orders…>`; the log goes to `/tmp/tour-<name>.txt`, pictures to `/home/user/look/sim/`.
-Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. The settings in `cfg/` must say
+Three runs at once fit four cores and 16 GB, one two cores and 8 GB. `DRAFT=.6` draws at 60 %. The settings in `cfg/` must say
 what the owner's game says (`SceneryDetail = 2`): a lower one once hid a fight shrunk into the corner. `NOCOPY=1` makes
 copies between pictures fail, `PACKS=folder` takes the painted packs from another folder. Orders, in the order given:
 
@@ -73,7 +79,8 @@ the heroes. Build `fetchharmony/` once, then after every build of the mod `./ben
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
   `bench=traits[,n]`: fights of heroes with each affliction and virtue.
 - In the pages' own fight `foes=<id>,<id>,...` (before `fight`) sets the enemies: DD1 monsters (`skeleton_common_A`) or DD2 classes, on
-  their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another.
+  their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another
+  (`fight film=1.5 fightend film=.6 fight film=3 shot=name`).
 
 ## What a frame costs
 `prof.sh <name> <orders…>` records a run with `dotnet-trace` (its release for Linux goes in `tools/`), then

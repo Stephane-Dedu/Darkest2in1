@@ -51,9 +51,18 @@ namespace Sim
         public int Size(int m) { int a = Math.Max(1, w >> m), b = Math.Max(1, h >> m); return Packed(fmt) ? (a + 3) / 4 * ((b + 3) / 4) * BlockBytes(fmt) : a * b * Bpp(fmt); }
         public void Alloc() { data = new byte[mips][]; for (int i = 0; i < mips; i++) data[i] = new byte[Size(i)]; dirty = true; }
         public void Ready() { if (rt) { MakeTarget(); return; } if (gl != 0 && !dirty) return; if (gl == 0) gl = Gpu.gl.GenTexture(); Upload(); dirty = false; stamp = -1; }
+        /// <summary>The software renderer would unpack a block anew for every texel it reads (ten seconds for the Hamlet), so packed pictures are
+        /// unpacked once, here (native/bc.c). LEAN=n leaves out the n finest sizes of pictures over 2048 a side: less memory, for drafts.</summary>
+        static readonly int lean = int.TryParse(Environment.GetEnvironmentVariable("LEAN"), out var l) ? l : 0; [DllImport("/home/user/sim/libbc.so")] static extern void unpack(byte* packed, byte* plain, int w, int h, int kind, int threads);
+        bool Unpack(int n)
+        {
+            int kind = fmt switch { TextureFormat.BC7 => 7, TextureFormat.DXT5 => 3, TextureFormat.DXT1 => 1, _ => 0 }; if (kind == 0) return false; int drop = Math.Max(w, h) > 2048 ? Math.Min(lean, n - 1) : 0; int a0 = Math.Max(1, w >> drop), b0 = Math.Max(1, h >> drop); var plain = (byte*)NativeMemory.Alloc((nuint)a0 * (nuint)b0 * 4);
+            for (int m = drop; m < n; m++) { int a = Math.Max(1, w >> m), b = Math.Max(1, h >> m); fixed (byte* p = data[m]) unpack(p, plain, a, b, kind, Environment.ProcessorCount); Gpu.gl.TexImage2D(TextureTarget.Texture2D, m - drop, srgb ? InternalFormat.Srgb8Alpha8 : InternalFormat.Rgba8, (uint)a, (uint)b, 0, PixelFormat.Rgba, PixelType.UnsignedByte, plain); }
+            NativeMemory.Free(plain); Gpu.gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMaxLevel, n - 1 - drop); if (!readable) data = null; Gpu.Check("unpack " + name + " " + fmt + " " + w + "x" + h); return true;
+        }
         void Upload()
         {
-            var g = Gpu.gl; g.BindTexture(TextureTarget.Texture2D, gl); if (data == null) return; int n = auto ? 1 : mips;
+            var g = Gpu.gl; g.BindTexture(TextureTarget.Texture2D, gl); if (data == null) return; int n = auto ? 1 : mips; if (Unpack(n)) return;
             for (int m = 0; m < n; m++) { uint a = (uint)Math.Max(1, w >> m), b = (uint)Math.Max(1, h >> m); fixed (byte* p = data[m]) { if (Packed(fmt)) { var i = fmt switch { TextureFormat.BC7 => srgb ? 0x8E8D : 0x8E8C, TextureFormat.DXT1 => srgb ? 0x8C4D : 0x83F1, TextureFormat.DXT5 => srgb ? 0x8C4F : 0x83F3, TextureFormat.BC5 => 0x8DBD, TextureFormat.BC4 => 0x8DBB, _ => 0x8E8F }; g.CompressedTexImage2D(TextureTarget.Texture2D, m, (InternalFormat)i, a, b, 0, (uint)Size(m), p); } else { var (i, f, t) = Kind(); g.TexImage2D(TextureTarget.Texture2D, m, i, a, b, 0, f, t, p); if (fmt == TextureFormat.ARGB32) Swizzle(5, 6, 7, 4); else if (fmt == TextureFormat.Alpha8) Swizzle(-1, -1, -1, 4); } } }
             g.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMaxLevel, mips - 1); if (auto && mips > 1) g.GenerateMipmap(TextureTarget.Texture2D); if (!readable) data = null; Gpu.Check("upload " + name + " " + fmt + " " + w + "x" + h);
         }

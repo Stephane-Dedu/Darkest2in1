@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>xunit.assert</AssemblyName><RootNamespace>Xunit</RootNamespace><DefineConstants>$(DefineConstants);XUNIT_SPAN;XUNIT_IMMUTABLE_COLLECTIONS;XUNIT_VALUETASK;XUNIT_SKIP</DefineConstants></PropertyGroup><ItemGroup><Compile Include="../../assert.xunit/**/*.cs" Exclude="../../assert.xunit/obj/**" /></ItemGroup></Project>
