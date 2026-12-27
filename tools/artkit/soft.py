@@ -33,6 +33,12 @@ class Picture:
         self.bary = np.zeros((height, width, 3), np.float32)
         self.count = 0
 
+    def clear(self):
+        self.depth.fill(1e30)
+        self.face.fill(-1)
+        self.count = 0
+        return self
+
     def draw(self, points, triangles):
         """points: x, y in pixels, depth, 1/w. Returns the number of its first triangle."""
         v = np.ascontiguousarray(points, np.float32)

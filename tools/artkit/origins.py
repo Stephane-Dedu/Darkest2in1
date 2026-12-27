@@ -5,16 +5,32 @@ again: for every triangle of a place the model, the triangle there and the paint
 
     python origins.py <packs> <pack> <file.gltf> <bundle[,bundle…]>
 """
+import os
+import pickle
 import sys
+import tempfile
 import time
 
+import cv2
 import numpy as np
+from PIL import Image
 from scipy.spatial import cKDTree
 
 import bundles
+import soft
 
 SETS = {'dd2_city': ('biome_city_assets', 'biome_common_assets'), 'dd2_farm': ('biome_farm_assets', 'biome_common_assets'),
         'dd2_forest': ('biome_forest_assets', 'biome_common_assets'), 'dd2_coast': ('biome_coast_assets', 'biome_common_assets')}
+
+
+CACHE = os.environ.get('KIT_CACHE', tempfile.gettempdir())
+Image.MAX_IMAGE_PIXELS = None
+
+
+def bundles_of(pack, file):
+    """Which of DD2's bundles a place, a gate or a camp was built from."""
+    region = pack if pack in SETS else file.split('.')[0].split('-')[0]
+    return SETS[region] + (('biome_camp_assets',) if pack == 'camp' else ())
 
 
 class Model:
@@ -61,8 +77,55 @@ NAMES = ((0, 1, 2, 3), (1, 0, 3, 2), (1, 0, 2, 3), (0, 1, 3, 2))
 FORMS = ((0, 1, 2, 3, 4), (3, 2, 1, 0, 4), (1, 0, 3, 2, 4), (2, 3, 0, 1, 4))
 
 
+class Sheet:
+    """A paint of DD2's kept as a file of the kit, with what the kit asks of the game's own object."""
+
+    def __init__(self, reader):
+        self.name, self.path_id = reader.assets_file.name, reader.path_id
+        self.file = os.path.join(CACHE, 'paints', f'{self.name}-{self.path_id & 0xffffffffffffffff:x}.png')
+        if not os.path.exists(self.file):
+            os.makedirs(os.path.dirname(self.file), exist_ok=True)
+            cv2.imwrite(self.file, np.asarray(reader.read().image.convert('RGBA'))[:, :, [2, 1, 0, 3]], [cv2.IMWRITE_PNG_COMPRESSION, 1])
+        self.m_Height, self.m_Width = self.image.size[::-1]
+
+    @property
+    def assets_file(self):
+        return self
+
+    @property
+    def image(self):
+        return Image.open(self.file)
+
+    def __hash__(self):
+        return hash((self.name, self.path_id))
+
+    def __eq__(self, other):
+        return (self.name, self.path_id) == (other.name, other.path_id)
+
+    def read(self):
+        return self
+
+
 def library(*names, skip=('CombinedM', 'COLLISION')):
-    """Every painted part of every prefab in the bundles; the same shape under several names once."""
+    """Every painted part of every prefab in the bundles; the same shape under several names once. Kept in $KIT_CACHE: the
+    bundles take a gigabyte of memory, what is needed of them a tenth."""
+    file = os.path.join(CACHE, 'library-' + '+'.join(names) + '.pkl')
+    if os.path.exists(file):
+        with open(file, 'rb') as f:
+            return pickle.load(f)
+    models = _library(names, skip)
+    sheets = {}
+    for m in models:
+        key = id(m.paint[1].assets_file), m.paint[1].path_id
+        if key not in sheets:
+            sheets[key] = Sheet(m.paint[1])
+        m.paint = (m.paint[0], sheets[key], *m.paint[2:])
+    with open(file, 'wb') as f:
+        pickle.dump(models, f)
+    return models
+
+
+def _library(names, skip):
     models, known = [], set()
     for name in names:
         b = bundles.Bundles(name)
@@ -108,7 +171,7 @@ class Finder:
         count, began = len(faces), time.time()
         t3 = points[faces]
         here = cKDTree(t3.mean(1))
-        model, face, uv = np.full(count, -1), np.full(count, -1), np.zeros((count, 3, 2))
+        model, face, uv, placement = np.full(count, -1), np.full(count, -1), np.zeros((count, 3, 2)), np.full(count, -1)
         four, both = hinges(points, faces)
         form, edge, bent = shapes(points, four)
         good = (bent > .015) & (edge > .02) & (form.max(1) < 10)
@@ -144,7 +207,7 @@ class Finder:
             if best is None or best[0] < least:
                 continue
             n, matrix, rows, theirs, paint, m = best
-            model[rows], face[rows], uv[rows] = m, theirs, paint
+            model[rows], face[rows], uv[rows], placement[rows] = m, theirs, paint, len(placed)
             placed.append((m, matrix, n))
             last = time.time()
             if say and n > 60:
@@ -153,7 +216,7 @@ class Finder:
                     f'x{size[0]:.3f} {size[1]:.3f} {size[2]:.3f}{" mirrored" if np.linalg.det(matrix[:3, :3]) < 0 else ""}')
         if say:
             say(f'{len(placed)} models placed, {tried} hinges tried, {time.time() - began:.0f} s')
-        return model, face, uv, placed
+        return model, face, uv, placed, placement
 
     def _place(self, t3, here, mine, m, theirs, taken):
         """Lay the whole model where four of its corners would be; better the fit from what agrees, twice."""
@@ -203,50 +266,74 @@ class Finder:
         whole[:3] = matrix
         return len(rows), whole, rows, f[first], m.uv[index[first]]
 
-    def fill(self, points, faces, found, say=print):
-        """Triangles that were cut when the place was put together: each lies inside one of a placed model's."""
-        model, face, uv, placed = found
-        left = np.flatnonzero(model < 0)
+    def fill(self, points, faces, found, say=print, least=4):
+        """Triangles that were cut when the place was put together: each lies on one of a placed model's."""
+        model, face, uv, placed, placement = found
         t3 = points[faces]
-        low, high, facing = t3.min(1), t3.max(1), np.cross(t3[:, 1] - t3[:, 0], t3[:, 2] - t3[:, 0])
-        total = 0
-        for m, matrix, _ in placed:
-            if not len(left):
-                break
-            shape = self.models[m]
-            there = shape.points @ matrix[:3, :3].T + matrix[:3, 3]
-            t = there[shape.faces]
-            normal = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-            if np.linalg.det(matrix[:3, :3]) < 0:
-                normal = -normal
-            area = np.linalg.norm(normal, axis=1)
-            keep = area > 1e-8
-            t, normal, which = t[keep], normal[keep] / area[keep, None], np.flatnonzero(keep)
-            lo, hi = t.min((0, 1)) - .02, t.max((0, 1)) + .02
-            near = left[((low[left] >= lo) & (high[left] <= hi)).all(1)]
-            if not len(near):
-                continue
-            tl, th = t.min(1) - 5e-3, t.max(1) + 5e-3
-            done = []
-            for row in near:
-                p = t3[row]
-                box = np.flatnonzero((tl <= low[row]).all(1) & (th >= high[row]).all(1))
-                if not len(box):
-                    continue
-                off = np.abs((normal[box] @ p.T) - np.einsum('ij,ij->i', normal[box], t[box, 0])[:, None]).max(1)
-                for i in box[off < 5e-3]:
-                    if normal[i] @ facing[row] <= 0:
-                        continue
-                    b = _bary(t[i], p)
-                    if b.min() > -5e-3:
-                        model[row], face[row], uv[row] = m, which[i], b @ shape.uv[shape.faces[which[i]]]
-                        done.append(row)
-                        break
-            total += len(done)
-            left = np.setdiff1d(left, done)
+        facing = np.cross(t3[:, 1] - t3[:, 0], t3[:, 2] - t3[:, 0])
+        facing /= np.maximum(np.linalg.norm(facing, axis=1, keepdims=True), 1e-12)
+        todo, total = list(range(len(placed))), 0
+        while todo:
+            some, size = [], 0
+            while todo and (not some or size < 1500000):                # a forest has more triangles than fit into memory
+                some.append(todo.pop())
+                size += len(self.models[placed[some[-1]][0]].faces)
+            total += self._cut(t3, facing, model, face, uv, placement, placed, some)
         if say:
             say(f'{(model >= 0).mean():6.1%} with {total} cut triangles')
-        return model, face, uv, placed
+        return model, face, uv, placed, placement
+
+    def _cut(self, t3, facing, model, face, uv, placement, placed, some):
+        sheets, owner, which = [], [], []
+        low, high = t3.min(1), t3.max(1)
+        left = model < 0
+        for k in some:
+            m, matrix, _ = placed[k]
+            shape = self.models[m]
+            t = (shape.points @ matrix[:3, :3].T + matrix[:3, 3])[shape.faces]
+            a, b = t.min((0, 1)) - .01, t.max((0, 1)) + .01
+            if not (left & (low >= a).all(1) & (high <= b).all(1)).any():
+                continue
+            if np.linalg.det(matrix[:3, :3]) < 0:
+                t = t[:, ::-1]
+            sheets.append(t.astype(np.float32))
+            owner.append(np.full(len(t), k))
+            which.append(np.arange(len(t)))
+        if not sheets:
+            return 0
+        sheet, owner, which = np.concatenate(sheets), np.concatenate(owner), np.concatenate(which)
+        start_ = dict(zip([o[0] for o in np.split(owner, np.flatnonzero(np.diff(owner)) + 1)], np.r_[0, np.flatnonzero(np.diff(owner)) + 1]))
+        # the place's triangles may all run the other way round than the models'
+        known = np.flatnonzero((model >= 0) & np.isin(placement, list(start_)))
+        t = sheet[np.array([start_[p] for p in placement[known]], int) + face[known]]
+        way = np.sign(np.einsum('ij,ij->i', np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), facing[known]).sum() or 1.)
+        left = np.flatnonzero(left)
+        middle, out = t3[left].mean(1), facing[left] * way
+        # from outside onto the surface, past what lies close above it
+        ok, hit, rays = [], [], soft.Rays(sheet)
+        for start in (6e-3, 2e-3):
+            _, h = rays.reach(middle + out * start, -out, far=2 * start, which=True)
+            ok.append(left[h >= 0])
+            hit.append(h[h >= 0])
+        ok, at = np.unique(np.concatenate(ok), return_index=True)
+        hit = np.concatenate(hit)[at]
+        if not len(ok):
+            return 0
+        t = sheet[hit]
+        normal = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+        off = np.abs(np.einsum('nij,nj->ni', t3[ok] - t[:, None, 0], normal)).max(1)
+        b = np.stack([_bary(a, c) for a, c in zip(t, t3[ok])])
+        good = (way * np.einsum('ij,ij->i', normal, facing[ok]) > .9) & (off < 8e-3) & (b.min((1, 2)) > -.02)
+        new, k, b, own = ok[good], owner[hit[good]], b[good], which[hit[good]]
+        placement[new] = k
+        for j, (row, m) in enumerate(zip(new, [placed[i][0] for i in k])):
+            shape = self.models[m]
+            order = shape.faces[own[j]]
+            if np.linalg.det(placed[k[j]][1][:3, :3]) < 0:
+                order = order[::-1]
+            model[row], face[row], uv[row] = m, own[j], b[j] @ shape.uv[order]
+        return len(new)
 
 
 def _bary(t, p):
@@ -277,7 +364,7 @@ if __name__ == '__main__':
     from place import Place
     packs, pack, file = sys.argv[1:4]
     began = time.time()
-    models = library(*(sys.argv[4].split(',') if len(sys.argv) > 4 else SETS[pack]))
+    models = library(*(sys.argv[4].split(',') if len(sys.argv) > 4 else bundles_of(pack, file)))
     finder = Finder(models)
     print(f'{len(models)} painted parts, {len(finder.edge)} hinges, {time.time() - began:.0f} s')
     points, faces, _, _ = solids(Place(packs, pack, file))
