@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -11,8 +12,9 @@ namespace DarkestDungeon3.Core.Presentation;
 /// </summary>
 public sealed class ExportedStrike
 {
-    /// <summary>The clip that draws back, and the moment it is held at.</summary>
+    /// <summary>The clip that draws back, the moment it begins at and the one it is held at.</summary>
     public string Windup { get; }
+    public float Opens { get; }
     public float Loaded { get; }
 
     /// <summary>The clip that strikes: seconds at which it enters, lands, settles, turns back and is home.</summary>
@@ -26,11 +28,11 @@ public sealed class ExportedStrike
     private const float Rush = 1.5f;             // the last stretch to the blow, faster than it was made
     private const float Breath = 2.6f, Sway = .035f;   // the held stance is alive
 
-    public ExportedStrike(string windup, float loaded, string clip, float from, float blow, float rest, float back, float end)
+    public ExportedStrike(string windup, float loaded, string clip, float from, float blow, float rest, float back, float end, float opens = 0)
     {
-        if (loaded < 0 || from < 0 || blow < from || rest < blow || back < rest || end < back)
+        if (opens < 0 || loaded < opens || from < 0 || blow < from || rest < blow || back < rest || end < back)
             throw new ArgumentOutOfRangeException(nameof(from), "The moments of a strike must follow each other");
-        (Windup, Loaded, Clip, From, Blow, Rest, Back, End) = (windup, loaded, clip, from, blow, rest, back, end);
+        (Windup, Opens, Loaded, Clip, From, Blow, Rest, Back, End) = (windup, opens, loaded, clip, from, blow, rest, back, end);
     }
 
     /// <summary>How long after DD2's blow the motion's own lands.</summary>
@@ -39,9 +41,9 @@ public sealed class ExportedStrike
     /// <summary>The wind-up, <paramref name="since"/> seconds after the player took up the skill.</summary>
     public (string Clip, float Time) Drawn(float since)
     {
-        if (!(since > 0)) return (Windup, 0);
-        if (since <= Loaded) return (Windup, since);
-        double breath = (1 - Math.Cos((since - Loaded) * 2 * Math.PI / Breath)) / 2;
+        if (!(since > 0)) return (Windup, Opens);
+        if (Opens + since <= Loaded) return (Windup, Opens + since);
+        double breath = (1 - Math.Cos((Opens + since - Loaded) * 2 * Math.PI / Breath)) / 2;
         return (Windup, Math.Max(0, Loaded - Sway * (float)breath));
     }
 
@@ -74,6 +76,11 @@ public static class VilhelmMoves
         ["sweep"] = new(Slash, .36f, Sweep, .43f, .53f, .80f, 1.27f, 2.40f),
         ["advance"] = new(Kick, .16f, Kick, .40f, .53f, .60f, .70f, 1.667f),
         ["blackflame"] = new(Ignite, .60f, Ignite, .70f, .87f, 1.07f, 2.00f, 3.067f),
+        // The flame leaves the blade where it strikes the ground.
+        ["serpent"] = new(Slash, .36f, Slash, .50f, .60f, .80f, 1.36f, 2.60f),
+        // The sword is out of the way, low behind him, for the left hand (DarkHandPose).
+        ["hand"] = new(Ignite, 1.10f, Ignite, 1.10f, 1.10f, 1.40f, 2.00f, 3.067f, opens: .80f),
+        ["ward"] = new(Ignite, 1.10f, Ignite, 1.10f, 1.10f, 1.40f, 2.00f, 3.067f, opens: .80f),
     };
 
     public static ExportedStrike Of(string skill) => skill != null && Moves.TryGetValue(skill, out var move) ? move : null;
@@ -84,10 +91,10 @@ public static class VilhelmMoves
         get
         {
             foreach (var clip in new[] { Stance, Struck, Falls, Kneels, Prays, Rises }) yield return clip;
-            foreach (var move in Moves.Values) yield return move.Clip;
+            foreach (string clip in Moves.Values.Select(m => m.Clip).Distinct()) yield return clip;
         }
     }
 
-    /// <summary>The black flame leaps up while the sword comes down, <paramref name="time"/> seconds into its clip.</summary>
-    public static bool Ignites(string clip, float time) => clip == Ignite && time > .62f && time <= 1.4f;
+    /// <summary>The black flame leaps up while the sword comes down, <paramref name="time"/> seconds into the skill's clip.</summary>
+    public static bool Ignites(string skill, float time) => skill == "blackflame" ? time > .62f && time <= 1.4f : skill == "serpent" && time > .48f && time <= 1.1f;
 }

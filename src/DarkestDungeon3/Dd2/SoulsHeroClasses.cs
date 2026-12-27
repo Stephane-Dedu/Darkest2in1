@@ -59,7 +59,7 @@ internal static class SoulsHeroClasses
         var kit=new List<ResourceSkillBase>();
         try
         {
-            MakeSkills(kit);
+            AddRules(); OwnTokens.Add(VilhelmKit.Sigil,"unchecked_power"); MakeSkills(kit);
             var stats = new ActorDataStats(ExperimentalHeroes.Vilhelm,Dd1SkillData.Text<ActorDataStats>(ExperimentalHeroes.VilhelmDonor));
             stats.Init(ExperimentalHeroes.Vilhelm);
             SingletonMonoBehaviour<Library<string,ActorDataStats>>.Instance.AddLibraryElement(stats,overrideCSV:true);
@@ -94,62 +94,51 @@ internal static class SoulsHeroClasses
         }
     }
 
-    private static void MakeSkills(List<ResourceSkillBase> made)
+    /// <summary>His skills and all they need, in DD2's rules.</summary>
+    internal static void AddRules()
     {
+        foreach (var (kind,id,text) in VilhelmKit.Rules) OwnRules.Add(kind,id,text);
         foreach (var skill in VilhelmKit.Skills)
         {
-            var unlock=new UnlockDefinition(skill.Id+"_u","m_RequirementIds,"+skill.Id+",\nm_CostId,hero_skill_upgrade,\n");
-            unlock.Init();
-            SingletonMonoBehaviour<Library<string,UnlockDefinition>>.Instance.AddLibraryElement(unlock,overrideCSV:true);
-            for (int rank=0;rank<2;rank++)
+            OwnRules.Add("Unlock",skill.Id+"_u","m_RequirementIds,"+skill.Id+",\nm_CostId,hero_skill_upgrade,\n");
+            foreach (bool mastered in new[] { false,true })
             {
-                string source=skill.Donor+(rank==1 ? "_u" : ""), id=skill.Id+(rank==1 ? "_u" : "");
+                string source=skill.Donor+(mastered ? "_u" : ""), id=skill.Id+(mastered ? "_u" : "");
                 string text=Dd1SkillData.Text<ActorDataSkill>(source);
-                var resource=Singleton<ResourceDatabaseSkills>.Instance.GetResource(source);
-                if (text.Length==0 || resource==null) throw new InvalidOperationException("Missing native skill "+source);
-                string statsText=Dd1SkillData.Text<ActorDataStats>(source);
-                if (statsText.Length>0)
-                {
-                    var stats=new ActorDataStats(id,statsText); stats.Init(id);
-                    SingletonMonoBehaviour<Library<string,ActorDataStats>>.Instance.AddLibraryElement(stats,overrideCSV:true);
-                }
-                string effectsText=Core.Dd2Data.OpenStuns.Rewrite(Dd1SkillData.Text<ActorDataEffects>(source));
-                if (effectsText.Length>0)
-                {
-                    var effects=new ActorDataEffects(id,effectsText); effects.Init(id);
-                    SingletonMonoBehaviour<Library<string,ActorDataEffects>>.Instance.AddLibraryElement(effects,overrideCSV:true);
-                }
-                var data=new ActorDataSkill(id,VilhelmKit.SkillText(text,skill,rank==1)); data.Init(id); data.PostInit();
-                SingletonMonoBehaviour<Library<string,ActorDataSkill>>.Instance.AddLibraryElement(data,overrideCSV:true);
-                var copy=UnityEngine.Object.Instantiate(resource); copy.name=id; copy.hideFlags=HideFlags.HideAndDontSave;
-                AccessTools.Field(typeof(ResourceSkillBase),"m_DataSkillIdOverride")?.SetValue(copy,null);
-                AccessTools.Field(typeof(ResourceSkillBase),"m_SelectSkillIdOverride")?.SetValue(copy,skill.Donor);
-                made.Add(copy);
+                if (text.Length==0) throw new InvalidOperationException("Missing native skill "+source);
+                string stats=VilhelmKit.StatsText(Dd1SkillData.Text<ActorDataStats>(source),skill,mastered);
+                if (stats.Length>0) OwnRules.Add("ActorDataStats",id,stats);
+                string effects=VilhelmKit.EffectsText(Core.Dd2Data.OpenStuns.Rewrite(Dd1SkillData.Text<ActorDataEffects>(source)),skill,mastered);
+                if (effects.Length>0) OwnRules.Add("ActorDataEffects",id,effects);
+                OwnRules.Add("ActorDataSkill",id,VilhelmKit.SkillText(text,skill,mastered));
             }
+        }
+    }
+
+    /// <summary>The camera, the moments and the picture of every skill, taken from the donor's.</summary>
+    private static void MakeSkills(List<ResourceSkillBase> made)
+    {
+        foreach (var skill in VilhelmKit.Skills) foreach (string rank in new[] { "","_u" })
+        {
+            var resource=Singleton<ResourceDatabaseSkills>.Instance.GetResource(skill.Donor+rank);
+            if (resource==null) throw new InvalidOperationException("Missing native skill "+skill.Donor+rank);
+            var copy=UnityEngine.Object.Instantiate(resource); copy.name=skill.Id+rank; copy.hideFlags=HideFlags.HideAndDontSave;
+            AccessTools.Field(typeof(ResourceSkillBase),"m_DataSkillIdOverride")?.SetValue(copy,null);
+            AccessTools.Field(typeof(ResourceSkillBase),"m_SelectSkillIdOverride")?.SetValue(copy,skill.Donor);
+            made.Add(copy);
         }
     }
 }
 
-[HarmonyPatch(typeof(Assets.Code.Locale.Localization),nameof(Assets.Code.Locale.Localization.GetString))]
-internal static class SoulsHeroSkillNames
+/// <summary>His own words on DD2's pages and tips, found where DD2 finds its own, so that it fills in their colours.</summary>
+[HarmonyPatch(typeof(Assets.Code.Locale.Localization),nameof(Assets.Code.Locale.Localization.GetLocalizedStrings))]
+internal static class SoulsHeroWords
 {
-    internal static bool Name(string key,out string name)
+    private static readonly Dictionary<string,IReadOnlyList<string>> Own =
+        VilhelmKit.Words.ToDictionary(w => w.Key,w => (IReadOnlyList<string>)new[] { w.Value });
+    private static bool Prefix(string key,ref IReadOnlyList<string> __result)
     {
-        name=key?.StartsWith("skill_name_",StringComparison.Ordinal)==true ? VilhelmKit.Find(key.Substring(11))?.Name : null;
-        return name!=null;
-    }
-    private static bool Prefix(string key,ref string __result)
-    {
-        if (!Name(key,out var name)) return true;
-        __result=name; return false;
-    }
-}
-[HarmonyPatch(typeof(Assets.Code.Locale.Localization),nameof(Assets.Code.Locale.Localization.TryGetString))]
-internal static class SoulsHeroSkillNamesTry
-{
-    private static bool Prefix(string key,ref string __result)
-    {
-        if (!SoulsHeroSkillNames.Name(key,out var name)) return true;
-        __result=name; return false;
+        if (key==null || !Own.TryGetValue(key,out var words)) return true;
+        __result=words; return false;
     }
 }

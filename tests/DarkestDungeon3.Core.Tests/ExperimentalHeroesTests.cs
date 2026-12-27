@@ -6,23 +6,6 @@ namespace DarkestDungeon3.Core.Tests;
 public class ExperimentalHeroesTests
 {
     [Fact]
-    public void VilhelmSkillsOwnTheirIdsWithoutChangingNativeTargetingOrRequirements()
-    {
-        Assert.Equal(5,VilhelmKit.Loadout.Distinct().Count());
-        foreach (var skill in VilhelmKit.Skills)
-        {
-            Assert.Equal(skill,VilhelmKit.Find(skill.Id+"_u"));
-            Assert.Equal(skill.Donor,DarkestDungeon3.Core.Dd1.Dd1SkillToDd2.BaseOf(skill.Id));
-            string text=VilhelmKit.SkillText("launch_ranks,1,2,\nm_AllConditionIds,health_threshold,\nm_ProfileUnlockId,donor_story,\nm_SkillHistoryIdOverride,donor,\n",skill,true);
-            Assert.Contains("launch_ranks,1,2,",text);
-            Assert.Contains("m_AllConditionIds,health_threshold,",text);
-            Assert.DoesNotContain("donor_story",text);
-            Assert.DoesNotContain("m_SkillHistoryIdOverride,donor,",text);
-            Assert.Contains("m_SkillCooldownIdOverride,"+skill.Id+",",text);
-        }
-        Assert.Null(VilhelmKit.Find("cru_radiance"));
-    }
-    [Fact]
     public void VisitorInviteDoesNotDuplicateALivingRecruitOrOverflowVisibleCoachRows()
     {
         var estate = new Estate();

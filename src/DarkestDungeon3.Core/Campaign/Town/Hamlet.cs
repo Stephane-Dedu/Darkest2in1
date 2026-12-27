@@ -646,6 +646,11 @@ public sealed class Hamlet
             Estate.QuirksRepaired = true;
             log.Add("hero quirk migration completed");
         }
+        if (!Estate.DarkHandOffered)
+        {
+            foreach (var hero in Estate.Roster.Concat(Estate.Recruits).Where(VilhelmKit.TakeUpTheHand)) log.Add(hero.Name + " takes up the Dark Hand");
+            Estate.DarkHandOffered = true;
+        }
         foreach (var hero in Estate.Roster)
             foreach (var t in hero.WornTrinkets.Where(t => !Catalog.TrinketFits(t, hero.ClassId)).ToList())
             {

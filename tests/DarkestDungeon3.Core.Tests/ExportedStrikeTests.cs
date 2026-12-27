@@ -74,10 +74,10 @@ public class ExportedStrikeTests
         for (float t = 0; t < 10f; t += .1f)
         {
             var held = move.Drawn(t);
-            Assert.False(VilhelmMoves.Ignites(held.Clip, held.Time));
+            Assert.False(VilhelmMoves.Ignites("blackflame", held.Time));
         }
-        Assert.Contains(Enumerable.Range(0, 60), i => VilhelmMoves.Ignites(move.Clip, move.Struck(i / 60f, 3f).Time));
-        Assert.False(VilhelmMoves.Ignites(Slash.Clip, 1f));
+        Assert.Contains(Enumerable.Range(0, 60), i => VilhelmMoves.Ignites("blackflame", move.Struck(i / 60f, 3f).Time));
+        Assert.False(VilhelmMoves.Ignites("slash", 1f));
     }
 
     [Fact]
@@ -87,6 +87,31 @@ public class ExportedStrikeTests
         Assert.Null(VilhelmMoves.Of("heal"));   // he kneels for it: three clips of their own
         Assert.Null(VilhelmMoves.Of(null));
         Assert.Equal(VilhelmMoves.Clips.Count(), VilhelmMoves.Clips.Distinct().Count());
+    }
+
+    [Fact]
+    public void TheDarkHandIsDrawnBackThrustForwardAndTakenHome()
+    {
+        var waits = DarkHandPose.Of("hand", false, 2f, 0);
+        var blow = DarkHandPose.Of("hand", true, .1f, 3f);
+        Assert.True(waits.Ahead < 0 && waits.Twist < 0 && waits.Weight == 1);
+        Assert.True(blow.Ahead > .9f && blow.Step > 1 && blow.Fire == 1);
+        Assert.Equal(waits.Ahead, DarkHandPose.Of("hand", true, 0, 3f).Ahead, 1);
+        var home = DarkHandPose.Of("hand", true, 3f, 3f);
+        Assert.Equal((0f, 0f, 0f, 0f), (home.Weight, home.Twist, home.Step, home.Fire));
+        Assert.Equal(0, DarkHandPose.Of("slash", true, .1f, 3f).Weight);
+        float before = 0;
+        for (float t = 0; t < 3; t += 1 / 60f) { float step = DarkHandPose.Of("hand", true, t, 3f).Step; Assert.True(Math.Abs(step - before) < .5f); before = step; }
+    }
+
+    [Fact]
+    public void AMotionMayOpenInTheMiddleOfItsClip()
+    {
+        var hand = VilhelmMoves.Of("hand");
+        Assert.Equal(hand.Opens, hand.Drawn(0).Time);
+        Assert.Equal(hand.Opens + .1f, hand.Drawn(.1f).Time, 3);
+        Assert.InRange(hand.Drawn(5).Time, hand.Loaded - .04f, hand.Loaded);
+        Assert.Equal(hand.Blow, hand.Struck(0, 3).Time);
     }
 
     [Fact]

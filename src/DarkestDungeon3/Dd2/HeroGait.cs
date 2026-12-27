@@ -251,7 +251,9 @@ internal sealed class HeroGait
             ContactError = Mathf.Max(ContactError, Mathf.Abs(leg.Ankle.position.x - target.x) * 100f);
     }
 
-    private static void Bend(Transform hip, Transform knee, Transform ankle, Vector3 target, Vector3 pole)
+    /// <summary>Bends a limb of two bones so that its end comes to <paramref name="target"/>, or as near as it reaches, with
+    /// the middle joint towards <paramref name="pole"/>.</summary>
+    internal static void Bend(Transform hip, Transform knee, Transform ankle, Vector3 target, Vector3 pole)
     {
         float upper = Vector3.Distance(hip.position, knee.position);
         float lower = Vector3.Distance(knee.position, ankle.position);

@@ -56,6 +56,8 @@ namespace Run
                     case "event": Session.Current.Save.Estate.TownEventId = v; break;   // the week's event in the Hamlet
                     case "bot": if (a.Length > 2) Bot.Harm = F(a[2]); if (a.Length > 3) Bot.QuitOneIn = I(a[3]); Bot.Bosses = a.Length > 4; Bot.Go(a.Length > 0 && a[0] != "" ? I(a[0]) : 3, a.Length > 1 ? I(a[1]) : 1); break;   // a pretend player for some weeks
                     case "monkey": Bot.Monkey(I(a[0]), a.Length > 1 ? I(a[1]) : 1); break;   // presses anything anywhere
+                    case "act": Rehearsal.Take(a); break;   // Vilhelm in one of his skills: act=skill,seconds before (-) or after the blow[,skill's length[,distance of each foe...]]
+                    case "describe": foreach (var id in a) Rules.Describe(id); break;   // what the game writes about a skill, read by its own rules
                     case "speed": { var report = UnityEngine.Object.FindObjectOfType<SpeedReport>(); report.Save(); Console.WriteLine(File.ReadAllText(SpeedReport.File)); break; }   // the lasting speed report, as the mod writes it
                     case "still": foreach (var c in UnityEngine.Object.FindObjectsOfType<Camera>()) c.enabled = false; break;   // pages only: the places keep their last picture
                     case "vilhelm": Sim.Flags.Vilhelm = true; if (ActorResources._locations != null) ActorResources._locations["crusader"] = ActorResources._locations["vestal"]; break;

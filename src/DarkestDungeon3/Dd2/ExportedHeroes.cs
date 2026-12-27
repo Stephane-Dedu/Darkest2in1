@@ -217,7 +217,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private readonly HashSet<MaterialPropertyBhv> _castBlocks=new();
     private readonly MaterialPropertyOverride[] _castPalette={ new("_RIM",false,true),new("_UseRim",0f),new("_RimLight",0f),
         new("_SOFT_RIM",false,true),new("_Use_Soft_Rim",0f),new("_Soft_Rim_Blend",0f) };
-    private VilhelmBlackflame _flame;
+    private VilhelmBlackflame _flame, _handFlame, _looseFlame;
     private AnimatorCullingMode _culling;
     private Vector3[] _fromPosition, _restPosition, _position;
     private Quaternion[] _fromRotation, _restRotation, _rotation;
@@ -226,6 +226,8 @@ internal sealed class ExportedHeroModel : MonoBehaviour
 
     private HeroGait _gait;
     private readonly Transform[] _leftArm = new Transform[3];
+    private Transform _carrier, _fingers;
+    private Transform[] _chest = Array.Empty<Transform>();
     private readonly float[] _sample = new float[4];
     private bool _failed;
 
@@ -325,19 +327,18 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         _restPosition = _model.Nodes.Select(n => V(n.Translation)).ToArray();
         _restRotation = _model.Nodes.Select(n => Q(n.Rotation)).ToArray();
         _gait = MakeGait();
-        var leftArm = _leftArm;
-        var leftArm2 = _leftArm;
-        var leftArm3 = _leftArm;
-        var transform = N("L_UpperArm");
-        var transform2 = N("L_Forearm");
-        var transform3 = N("L_Hand");
-        leftArm[0] = transform;
-        leftArm2[1] = transform2;
-        leftArm3[2] = transform3;
+        (_leftArm[0], _leftArm[1], _leftArm[2]) = (N("L_UpperArm"), N("L_Forearm"), N("L_Hand"));
+        (_carrier, _fingers) = (N("Master"), N("L_Finger2"));
+        _chest = new[] { N("Spine"), N("Spine1"), N("Spine2") }.Where(t => t != null).ToArray();
         _culling = _animator.cullingMode; _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         Ready = true;
         int weapon=Array.FindIndex(_model.Joints,i => _nodes[i].name=="R_Weapon");
-        if (weapon>=0) _flame=VilhelmBlackflame.Create(_nodes[_model.Joints[weapon]],_model,Matrix(_model.InverseBind[weapon]),body.gameObject.layer);
+        if (weapon>=0) _flame=VilhelmBlackflame.Create(_nodes[_model.Joints[weapon]],_model,Matrix(_model.InverseBind[weapon]));
+        if (_leftArm[2]!=null)
+        {
+            _handFlame=VilhelmBlackflame.InHand(_leftArm[2],_fingers!=null ? _fingers.localPosition*.8f : Vector3.zero);
+            _looseFlame=VilhelmBlackflame.Loose(_root.transform);
+        }
         HideDonor();
         Plugin.Log.LogInfo($"[vilhelm] native model ready for actor {Actor.GetActorGuid()} in {watch.ElapsedMilliseconds} ms, {pack.Painted.Count} painted pictures: {_model.Primitives.Count} meshes, {_model.TriangleCount} triangles, {_nodes.Length} nodes, {_clips.Count} original clips; body {_bodyHeight:0.00}m");
     }
@@ -383,14 +384,14 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             (_stateAt, _state, _posed) = (now, state, _skill);
         }
 
+        float since = !struck ? now - _stateAt : moment.Timeline ? moment.Since : part == "recover" ? 1f + 2f * moment.Progress : moment.Progress;
+        float total = struck && moment.Timeline ? moment.Total : 3f;
         var (clipName, t) = walking ? Walked(HeroStage.WalkDistancePixels)
             : resting ? (VilhelmMoves.Stance, -1f)
             : impact || death ? Timed(impact ? VilhelmMoves.Struck : VilhelmMoves.Falls, part, moment.Progress, impact ? .65f : 1f)
             : _skill == "heal" ? Prayed(part, moment.Progress)
             : strike == null ? (VilhelmMoves.Stance, -1f)
-            : !struck ? strike.Drawn(now - _stateAt)
-            : moment.Timeline ? strike.Struck(moment.Since, moment.Total)
-            : strike.Struck(part == "recover" ? 1f + 2f * moment.Progress : moment.Progress, 3f);
+            : struck ? strike.Struck(since, total) : strike.Drawn(since);
         if (!_clips.TryGetValue(clipName, out var clip)) return;
         if (t < 0f) t = Time.unscaledTime % Mathf.Max(.01f, clip.Duration);
         SampledClip = clipName; SampledTime = t;
@@ -399,21 +400,84 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         SetPose(clip, t, blend);
         if (walking) _gait?.Pose(HeroStage.WalkDistancePixels, Time.unscaledDeltaTime, blend);
         if (seated) _gait.Sit(_leftArm[0], _leftArm[1], _leftArm[2], blend);
+        var hand = strike == null ? default : DarkHandPose.Of(_skill, struck, since, total);
+        LayDarkHand(hand, struck ? 1f : blend);
         if (!stage && Time.unscaledTime >= _buffAt)
         {
             _buffAt = Time.unscaledTime + .2f;
             _burning = actor?.BuffContainer?.GetInstances().Any(b => b.Definition.Id is "cru_radiance_melee_bonus" or "cru_radiance_u_melee_bonus") == true;
+            _sigils = actor?.TokenContainer?.GetNumberOfTokensWithId(VilhelmKit.Sigil, false) ?? 0;
         }
-        bool ignition = struck && VilhelmMoves.Ignites(clipName, t);
-        _flame?.Update(!stage && _burning || ignition, ignition, Time.unscaledDeltaTime);
+        bool ignition = struck && VilhelmMoves.Ignites(_skill, t);
+        _flame?.Update(!stage && _burning || ignition ? 1f : 0f, ignition, Time.unscaledDeltaTime);
+        _handFlame?.Update(stage ? 0f : Mathf.Max(hand.Fire, .6f * _sigils / VilhelmKit.SigilLimit), struck && hand.Fire > .9f, Time.unscaledDeltaTime);
+        _looseFlame?.Update(0f, false, Time.unscaledDeltaTime);
+        if (struck) LetFlame(changed ? 0f : _flowed, since, total, _combat?.CurrentSkillPresentation?.TargetActors);
+        _flowed = since;
         SampledFrame = Time.frameCount;
         if (SoulsHeroClasses.Checking) Ui.VilhelmCombatCheck.ObserveModel(this);
     }
 
     private string _splitOf, _posed;
     private (string Move, string Part) _split = ("", "");
-    private float _blendFor = .15f, _buffAt, _combatAt;
+    private float _blendFor = .15f, _buffAt, _combatAt, _flowed;
     private bool _burning;
+    private int _sigils;
+
+    // In a fight his side stands on the left and strikes to the right, however far his stance turns him to the viewer.
+    private static readonly Vector3 Foe = Vector3.right;
+
+    /// <summary>Lays the pose of the Dark Hand over the clip: his step, the turn of his chest, the arm, and a palm that
+    /// opens towards the foe.</summary>
+    private void LayDarkHand(DarkHandPose at, float weight)
+    {
+        var (upper, fore, hand) = (_leftArm[0], _leftArm[1], _leftArm[2]);
+        if (at.Weight <= 0f || weight <= 0f || upper == null || fore == null || hand == null) return;
+        Vector3 ahead = Foe, up = Vector3.up, left = Vector3.Cross(Foe, Vector3.up);
+        float arm = Vector3.Distance(upper.position, fore.position) + Vector3.Distance(fore.position, hand.position);
+        if (_carrier != null) _carrier.position += ahead * (at.Step * arm * weight);
+        foreach (var bone in _chest) bone.Rotate(up, at.Twist * weight / _chest.Length, Space.World);
+        var target = upper.position + (ahead * at.Ahead + up * at.Up + left * at.Out) * arm;
+        HeroGait.Bend(upper, fore, hand, Vector3.Lerp(hand.position, target, at.Weight * weight), left * .6f - up - ahead * .3f);
+        if (_fingers == null) return;
+        var opened = Quaternion.FromToRotation(_fingers.position - hand.position, up * .9f + ahead * .45f) * hand.rotation;
+        hand.rotation = Quaternion.Slerp(hand.rotation, opened, at.Weight * weight * Mathf.Clamp01(at.Ahead * 1.2f));
+    }
+
+    /// <summary>Flame that leaves him between two moments of a skill: the serpent runs along the ground to everyone it
+    /// strikes; the hand bursts, and what it takes out of its victim streams into it.</summary>
+    private void LetFlame(float before, float since, float total, IReadOnlyList<CombatActorBhv> targets)
+    {
+        if (_looseFlame == null || targets == null || targets.Count == 0 || _skill is not ("serpent" or "hand")) return;
+        var up = Vector3.up;
+        float size = BodyHeight, ground = _root.transform.parent.position.y;
+        var ahead = Foe;
+        if (_skill == "hand")
+        {
+            if (_leftArm[2] == null) return;
+            var palm = _leftArm[2].position;
+            if (before < .06f && since >= .06f) _looseFlame.Let(palm, ahead * (size * .5f), size * .30f, .45f, 8);
+            for (float moment = Mathf.Max(.12f, Mathf.Ceil(before / .04f) * .04f); moment <= Mathf.Min(since, total - 1.5f); moment += .04f)
+            {
+                var victim = targets[0].transform.position + up * (size * UnityEngine.Random.Range(.35f, .8f));
+                const float way = .4f;
+                _looseFlame.Let(victim, (palm - victim) / way, size * .13f, way);
+            }
+            return;
+        }
+        var start = _root.transform.position + ahead * (size * .45f);
+        var end = targets.Select(t => t.transform.position).OrderByDescending(p => Vector3.Dot(p, ahead)).First() + ahead * (size * .2f);
+        float leaves = VilhelmMoves.Of("serpent").Lag;
+        const float run = .32f, step = .045f;
+        for (float way = Mathf.Ceil(Mathf.Clamp01((before - leaves) / run) / step) * step; way < Mathf.Clamp01((since - leaves) / run); way += step)
+        {
+            var at = Vector3.Lerp(start, end, way);
+            at = new Vector3(at.x, ground, at.z) + Vector3.forward * (Mathf.Sin(way * 10f) * size * .07f);
+            _looseFlame.Let(at + up * (size * .10f), up * (size * .35f), size * Mathf.Lerp(.24f, .36f, way), .6f, 2);
+        }
+        if (before - leaves < run && since - leaves >= run)
+            foreach (var victim in targets) _looseFlame.Let(victim.transform.position + up * (size * .35f), up * (size * .6f), size * .38f, .7f, 7);
+    }
 
     /// <summary>The skill of his own that DD2 shows him perform right now.</summary>
     internal VilhelmKit.Skill PerformedSkill
@@ -603,7 +667,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         ClearCastPalette();
         foreach (var renderer in _hidden) if (renderer.Key != null) renderer.Key.enabled=renderer.Value;
         if (_animator != null) _animator.cullingMode=_culling;
-        _flame?.Dispose(); _flame=null;
+        _flame?.Dispose(); _handFlame?.Dispose(); _looseFlame?.Dispose(); _flame=_handFlame=_looseFlame=null;
         foreach (var material in _renderers.Where(r => r!=null).SelectMany(r => r.sharedMaterials).Distinct())
             if (material!=null && !_made.Contains(material)) Destroy(material);
         if (_root != null) Destroy(_root);

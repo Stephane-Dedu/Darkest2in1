@@ -10,7 +10,8 @@ using UnityEngine.ResourceManagement.ResourceLocations;
 
 namespace DarkestDungeon3.Dd2;
 
-/// <summary>Original Onyx Blade flame RGBA, attached to the original weapon bone.</summary>
+/// <summary>The Onyx Blade's own black flame, as the picture of it that came with the sword: along the blade, in his left
+/// hand, or loose in the world.</summary>
 internal sealed class VilhelmBlackflame : IDisposable
 {
     private GameObject _root;
@@ -22,19 +23,38 @@ internal sealed class VilhelmBlackflame : IDisposable
     private ParticleSystemRenderer _renderer;
     private AsyncOperationHandle<Material> _template;
     private static IResourceLocation _templateLocation;
-    private float _weight;
+    private float _weight, _size;
+    private int _let;
     internal bool Visible => _weight>.01f;
     internal int ParticleCount => (_particles!=null ? _particles.particleCount : 0)+(_coreParticles!=null ? _coreParticles.particleCount : 0);
     internal bool MaterialReady => _material!=null;
     private float _diagnoseAt;
     private int _diagnosed;
 
-    internal static VilhelmBlackflame Create(Transform weapon,GltfModel model,Matrix4x4 bind,int layer)
+    /// <summary>The flame along the blade.</summary>
+    internal static VilhelmBlackflame Create(Transform weapon,GltfModel model,Matrix4x4 bind)
+    {
+        var points=model.Primitives.Where(p => p.Mesh.Contains("Onyx")).SelectMany(p => Enumerable.Range(0,p.VertexCount)
+            .Select(i => bind.MultiplyPoint3x4(new Vector3(p.Positions[i*3],p.Positions[i*3+1],p.Positions[i*3+2])))).ToArray();
+        if (points.Length==0) { Plugin.Log.LogWarning("[vilhelm] black flame: the export has no Onyx Blade"); return null; }
+        var blade=new Bounds(points[0],Vector3.zero);
+        foreach (var point in points) blade.Encapsulate(point);
+        int axis=blade.size.x>blade.size.y ? (blade.size.x>blade.size.z ? 0 : 2) : blade.size.y>blade.size.z ? 1 : 2;
+        var along=axis switch { 0 => Vector3.right,1 => Vector3.up,_ => Vector3.forward };
+        return Make(weapon,blade.center,Quaternion.FromToRotation(Vector3.up,along),new Vector3(.025f,blade.size[axis]*.72f,.025f),1,loose:false);
+    }
+    /// <summary>The flame that gathers in his left hand.</summary>
+    internal static VilhelmBlackflame InHand(Transform hand,Vector3 palm) =>
+        Make(hand,palm,Quaternion.identity,new Vector3(.07f,.07f,.07f),.62f,loose:false);
+    /// <summary>Flame that stays where it was let go: see <see cref="Let"/>.</summary>
+    internal static VilhelmBlackflame Loose(Transform owner) => Make(owner,Vector3.zero,Quaternion.identity,Vector3.one*.01f,1,loose:true);
+
+    private static VilhelmBlackflame Make(Transform parent,Vector3 centre,Quaternion turned,Vector3 box,float size,bool loose)
     {
         string path=Path.Combine(SoulsHeroClasses.Folder,"vfx","blackflame.png");
         if (!File.Exists(path)) { Plugin.Log.LogWarning("[vilhelm] private black-flame atlas is missing"); return null; }
-        var result=new VilhelmBlackflame();
-        try { result.Build(weapon, model, bind, layer, path); return result; }
+        var result=new VilhelmBlackflame { _size=size };
+        try { result.Build(parent,centre,turned,box,loose,path); return result; }
         catch (Exception ex)
         {
             result.Dispose();
@@ -55,7 +75,7 @@ internal sealed class VilhelmBlackflame : IDisposable
         throw new FormatException("Invalid 8x8 flame atlas");
     }
 
-    private void Build(Transform weapon, GltfModel model, Matrix4x4 bind, int layer, string path)
+    private void Build(Transform parent, Vector3 centre, Quaternion turned, Vector3 box, bool loose, string path)
     {
         Atlas(path);
         if (_templateLocation == null)
@@ -78,37 +98,25 @@ internal sealed class VilhelmBlackflame : IDisposable
         if (_templateLocation == null)
             throw new InvalidOperationException("Native combat flame material is unavailable");
         _template = Addressables.LoadAssetAsync<Material>(_templateLocation);
-        var vertices = model.Primitives.Where(p => p.Mesh.Contains("Onyx"))
-            .SelectMany(p => Enumerable.Range(0, p.VertexCount)
-            .Select(i => bind.MultiplyPoint3x4(new Vector3(p.Positions[i * 3], p.Positions[i * 3 + 1],
-            p.Positions[i * 3 + 2])))).ToArray();
-        if (vertices.Length == 0) throw new FormatException("Onyx Blade geometry missing");
-        var bounds = new Bounds(vertices[0], Vector3.zero);
-        var array = vertices;
-        foreach (var v in array) bounds.Encapsulate(v);
-        int axis = !(bounds.size.x > bounds.size.y) ? (bounds.size.y > bounds.size.z ? 1 : 2)
-            : (!(bounds.size.x > bounds.size.z) ? 2 : 0);
-        Vector3 direction = axis switch { 1 => Vector3.up, 0 => Vector3.right, _ => Vector3.forward };
-        float length = bounds.size[axis];
         _root = new GameObject("Onyx Blade black flame") { layer = 0 };
-        _root.transform.SetParent(weapon, worldPositionStays: false);
-        _root.transform.localPosition = bounds.center;
-        _root.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction);
+        _root.transform.SetParent(parent, worldPositionStays: false);
+        _root.transform.localPosition = centre;
+        _root.transform.localRotation = turned;
         _particles = _root.AddComponent<ParticleSystem>();
         _particles.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = _particles.main;
         main.playOnAwake = false;
         main.loop = true;
-        main.maxParticles = 80;
-        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.maxParticles = loose ? 240 : 80;
+        main.simulationSpace = loose ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
         main.useUnscaledTime = true;
         main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.42f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.28f * _size, 0.42f * _size);
         main.startColor = new Color(0.75f, 0.71f, 0.82f, 0.65f);
         var shape = _particles.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
-        shape.scale = new Vector3(0.025f, length * 0.72f, 0.025f);
+        shape.scale = box;
         var emission = _particles.emission;
         emission.rateOverTime = 0f;
         var sheet = _particles.textureSheetAnimation;
@@ -129,17 +137,16 @@ internal sealed class VilhelmBlackflame : IDisposable
         _renderer = _particles.GetComponent<ParticleSystemRenderer>();
         _renderer.renderMode = ParticleSystemRenderMode.Billboard;
         _renderer.shadowCastingMode = ShadowCastingMode.Off;
-        _coreRoot = UnityEngine.Object.Instantiate(_root, weapon, worldPositionStays: false);
+        _coreRoot = UnityEngine.Object.Instantiate(_root, parent, worldPositionStays: false);
         _coreRoot.name = "Onyx Blade dark flame";
         _coreParticles = _coreRoot.GetComponent<ParticleSystem>();
         var core = _coreParticles.main;
-        core.maxParticles = 40;
-        core.startSize = new ParticleSystem.MinMaxCurve(0.32f, 0.48f);
+        core.maxParticles = loose ? 160 : 40;
+        core.startSize = new ParticleSystem.MinMaxCurve(0.32f * _size, 0.48f * _size);
         core.startColor = new Color(0.008f, 0.006f, 0.012f, 0.95f);
         _coreParticles.GetComponent<ParticleSystemRenderer>().sortingFudge = 0.05f;
         _coreParticles.Play();
         _particles.Play();
-        Plugin.Log.LogInfo($"[vilhelm] black-flame atlas ready; original weapon extent {length:0.00}m, axis {axis}");
     }
     private void PrepareMaterial()
     {
@@ -160,11 +167,24 @@ internal sealed class VilhelmBlackflame : IDisposable
         _coreParticles.GetComponent<ParticleSystemRenderer>().sharedMaterial=_material;
         Plugin.Log.LogInfo("[vilhelm] native flame material ready: "+_material.shader.name+"; queue "+_material.renderQueue+"; passes "+string.Join(",",tags));
     }
-    internal void Update(bool active,bool ignition,float delta)
+    /// <summary>A puff of loose flame at a point of the world, on its way at so many metres a second.</summary>
+    internal void Let(Vector3 at,Vector3 speed,float size,float life,int count=1)
+    {
+        if (_particles==null || _material==null) return;
+        for (int i=0;i<count;i++)
+        {
+            var puff=new ParticleSystem.EmitParams { position=at+UnityEngine.Random.insideUnitSphere*(size*.25f),velocity=speed*UnityEngine.Random.Range(.85f,1.15f),
+                startSize=size*UnityEngine.Random.Range(.8f,1.2f),startLifetime=life*UnityEngine.Random.Range(.8f,1.2f) };
+            _coreParticles.Emit(puff,1);
+            if ((_let++&1)==0) _particles.Emit(puff,1);
+        }
+    }
+    /// <summary>Burns on at a strength from 0 to 1.</summary>
+    internal void Update(float strength,bool ignition,float delta)
     {
         if (_particles==null) return;
         PrepareMaterial();
-        _weight=Mathf.MoveTowards(_weight,active ? 1 : 0,Mathf.Max(0,delta)*8);
+        _weight=Mathf.MoveTowards(_weight,Mathf.Clamp01(strength),Mathf.Max(0,delta)*8);
         var emission=_particles.emission; emission.rateOverTime=_weight*(ignition ? 35 : 20);
         var coreEmission=_coreParticles.emission; coreEmission.rateOverTime=_weight*(ignition ? 85 : 50);
         if (_weight>.5f && _diagnosed<3 && Time.unscaledTime>_diagnoseAt && SoulsHeroClasses.Checking)
