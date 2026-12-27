@@ -110,11 +110,13 @@ internal sealed partial class Driver : MonoBehaviour
         // the enemy and step to their battle places (and back when it ends).
         bool fighting = Phase == Phase.Fighting;
         bool fightCover = fighting && Dd2Combat.InPlace && Dd2Combat.CoverAlpha > 0f;
+        bool closeUp = fighting && ResolveStage.Shows != 0;   // the camera goes in on one of them, who stands as on the road
         if (fighting) HeroStage.WalkSpeed = 0f;
-        stage?.SetVisible((Phase == Phase.Crawling || fightCover) && Plugin.HeroModels.Value && !HeroStage.RendersBlack);
-        if (fighting && Dd2Combat.InFight && Dd2Combat.InPlace)
+        stage?.SetVisible((Phase == Phase.Crawling || fightCover || closeUp) && Plugin.HeroModels.Value && !HeroStage.RendersBlack);
+        if (fighting && Dd2Combat.InFight && Dd2Combat.InPlace && !closeUp)
             stage?.SetBattleBlend(Dd1Backdrop.HeroTargets, Dd2Combat.LayoutBlend, Dd2Combat.TurnBlend);
         else stage?.EndBattleBlend();
+        if (closeUp && stage != null) PlaceParty(stage, camping: false);
         if (Phase != Phase.Crawling || Crawl == null) { Arriving = false; _sceneMotion.Reset(); _comingFight = null; _pace = 0f; return; }
         if (FinishExplorationDefeat()) return;
         LockRoadInput();
@@ -202,6 +204,7 @@ internal sealed partial class Driver : MonoBehaviour
                 Plugin.Log.LogInfo($"[run] left for the main menu while {Phase}; the expedition stays as last saved");
                 Dd2Combat.Abandoned();
                 Dd2Run.Abandoned();
+                ResolveMoments.Clear();
                 ForgetTheWay();
                 Crawl = null;
                 Party = null;
@@ -1098,6 +1101,7 @@ internal sealed partial class Driver : MonoBehaviour
         LastReport = Homecoming.Report(S.Save.Estate, S.Campaign, exp, outcomes, S.Content.Items, rarity => S.Catalog.RandomTrinket(rarity, rng), EquipmentBuffs);
         HomecomingLog = LastReport.Log;
         S.Save.Expedition = null;
+        ResolveMoments.Clear();
         S.Persist();
         Crawl = null;
         Party = null;

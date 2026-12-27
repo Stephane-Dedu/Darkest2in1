@@ -62,6 +62,9 @@ public readonly struct HeroLight
             Lamp.Mix(in a.Left, in b.Left, t));
     }
 
+    /// <summary>The same light with only this share of it left.</summary>
+    public HeroLight Dimmed(float left) => new HeroLight(R * left, G * left, B * left, Right.Dimmed(left), Left.Dimmed(left));
+
     public HeroLight Unlit() =>
         new HeroLight(R, G, B, new Lamp(0f, 0f, 0f, Right.X, Right.Y, Right.Z),
             new Lamp(0f, 0f, 0f, Left.X, Left.Y, Left.Z));

@@ -357,6 +357,12 @@ internal sealed partial class ExpeditionViewStage
         var pose = space * part.Local;
         bool plain = _void <= 0f;
         var (strength, light) = plain ? (1f, Color.white) : Swallowed(part);
+        if (Closing)
+        {
+            light *= CloseLight;
+            if (part.Paint.renderQueue >= AtTheLens) strength *= 1f - Mathf.Clamp01(_close.Dark * 1.6f);   // DD1 takes the foreground away
+            plain = false;
+        }
         switch (part.Part.Kind)
         {
             case PaintedScenery.Kind.Fire:

@@ -50,6 +50,7 @@ internal sealed partial class CrawlUi
             return;
         }
 
+        if (DrawCloseUp(crawl, exp)) return;
         if (Event.current.type == EventType.Repaint && _curioPanel != null && _curioPanel == CrawlInventoryInput.CurioPanelKey(crawl))
             ExpeditionViewStage.Instance?.Inspect();
         var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
@@ -104,6 +105,8 @@ internal sealed partial class CrawlUi
         Gui.DrawAnnouncement(exp.Camp != null ? CampNoticeY : Gui.NoticeY);
         _quest.DrawPage();
         if (_quest.Asking) UiRoot.ModalOpen = true;
+        _pageBusy = UiRoot.ModalOpen;
+        if (ResolveMoments.Next != null) UiRoot.ModalOpen = true;   // the party stops for whoever breaks
     }
 
     /// <summary>The quest's corner over a fight, at this opacity.</summary>
@@ -138,17 +141,7 @@ internal sealed partial class CrawlUi
             DrawCover(crawl, exp, layout);
             return;
         }
-        // Fading, the page goes as one picture: its parts one by one would let the wall show through the heroes.
-        var page = RenderTexture.GetTemporary(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32);
-        try
-        {
-            Paint(page, () => DrawCover(crawl, exp, layout));
-            var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, alpha);
-            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Gui.W, Gui.H), page, FightBackdropLayout.Canvas(page.width, page.height));
-            GUI.color = old;
-        }
-        finally { RenderTexture.ReleaseTemporary(page); }
+        Fade(alpha, () => DrawCover(crawl, exp, layout));
     }
 
     private void DrawCover(Crawl crawl, ExpeditionState exp, float layout)

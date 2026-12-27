@@ -105,25 +105,25 @@ internal static partial class Dd1Stress
             if (result.Event != ResolveEvent.None)
             {
                 persist=true;
-                string message=result.Event switch
+                if (result.Event is ResolveEvent.Affliction or ResolveEvent.Toxic or ResolveEvent.Virtue)
+                    ResolveMoments.Add(actor,binding.Hero,binding.State.TraitId,virtue: result.Event==ResolveEvent.Virtue);
+                else
                 {
-                    ResolveEvent.HeartAttack or ResolveEvent.HeartAttackDeath => binding.Hero.Name+": Heart attack!",
-                    ResolveEvent.Cured => binding.Hero.Name+": Affliction cured",
-                    ResolveEvent.LostVirtue => binding.Hero.Name+": Virtue lost",
-                    _ => binding.Hero.Name+": "+Name(binding.State.TraitId)
-                };
-                Ui.Gui.Announce(message,3.5f);
-                Driver.Instance?.Say(message);
-                Dd1Audio.Play(result.Event switch
-                {
-                    ResolveEvent.HeartAttack or ResolveEvent.HeartAttackDeath => "/general/char/heart_attack",
-                    ResolveEvent.Affliction or ResolveEvent.Toxic => "/general/char/resolve_afflict",
-                    ResolveEvent.Virtue => "/general/char/resolve_virtue",
-                    ResolveEvent.Cured => "/general/status/cured",
-                    _ => "/general/status/debuff",
-                });
-                if (result.Event == ResolveEvent.Affliction) Ancestor.On("afflicted",binding.State.TraitId);
-                else if (result.Event == ResolveEvent.Virtue) Ancestor.On("virtue",binding.State.TraitId);
+                    string message=binding.Hero.Name+result.Event switch
+                    {
+                        ResolveEvent.Cured => ": Affliction cured",
+                        ResolveEvent.LostVirtue => ": Virtue lost",
+                        _ => ": Heart attack!"
+                    };
+                    Ui.Gui.Announce(message,3.5f);
+                    Driver.Instance?.Say(message);
+                    Dd1Audio.Play(result.Event switch
+                    {
+                        ResolveEvent.Cured => "/general/status/cured",
+                        ResolveEvent.LostVirtue => "/general/status/debuff",
+                        _ => "/general/char/heart_attack",
+                    });
+                }
                 Plugin.Log.LogInfo($"[resolve] {binding.Hero.Id}: {result.Event}; trait={binding.State.TraitId}; stress={ResolveStress.Dd1(actor.Stress)}; hp={actor.HpRaw}");
             }
         }

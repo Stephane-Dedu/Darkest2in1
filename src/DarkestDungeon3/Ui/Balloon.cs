@@ -1,0 +1,49 @@
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+
+namespace DarkestDungeon3.Ui;
+
+/// <summary>What a hero says, in DD1's balloon (scrolls/bark_balloon*.png): its lines are jagged and red for an afflicted
+/// hero, golden for a virtuous one.</summary>
+internal static class Balloon
+{
+    internal enum Mood { Plain, Afflicted, Heroic }
+
+    private const float Largest = 26f, Smallest = 17f;
+    private static readonly Rect Words = new(40f, 22f, 280f, 102f);   // the picture's own room for them
+    private static readonly Vector2 Tail = new(62f, 180f);
+
+    /// <param name="mouth">Where the balloon's tail ends.</param>
+    /// <param name="letters">How many of the line's letters stand already.</param>
+    /// <param name="shown">How much of the balloon there is, 0 to 1.</param>
+    internal static void Draw(Vector2 mouth, string line, int letters, Mood mood, float scale, float shown)
+    {
+        if (Event.current.type != EventType.Repaint || shown <= 0f || string.IsNullOrEmpty(line)) return;
+        var picture = Art.Dd1("scrolls", mood switch
+        {
+            Mood.Afflicted => "bark_balloon_afflicted.png", Mood.Heroic => "bark_balloon_heroic.png", _ => "bark_balloon.png",
+        });
+        if (picture == null) return;
+        var old = GUI.color;
+        GUI.color = new Color(old.r, old.g, old.b, old.a * shown);
+        var corner = mouth - Tail * scale;
+        GUI.DrawTexture(new Rect(corner, new Vector2(picture.width, picture.height) * scale), picture);
+        var room = new Rect(corner + Words.position * scale, Words.size * scale);
+        float size = Largest * scale;
+        while (size > Smallest * scale && Style(size).CalcHeight(new GUIContent(line), room.width) > room.height) size -= 1f;
+        var style = Style(size);
+        style.normal.textColor = mood switch
+        {
+            Mood.Afflicted => Dd1Palette.Get("harmful", new Color(.69f, .1f, 0f)),
+            Mood.Heroic => Dd1Palette.Get("notable", Gui.Gold),
+            _ => Dd1Palette.Get("neutral", Gui.Dd1Text),
+        };
+        // The letters to come take their place already, so that no word jumps to the next line while it is being said.
+        letters = Mathf.Clamp(letters, 0, line.Length);
+        string said = letters == line.Length ? line : line.Substring(0, letters) + "<color=#00000000>" + line.Substring(letters) + "</color>";
+        GUI.Label(room, said, style);
+        GUI.color = old;
+    }
+
+    private static GUIStyle Style(float size) => ExpeditionSkin.PanelTextStyle(size, TextAnchor.MiddleCenter, heading: false);
+}

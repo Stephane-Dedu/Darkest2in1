@@ -28,6 +28,23 @@ internal static class Darkness
         GUI.color = old;
     }
 
+    /// <summary>The same dark while the camera goes in on a hero: it leaves the torch and closes round them.</summary>
+    /// <param name="near">How near the camera is, 0 to 1.</param>
+    /// <param name="page">Where the scene's picture lies.</param>
+    internal static void Around(float light, float near, Rect page)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        var dark = Now(light);
+        var old = GUI.color;
+        Gui.Fill(page, new Color(0f, 0f, 0f, (1f - dark.Middle) * (1f - near)));
+        float x = Mathf.Lerp(TorchDark.X, CloseUp.ChestX, near), y = Mathf.Lerp(TorchDark.Y, CloseUp.ChestY, near);
+        float wide = 2f * Hem * Mathf.Lerp(dark.ReachX, 1080f, near), high = 2f * Hem * Mathf.Lerp(dark.ReachY, 760f, near);
+        GUI.color = new Color(0f, 0f, 0f, Mathf.Lerp(1f - dark.Far, .94f, near) * old.a);
+        GUI.DrawTextureWithTexCoords(page, Falloff, new Rect(0.5f + (page.x - x) / wide, 0.5f + (y - page.yMax) / high, page.width / wide,
+            page.height / high));
+        GUI.color = old;
+    }
+
     /// <summary>The dark as the eye has followed the light: it closes and opens with the torch's fuse, on the road and in a
     /// fight alike.</summary>
     internal static TorchDark Now(float light)

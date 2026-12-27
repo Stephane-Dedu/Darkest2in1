@@ -95,7 +95,7 @@ internal sealed class UiRoot : MonoBehaviour
         Drag.Begin();
         GUI.depth = -1000;
 
-        bool fullscreen = d.Phase is Phase.Hamlet or Phase.Crawling or Phase.Homecoming or Phase.Recovery;
+        bool fullscreen = d.Phase is Phase.Hamlet or Phase.Crawling or Phase.Homecoming or Phase.Recovery || ResolveStage.Shows != 0;
         Gui.BlockInput(fullscreen || CinematicPlayer.Active);
         if (CinematicPlayer.Active)
         {
@@ -176,6 +176,7 @@ internal sealed class UiRoot : MonoBehaviour
                         PassHint.Draw();
                     }
                     Gui.DrawAnnouncement();
+                    _crawl.DrawCloseUpInFight();
                     break;
                 }
                 case Phase.Homecoming: DrawHomecoming(d); break;

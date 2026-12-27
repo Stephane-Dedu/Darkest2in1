@@ -83,6 +83,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         ResetCatalog();
         ReleaseRun();
         _colours.Dispose();
+        _closeColours.Dispose();
         if (Instance == this) Instance = null;
     }
 
@@ -243,6 +244,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             _partyAlone = false;
             (_drawnCurios, _nextCurios) = (_nextCurios, _drawnCurios);
             _partyRenderedAt = Time.frameCount;
+            NearShown = Closing ? _close.Near : 0f;
         }
         if (camera != _camera || _geometry == null) return;
         _colours.Finish(_target);
@@ -300,7 +302,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         DrawRoad(exp);
         // EnterDoor can start a fight before the destination room has rendered its first frame.
         bool battleSnapshot = driver.Phase == Phase.Fighting && Dd1Backdrop.WantsSnapshot;
-        if ((driver.Phase != Phase.Crawling && !battleSnapshot) || driver.Crawl == null || _catalogLoad != null || FadedMemory.Here(exp))
+        bool inFight = battleSnapshot || ClosesInFight(driver);
+        if ((driver.Phase != Phase.Crawling && !inFight) || driver.Crawl == null || _catalogLoad != null || FadedMemory.Here(exp))
         {
             if (_camera != null) _camera.enabled = false;
             return;
@@ -412,16 +415,17 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         _geometry.transform.localPosition = Vector3.right * ExpeditionPassage.SceneryX(0, scene.Start, scene.End, mirror);
         // Combat can start during a step. Render the encounter square on the very first snapshot frame,
         // including held-walk carry, even if loading consumes the remaining snapshot wait.
-        bool freezeHall = battleSnapshot && corridor != null && scene.IsHall;
+        bool freezeHall = inFight && corridor != null && scene.IsHall;
         float party = Move(exp, scene, scene.ViewX(exp.TileIndex, corridor?.Tiles.Count ?? 0, reverse, freezeHall
-            ? driver.SettledSlide : driver.SceneSlide), battleSnapshot);
+            ? driver.SettledSlide : driver.SceneSlide), inFight);
         float x = _viewAt;
         _focus = freezeHall ? 0f : Mathf.MoveTowards(_focus, _inspectFrame >= Time.frameCount - 2 ? 1f : 0f,
             Mathf.Min(.1f, Time.unscaledDeltaTime) / .32f);
         _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
         bool dark = _void > 0f;
-        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark;
+        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark
+            || TickCloseUp();
         _gatesChanged = false;
         if (moved)
         {
@@ -626,11 +630,12 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         var eye = anchor + new Vector3(offset.X, offset.Y, offset.Z);
         float neutralDistance = Vector3.Distance(eye, anchor);
         float approach = PassageCamera(Driver.Instance.Expedition, scene, ref eye, ref anchor);
-        _camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(anchor - eye));
         float width = Mathf.Lerp(scene.Width / neutralDistance, .94f, approach) * Near;
-        float height = width * .375f;
         float horizontal = Mathf.Lerp(scene.AnchorX / CorridorSceneryLayout.ViewWidth, .5f, approach);
         float vertical = Mathf.Lerp(40f / 720f, .5f, approach);
+        CloseCamera(scene, x, ref eye, ref anchor, ref width, ref horizontal, ref vertical);
+        float height = width * .375f;
+        _camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(anchor - eye));
         _camera.projectionMatrix = Matrix4x4.Frustum(-width * horizontal, width * (1 - horizontal),
             -height * vertical, height * (1 - vertical), Near, Far);
         uint ambient = RegionalScenery.For(_region).Ambient;

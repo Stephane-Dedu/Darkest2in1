@@ -27,7 +27,7 @@ internal sealed partial class ExpeditionViewStage
             if (_fightFailed) return;
             var liveFightScenery = Plugin.LiveFightScenery;
             if (liveFightScenery == null || !liveFightScenery.Value || !_painted || _geometry == null || _camera == null
-                || _choice == null || exp == null || !Dd1Backdrop.ShowsPartyScene || Dd2Combat.Returning
+                || _choice == null || exp == null || !Dd1Backdrop.ShowsPartyScene || Dd2Combat.Returning || ClosesInFight(driver)
                 || Time.unscaledTime < _fightNext)
                 return;
             _fightNext = Time.unscaledTime + 1f / 30f;

@@ -201,7 +201,7 @@ internal sealed class HeroStage : MonoBehaviour
         _savedUnityFog = RenderSettings.fog;
         // A fight behind the cover brings its arena's colour table and then switches the grading off. These pictures
         // keep the road's until the fight itself shows through: without it the heroes turned yellow halfway.
-        if (Dd2Grading.Known && ExpeditionViewStage.Instance?.ColourTable is { } table)
+        if (Dd2Grading.Known && (expedition ? ExpeditionViewStage.Instance.PartyTable : ExpeditionViewStage.Instance?.ColourTable) is { } table)
         {
             _ownTable = true;
             _savedTable = Dd2Grading.Table;
@@ -475,7 +475,7 @@ internal sealed class HeroStage : MonoBehaviour
     {
         _presentingHeroes = visible;
         var driver = Runtime.Driver.Instance;
-        bool combined = visible && driver?.Phase == Runtime.Phase.Crawling && Ui.CrawlUi.PreviewCurio == null &&
+        bool combined = visible && (driver?.Phase == Runtime.Phase.Crawling || ResolveStage.Shows != 0) && Ui.CrawlUi.PreviewCurio == null &&
             ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null;
         if (driver?.Phase == Runtime.Phase.Crawling) _crawlCamera = combined ? ExpeditionViewStage.Instance.PartyCamera : null;
         if (_camera != null) _camera.enabled = visible && !combined;
@@ -649,7 +649,7 @@ internal sealed class HeroStage : MonoBehaviour
                 }
             }
             _palette.Apply(actor);
-            LightHero(slot, actor);
+            LightHero(slot, actor, _heroes[i].guid);
             if (!_motion.TryGetValue(actor, out var motion) && !_motionUnavailable.Contains(actor)
                 && _checked && !RendersBlack && (bindMotion || _camping && !_campPoses.ContainsKey(actor)))
             {
@@ -691,7 +691,7 @@ internal sealed class HeroStage : MonoBehaviour
         else motion?.Face(Mathf.Abs(WalkDistancePixels) > .000001f, TurnedBack, Time.unscaledDeltaTime);
     }
 
-    private void LightHero(Transform slot, ActorBhv actor)
+    private void LightHero(Transform slot, ActorBhv actor, uint hero)
     {
         float x = slot.localPosition.x * 100f;
         var view = ExpeditionViewStage.Instance;
@@ -699,6 +699,7 @@ internal sealed class HeroStage : MonoBehaviour
         var light = _camping && (view is null || !view.LightsCamp(exp))
             ? HeroLight.Campfire((960f - x) / 100f, HeroLight.Flicker(Time.unscaledTime), view?.ShowsCamp(exp) ?? false)
             .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightOnFigure(x) : HeroLight.None);
+        if (view != null && view.LeftOf(hero) is var left && left < 1f) light = light.Dimmed(left);
         if (slot == _heroes[0].slot) _firstLight = light;
         _palette.Light(actor, in light, FittedHeight * HeroScale);
     }
@@ -766,6 +767,22 @@ internal sealed class HeroStage : MonoBehaviour
             _campPoses[actor] = _camping;
         }
         if (_camping) motion?.SetCampFacing(slot.localPosition.x * 100f > 960f, !SoulsHeroClasses.IsVilhelm(actor));
+    }
+
+    /// <summary>A hero shows what has come over them, in a motion DD2 made for it. Not every model has one.</summary>
+    internal void Act(uint guid, string state)
+    {
+        var actor = _heroes.Find(h => h.guid == guid).actor;
+        if (PresentationReady(actor) && actor.HasAnimatorState(state)) actor.SetAnimatorState(state);
+    }
+
+    /// <summary>And stands, or sits at the fire, as before.</summary>
+    internal void Rest(uint guid)
+    {
+        var actor = _heroes.Find(h => h.guid == guid).actor;
+        if (!PresentationReady(actor)) return;
+        if (_camping) _campPoses.Remove(actor);
+        else actor.SetIdleAnimatorState(.25f);
     }
 
     // DD2's fight shows a unit of its models 189 px high, and their bodies are about 1.72 units tall. The party on the

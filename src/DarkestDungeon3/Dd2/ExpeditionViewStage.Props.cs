@@ -267,7 +267,8 @@ internal sealed partial class ExpeditionViewStage
             _propVeil = new MaterialPropertyBlock();
             _propLine = new MaterialPropertyBlock();
         }
-        var dark = Color.Lerp(Color.white, new Color(.4f, .33f, .62f), _void);
+        var dark = Color.Lerp(Color.white, new Color(.4f, .33f, .62f), _void) * CloseLight;
+        dark.a = 1f;
         foreach (var stand in _standing)
         {
             if (stand.Place != _choice || Mathf.Abs(stand.X - _viewAt) > _choice.Width * .5f + 4f || Painted(stand) is not { } prop)
@@ -290,7 +291,7 @@ internal sealed partial class ExpeditionViewStage
                 _propVeil.SetColor("_Color", tint);
                 Draw(prop.Shape.Body, _propCut, 1, _propVeil);
             }
-            if (cam == PartyCamera && InReach(stand)) DrawRim(stand, prop.Shape, space, cam, pointedAt);
+            if (cam == PartyCamera && InReach(stand) && !Closing) DrawRim(stand, prop.Shape, space, cam, pointedAt);
 
             void Draw(Mesh mesh, Material paint, int part, MaterialPropertyBlock block) => Graphics.DrawMesh(mesh, pose, paint, Layer,
                 cam, part, block, ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
