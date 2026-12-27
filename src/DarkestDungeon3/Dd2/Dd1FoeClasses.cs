@@ -60,6 +60,10 @@ internal static class Dd1FoeClasses
     /// <summary>What a class of these is made from, or null for any other class.</summary>
     internal static ResourceActor Resource(string classId) => classId != null && Made.TryGetValue(classId, out var made) ? made : null;
 
+    /// <summary>Whether a class of another name stands in this body: DD2 finds both at one address.</summary>
+    internal static bool Wears(string classId, string body) => classId != null && classId != body && Addresses is { } at
+        && at.Contains(classId) && at.Contains(body) && Equals(at[classId], at[body]);
+
     /// <summary>The foe as it steps into a fight.</summary>
     internal static Dd1FoeInAction Enter(Dd1Foe foe) => Foes?.Enter(foe);
 
