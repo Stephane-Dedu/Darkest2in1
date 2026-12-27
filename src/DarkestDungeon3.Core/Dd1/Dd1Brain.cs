@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace DarkestDungeon3.Core.Dd1;
+
+/// <summary>What a DD1 monster knows of one fighter when it makes up its mind.</summary>
+public sealed class Dd1Fighter
+{
+    public uint Id;
+    public bool Hero;
+    /// <summary>DD1's class of a hero ("jester") or family of a monster ("swinetaur", "corpse", "corpse_large").</summary>
+    public string Class = "";
+    public int Size = 1;
+    /// <summary>The share of its life it has left.</summary>
+    public float Life = 1f;
+    /// <summary>Stress in DD1's points.</summary>
+    public float Stress;
+    public bool Marked, Stunned, Guarded, Guarding, Afflicted, Virtuous, AtDeathsDoor;
+    /// <summary>Its resistance to one of DD1's kinds of harm ("bleed", "poison", "stun", "move", "disease").</summary>
+    public Func<string, float> Resists = _ => 0f;
+
+    public bool Corpse => !Hero && Class.StartsWith("corpse", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// How a DD1 monster chooses (raid/ai/*.monster_brains.json). It weighs its skills by what it wishes for in this moment: a
+/// stun while somebody still stands, the mark on its first turn, a heal for a badly hurt friend. It then weighs whom the
+/// skill can reach in the same way: the marked, the most stressed, the one who bleeds easiest. Both are drawn by weight.
+/// </summary>
+public sealed class Dd1Brain
+{
+    private readonly List<JObject> _skills, _targets, _bonus;
+
+    public string Id { get; }
+    /// <summary>How many of its own turns a skill has to rest once it was used.</summary>
+    public IReadOnlyDictionary<string, int> Rests { get; }
+
+    private Dd1Brain(JObject brain)
+    {
+        Id = (string)brain["id"];
+        _skills = Wishes(brain, "skill_selection_desires");
+        _targets = Wishes(brain, "target_selection_desires");
+        _bonus = Wishes(brain, "bonus_initiative_desires");
+        Rests = (brain["skill_cooldowns"] as JArray ?? new JArray()).Where(c => (string)c["combat_skill_id"] != null)
+            .GroupBy(c => (string)c["combat_skill_id"]).ToDictionary(g => g.Key, g => (int?)g.First()["amount"] ?? 0);
+    }
+
+    // One flat object each: its sort stands beside its numbers.
+    private static List<JObject> Wishes(JObject brain, string kind) => (brain[kind] as JArray ?? new JArray()).OfType<JObject>().Select(w =>
+    {
+        var wish = new JObject(w["data"] as JObject ?? new JObject());
+        if (kind == "bonus_initiative_desires" && wish["ally_actor_class_count"] is JObject deeper) wish.Merge(deeper);
+        wish["type"] = w["type"];
+        return wish;
+    }).ToList();
+
+    /// <summary>All of DD1's brains by id ("skeleton_bearer_A").</summary>
+    public static Dictionary<string, Dd1Brain> Load(Dd1Install dd1)
+    {
+        var brains = new Dictionary<string, Dd1Brain>();
+        string folder = dd1.PathOf("raid", "ai");
+        if (Directory.Exists(folder))
+            foreach (string file in Directory.GetFiles(folder, "*.monster_brains.json").OrderBy(f => f, StringComparer.Ordinal))
+                foreach (var brain in (JObject.Parse(File.ReadAllText(file))["monster_brains"] as JArray ?? new JArray()).OfType<JObject>())
+                    if ((string)brain["id"] is { } id && !brains.ContainsKey(id)) brains[id] = new Dd1Brain(brain);
+        return brains;
+    }
+
+    /// <summary>The skill it uses now.</summary>
+    /// <param name="fighters">Everyone in the fight, itself and the corpses too.</param>
+    /// <param name="usable">Those of its skills that reach somebody and need no rest.</param>
+    /// <param name="turn">Its first, second, … turn in this fight.</param>
+    public SkillShape Skill(IReadOnlyList<Dd1Fighter> fighters, IReadOnlyList<SkillShape> usable, Func<SkillShape, bool> harderOnTheMarked, int turn, Rng rng)
+    {
+        var weights = usable.Select(skill => _skills.Where(w => Holds(w, fighters) && Wants(w, skill, fighters, harderOnTheMarked, turn)).Sum(Chance)).ToList();
+        int chosen = Draw(weights, rng);
+        return chosen < 0 ? null : usable[chosen];
+    }
+
+    /// <summary>Whom of those the skill can reach it is meant for.</summary>
+    public Dd1Fighter Target(SkillShape skill, IReadOnlyList<Dd1Fighter> reachable, Rng rng)
+    {
+        var wishes = _targets.Where(w => Flag(w, skill.Friendly ? "is_friendly_target_desire" : "is_enemy_target_desire", true)
+            && ((string)w["specific_combat_skill_id"] is not { Length: > 0 } only || only == skill.Id)).ToList();
+        // A wish that decides alone: nobody else counts once it has found someone.
+        foreach (var wish in wishes.Where(w => Flag(w, "is_exclusive_desire", false)))
+            if (Liked(wish, reachable).ToList() is { Count: > 0 } only) return rng.Pick(only);
+        var weights = reachable.Select(_ => 0f).ToList();
+        foreach (var wish in wishes)
+            foreach (var one in Liked(wish, reachable))
+                weights[Index(reachable, one)] += Chance(wish);
+        int chosen = Draw(weights, rng);
+        return chosen < 0 ? null : reachable[chosen];
+    }
+
+    /// <summary>The skill it may use in a turn of its own at the round's end, because a corpse lies on its side; or null.</summary>
+    public string AtTheRoundsEnd(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters) => _bonus
+        .Where(w => (string)w["type"] == "ally_actor_class_count" && Flag(w, "is_round_finish", false) && !(self.Stunned && Flag(w, "ignore_if_stun", false)))
+        .Where(w => fighters.Count(f => !f.Hero && f.Class == (string)w["ally_base_class_id"]) is var count
+            && count >= Whole(w, "ally_count_min", 1) && count <= Whole(w, "ally_count_max", int.MaxValue))
+        .Select(w => (string)w["combat_skill_id_override"]).FirstOrDefault(s => !string.IsNullOrEmpty(s));
+
+    // What has to be true of the fight for a wish to count at all.
+    private static bool Holds(JObject w, IReadOnlyList<Dd1Fighter> fighters)
+    {
+        int Heroes(Func<Dd1Fighter, bool> which) => fighters.Count(f => f.Hero && which(f));
+        int guarded = fighters.Count(f => !f.Hero && !f.Corpse && f.Guarded), ranks = fighters.Where(f => !f.Hero && !f.Corpse).Sum(f => f.Size);
+        return Within(w, "marked_heroes", Heroes(f => f.Marked)) && Within(w, "non_marked_heroes", Heroes(f => !f.Marked))
+            && Within(w, "virtued_heroes", Heroes(f => f.Virtuous)) && Within(w, "non_stunned_heroes", Heroes(f => !f.Stunned))
+            && Within(w, "guarded_monsters", guarded) && Within(w, "monsters_size", ranks)
+            && Within(w, "monsters", fighters.Count(f => !f.Hero && !f.Corpse))
+            // DD1 keeps such a wish for players who have switched corpses off.
+            && Flag(w, "is_valid_when_corpse_enabled", true);
+    }
+
+    private static bool Wants(JObject w, SkillShape skill, IReadOnlyList<Dd1Fighter> fighters, Func<SkillShape, bool> harderOnTheMarked, int turn)
+    {
+        bool named = (string)w["combat_skill_id"] == skill.Id;
+        bool Lives(JToken family) => fighters.Any(f => !f.Hero && !f.Corpse && f.Class == (string)family);
+        return (string)w["type"] switch
+        {
+            "specific_skill" or "stun_skill" => named,
+            "performing_turn_skill" => named && Whole(w, "performing_turn", 0) == turn,
+            "ally_alive_skill" => named && Lives(w["ally_base_class_id"]),
+            "ally_dead_skill" => named && !Lives(w["ally_base_class_id"]),
+            "heal_skill" => skill.HealMax > 0 && fighters.Any(f => !f.Hero && !f.Corpse && f.Life <= ((float?)w["hp_ratio_threshold"] ?? 1f)),
+            "effect_key_status_skill" => (string)w["effect_key_status"] == "tagged" && harderOnTheMarked(skill)
+                && fighters.Where(f => f.Hero).Select((f, i) => (f, Rank: i + 1)).Any(h => h.f.Marked && skill.TargetRanks.Contains(h.Rank)),
+            "random_skill" => true,
+            _ => false,
+        };
+    }
+
+    // Those of the reachable a wish for a target speaks of.
+    private static IEnumerable<Dd1Fighter> Liked(JObject w, IReadOnlyList<Dd1Fighter> reachable)
+    {
+        bool most = Flag(w, "is_greater_comparison", false);
+        var open = reachable.Where(f => (Flag(w, "can_target_stunned", true) || !f.Stunned) && (Flag(w, "can_target_afflicted", true) || !f.Afflicted)
+            && (Flag(w, "can_target_virtued", true) || !f.Virtuous) && (Flag(w, "can_target_not_overstressed", true) || f.Afflicted || f.Virtuous)
+            && (Flag(w, "can_target_deaths_door", true) || !f.AtDeathsDoor)).ToList();
+        IEnumerable<Dd1Fighter> Best(Func<Dd1Fighter, float> of) =>
+            open.Count == 0 || reachable.Count == 1 && !Flag(w, "can_target_last_hero", true) ? Enumerable.Empty<Dd1Fighter>()
+            : new[] { (most ? open.OrderByDescending(of) : open.OrderBy(of)).First() };
+        switch ((string)w["type"])
+        {
+            case "random_target": return reachable.Where(f => Same(w, "is_guarded", f.Guarded) && Same(w, "is_guarding", f.Guarding));
+            case "marked_target": return reachable.Where(f => f.Marked);
+            case "stunned_target": return reachable.Where(f => f.Stunned);
+            case "resistance_target": string kind = (string)w["resistance_type_id"]; return Best(f => f.Resists(kind));
+            case "stress_target": return Best(f => f.Stress);
+            case "health_target": return Best(f => f.Life);
+            case "ally_class_target": return reachable.Where(f => f.Class == (string)w["ally_base_class_id"]);
+            default: return Enumerable.Empty<Dd1Fighter>();
+        }
+    }
+
+    // DD1 forbids with a large negative weight. Where nothing is left to wish for, it is all the same to the monster.
+    private static int Draw(IReadOnlyList<float> weights, Rng rng)
+    {
+        if (weights.Count == 0) return -1;
+        double all = weights.Sum(w => (double)Math.Max(0f, w));
+        if (all <= 0)
+        {
+            var free = Enumerable.Range(0, weights.Count).Where(i => weights[i] >= 0).ToList();
+            return free.Count > 0 ? rng.Pick(free) : rng.Next(weights.Count);
+        }
+        double at = rng.NextDouble() * all;
+        int last = -1;
+        for (int i = 0; i < weights.Count; i++)
+        {
+            if (weights[i] <= 0) continue;
+            last = i;
+            if ((at -= weights[i]) < 0) return i;
+        }
+        return last;
+    }
+
+    private static int Index(IReadOnlyList<Dd1Fighter> all, Dd1Fighter one)
+    {
+        for (int i = 0; i < all.Count; i++) if (ReferenceEquals(all[i], one)) return i;
+        return -1;
+    }
+
+    private static float Chance(JObject w) => (float?)w["base_chance"] ?? 0f;
+    private static int Whole(JObject w, string key, int otherwise) => (int?)w[key] ?? otherwise;
+    private static bool Flag(JObject w, string key, bool otherwise) => (bool?)w[key] ?? otherwise;
+    private static bool Same(JObject w, string key, bool value) => (bool?)w[key] is not { } asked || asked == value;
+    private static bool Within(JObject w, string key, int count) => count >= Whole(w, key + "_min", int.MinValue) && count <= Whole(w, key + "_max", int.MaxValue);
+}
+
+/// <summary>One DD1 monster's mind through one fight: how often it has acted and which of its skills rest.</summary>
+public sealed class Dd1Mind
+{
+    private readonly Dd1Brain _brain;
+    private readonly Dictionary<string, int> _readyAt = new();
+    private int _turn;
+
+    public Dd1Mind(Dd1Brain brain) => _brain = brain;
+
+    /// <summary>Its turn has come.</summary>
+    public void Begin() => _turn++;
+
+    /// <summary>Whether a skill needs no rest.</summary>
+    public bool Ready(string skill) => !_readyAt.TryGetValue(skill, out int turn) || _turn >= turn;
+
+    /// <summary>It has used a skill, which now rests for as many of its turns as DD1 says.</summary>
+    /// <param name="atTheRoundsEnd">In a turn it only had because of <see cref="AtTheRoundsEnd"/>: its next turn is already rest.</param>
+    public void Used(string skill, bool atTheRoundsEnd = false)
+    {
+        if (_brain != null && _brain.Rests.TryGetValue(skill, out int rest) && rest > 0) _readyAt[skill] = _turn + rest + (atTheRoundsEnd ? 0 : 1);
+    }
+
+    /// <summary>What it does now and to whom: the skill, and the fighter it is meant for.</summary>
+    /// <param name="reach">Whom each of its skills can reach at this moment.</param>
+    public (SkillShape Skill, Dd1Fighter Target)? Choose(IReadOnlyList<Dd1Fighter> fighters, IReadOnlyList<(SkillShape Skill, IReadOnlyList<Dd1Fighter> Targets)> reach,
+        Func<SkillShape, bool> harderOnTheMarked, Rng rng)
+    {
+        var usable = reach.Where(r => r.Targets.Count > 0).ToList();
+        var rested = usable.Where(r => Ready(r.Skill.Id)).ToList();
+        if (rested.Count > 0) usable = rested;   // better a skill that should rest than none
+        if (usable.Count == 0) return null;
+        var skill = _brain?.Skill(fighters, usable.Select(r => r.Skill).ToList(), harderOnTheMarked, Math.Max(1, _turn), rng) ?? rng.Pick(usable).Skill;
+        var targets = usable.First(r => r.Skill == skill).Targets;
+        return (skill, _brain?.Target(skill, targets, rng) ?? rng.Pick(targets));
+    }
+
+    /// <summary>The skill it may use in a turn of its own at the round's end, or null.</summary>
+    public string AtTheRoundsEnd(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters) =>
+        _brain?.AtTheRoundsEnd(self, fighters) is { } skill && Ready(skill) ? skill : null;
+}

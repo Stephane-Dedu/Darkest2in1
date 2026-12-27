@@ -23,6 +23,12 @@ public sealed class SkillShape
     public bool IgnoreProtection, IgnoreGuard, IgnoreStealth;
     public int PerBattleLimit;
 
+    // How many more targets it may strike besides the chosen one, and how likely each blow does; whether it can be
+    // answered with a riposte, and whether a skill for its own side may be used on itself.
+    public int ExtraTargets;
+    public float ExtraTargetsChance;
+    public bool CanBeRiposted = true, SelfTargetValid = true;
+
     /// <summary>"friendly", "ranged" or "melee".</summary>
     public string Kind => Friendly ? "friendly" : Ranged ? "ranged" : "melee";
 
@@ -78,16 +84,22 @@ public static class Dd1MonsterSkills
                 DamageMin = dmg.Min,
                 DamageMax = dmg.Max,
                 Crit = r.Has("crit") ? r.Float("crit") : 0f,
-                CritValid = !string.Equals(r.Str("is_crit_valid"), "False", StringComparison.OrdinalIgnoreCase),
+                CritValid = !Denied(r, "is_crit_valid"),
                 Effects = r.Values("effect").ToList(),
                 MoveBack = move.Count > 0 && int.TryParse(move[0], out int mb) ? mb : 0,
                 MoveForward = move.Count > 1 && int.TryParse(move[1], out int mf) ? mf : 0,
                 HealMin = heal.Min,
                 HealMax = heal.Max,
+                ExtraTargets = r.Int("extra_targets_count"),
+                ExtraTargetsChance = r.Float("extra_targets_chance"),
+                CanBeRiposted = !Denied(r, "can_be_riposted"),
+                SelfTargetValid = !Denied(r, "self_target_valid"),
             });
         }
         return skills;
     }
+
+    private static bool Denied(DarkestRecord skill, string flag) => string.Equals(skill.Str(flag), "False", StringComparison.OrdinalIgnoreCase);
 
     private static List<int> Ranks(string s) => s.Where(c => c >= '1' && c <= '4').Select(c => c - '0').Distinct().OrderBy(x => x).ToList();
 

@@ -1,0 +1,65 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace DarkestDungeon3.Core.Dd1;
+
+/// <summary>The DD2 enemy a DD1 monster looks and moves like.</summary>
+public sealed class Dd1FoeBody
+{
+    /// <summary>DD2's enemy class: its figure, voice and corpse.</summary>
+    public string Of { get; private set; }
+    /// <summary>How large the figure stands against DD2's own.</summary>
+    public float Scale { get; private set; }
+    /// <summary>A colour laid over the figure (red, green, blue, how strongly), or null for DD2's own colours.</summary>
+    public IReadOnlyList<float> Tint { get; private set; }
+    /// <summary>DD2's enemy is the monster already: it is used as it is, with DD2's numbers.</summary>
+    public bool AsItIs { get; private set; }
+    /// <summary>DD1 skill → the DD2 skill whose gesture, camera and sounds it has.</summary>
+    public IReadOnlyDictionary<string, string> Skills { get; private set; }
+
+    internal static Dd1FoeBody Parse(JToken entry)
+    {
+        string own = (string)entry["as"];
+        return new Dd1FoeBody
+        {
+            Of = own ?? (string)entry["body"],
+            AsItIs = own != null,
+            Scale = (float?)entry["scale"] ?? 1f,
+            Tint = entry["tint"]?.Select(v => (float)v).ToList(),
+            Skills = (entry["skills"] as JObject)?.Properties().ToDictionary(p => p.Name, p => (string)p.Value)
+                ?? new Dictionary<string, string>(),
+        };
+    }
+}
+
+/// <summary>
+/// Which body every DD1 monster has in DD2's regions (<c>data/foes.json</c>, shipped with the mod): DD1 gives its life,
+/// its skills and its mind (<see cref="Dd1Foe"/>), DD2 the figure on the stage.
+/// </summary>
+public sealed class Dd1FoeBodies
+{
+    private readonly Dictionary<string, Dd1FoeBody> _bodies = new();
+    private readonly Dictionary<string, string> _same = new();
+
+    public IReadOnlyDictionary<string, Dd1FoeBody> All => _bodies;
+
+    public static Dd1FoeBodies Load(string path) => File.Exists(path) ? Parse(File.ReadAllText(path)) : new Dd1FoeBodies();
+
+    public static Dd1FoeBodies Parse(string json)
+    {
+        var table = new Dd1FoeBodies();
+        if (JObject.Parse(json)["foes"] is JObject foes)
+            foreach (var foe in foes.Properties())
+                if ((string)foe.Value["same"] is { } same) table._same[foe.Name] = same;
+                else table._bodies[foe.Name] = Dd1FoeBody.Parse(foe.Value);
+        return table;
+    }
+
+    /// <summary>The family a monster belongs to: DD1's groups call a few otherwise than their files do.</summary>
+    public string Family(string family) => family != null && _same.TryGetValue(family, out var same) ? same : family;
+
+    /// <summary>The body of a DD1 monster family ("skeleton_common"), or null when it has none.</summary>
+    public Dd1FoeBody Of(string family) => family != null && _bodies.TryGetValue(family, out var body) ? body : null;
+}

@@ -27,6 +27,12 @@ public sealed class Dd1EnemyKit
     public IReadOnlyDictionary<string, float> Resists { get; private set; }
     public float Dodge { get; private set; }
     public float Protection { get; private set; }
+    /// <summary>What DD1 counts it as: unholy, man, beast, eldritch, stonework.</summary>
+    public IReadOnlyList<string> Kinds { get; private set; }
+    /// <summary>DD1 effects it enters the fight with (stealth).</summary>
+    public IReadOnlyList<string> SpawnEffects { get; private set; }
+    /// <summary>DD1 buffs its whole side has while it lives.</summary>
+    public IReadOnlyList<string> BuffsForOthers { get; private set; }
 
     /// <summary>Exact tier only. Another tier's stats/skills must never silently stand in for a missing boss.</summary>
     public static Dd1EnemyKit Read(Dd1Install dd1, string family, char tier)
@@ -60,6 +66,9 @@ public sealed class Dd1EnemyKit
             Brain = records.FirstOrDefault(r => r.Type == "monster_brain")?.Str("id"),
             LifeLinkBaseClass = records.FirstOrDefault(r => r.Type == "life_link")?.Str("base_class"),
             Skills = skills.AsReadOnly(),
+            Kinds = records.Where(r => r.Type == "enemy_type").Select(r => r.Str("id")).Where(k => k != null && k != "corpse").Distinct().ToList(),
+            SpawnEffects = records.Where(r => r.Type == "spawn").SelectMany(r => r.Values("effects")).ToList(),
+            BuffsForOthers = records.Where(r => r.Type == "battle_modifier").SelectMany(r => r.Values("living_other_enemy_buffs")).ToList(),
             Resists = new System.Collections.ObjectModel.ReadOnlyDictionary<string, float>(resists),
         };
     }
