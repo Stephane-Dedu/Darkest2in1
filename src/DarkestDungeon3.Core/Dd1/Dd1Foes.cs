@@ -14,15 +14,17 @@ public sealed class Dd1Foes
     private readonly Func<string, Dd1Buff> _buffs;
     private readonly Func<string, string, string> _dd2;
     private readonly Dd1Lore _lore;
+    private readonly IReadOnlyDictionary<string, Dd1Brain> _brains;
     private readonly Dictionary<string, Dd1Foe> _made = new();
-    private Dictionary<string, Dd1Brain> _brains;
 
     /// <param name="effects">DD1's effects by name.</param>
     /// <param name="buffs">DD1's buffs by id.</param>
     /// <param name="dd2">DD2's own text of an entry by its sort and id, or null.</param>
     /// <param name="lore">DD1's names, or null.</param>
-    public Dd1Foes(Dd1Install dd1, Dd1FoeBodies bodies, Func<string, DarkestRecord> effects, Func<string, Dd1Buff> buffs, Func<string, string, string> dd2, Dd1Lore lore)
-        => (_dd1, _bodies, _effects, _buffs, _dd2, _lore) = (dd1, bodies, effects, buffs, dd2, lore);
+    /// <param name="brains">DD1's monster brains (<see cref="Dd1Brain.Load"/>).</param>
+    public Dd1Foes(Dd1Install dd1, Dd1FoeBodies bodies, Func<string, DarkestRecord> effects, Func<string, Dd1Buff> buffs, Func<string, string, string> dd2,
+        Dd1Lore lore, IReadOnlyDictionary<string, Dd1Brain> brains)
+        => (_dd1, _bodies, _effects, _buffs, _dd2, _lore, _brains) = (dd1, bodies, effects, buffs, dd2, lore, brains);
 
     /// <summary>The DD2 class a DD1 monster fights as: one of its own, DD2's where DD2 has the same monster, or null.</summary>
     public string ClassOf(string monster)
@@ -54,10 +56,7 @@ public sealed class Dd1Foes
         return group.Count == 0 || group.Contains(null) ? null : group;
     }
 
-    /// <summary>A new mind for a foe, one for each that enters a fight.</summary>
-    public Dd1Mind Mind(Dd1Foe foe)
-    {
-        _brains ??= Dd1Brain.Load(_dd1);
-        return new Dd1Mind(foe != null && _brains.TryGetValue(foe.Brain ?? "", out var brain) ? brain : null);
-    }
+    /// <summary>A foe as it steps into a fight, with a mind of its own.</summary>
+    public Dd1FoeInAction Enter(Dd1Foe foe) =>
+        new(foe, new Dd1Mind(_brains != null && _brains.TryGetValue(foe.Brain ?? "", out var brain) ? brain : null));
 }

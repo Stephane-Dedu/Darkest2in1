@@ -39,7 +39,7 @@ public static class ZoneBase
     /// <summary>The DD1 zone whose data this zone uses (itself for DD1's own zones).</summary>
     public static string Of(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Dd1Zone : zone;
 
-    /// <summary>One of the extra zones (DD2 regions): its fights are DD2's natives, not translated DD1 encounters.</summary>
+    /// <summary>One of the extra zones (DD2 regions): fights there are DD2's own, among them groups of DD1's monsters.</summary>
     public static bool IsExtra(string zone) => zone != null && Extra.ContainsKey(zone);
 
     /// <summary>The lair boss an extra zone's kill-boss quests lead to (a key of its zones.json "bosses").</summary>

@@ -13,12 +13,13 @@ public sealed class Dd1Fighter
     public bool Hero;
     /// <summary>DD1's class of a hero ("jester") or family of a monster ("swinetaur", "corpse", "corpse_large").</summary>
     public string Class = "";
-    public int Size = 1;
+    /// <summary>Where it stands, 1 in front, and how many ranks it takes.</summary>
+    public int Rank = 1, Size = 1;
     /// <summary>The share of its life it has left.</summary>
     public float Life = 1f;
     /// <summary>Stress in DD1's points.</summary>
     public float Stress;
-    public bool Marked, Stunned, Guarded, Guarding, Afflicted, Virtuous, AtDeathsDoor;
+    public bool Marked, Stunned, Guarded, Guarding, Hidden, Afflicted, Virtuous, AtDeathsDoor;
     /// <summary>Its resistance to one of DD1's kinds of harm ("bleed", "poison", "stun", "move", "disease").</summary>
     public Func<string, float> Resists = _ => 0f;
 
@@ -37,6 +38,8 @@ public sealed class Dd1Brain
     public string Id { get; }
     /// <summary>How many of its own turns a skill has to rest once it was used.</summary>
     public IReadOnlyDictionary<string, int> Rests { get; }
+    /// <summary>The skills it has for a turn at the round's end (<see cref="AtTheRoundsEnd"/>).</summary>
+    public IReadOnlyCollection<string> Last { get; }
 
     private Dd1Brain(JObject brain)
     {
@@ -46,6 +49,7 @@ public sealed class Dd1Brain
         _bonus = Wishes(brain, "bonus_initiative_desires");
         Rests = (brain["skill_cooldowns"] as JArray ?? new JArray()).Where(c => (string)c["combat_skill_id"] != null)
             .GroupBy(c => (string)c["combat_skill_id"]).ToDictionary(g => g.Key, g => (int?)g.First()["amount"] ?? 0);
+        Last = new HashSet<string>(_bonus.Select(w => (string)w["combat_skill_id_override"]).Where(s => !string.IsNullOrEmpty(s)));
     }
 
     // One flat object each: its sort stands beside its numbers.
@@ -128,7 +132,7 @@ public sealed class Dd1Brain
             "ally_dead_skill" => named && !Lives(w["ally_base_class_id"]),
             "heal_skill" => skill.HealMax > 0 && fighters.Any(f => !f.Hero && !f.Corpse && f.Life <= ((float?)w["hp_ratio_threshold"] ?? 1f)),
             "effect_key_status_skill" => (string)w["effect_key_status"] == "tagged" && harderOnTheMarked(skill)
-                && fighters.Where(f => f.Hero).Select((f, i) => (f, Rank: i + 1)).Any(h => h.f.Marked && skill.TargetRanks.Contains(h.Rank)),
+                && fighters.Any(f => f.Hero && f.Marked && skill.TargetRanks.Contains(f.Rank)),
             "random_skill" => true,
             _ => false,
         };
@@ -230,4 +234,7 @@ public sealed class Dd1Mind
     /// <summary>The skill it may use in a turn of its own at the round's end, or null.</summary>
     public string AtTheRoundsEnd(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters) =>
         _brain?.AtTheRoundsEnd(self, fighters) is { } skill && Ready(skill) ? skill : null;
+
+    /// <summary>Whether it keeps a skill for that turn.</summary>
+    public bool KeepsForLast(string skill) => _brain?.Last.Contains(skill) == true;
 }

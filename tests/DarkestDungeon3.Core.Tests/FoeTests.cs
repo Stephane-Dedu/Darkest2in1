@@ -22,7 +22,8 @@ public class FoeTests
     private static readonly EffectLibrary Effects = EffectLibrary.Load(Install);
     private static readonly Dd1Buffs Buffs = Dd1Buffs.Load(Install);
     private static readonly Dictionary<(string Kind, string Id), string> Dd2 = Dd2Texts();
-    private static readonly Dd1Foes Foes = new(Install, Bodies, Effects.Get, Buffs.Get, (kind, id) => Dd2.GetValueOrDefault((kind, id)), Dd1Lore.Load(Install));
+    private static readonly Dictionary<string, Dd1Brain> Brains = Dd1Brain.Load(Install);
+    private static readonly Dd1Foes Foes = new(Install, Bodies, Effects.Get, Buffs.Get, (kind, id) => Dd2.GetValueOrDefault((kind, id)), Dd1Lore.Load(Install), Brains);
     private static readonly string[] Regions = { "crypts", "warrens", "weald", "cove" };
 
     private static Dictionary<(string, string), string> Dd2Texts()
@@ -157,25 +158,32 @@ public class FoeTests
 
     // ---- their minds ----
 
-    private static readonly Dictionary<string, Dd1Brain> Brains = Dd1Brain.Load(Install);
+    private static List<Dd1Fighter> Party() => new[] { "crusader", "highwayman", "plague_doctor", "vestal" }
+        .Select((c, i) => new Dd1Fighter { Id = (uint)(100 + i), Hero = true, Class = c, Rank = i + 1 }).ToList();
 
-    private static List<Dd1Fighter> Party() => new[] { "crusader", "highwayman", "plague_doctor", "vestal" }.Select((c, i) => new Dd1Fighter { Id = (uint)(100 + i), Hero = true, Class = c }).ToList();
-
-    private static List<Dd1Fighter> Line(IEnumerable<string> monsters) => monsters.Select((m, i) => new Dd1Fighter
-        { Id = (uint)i, Class = Dd1Bestiary.Split(m).Family, Size = Foes.Of(m)?.Size ?? 1 }).ToList();
+    private static List<Dd1Fighter> Line(IEnumerable<string> monsters)
+    {
+        var line = new List<Dd1Fighter>();
+        foreach (string monster in monsters)
+            line.Add(new Dd1Fighter { Id = (uint)line.Count + 1, Class = Dd1Bestiary.Split(monster).Family, Rank = 1 + line.Sum(f => f.Size), Size = Foes.Of(monster)?.Size ?? 1 });
+        return line;
+    }
 
     // Whom each skill of the monster reaches, by DD1's ranks.
-    private static List<(SkillShape, IReadOnlyList<Dd1Fighter>)> Reach(Dd1Foe foe, Dd1Fighter self, List<Dd1Fighter> party, List<Dd1Fighter> line)
+    private static List<(SkillShape, IReadOnlyList<Dd1Fighter>)> Reach(Dd1Foe foe, Dd1Fighter self, List<Dd1Fighter> party, List<Dd1Fighter> line) =>
+        foe.Skills.Select(s => (s.Dd1, Targets(s.Dd1, self, party, line))).ToList();
+
+    private static IReadOnlyList<Dd1Fighter> Targets(SkillShape s, Dd1Fighter self, List<Dd1Fighter> party, List<Dd1Fighter> line) =>
+        !s.LaunchRanks.Any(r => r >= self.Rank && r < self.Rank + self.Size) ? Array.Empty<Dd1Fighter>()
+        : s.TargetRanks.Count == 0 ? new[] { self }
+        : s.Friendly ? line.Where(f => !f.Corpse && (s.SelfTargetValid || f != self)).ToList() : party.Where(h => s.TargetRanks.Contains(h.Rank)).ToList();
+
+    // The same as DD2 says it: by the skill's id there, the skill that raises the dead reaching the corpses.
+    private static Func<string, IReadOnlyCollection<uint>> Dd2Reach(Dd1Foe foe, Dd1Fighter self, List<Dd1Fighter> party, List<Dd1Fighter> line) => id =>
     {
-        int rank = 1 + line.TakeWhile(f => f != self).Sum(f => f.Size);
-        IReadOnlyList<Dd1Fighter> Targets(SkillShape s)
-        {
-            if (!s.LaunchRanks.Any(r => r >= rank && r < rank + self.Size)) return Array.Empty<Dd1Fighter>();
-            if (s.TargetRanks.Count == 0) return new[] { self };
-            return s.Friendly ? line.Where(f => !f.Corpse && (s.SelfTargetValid || f != self)).ToList() : party.Where((_, i) => s.TargetRanks.Contains(i + 1)).ToList();
-        }
-        return foe.Skills.Select(s => (s.Dd1, Targets(s.Dd1))).ToList();
-    }
+        var skill = foe.Skills.Single(s => s.Ways.Any(w => w.Id == id));
+        return (skill.Ways.Count > 1 ? line.Where(f => f.Corpse) : Targets(skill.Dd1, self, party, line)).Select(f => f.Id).ToList();
+    };
 
     private static bool Harder(Dd1Foe foe, SkillShape skill) => skill.Effects.Any(e => Effects.Get(e)?.Has("keyStatus") == true);
 
@@ -216,7 +224,7 @@ public class FoeTests
             {
                 if (line[i].Corpse || Foes.Of(group[i]) is not { Skills.Count: > 0 } foe) continue;
                 var reach = Reach(foe, line[i], party, line);
-                var mind = Foes.Mind(foe);
+                var mind = new Dd1Mind(Brains[foe.Brain]);
                 mind.Begin();
                 var choice = mind.Choose(party.Concat(line).ToList(), reach, s => Harder(foe, s), rng);
                 asked++;
@@ -261,7 +269,7 @@ public class FoeTests
     {
         var bearer = Foes.Of("skeleton_bearer_A");
         var line = Line(new[] { "skeleton_common_A", "skeleton_militia_A", "skeleton_bearer_A" });
-        var mind = Foes.Mind(bearer);
+        var mind = new Dd1Mind(Brains[bearer.Brain]);
         mind.Begin();
         Assert.Null(mind.AtTheRoundsEnd(line[2], line));
         line[0].Class = "corpse";
@@ -279,5 +287,98 @@ public class FoeTests
         Assert.Equal(1f, rally.Ways.Sum(w => w.Share), 3);
         Assert.Equal(new[] { "skeleton_common_A", "skeleton_militia_A" }, bearer.Calls.OrderBy(c => c));
         Assert.NotNull(bearer.Rouses);
+    }
+
+    [Fact]
+    public void TheBearersLastTurnComesOnceARoundAndIsForTheDead()
+    {
+        var bearer = Foes.Of("skeleton_bearer_A");
+        var party = Party();
+        var line = Line(new[] { "skeleton_common_A", "skeleton_militia_A", "skeleton_bearer_A" });
+        var all = party.Concat(line).ToList();
+        var reach = Dd2Reach(bearer, line[2], party, line);
+        var rng = new Rng(11);
+        var raised = new Dictionary<string, int>();
+        for (int i = 0; i < 600; i++)
+        {
+            line[0].Class = "skeleton_common";
+            var acting = Foes.Enter(bearer);
+            Assert.False(acting.TakesTheLastTurn(line[2], all));
+            line[0].Class = "corpse";
+            for (int round = 0; round < 2; round++)
+            {
+                acting.RoundStarts();
+                acting.TurnStarts();
+                Assert.NotEqual("unholy_rally", acting.Decide(all, reach, rng).Skill.Dd1.Id);
+                acting.Acts();
+                acting.TurnEnds();
+                Assert.True(acting.TakesTheLastTurn(line[2], all));
+                acting.TurnStarts();
+                var deed = acting.Decide(all, reach, rng);
+                Assert.Equal("unholy_rally", deed.Skill.Dd1.Id);
+                Assert.Equal(new[] { line[0].Id }, deed.Targets);
+                raised[deed.Id] = raised.GetValueOrDefault(deed.Id) + 1;
+                acting.Acts();
+                acting.TurnEnds();
+                Assert.False(acting.TakesTheLastTurn(line[2], all));
+            }
+        }
+        var ways = bearer.Skills.Single(s => s.Dd1.Id == "unholy_rally").Ways;
+        foreach (var (id, share) in ways) Assert.InRange(raised[id] / 1200f, share - .05f, share + .05f);
+
+        // The corpse is gone before it gets to act: it lets that turn pass.
+        var late = Foes.Enter(bearer);
+        late.TurnStarts(); late.TurnEnds();
+        Assert.True(late.TakesTheLastTurn(line[2], all));
+        late.TurnStarts();
+        line[0].Class = "skeleton_common";
+        Assert.Null(late.Decide(all, reach, rng));
+    }
+
+    [Fact]
+    public void AFoeKeepsToWhatItHasDecidedWhileItCan()
+    {
+        var foe = Foes.Of("cultist_witch_A");
+        var party = Party();
+        var line = Line(new[] { "cultist_brawler_A", "cultist_brawler_A", "cultist_witch_A" });
+        var all = party.Concat(line).ToList();
+        var rng = new Rng(2);
+        var acting = Foes.Enter(foe);
+        acting.TurnStarts();
+        var gone = new HashSet<uint>();
+        var reach = Dd2Reach(foe, line[2], party, line);
+        IReadOnlyCollection<uint> Left(string id) => reach(id).Where(t => !gone.Contains(t)).ToList();
+        var deed = acting.Decide(all, Left, rng);
+        for (int i = 0; i < 50; i++) Assert.Same(deed, acting.Decide(all, Left, rng));
+        gone.UnionWith(deed.Targets);
+        var other = acting.Decide(all, Left, rng);
+        Assert.Empty(other.Targets.Intersect(gone));
+        acting.Acts();
+        gone.UnionWith(other.Targets);
+        Assert.Same(other, acting.Decide(all, Left, rng));
+    }
+
+    // DD1 gives some blows a chance to reach one more: DD2 draws two for them, and the mind still has all to choose from.
+    [Fact]
+    public void SomeBlowsReachOneMore()
+    {
+        var foe = Foes.Of("swinetaur_A");
+        var backhand = foe.Skills.Single(s => s.Dd1.Id == "backhand");
+        Assert.InRange(backhand.Dd1.ExtraTargetsChance, .05f, .95f);
+        var party = Party();
+        var line = Line(new[] { "swinetaur_A" });
+        var all = party.Concat(line).ToList();
+        var rng = new Rng(4);
+        var struck = new List<IReadOnlyList<uint>>();
+        for (int i = 0; i < 4000; i++)
+        {
+            var acting = Foes.Enter(foe);
+            acting.TurnStarts();
+            var deed = acting.Decide(all, id => id == backhand.Ways[0].Id ? new uint[] { 100, 101 } : Array.Empty<uint>(), rng);
+            struck.Add(deed.Targets);
+        }
+        Assert.InRange(struck.Count(t => t.Count == 2) / 4000f, backhand.Dd1.ExtraTargetsChance - .04f, backhand.Dd1.ExtraTargetsChance + .04f);
+        Assert.All(struck, t => Assert.Equal(t.Count, t.Distinct().Count()));
+        Assert.Equal(backhand.Dd1.TargetRanks.Select(r => (uint)(99 + r)).OrderBy(r => r), struck.SelectMany(t => t).Distinct().OrderBy(t => t));
     }
 }

@@ -184,6 +184,15 @@ public sealed class BattleLoot
         return Pick(list, rng);
     }
 
+    /// <summary>Every DD1 monster that can stand in a zone's halls and rooms on a quest of this difficulty.</summary>
+    public List<string> Everyone(string zone, int difficulty)
+    {
+        zone = Core.Dungeon.ZoneBase.Of(zone);
+        if (zone == null || !_mash.TryGetValue(zone, out var levels) || levels.Count == 0) return new List<string>();
+        return levels[Level(levels.Keys, difficulty)].Where(k => k.Key is "hall" or "room").SelectMany(k => k.Value)
+            .SelectMany(e => e.Monsters).Distinct().ToList();
+    }
+
     /// <summary>A hand-made map's set fight: DD1's <c>named:</c> mash row of that name, from the level file closest to
     /// the quest difficulty that has it (the crow's lair is crow_A, B or C by level). Null when the zone has no such row.</summary>
     public List<string> NamedEncounter(string zone, int difficulty, string name, Rng rng) =>

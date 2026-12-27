@@ -635,6 +635,35 @@ public sealed class Crawl
         return State.FightMonsters;
     }
 
+    /// <summary>In one of DD2's regions: the group of DD1's monsters that holds this place, or null where the region's own
+    /// do. Two fights in three are DD1's, never with the same group twice in a row, and whoever held a place the party
+    /// fled from is still there when it comes back.</summary>
+    /// <param name="stands">Whether everyone in a group has a body in DD2.</param>
+    public List<string> GroupInDd2sRegion(string kind, Func<IReadOnlyList<string>, bool> stands)
+    {
+        if (State.Ended || _content?.Battles == null) return null;
+        if (State.FightAt != FightSpot)
+        {
+            State.FightAt = FightSpot;
+            State.FightMonsters = unchecked((uint)(State.Seed + State.BattlesWon)) % 3 == 0 ? null : NewGroup(kind, stands);
+        }
+        return State.FightMonsters is { Count: > 0 } group ? group : null;
+    }
+
+    private List<string> NewGroup(string kind, Func<IReadOnlyList<string>, bool> stands)
+    {
+        var rng = NextRng();
+        for (int i = 0; i < 12; i++)
+        {
+            var group = _content.Battles.RollEncounter(State.Quest?.Dungeon, State.Quest?.Difficulty ?? 1, kind, rng);
+            string name = string.Join(" ", group);
+            if (group.Count == 0 || name == State.LastGroup || !stands(group)) continue;
+            State.LastGroup = name;
+            return group;
+        }
+        return null;
+    }
+
     /// <summary>The rare visitor waiting where the party stands (DD1's wandering bosses), else null.</summary>
     public string Visitor => State.InRoom ? null : CurrentTile?.Visitor;
 

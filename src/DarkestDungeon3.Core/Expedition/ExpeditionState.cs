@@ -46,6 +46,8 @@ public sealed class ExpeditionState
     /// retreat so the same group waits there; its loot is theirs).</summary>
     public List<string> FightMonsters;
     public string FightAt;
+    /// <summary>The last group of DD1's monsters met in one of DD2's regions.</summary>
+    public string LastGroup;
     /// <summary>The rare visitors who have come on this expedition, once for each time (DD1 limits how often they do).</summary>
     public List<string> VisitorsMet = new();
 

@@ -13,6 +13,8 @@ public sealed class Dd1FoeSkill
     public string Donor { get; internal set; }
     /// <summary>How much of the party's torch it puts out.</summary>
     public int Torch { get; internal set; }
+    /// <summary>It strikes a marked hero harder.</summary>
+    public bool HarderOnTheMarked { get; internal set; }
     /// <summary>Its ids in DD2 and how often it is which: more than one only where chance decides what it does.</summary>
     public IReadOnlyList<(string Id, float Share)> Ways { get; internal set; }
 }
@@ -108,7 +110,7 @@ public sealed class Dd1Foe
                 Write(way, deeds.Raises[i].Effect);
                 ways.Add((way, deeds.Raises[i].Share));
             }
-        return new Dd1FoeSkill { Dd1 = skill, Donor = donor, Torch = deeds.Torch, Ways = ways };
+        return new Dd1FoeSkill { Dd1 = skill, Donor = donor, Torch = deeds.Torch, HarderOnTheMarked = deeds.Against.Count > 0, Ways = ways };
 
         void Write(string way, string raises)
         {
