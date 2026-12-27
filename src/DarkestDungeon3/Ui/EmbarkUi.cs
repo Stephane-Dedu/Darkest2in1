@@ -233,7 +233,7 @@ internal sealed partial class EmbarkUi
             _focusedZone = quest.Dungeon;
             _mapAreas[ZoneBase.Of(quest.Dungeon)] = quest.Dungeon;
             int index = E.Quests.Where(q => q.Dungeon == quest.Dungeon).ToList().IndexOf(quest);
-            _questRows[quest.Dungeon] = Mathf.Max(0, index / 4);
+            _questRows[quest.Dungeon] = Mathf.Max(0, index / (Valley is { Available: true } ? QuestsInRow : 4));
             _party.RemoveAll(id => !Homecoming.WillEmbark(E.Hero(id), quest, S.Hamlet.AnyResolveCanEmbark));
         }
         _error = null;
@@ -499,7 +499,6 @@ internal sealed partial class EmbarkUi
     private static Rect StoreCell(int i) => new(934 + (i % 7) * 80, 164 + (i / 7) * 170, 72, 144);
     private static Rect PackCell(int i) => new(860 + (i % 8) * 80, 560 + (i / 8) * 160, 72, 144);
     private static readonly Rect StoreArea = new(814, 144, 680, 360), PackArea = new(800, 532, 720, 360);
-    private const float QuestStep = 76f, QuestRing = 96f;
 
     private Inventory PreviewPack() => Embark.StartingPack(S.Campaign, _quest, Heroes(), _cart, S.Provisioner);
 

@@ -20,9 +20,9 @@ public static class EstateViews
     {
         ["warrens"] = (new(new(-30, 42, 80), new(-39, 19, 205)), new(-52.4f, 38.5f, 208)),
         ["crypts"] = (new(new(0, 70, 160), new(2, 58, 346)), new(-18.2f, 89.8f, 346)),
-        ["darkestdungeon"] = (new(new(66, 100, 180), new(146, 124, 960)), new(247.7f, 92.2f, 960)),
+        ["darkestdungeon"] = (new(new(60, 112, 120), new(140, 82, 960)), new(247.7f, 92.2f, 960)),
         ["cove"] = (new(new(57, 48, 66), new(68, 14, 206)), new(54.8f, 36.1f, 206)),
-        ["weald"] = (new(new(4, 27, -22), new(-4, 12, 100)), new(37.6f, 22.3f, 92)),
+        ["weald"] = (new(new(2, 16, -8), new(6, 9.5f, 80)), new(37.6f, 22.3f, 92)),
     };
 
     private static readonly string[] Order = { "warrens", "crypts", "darkestdungeon", "cove", "weald" };

@@ -113,7 +113,7 @@ namespace Run
             var stage = EstateStage.Instance; Stage.Until(() => stage.Ready, 40, "the valley");
             object Own(object of, string field) => of.GetType().GetField(field, own).GetValue(of);
             var eye = (DarkestDungeon3.Core.Presentation.EstateCamera)Own(stage, "_eye");
-            if (a.Length > 1) stage.Lean(a[1] == "-" ? null : a[1]);
+            if (a.Length > 1) stage.Fly(a[1] == "-" ? null : a[1]);
             if (a.Length > 7) { var to = (float[])Own(eye, "_to"); for (int i = 0; i < 6; i++) to[i] = F(a[2 + i]); }
             eye.Settle(); if (a.Length > 8) ((Camera)Own(stage, "_camera")).fieldOfView = F(a[8]);
             Stage.Film(2); Stage.Shot(a[0], Reg.Need<STex>((Texture)Own(stage, "_texture")));

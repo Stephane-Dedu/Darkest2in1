@@ -107,18 +107,34 @@ internal sealed partial class EmbarkUi
         }
     }
 
+    /// <summary>A region without quests: only the head of the letter, and why there is nothing to do.</summary>
     private void DrawEmptyQuestPanel()
     {
-        DrawDossierBackdrop(_focusedZone);
         bool idle = _focusedZone != null && E.Quests.All(q => q.Dungeon != _focusedZone);
-        DrawStripHeading(idle ? "No quests this week" : "Choose your path", ExpeditionSkin.Ivory);
-        ExpeditionSkin.TextFit(new Rect(163f, 328f, 326f, 178f), idle
-            ? "Nobody has brought word of this place. Look elsewhere, or come back next week."
-            : "Every mark on the map is a quest. Choose one to see what it asks, what it pays, and who would go.", 24,
-            ExpeditionSkin.Ivory);
-        ExpeditionSkin.TextFit(new Rect(163f, 722f, 326f, 146f),
-            "Click heroes in the roster or drag them into the party. Right-click a hero to see their equipment.", 22,
-            ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
+        DrawDossierBackdrop(_focusedZone, headOnly: idle);
+        if (!idle)
+        {
+            DrawStripHeading("Choose your path", ExpeditionSkin.Ivory);
+            ExpeditionSkin.TextFit(new Rect(163f, 328f, 326f, 178f),
+                "Every mark on the map is a quest. Choose one to see what it asks, what it pays, and who would go.", 24, ExpeditionSkin.Ivory);
+            ExpeditionSkin.TextFit(new Rect(163f, 722f, 326f, 146f),
+                "Click heroes in the roster or drag them into the party. Right-click a hero to see their equipment.", 22,
+                ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
+            return;
+        }
+        var (heading, words) = NothingThere(_focusedZone);
+        DrawStripHeading(heading, ExpeditionSkin.Ivory);
+        ExpeditionSkin.TextFit(new Rect(163f, 328f, 326f, 178f), words, 24, ExpeditionSkin.Ivory);
+    }
+
+    private static (string Heading, string Words) NothingThere(string zone)
+    {
+        if (zone == QuestBoard.DarkestDungeon && !E.ZoneXp.Values.Any(xp => S.Campaign.ZoneLevel(xp) >= QuestBoard.DarkestDungeonAt))
+            return ("Not yet", $"The mountain waits. Its first quest comes the week after one of your regions has reached level {QuestBoard.DarkestDungeonAt}.");
+        if (zone != QuestBoard.DarkestDungeon && !CampaignRegions.Unlocked(E, S.Campaign, zone))
+            return ("The road is closed", $"Word of this place comes after {CampaignRegions.UnlockAfter(S.Campaign, zone)} finished quests. "
+                + $"You have finished {E.QuestsCompleted}.");
+        return ("No quests this week", "Nobody has brought word of this place. Look elsewhere, or come back next week.");
     }
 
     private static void DrawStripHeading(string text, Color colour)
@@ -128,12 +144,18 @@ internal sealed partial class EmbarkUi
         ExpeditionSkin.OutlinedHeading(new Rect(145f, 270f, 360f, 42f), text, size, colour, TextAnchor.MiddleCenter);
     }
 
-    private void DrawDossierBackdrop(string zone)
+    private void DrawDossierBackdrop(string zone, bool headOnly = false)
     {
         var scroll = Qs("quest_select.questverbose_bg.png");
         var r = new Rect(125f, 132f, 400f, 843f);
-        if (scroll != null) GUI.DrawTexture(r, scroll);
-        else Gui.Fill(r, ExpeditionSkin.Ink);
+        // Of the letter's 843 rows the head has 376, down to the line above the camps. The last 40 are its torn edge.
+        if (scroll == null) Gui.Fill(headOnly ? new Rect(r.x, r.y, r.width, 416f) : r, ExpeditionSkin.Ink);
+        else if (headOnly)
+        {
+            GUI.DrawTextureWithTexCoords(new Rect(r.x, r.y, r.width, 376f), scroll, new Rect(0f, 467f / 843f, 1f, 376f / 843f));
+            GUI.DrawTextureWithTexCoords(new Rect(r.x, r.y + 376f, r.width, 40f), scroll, new Rect(0f, 0f, 1f, 40f / 843f));
+        }
+        else GUI.DrawTexture(r, scroll);
         var picture = new Rect(146f, 138f, 358f, 122f);
         var region = ExpeditionMapArt.Region(zone);
         if (region is not null)

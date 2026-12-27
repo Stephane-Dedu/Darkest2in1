@@ -81,6 +81,14 @@ _Avoid_: Path icon, badge
 A building that can be seen and entered in the 3D town; every service of the painted town has one.
 _Avoid_: Model, node
 
+**Letter**:
+The sheet at the left of the quest map with everything about the chosen quest.
+_Avoid_: Quest scroll, dossier, quest panel
+
+**Close view**:
+Where the quest map's eye stands when it has flown to a region; from everywhere else it sees the whole valley.
+_Avoid_: Lean, zoom level
+
 ## Working without the game
 
 **Stand-in**:

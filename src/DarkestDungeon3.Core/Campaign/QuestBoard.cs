@@ -58,6 +58,9 @@ public static class QuestBoard
 
     public const string DarkestDungeon = "darkestdungeon";
 
+    /// <summary>The level one region must have reached before the Darkest Dungeon's quests are offered.</summary>
+    public const int DarkestDungeonAt = 6;
+
     /// <summary>A DD1 plot quest as an offer on the board (its goal, boss, rewards, rules and hand-made map).</summary>
     public static QuestOffer PlotOffer(Estate estate, Dd1Campaign dd1, PlotQuest p)
     {
@@ -106,7 +109,7 @@ public static class QuestBoard
             if (estate.CompletedPlotQuests.Contains(p.Id)) continue;
             string destination = CampaignRegions.StoryRegion(estate, p);
             bool available = p.Dungeon == DarkestDungeon
-                ? p == nextDarkest && bestZoneLevel >= 6
+                ? p == nextDarkest && bestZoneLevel >= DarkestDungeonAt
                 : open.Contains(destination) && dd1.ZoneLevel(estate.ZoneXp.TryGetValue(destination, out var xp) ? xp : 0) >= p.ZoneLevel;
             if (!available) continue;
             yield return PlotOffer(estate, dd1, p);

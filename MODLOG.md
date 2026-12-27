@@ -13170,3 +13170,22 @@ strips of the first four fights showed, with the cause of each:
 - A new estate starts with 20 crests, which pays no upgrade: closed and unpaid look alike until the first quest is done.
 - Stand-in: it reads DD2's English texts now; `paths` prints how high every path's text is, `gold=n` sets the purse,
   `drag=x1,y1,x2,y2,hold` keeps the button down (`key=Escape` lets go).
+
+## 2026-12-27 (05:50): the quest map flies to its regions
+
+- **Why it was confusing**: names and quests stood at fixed places of the page while the camera leaned over the painted valley,
+  so in a "lean" they lay over another region; the lean hardly came closer; embers flew across the whole picture.
+- **Now**: the map opens on the whole valley with no quest chosen, and the eye comes down to it. A click on a mark, a name or
+  the land flies to that region (1 to 2 s, `EstateCamera`: quintic curves that keep the speed when it turns off on the way, a
+  low arc between regions). The quest's letter comes in from the left, the other regions' names fade, arrows (and the arrow
+  keys) turn to the next region, "The whole valley", Escape or a right click draw back.
+- Views are in `EstateViews`: eye and look of the whole valley and of each region, and the place in the valley where a region's
+  name hangs. They were chosen by eye with the stand-in's `valley=name,-,ex,ey,ez,lx,ly,lz`. The pack's own views (`estate.json`)
+  are no longer read.
+- The middle of the view lies between the letter and the roster (`EstateStage.Middle`, an off-centre frustum), so a region is
+  never behind the letter. Cursor and slow sway move the eye by about 1 % of the distance to what it looks at.
+- All of a region's quests hang in one row (up to eight; a long row closes up). The flat maps still show four and scroll.
+- A region without quests shows only the head of the letter with the reason: closed until n quests, the Mountain until a region
+  has level 6 (`QuestBoard.DarkestDungeonAt`), or simply none this week.
+- The town's page asks for the valley in advance (`Prewarm`). In the stand-in it needs about 9 s to load after a cold start, so
+  wait there before taking a picture, or the page is black behind the names.

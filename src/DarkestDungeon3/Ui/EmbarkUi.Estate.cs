@@ -14,6 +14,8 @@ internal sealed partial class EmbarkUi
     private static readonly Rect WholeValley = new(935f, 70f, 190f, 44f);
     // Between the letter and the roster. Without a letter the valley has the left of the page as well.
     private const float MiddleBesideLetter = 1030f, MiddleAlone = 860f, SignHeight = 288f;
+    private const float QuestStep = 76f, QuestRing = 96f;
+    private const int QuestsInRow = 8;
     private static Texture2D _shade, _letterShade;
     private float _dawn, _letter;
     private int _lastDrawn = -10;
@@ -65,6 +67,14 @@ internal sealed partial class EmbarkUi
     /// <summary>The quest's letter comes in from the left when a quest or a region is chosen.</summary>
     private void DrawLetter()
     {
+        if (_letter < 1f)
+        {
+            var color = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 1f - _letter);
+            ExpeditionSkin.TextFit(new Rect(124f, 122f, 400f, 64f), "Every mark is a quest. Choose one, or a region, to come closer.", 23,
+                ExpeditionSkin.Ivory, TextAnchor.UpperCenter);
+            GUI.color = color;
+        }
         if (_letter <= 0f) return;
         float aside = -560f * (1f - Mathf.SmoothStep(0f, 1f, _letter));
         if (aside < 0f) GUI.BeginGroup(new Rect(aside, 0f, 1920f, 1080f));
@@ -95,6 +105,8 @@ internal sealed partial class EmbarkUi
             if (location != QuestBoard.DarkestDungeon && (!_mapAreas.TryGetValue(location, out zone) || !areas.Contains(zone)))
                 zone = _mapAreas[location] = areas[0];
             var anchor = Vector2.Lerp(valley.Sign(location), new Vector2(valley.Middle, SignHeight), near);
+            float half = Mathf.Max(156f, QuestRow(zone) / 2f), left = Mathf.Lerp(30f, 540f, Mathf.SmoothStep(0f, 1f, _letter));
+            anchor.x = Mathf.Clamp(anchor.x, left + half, RosterColumn.X - 14f - half);
             var color = GUI.color;
             bool enabled = GUI.enabled;
             GUI.color = new Color(1f, 1f, 1f, seen);
@@ -217,22 +229,31 @@ internal sealed partial class EmbarkUi
             if (hover) return body.Contains(mouse);
             return false;
         }
-        if (!DrawRegionQuests(zone, location, anchor, mouse, near > .5f ? 8 : 4)) return body.Contains(mouse);
-        return true;
+        return DrawRegionQuests(zone, location, anchor, mouse) || body.Contains(mouse);
     }
 
-    private bool DrawRegionQuests(string zone, string location, Vector2 anchor, Vector2 mouse, int inRow)
+    // A region's quests hang in one row under its name. A long row closes up.
+    private static float StepOf(int count) => Mathf.Min(QuestStep, 6 * QuestStep / Mathf.Max(1, count));
+
+    private static float QuestRow(string zone)
+    {
+        int count = Mathf.Min(QuestsInRow, E.Quests.Count(q => q.Dungeon == zone));
+        return (count - 1) * StepOf(count) + QuestStep;
+    }
+
+    private bool DrawRegionQuests(string zone, string location, Vector2 anchor, Vector2 mouse)
     {
         var quests = E.Quests.Where(q => q.Dungeon == zone).ToList();
         if (quests.Count == 0) return false;
-        int rows = (quests.Count + inRow - 1) / inRow;
+        int rows = (quests.Count + QuestsInRow - 1) / QuestsInRow;
         _questRows.TryGetValue(zone, out var row);
         row = Mathf.Clamp(row, 0, rows - 1);
-        int first = row * inRow;
-        int count = Mathf.Min(quests.Count, first + inRow) - first;
-        float left = anchor.x - (float)(count - 1) * 76f / 2f;
+        int first = row * QuestsInRow;
+        int count = Mathf.Min(quests.Count, first + QuestsInRow) - first;
+        float step = StepOf(count);
+        float left = anchor.x - (count - 1) * step / 2f;
         float y = anchor.y - 34f;
-        var area = new Rect(left - 38f, y - 38f, (float)(count - 1) * 76f + 76f, 76f);
+        var area = new Rect(left - QuestStep / 2f, y - QuestStep / 2f, (count - 1) * step + QuestStep, QuestStep);
         bool over = area.Contains(mouse);
         if (rows > 1 && over && Event.current.type == EventType.ScrollWheel)
         {
@@ -242,8 +263,8 @@ internal sealed partial class EmbarkUi
         for (int i = 0; i < count; i++)
         {
             var quest = quests[first + i];
-            var centre = new Vector2(left + (float)i * 76f, y);
-            var button = new Rect(centre.x - 36f, centre.y - 36f, 72f, 72f);
+            var centre = new Vector2(left + i * step, y);
+            var button = new Rect(centre.x - step / 2f + 2f, centre.y - 36f, step - 4f, 72f);
             DrawQuestSeal(centre, quest, button.Contains(mouse));
             if (Gui.Hotspot(button))
             {
@@ -279,7 +300,7 @@ internal sealed partial class EmbarkUi
         float grow = hover ? 1.08f : 1f;
         var ring = Qs($"quest_select_length_{(quest.IsPlot ? "plot" : "generated")}_{Mathf.Clamp(quest.Length, 0, 4)}.png")
             ?? Qs($"quest_select_length_generated_{Mathf.Clamp(quest.Length, 0, 5)}.png");
-        if (ring != null) GUI.DrawTexture(Around(at, 96f * grow), ring);
+        if (ring != null) GUI.DrawTexture(Around(at, QuestRing * grow), ring);
         int tier = quest.Difficulty >= 6 ? 6 : (quest.Difficulty >= 5 ? 5 : (quest.Difficulty < 3 ? 1 : 3));
         var sign = Qs($"quest_select_{quest.Type}_{tier}.png") ?? Qs($"quest_select_explore_{tier}.png");
         if (sign is not null) GUI.DrawTexture(Around(at, 48f * grow), sign);

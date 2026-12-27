@@ -1363,5 +1363,6 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Hamlet: red signs and prices for what can't be paid; closed buildings say when they open and take no hero; heroes can be
       carried onto any building; the Guild shows every skill on one page.
 - [?] The Academy: a building of its own, with a house in the town, where heroes take up DD2's paths.
-- [ ] Quest map: depth, camera, regions told apart.
+- [?] Quest map: it opens on the whole valley, flies down to the chosen region, shows only that region's quests there, and the
+      quest's letter comes in from the left; closed regions and the Mountain say when they open.
 - [ ] Vilhelm: onyx sweep with black flame, the Dark Hand as his great spell.
