@@ -105,6 +105,7 @@ internal sealed partial class HamletUi
             if (!overRealm && windowOpen) DrawGrowingWindow(hamlet);
             if (realm) RealmInventory.Draw(sheetHero, () => HeroSheet.RealmOpen = false);
         }
+        DrawTalk(eventOpen);
     }
 
     private bool _exchangeOpen;

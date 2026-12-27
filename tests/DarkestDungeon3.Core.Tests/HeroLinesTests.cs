@@ -98,4 +98,35 @@ public class HeroLinesTests
         var vilhelm = Enumerable.Range(0, 40).Select(i => lines.Pick("sir_vilhelm", "ignore_command", "selfish", new Rng(i))).ToList();
         Assert.True(vilhelm.Count(l => l is "No." or "That order dies here." or "My blade stays where it is.") > 15);
     }
+
+    [Fact]
+    public void In_the_hamlet_everybody_has_words_for_their_stress_their_affliction_and_their_pastime()
+    {
+        var dd1 = Dd1TestInstall.Find();
+        var lines = HeroLines.Load(dd1);
+        string[] occasions = new[] { "low_stress", "medium_stress", "high_stress", "fearful", "selfish", "paranoid", "masochistic", "irrational", "depressed", "abusive",
+            "bar", "gambling", "brothel", "meditation", "prayer", "flagellation", "treatment", "disease_treatment" };
+        var silent = from c in Heroes from o in occasions where lines.Pick(c, "roster_list_" + o + "_bark", null, new Rng(4)) == null select c + " " + o;
+        Assert.Empty(silent);
+        Assert.Empty(Heroes.Where(c => lines.Pick(c, Core.Campaign.Town.RosterTalk.OfTheRecruit, null, new Rng(4)) == null));
+    }
+
+    [Fact]
+    public void The_list_speaks_of_what_is_on_a_heros_mind()
+    {
+        var calm = new Core.Campaign.HeroRecord { Id = "a", ClassId = "leper", Stress = 1f };
+        var broken = new Core.Campaign.HeroRecord { Id = "b", ClassId = "vestal", Stress = 9f, Resolve = new ResolveState { TraitId = "paranoid" } };
+        var busy = new Core.Campaign.HeroRecord { Id = "c", ClassId = "jester", Stress = 5f, Activity = "tavern.bar" };
+        var gone = new Core.Campaign.HeroRecord { Id = "d", ClassId = "jester", Stress = 9f, MissingWeeks = 2 };
+        var seen = new[] { calm, broken, busy, gone };
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var matters = Core.Campaign.Town.RosterTalk.Next(seen, new Rng(seed)).Select(m => m.Hero.Id + " " + m.Occasion).ToList();
+            Assert.Equal(new[] { "a roster_list_low_stress_bark", "b roster_list_high_stress_bark", "b roster_list_paranoid_bark", "c roster_list_bar_bark",
+                "c roster_list_medium_stress_bark" }, matters.OrderBy(m => m, System.StringComparer.Ordinal));
+        }
+        Assert.Empty(Core.Campaign.Town.RosterTalk.Next(new[] { gone }, new Rng(1)));
+        var first = Enumerable.Range(0, 40).Select(i => Core.Campaign.Town.RosterTalk.Next(seen, new Rng(i)).First().Occasion).Distinct();
+        Assert.Equal(5, first.Count());
+    }
 }

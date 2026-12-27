@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Runtime;
@@ -70,6 +71,9 @@ internal static partial class RosterColumn
 
     /// <summary>The list's area (a drop target for heroes dragged back out of slots).</summary>
     public static Rect Area => new(X - 12, FirstY, 395, Spacing * Visible);
+
+    /// <summary>The heroes the list shows now, from the top.</summary>
+    public static IReadOnlyList<HeroRecord> Seen(Estate estate) => estate.Roster.Skip(_top).Take(Visible).ToList();
 
     /// <summary>Draws the column; returns the hero clicked this frame, if any. With <paramref name="draggable"/>
     /// heroes can be picked up (as <see cref="HeroDrag"/>) and dropped on slots elsewhere.</summary>

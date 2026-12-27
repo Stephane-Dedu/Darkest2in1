@@ -168,28 +168,36 @@ class Again:
     # ---- islands ----
 
     def doubted(self, sure=24, least=.45):
-        """Placements of a few triangles only, whose paint does not look like what was baked there: they fit by chance."""
+        """Placements whose paint does not look like what was baked there: they fit by chance. Far away the haze hides the paint,
+        so there only those of a few triangles are asked."""
         count = np.bincount(self.known[self.known >= 0], minlength=len(self.trace['placed']))
         out, dice = [], np.random.default_rng(1)
         _, same = np.unique(np.round(self.points / 1e-3), axis=0, return_inverse=True)
         shape = groups(same.reshape(-1)[self.faces])
         whole = np.bincount(shape)
-        for k in np.flatnonzero(count < sure):
+        away = np.bincount(self.known[self.known >= 0], self.corner[self.known >= 0].mean(1)[:, 2], len(count)) / np.maximum(count, 1)
+        for k in np.flatnonzero((count < sure) | (away < 16)):
             mine = np.flatnonzero(self.known == k)
             if not len(mine):
                 continue
-            if len(mine) < .6 * whole[np.unique(shape[mine])].sum():     # a few triangles of something larger
+            if len(mine) < sure and len(mine) < .6 * whole[np.unique(shape[mine])].sum():     # a few triangles of something larger
                 out.append(k)
                 continue
             size = np.linalg.norm(np.cross(self.corner[mine, 1] - self.corner[mine, 0], self.corner[mine, 2] - self.corner[mine, 0]), axis=1) + 1e-9
-            f, w = dice.choice(mine, 600, p=size / size.sum()), dice.dirichlet((1, 1, 1), 600).astype(np.float32)
+            f, w = dice.choice(mine, 1200, p=size / size.sum()), dice.dirichlet((1, 1, 1), 1200).astype(np.float32)
             m = self.models[self.trace['model'][mine[0]]]
             sx, sy, ox, oy = m.paint[3]
             uv = (self.trace['uv'][f] * w[:, :, None]).sum(1)
             theirs = linear(soft.sample(np.asarray(_small(m)), uv[:, 0] * sx + ox, uv[:, 1] * sy + oy)[:, :3] / 255).mean(1)
             ours = self.before(f, w).mean(1)
-            if theirs.std() < 1e-3 or ours.std() < 1e-5 or np.corrcoef(theirs, ours)[0, 1] < least:
+            if theirs.std() < 1e-3 or ours.std() < 1e-5:
+                alike = 0.
+            else:
+                alike = max(np.corrcoef(theirs, ours)[0, 1], np.corrcoef(np.log(theirs + .003), np.log(ours + .003))[0, 1])
+            if alike < (least if len(mine) < sure else .35):
                 out.append(k)
+                if self.say and len(mine) >= sure:
+                    self.say(f'  {m.prefab} / {m.name} fits {len(mine)} triangles near {self.corner[mine].mean((0, 1)).round(1)} by chance ({alike:.2f})')
         return out
 
     def split(self, trust=20):
@@ -342,6 +350,8 @@ class Again:
                 flat = (self.trace['uv'][f[few]] * [sx, sy] + [ox, oy]) % 1.
                 steps[-1] = self._doubled(m, steps[0], (x0, y0), flat, (w, h))
             self.sheets[k] = steps, (x0 / w, (h - y1) / h, w / (x1 - x0), h / (y1 - y0))
+        global _finer
+        _finer = None                               # the network holds more than a gigabyte
         return self
 
     @staticmethod
@@ -513,7 +523,9 @@ class Again:
             wide = np.maximum(near, far[:, 9] * .8)[:, None]        # as wide as it must be to hold a dozen cells
             w = np.exp(-.5 * (far / wide) ** 2).astype(np.float32)
             s = np.einsum('ij,ijk->ik', w, c[at][:, :, [0, *range(7, 13)]])
-            h = haze[part]
+            # the haze is never brighter than the darkest spot around
+            near_ = c[at]
+            h = np.minimum(haze[part], (near_[:, :, 10:13] / near_[:, :, :1]).min(1))
             out[part, :3] = np.maximum(s[:, 4:7] - s[:, :1] * h, 0) / (s[:, 1:4] + 1e-3 * s[:, :1])
             out[part, 3:] = h
             if self.rest is not None:
@@ -683,6 +695,7 @@ class Again:
             colour, count = np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.uint8)
             cover = np.zeros((h, w), np.float32) if self.clear[k] else None
             picture = soft.Picture(w, h)
+            drawn = self._drawn(picture, v, index, mine)
             for i in range(2):
                 for j in range(2):
                     move = np.array([.25 - i * .5, .25 - j * .5])
@@ -694,19 +707,12 @@ class Again:
                         y += top
                         f, bary = mine[picture.face[y, x]], picture.bary[y, x]
                         t = self.known[f] >= 0
+                        u = f[~t]
                         c = np.empty((len(f), 3), np.float32)
                         lit = _within(light, island, self.island[f[t]], (y[t] + .5) / low - .5, (x[t] + .5) / low - .5, self.own[f[t]])
                         paint = self.dd2(f[t], bary[t], self.native[f[t]] * self.ratio[f[t]])
                         c[t] = paint[:, :3] * lit[:, :3] + lit[:, 3:]
-                        u = f[~t]
-                        q = (self.corner[u] * bary[~t][:, :, None]).sum(1)
-                        ink = self.inked(u, q, self.reach[u])[:, None]
                         c[~t] = self.before(u, bary[~t])
-                        if self.inks and len(u):
-                            tone, line = self.brushed(u, q, self.reach[u])
-                            c[~t] *= tone[:, None]
-                            ink = np.maximum(ink, line[:, None])
-                        c[~t] = c[~t] * (1 - ink) + self.haze(q) * ink
                         if cover is None:
                             colour[y, x] += c
                         else:
@@ -720,6 +726,14 @@ class Again:
             whole = np.maximum(count, 1) if cover is None else np.maximum(cover, 1e-4)
             held = count > 0 if cover is None else cover > .3
             colour /= whole[..., None]
+            if drawn is not None:
+                tone, ink, haze = drawn
+                for top in range(0, h, 512):
+                    rows = slice(top, top + 512)
+                    c, i = colour[rows], (ink[rows] / 255.).astype(np.float32)[..., None]
+                    c *= (tone[rows] / 200.).astype(np.float32)[..., None]
+                    colour[rows] = c * (1 - i) + np.minimum(haze[rows], c) * i
+                del drawn, tone, ink, haze
             for top in range(0, h, 512):
                 colour[top:top + 512] = shown(colour[top:top + 512]) * 255 + .5
             page = filled(np.clip(colour, 0, 255).astype(np.uint8), held)
@@ -729,6 +743,34 @@ class Again:
             out.append(page)
         self.pictures = out
         return self
+
+    def _drawn(self, picture, v, index, mine):
+        """Brush and ink of what has no paint of DD2's, once for every texel of a page: (tone x 200, ink x 255, haze)."""
+        if not self.inks or not (self.known[mine] < 0).any():
+            return None
+        h, w = picture.height, picture.width
+        tone, ink = np.full((h, w), 200, np.uint8), np.zeros((h, w), np.uint8)
+        haze, bare = np.zeros((h, w, 3), np.float16), np.zeros((h, w), bool)
+        picture.clear().draw(np.column_stack([v, np.zeros(len(v)), np.ones(len(v))]), index)
+        ours = self.known[mine] < 0
+        for top in range(0, h, 256):
+            face = picture.face[top:top + 256]
+            y, x = np.nonzero(face >= 0)
+            keep = ours[face[y, x]]
+            bare[top:top + 256] = face < 0
+            y, x = y[keep] + top, x[keep]
+            if not len(y):
+                continue
+            f, bary = mine[picture.face[y, x]], picture.bary[y, x]
+            q, size = (self.corner[f] * bary[:, :, None]).sum(1), self.reach[f]
+            light, line = self.brushed(f, q, size)
+            line = np.maximum(line, self.inked(f, q, size))
+            tone[y, x], ink[y, x] = np.clip(light * 200 + .5, 0, 255), line * 255 + .5
+            haze[y, x] = self.haze(q)
+        # texels an island only touches carry on what lies beside them
+        beside = cv2.dilate(ink, np.ones((3, 3), np.uint8))
+        ink[bare] = beside[bare]
+        return tone, ink, haze
 
     def calm(self, image):
         """A page of the old bake without its grain."""

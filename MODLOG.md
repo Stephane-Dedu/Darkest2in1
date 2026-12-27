@@ -13446,3 +13446,11 @@ in every regions".
 
 Checked: Core 1,849 tests, Ui 269 of 270 (the known one needs Windows' `where.exe`); the crossing filmed in the stand-in: the tower passes
 sharp, the dark moment, the next place, no blur. Not seen in the game, not installed.
+
+## 2026-12-28 · The Hamlet speaks
+
+`Core Campaign/Town/RosterTalk.cs` (when, and what about), `Runtime/HamletTalk.cs`, `Ui/HamletUi.Talk.cs`; the balloon beside a list is
+`Balloon.DrawBeside`. DD1's five matters are drawn in turn; the sixth, "back from the Darkest Dungeon", has nobody yet. The list speaks only
+while the town itself lies open, so that no balloon covers a building's slots. Recruits wait until the Ancestor has finished, and for each
+other: DD1 lets their balloons overlap. Checked: every hero has words for every matter (tests); balloons drawn in the stand-in
+(`home=town rich=2 calm film=.2 wait=16 ui=name,16,45,4`; the coach is the first sign at the left, `click=72,261`). Not seen in the game.

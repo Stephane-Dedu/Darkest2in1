@@ -12,6 +12,8 @@ internal static class Balloon
     private const float Largest = 26f, Smallest = 17f;
     private static readonly Rect Words = new(40f, 22f, 280f, 102f);   // the picture's own room for them
     private static readonly Vector2 Size = new(359f, 180f), Tail = new(62f, 180f);
+    private static readonly Rect SideWords = new(24f, 18f, 312f, 106f);
+    private static readonly Vector2 SideTail = new(395f, 110f);
 
     /// <summary>The room it takes on the page.</summary>
     internal static Rect Around(Vector2 mouth, float scale) => new(mouth - Tail * scale, Size * scale);
@@ -34,12 +36,23 @@ internal static class Balloon
         {
             Mood.Afflicted => "bark_balloon_afflicted.png", Mood.Heroic => "bark_balloon_heroic.png", _ => "bark_balloon.png",
         });
-        if (picture == null) return;
+        if (picture != null) Draw(picture, mouth - Tail * scale, Words, line, letters, mood, scale, shown);
+    }
+
+    /// <summary>The balloon whose tail points to the right, at somebody of a list (bark_balloon_side.png).</summary>
+    internal static void DrawBeside(Vector2 mouth, string line, int letters, Mood mood, float scale, float shown)
+    {
+        if (Event.current.type != EventType.Repaint || shown <= 0f || string.IsNullOrEmpty(line)) return;
+        if (Art.Dd1("scrolls", "bark_balloon_side.png") is { } picture)
+            Draw(picture, mouth - SideTail * scale, SideWords, line, letters, mood, scale, shown);
+    }
+
+    private static void Draw(Texture2D picture, Vector2 corner, Rect words, string line, int letters, Mood mood, float scale, float shown)
+    {
         var old = GUI.color;
         GUI.color = new Color(old.r, old.g, old.b, old.a * shown);
-        var corner = mouth - Tail * scale;
         GUI.DrawTexture(new Rect(corner, new Vector2(picture.width, picture.height) * scale), picture);
-        var room = new Rect(corner + Words.position * scale, Words.size * scale);
+        var room = new Rect(corner + words.position * scale, words.size * scale);
         float size = Largest * scale;
         while (size > Smallest * scale && Style(size).CalcHeight(new GUIContent(line), room.width) > room.height) size -= 1f;
         var style = Style(size);
