@@ -82,8 +82,9 @@ public sealed class Dd1FoeInAction
     private static List<Dd1Fighter> Reached(Dd1FoeSkill skill, IReadOnlyList<Dd1Fighter> fighters, Func<string, IReadOnlyCollection<uint>> reach)
     {
         var known = new HashSet<uint>(skill.Ways.SelectMany(w => reach(w.Id)));
-        // DD2 draws the two such a skill may strike before anyone is asked. The mind has all of them to choose from.
-        if (known.Count > 0 && !skill.Dd1.AllTargets && skill.Dd1.ExtraTargets > 0)
+        // DD2 draws the two such a skill may strike before anyone is asked. The mind has all of them to choose from, unless
+        // one of the two draws every blow to himself.
+        if (known.Count > 0 && !skill.Dd1.AllTargets && skill.Dd1.ExtraTargets > 0 && !fighters.Any(f => f.Taunting && known.Contains(f.Id)))
             known.UnionWith(fighters.Where(f => f.Hero && !f.Hidden && skill.Dd1.TargetRanks.Contains(f.Rank)).Select(f => f.Id));
         return fighters.Where(f => known.Contains(f.Id)).ToList();
     }

@@ -2,6 +2,7 @@ using System;
 using Assets.Code.Actor;
 using Assets.Code.Buff;
 using Assets.Code.Condition;
+using Assets.Code.Dot;
 using Assets.Code.Effect;
 using Assets.Code.Library;
 using Assets.Code.Skill;
@@ -25,12 +26,26 @@ internal static class OwnRules
             case "ActorDataEffects": { var rule = new ActorDataEffects(id, text); rule.Init(id); Put(rule); break; }
             case "ActorDataSkill": { var rule = new ActorDataSkill(id, text); rule.Init(id); rule.PostInit(); Put(rule); break; }
             case "Buff": { var rule = new BuffDefinition(id, text); rule.Init(); Put(rule); break; }
+            case "Dot": { var rule = new DotDefinition(id, text); rule.Init(); Put(rule); break; }
             case "Effect": { var rule = new EffectDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }
             case "Token": { var rule = new TokenDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }
             case "Unlock": { var rule = new UnlockDefinition(id, text); rule.Init(); Put(rule); break; }
+            case "ActorDataClass": { var rule = new ActorDataClass(id, text, 0); rule.Init(id); rule.PostInit(); Put(rule); break; }
             default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "not a sort of rule the mod can add");
         }
     }
+
+    /// <summary>Whether DD2 knows an entry of this sort and id.</summary>
+    internal static bool Has(string kind, string id) => kind switch
+    {
+        "Condition" => Has<ConditionDefinition>(id), "ActorDataStats" => Has<ActorDataStats>(id), "ActorDataEffects" => Has<ActorDataEffects>(id),
+        "ActorDataSkill" => Has<ActorDataSkill>(id), "ActorDataClass" => Has<ActorDataClass>(id), "Buff" => Has<BuffDefinition>(id),
+        "Dot" => Has<DotDefinition>(id), "Effect" => Has<EffectDefinition>(id), "Token" => Has<TokenDefinition>(id), "Unlock" => Has<UnlockDefinition>(id),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "not a sort of rule the mod can add"),
+    };
+
+    private static bool Has<T>(string id) where T : class, ILibraryElement<string> =>
+        SingletonMonoBehaviour<Library<string, T>>.Instance is { } library && library.GetHasLibraryKey(id);
 
     private static void Put<T>(T rule) where T : class, ILibraryElement<string> =>
         SingletonMonoBehaviour<Library<string, T>>.Instance.AddLibraryElement(rule, overrideCSV: true);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -44,6 +45,9 @@ internal sealed class Session
     public Provisioner Provisioner;
     public ZoneEncounters Zones;
     public Dd1Bestiary Bestiary;
+    /// <summary>The bodies DD1's monsters have in DD2's regions, and the brains they choose with.</summary>
+    public Dd1FoeBodies FoeBodies;
+    public IReadOnlyDictionary<string, Dd1Brain> Brains;
     public Dd1Trinkets MemoryTrinkets;
     public Core.Dd2Data.Dd2Tables Dd2Data;
     public Core.Dd2Data.HeroPathCatalog HeroPaths;
@@ -94,6 +98,8 @@ internal sealed class Session
                     Stage(7, "Reading encounter mappings");
                     session.Zones = ZoneEncounters.Load(Path.Combine(pluginDir, "data", "zones.json"));
                     session.Bestiary = Dd1Bestiary.Load(Path.Combine(pluginDir, "data", "monsters.json"));
+                    session.FoeBodies = Dd1FoeBodies.Load(Path.Combine(pluginDir, "data", "foes.json"));
+                    session.Brains = Dd1Brain.Load(dd1Install);
                     Stage(8, "Reading DD2 heroes and equipment");
                     session.Dd2Data = Dd2Tables.Load(Path.Combine(streamingAssetsPath, "Excel"));
                     QuirkCompatibility.AllowCampaignEffects(session.Dd2Data,

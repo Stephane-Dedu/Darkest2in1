@@ -63,6 +63,8 @@ public class FoeTests
         foreach (var (family, body) in Bodies.All)
         {
             if (!Dd2.ContainsKey(("ActorDataClass", body.Of))) wrong.Add(family + ": " + body.Of);
+            if (!string.IsNullOrEmpty(body.Corpse) && !Dd2.ContainsKey(("ActorDataClass", body.Corpse))) wrong.Add(family + ": " + body.Corpse);
+            if (body.Tint != null && body.Tint.Count != 3) wrong.Add(family + ": tint");
             foreach (var (skill, donor) in body.Skills) if (!Dd2.ContainsKey(("ActorDataSkill", donor))) wrong.Add($"{family} {skill}: {donor}");
         }
         foreach (var foe in Everyone())

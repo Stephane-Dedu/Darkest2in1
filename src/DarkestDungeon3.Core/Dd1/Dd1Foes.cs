@@ -34,6 +34,9 @@ public sealed class Dd1Foes
         return _bodies.Of(family) is not { } body ? null : body.AsItIs ? body.Of : Dd1Foe.IdOf(family + "_" + tier);
     }
 
+    /// <summary>The body a DD1 monster has in DD2, or null.</summary>
+    public Dd1FoeBody BodyOf(string monster) => _bodies.Of(_bodies.Family(Dd1Bestiary.Split(monster).Family));
+
     /// <summary>The foe a DD1 monster ("skeleton_common_A") becomes, or null when it has no body or is DD2's own.</summary>
     public Dd1Foe Of(string monster)
     {

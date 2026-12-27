@@ -2,7 +2,9 @@
   "_comment": [
     "The DD2 enemy whose figure each DD1 monster has in DD2's regions. Our own mapping (no game data), edit freely.",
     "Keys are DD1 monster classes without their tier letter. Life, skills, effects and choices come from the installed DD1.",
-    "'body': DD2's enemy class; 'scale': how large it stands against DD2's own; 'tint': red, green, blue, strength;",
+    "'body': DD2's enemy class; 'scale': how large it stands against DD2's own;",
+    "'tint': what its colours are multiplied by (red, green, blue); 'saturation': how much of them stays (0 is stone);",
+    "'corpse': the DD2 class whose figure its corpse has, where the body has none that fits (empty: nothing is left);",
     "'skills': DD1 skill -> the DD2 skill that lends its gesture, camera and sounds.",
     "'as': DD2 has this very monster, so its own enemy is used unchanged; 'same': another name DD1's groups use for a family.",
     "FoeTests checks that every name here exists in the installed games and that every DD1 group of the regions is covered."
@@ -28,11 +30,11 @@
       "brawler_claw": "flayer_slash", "brawler_claw_weak": "flayer_move_up" } },
     "cultist_witch": { "body": "fanatic_blind_shaman", "skills": {
       "cultist_incantation": "blind_shaman_burning_beads", "cultist_pull": "blind_shaman_close_your_eyes", "cultist_push": "blind_shaman_close_your_eyes" } },
-    "madman": { "body": "shared_pillager_antiquarian", "skills": {
+    "madman": { "body": "shared_pillager_antiquarian", "corpse": "", "skills": {
       "accusation": "pillager_antiquarian_vapor_attack_2", "doomsay": "pillager_antiquarian_vapor_attack_1" } },
-    "gargoyle": { "body": "cultist_cherub", "skills": {
+    "gargoyle": { "body": "cultist_cherub", "tint": [0.78, 0.84, 0.92], "saturation": 0.12, "skills": {
       "claw_flurry": "cherub_brisk_bedevilment", "tail_whip": "cherub_sightless_miasma" } },
-    "maggot": { "body": "shared_carrion_eater", "scale": 0.55, "skills": {
+    "maggot": { "body": "shared_carrion_eater", "scale": 0.55, "tint": [1.25, 1.2, 0.98], "saturation": 0.55, "skills": {
       "grave_nibble": "carrion_eater_bite" } },
     "spider_webber": { "body": "shared_spider_webber", "skills": {
       "spider_web": "spider_webber_web", "spider_bite": "spider_webber_bite" } },
@@ -42,23 +44,23 @@
       "rend": "ghoul_claw", "skull_toss": "ghoul_throw", "howl": "ghoul_howl" } },
     "brigand_cutthroat": { "body": "shared_pillager_melee", "skills": {
       "double_slice": "pillager_melee_wild_swing", "bandit_stabby_weak": "pillager_melee_wild_swing", "uppercut_slice": "pillager_melee_sever", "bandit_stabby": "pillager_melee_low_blow" } },
-    "brigand_raider": { "body": "shared_pillager_melee", "scale": 1.08, "skills": {
+    "brigand_raider": { "body": "shared_pillager_melee", "scale": 1.08, "tint": [0.86, 0.68, 0.66], "skills": {
       "double_slice": "pillager_melee_wild_swing", "bandit_stabby_weak": "pillager_melee_wild_swing", "uppercut_slice": "pillager_melee_sever", "bandit_stabby": "pillager_melee_low_blow" } },
     "brigand_fusilier": { "body": "shared_pillager_ranged", "skills": {
       "blunderbuss_shot": "pillager_ranged_shell_shock", "rushed_shot": "pillager_ranged_crack_shot" } },
-    "brigand_hunter": { "body": "shared_pillager_ranged", "scale": 1.08, "skills": {
+    "brigand_hunter": { "body": "shared_pillager_ranged", "scale": 1.08, "tint": [0.70, 0.80, 0.72], "skills": {
       "blunderbuss_shot": "pillager_ranged_shell_shock", "rushed_shot": "pillager_ranged_crack_shot" } },
     "brigand_blood": { "body": "fanatic_whipper", "scale": 1.3, "skills": {
       "whip_party": "whipper_whip_crack", "whip_single": "whipper_whip_trip", "point_blank_shot": "whipper_smoke_em" } },
     "rabid_dog": { "body": "shared_dog_rabid", "skills": {
       "rabid_rush": "dog_rabid_bite" } },
-    "fungal_bloat": { "body": "shared_lost_soul_patient", "skills": {
+    "fungal_bloat": { "body": "shared_lost_soul_patient", "tint": [0.92, 1.02, 0.62], "skills": {
       "groping_swipe": "lost_soul_patient_scrabble", "groping_swipe_weak": "lost_soul_patient_scrabble", "fierce_swipe": "lost_soul_patient_gibbering_chomp" } },
-    "fungal_artillery": { "body": "vermin_bagman", "skills": {
+    "fungal_artillery": { "body": "vermin_bagman", "tint": [0.88, 1.04, 0.58], "skills": {
       "artillery_tag": "bagman_bag_squeeze", "artillery_blight": "bagman_bag_squeeze", "escape_cloud": "bagman_bag_smack" } },
     "ectoplasm": { "body": "vermin_ectoplasm", "skills": {
       "slime": "ectoplasm_goo_attack", "summon_slime": "ectoplasm_goo_attack", "summon_big_slime": "ectoplasm_goo_attack" } },
-    "ectoplasm_large": { "body": "vermin_ectoplasm_large", "skills": {
+    "ectoplasm_large": { "body": "vermin_ectoplasm_large", "corpse": "vermin_ectoplasm_corpse", "skills": {
       "slime_lg": "ectoplasm_large_sword_attack", "slime_stun": "ectoplasm_large_goo_attack", "summon_little_slime": "ectoplasm_large_goo_buff" } },
     "crone": { "body": "coven_dedicant", "skills": {
       "curse_vulnerability": "dedicant_add_herbs", "fetid_censer": "dedicant_stab", "embrace_the_dark": "dedicant_buff" } },
@@ -69,7 +71,7 @@
     "virago_shroom": { "as": "coven_mushroom" },
     "swine_slasher": { "body": "cave_swine_skulker", "skills": {
       "hook_where_it_hurts": "swine_skulker_melee_1" } },
-    "swine_wretch": { "body": "cave_swine_skulker", "scale": 0.9, "skills": {
+    "swine_wretch": { "body": "cave_swine_skulker", "scale": 0.9, "tint": [0.92, 1.04, 0.74], "saturation": 0.8, "skills": {
       "vomit": "swine_skulker_puke" } },
     "swine_reaver": { "body": "cave_swine_brute", "scale": 0.72, "skills": {
       "butcher_cut": "swine_brute_mallet", "ball_and_chain": "swine_brute_headbutt" } },
@@ -94,9 +96,9 @@
       "jellyfish_sting": "wharf_rat_briny_spray", "jellyfish_rend": "wharf_rat_sucker_punch" } },
     "snail_urchin": { "body": "coastal_cabin_boy", "skills": {
       "snail_slime": "cabin_boy_incubate" } },
-    "octotank": { "body": "cultist_deacon", "scale": 0.8, "skills": {
+    "octotank": { "body": "cultist_deacon", "scale": 0.8, "tint": [0.62, 0.92, 0.95], "skills": {
       "octo_cestus": "deacon_sundering_steel", "octo_guard": "deacon_the_flesh_warps" } },
-    "bloated_corpse": { "body": "plague_eater_butcher", "skills": {
+    "bloated_corpse": { "body": "plague_eater_butcher", "tint": [0.66, 0.90, 0.92], "saturation": 0.75, "skills": {
       "bloated_swipe": "butcher_carve_the_flesh", "explode": "butcher_vile_feast" } },
     "drowned_pirate": { "body": "coastal_captain", "skills": {
       "maddening_shanty": "captain_all_hands_on_deck", "offkilter_jig": "captain_all_hands_on_deck" } }

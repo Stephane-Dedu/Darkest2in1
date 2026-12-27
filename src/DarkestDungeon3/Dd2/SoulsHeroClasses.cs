@@ -113,7 +113,7 @@ internal static class SoulsHeroClasses
         var kit=new List<ResourceSkillBase>();
         try
         {
-            AddRules(); OwnTokens.Add(VilhelmKit.Sigil,"unchecked_power"); MakeSkills(kit);
+            AddRules(); OwnWords.Add(VilhelmKit.Words); OwnTokens.Add(VilhelmKit.Sigil,"unchecked_power"); MakeSkills(kit);
             var stats = new ActorDataStats(ExperimentalHeroes.Vilhelm,Dd1SkillData.Text<ActorDataStats>(ExperimentalHeroes.VilhelmDonor));
             stats.Init(ExperimentalHeroes.Vilhelm);
             SingletonMonoBehaviour<Library<string,ActorDataStats>>.Instance.AddLibraryElement(stats,overrideCSV:true);
@@ -183,18 +183,5 @@ internal static class SoulsHeroClasses
             if (Icon(skill) is { } picture) copy.m_SkillSprite=picture;
             made.Add(copy);
         }
-    }
-}
-
-/// <summary>His own words on DD2's pages and tips, found where DD2 finds its own, so that it fills in their colours.</summary>
-[HarmonyPatch(typeof(Assets.Code.Locale.Localization),nameof(Assets.Code.Locale.Localization.GetLocalizedStrings))]
-internal static class SoulsHeroWords
-{
-    private static readonly Dictionary<string,IReadOnlyList<string>> Own =
-        VilhelmKit.Words.ToDictionary(w => w.Key,w => (IReadOnlyList<string>)new[] { w.Value });
-    private static bool Prefix(string key,ref IReadOnlyList<string> __result)
-    {
-        if (key==null || !Own.TryGetValue(key,out var words)) return true;
-        __result=words; return false;
     }
 }

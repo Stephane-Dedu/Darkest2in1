@@ -12,8 +12,12 @@ public sealed class Dd1FoeBody
     public string Of { get; private set; }
     /// <summary>How large the figure stands against DD2's own.</summary>
     public float Scale { get; private set; }
-    /// <summary>A colour laid over the figure (red, green, blue, how strongly), or null for DD2's own colours.</summary>
+    /// <summary>What the figure's colours are multiplied by (red, green, blue), or null for DD2's own.</summary>
     public IReadOnlyList<float> Tint { get; private set; }
+    /// <summary>How much of its colours is left: 0 makes it stone.</summary>
+    public float Saturation { get; private set; }
+    /// <summary>The DD2 class whose figure its corpse has: null for the body's own, empty when nothing is left of it.</summary>
+    public string Corpse { get; private set; }
     /// <summary>DD2's enemy is the monster already: it is used as it is, with DD2's numbers.</summary>
     public bool AsItIs { get; private set; }
     /// <summary>DD1 skill → the DD2 skill whose gesture, camera and sounds it has.</summary>
@@ -26,8 +30,10 @@ public sealed class Dd1FoeBody
         {
             Of = own ?? (string)entry["body"],
             AsItIs = own != null,
+            Corpse = (string)entry["corpse"],
             Scale = (float?)entry["scale"] ?? 1f,
             Tint = entry["tint"]?.Select(v => (float)v).ToList(),
+            Saturation = (float?)entry["saturation"] ?? 1f,
             Skills = (entry["skills"] as JObject)?.Properties().ToDictionary(p => p.Name, p => (string)p.Value)
                 ?? new Dictionary<string, string>(),
         };

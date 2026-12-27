@@ -19,7 +19,7 @@ public sealed class Dd1Fighter
     public float Life = 1f;
     /// <summary>Stress in DD1's points.</summary>
     public float Stress;
-    public bool Marked, Stunned, Guarded, Guarding, Hidden, Afflicted, Virtuous, AtDeathsDoor;
+    public bool Marked, Stunned, Guarded, Guarding, Hidden, Taunting, Afflicted, Virtuous, AtDeathsDoor;
     /// <summary>Its resistance to one of DD1's kinds of harm ("bleed", "poison", "stun", "move", "disease").</summary>
     public Func<string, float> Resists = _ => 0f;
 
