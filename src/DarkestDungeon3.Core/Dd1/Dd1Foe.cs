@@ -35,6 +35,8 @@ public sealed class Dd1Foe
     /// <summary>The DD1 monster with its tier ("skeleton_common_A") and without.</summary>
     public string Monster { get; private set; }
     public string Family { get; private set; }
+    /// <summary>What DD1 takes it for, in words ("Unholy", "Human / Beast").</summary>
+    public string Nature { get; private set; }
     public Dd1FoeBody Body { get; private set; }
     public int Size { get; private set; }
     public IReadOnlyList<Dd1FoeSkill> Skills { get; private set; }
@@ -87,6 +89,7 @@ public sealed class Dd1Foe
         var made = new Dd1Foe
         {
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
+            Nature = string.Join(" / ", kit.Kinds.Where(Natures.ContainsKey).Select(k => Natures[k])),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
         made.Skills = kit.Skills.Where(s => body.Skills.ContainsKey(s.Id)).Select(s => made.Teach(s, body.Skills[s.Id], rules, kit.Tier)).ToList();
@@ -191,6 +194,11 @@ public sealed class Dd1Foe
         tags.AddRange(kit.Kinds.Select(k => "dd1_" + k));
         rules.Add("ActorDataClass", Id, "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True");
     }
+
+    private static readonly Dictionary<string, string> Natures = new()
+    {
+        ["man"] = "Human", ["beast"] = "Beast", ["unholy"] = "Unholy", ["eldritch"] = "Eldritch", ["stonework"] = "Stonework",
+    };
 
     private static readonly HashSet<string> Creatures = new() { "gaunt", "cadaver", "military", "fanatic", "pillager", "animal", "vermin", "coven", "swine",
         "beastmen", "coastal", "cosmic", "cultist", "gentry", "ghoul", "dog", "carrion" };

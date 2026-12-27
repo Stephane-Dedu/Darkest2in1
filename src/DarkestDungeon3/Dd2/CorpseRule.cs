@@ -29,8 +29,8 @@ internal static class CorpseRule
         if (System.Linq.Enumerable.Contains(Dd2Api.Party, actor.ActorGuid)) return false;   // heroes: DD2's own rules
         string death = actor.DeathActorDataId;
         if (death == null || !death.EndsWith("_corpse") || death.StartsWith("boss_")) return false;
-        // The DD1 monster drawn over this stand-in decides (its death_class); other enemies get DD1's usual rule.
-        string dd1 = Dd1MonsterView.Dd1Of(actor.ActorGuid);
+        // The DD1 monster it is, or the one drawn over this stand-in, decides (its death_class); other enemies get DD1's usual rule.
+        string dd1 = Dd1FoeClasses.Of(actor.ActorDataId)?.Monster ?? Dd1MonsterView.Dd1Of(actor.ActorGuid);
         var install = Runtime.Session.Current?.Dd1;
         if (_corpses == null && install != null) _corpses = new Core.Dd1.Dd1Corpse(install);
         bool leaves = (dd1 != null ? _corpses?.LeavesCorpse(dd1, crit, dot) : null) ?? !(crit || dot);

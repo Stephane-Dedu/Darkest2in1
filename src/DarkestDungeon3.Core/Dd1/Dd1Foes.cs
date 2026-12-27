@@ -15,7 +15,7 @@ public sealed class Dd1Foes
     private readonly Func<string, string, string> _dd2;
     private readonly Dd1Lore _lore;
     private readonly IReadOnlyDictionary<string, Dd1Brain> _brains;
-    private readonly Dictionary<string, Dd1Foe> _made = new();
+    private readonly Dictionary<string, Dd1Foe> _made = new(), _byClass = new();
 
     /// <param name="effects">DD1's effects by name.</param>
     /// <param name="buffs">DD1's buffs by id.</param>
@@ -50,7 +50,11 @@ public sealed class Dd1Foes
     }
 
     /// <summary>The foe behind a DD2 class of these, alive or as its corpse, or null for any other class.</summary>
-    public Dd1Foe OfClass(string id) => Dd1Foe.MonsterOf(id) is { } monster ? Of(monster) : null;
+    public Dd1Foe OfClass(string id)
+    {
+        if (id == null || !id.StartsWith(Dd1Foe.Prefix, StringComparison.Ordinal)) return null;
+        return _byClass.TryGetValue(id, out var foe) ? foe : _byClass[id] = Of(Dd1Foe.MonsterOf(id));
+    }
 
     /// <summary>A DD1 group as DD2 classes in the same order, or null when one of them has no body.</summary>
     public List<string> Group(IReadOnlyList<string> monsters)

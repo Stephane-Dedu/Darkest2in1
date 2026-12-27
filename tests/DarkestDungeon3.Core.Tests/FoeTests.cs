@@ -212,6 +212,16 @@ public class FoeTests
         Assert.Empty(Everyone().Where(f => f.Skills.Count > 0 && !Brains.ContainsKey(f.Brain ?? "")).Select(f => f.Monster + ": " + f.Brain));
 
     [Fact]
+    public void EveryMonsterIsCalledWhatDd1TakesItFor()
+    {
+        Assert.Empty(Everyone().Where(f => string.IsNullOrEmpty(f.Nature)).Select(f => f.Monster));
+        Assert.Equal("Unholy", Foes.Of("skeleton_common_A").Nature);
+        Assert.Equal("Human / Beast", Foes.Of("swinetaur_A").Nature);
+        Assert.Same(Foes.Of("swinetaur_A"), Foes.OfClass("dd3_foe_swinetaur_A_corpse"));
+        Assert.Null(Foes.OfClass("cave_swine_brute"));
+    }
+
+    [Fact]
     public void WhateverStandsWhereTheyKnowWhatToDo()
     {
         var rng = new Rng(3);
@@ -378,6 +388,8 @@ public class FoeTests
             acting.TurnStarts();
             var deed = acting.Decide(all, id => id == backhand.Ways[0].Id ? new uint[] { 100, 101 } : Array.Empty<uint>(), rng);
             struck.Add(deed.Targets);
+            // DD2 draws anew each time it asks. What was decided stays.
+            Assert.Same(deed, acting.Decide(all, id => id == backhand.Ways[0].Id ? new uint[] { 102, 101 } : Array.Empty<uint>(), rng));
         }
         Assert.InRange(struck.Count(t => t.Count == 2) / 4000f, backhand.Dd1.ExtraTargetsChance - .04f, backhand.Dd1.ExtraTargetsChance + .04f);
         Assert.All(struck, t => Assert.Equal(t.Count, t.Distinct().Count()));

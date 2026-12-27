@@ -660,6 +660,16 @@ internal sealed partial class Driver : MonoBehaviour
         if (Expedition.Light > before) Dd1Audio.Play("/general/items/torch");   // the torch itself flares up
     }
 
+    /// <summary>A monster's skill eats at the party's light. DD2 fights by a light of its own, and what is left of that is the
+    /// party's again when the fight ends.</summary>
+    internal void Darken(int amount)
+    {
+        if (Crawl == null) return;
+        Crawl.Darken(amount);
+        Dd2Api.Torch = Expedition.Light;
+        Ui.Gui.Announce("The darkness deepens.");
+    }
+
     public void Fight()
     {
         if (Crawl != null && Phase == Phase.Crawling && Crawl.FightWaiting)
@@ -714,13 +724,23 @@ internal sealed partial class Driver : MonoBehaviour
         string visitor = kind == FightKind.Hall && !memory && !_exportedBossFight ? Crawl.Visitor : null;
         var visit = visitor != null && checkpoint == null ? S.Zones.VisitorPlan(quest.Dungeon, quest.Difficulty, visitor, rng) : null;
         plan = visit ?? plan;
-        // DD1's encounter tables pick the monsters; DD2 look-alikes fight in their place (bosses keep DD2's battles,
-        // and DD2's regions keep their own natives).
-        if (visit == null && !memory && !_exportedBossFight && checkpoint == null && kind != FightKind.Boss && S.Bestiary != null && !Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon))
+        // DD1's encounter tables pick the monsters. In DD1's regions DD2 look-alikes fight in their place; in DD2's most
+        // fights are DD1's groups on bodies of DD2, the rest are the region's own natives. Bosses keep DD2's battles.
+        if (visit == null && !memory && !_exportedBossFight && checkpoint == null && kind != FightKind.Boss)
         {
-            var monsters = Crawl.FightMonsters(kind == FightKind.Room ? "room" : "hall");
-            plan.Enemies = S.Bestiary.Translate(monsters, rng, Dd2Combat.EnemySize);
-            Plugin.Log.LogInfo($"[combat] DD1 encounter [{string.Join(", ", monsters)}] -> {(plan.Enemies != null ? string.Join(", ", plan.Enemies) : "zone table")}");
+            string where = kind == FightKind.Room ? "room" : "hall";
+            if (!Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon) && S.Bestiary != null)
+            {
+                var monsters = Crawl.FightMonsters(where);
+                plan.Enemies = S.Bestiary.Translate(monsters, rng, Dd2Combat.EnemySize);
+                Plugin.Log.LogInfo($"[combat] DD1 encounter [{string.Join(", ", monsters)}] -> {(plan.Enemies != null ? string.Join(", ", plan.Enemies) : "zone table")}");
+            }
+            else if (plan.NativePresentation && quest.MapName != Core.Dungeon.PlotMap.Opening)
+            {
+                var monsters = Crawl.GroupInDd2sRegion(where, Dd1FoeClasses.HaveBodies);
+                plan.Enemies = monsters == null ? null : Dd1FoeClasses.Group(monsters);
+                Plugin.Log.LogInfo($"[combat] {(monsters == null ? "the region's natives" : "DD1 encounter [" + string.Join(", ", monsters) + "]" + (plan.Enemies == null ? ", which could not be made: natives" : ""))}");
+            }
         }
         if (checkpoint != null)
         {

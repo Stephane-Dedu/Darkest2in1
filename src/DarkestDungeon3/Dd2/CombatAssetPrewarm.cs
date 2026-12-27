@@ -46,6 +46,7 @@ internal static class CombatAssetPrewarm
 
     private static readonly HashSet<string> SkillKeys = new(StringComparer.Ordinal);
     private static readonly List<AsyncOperationHandle<ResourceActor>> Actors = new();
+    private static readonly Queue<string> Foes = new();   // DD1's monsters that may wait in this quest, to be taught to DD2
     private static List<string> _battles, _enemies, _classes;
     private static readonly List<AsyncOperationHandle> Heroes = new();
     private static AsyncOperationHandle<IList<CombatBeatGroup>> _beats;
@@ -113,6 +114,8 @@ internal static class CombatAssetPrewarm
                 if (oldRoad) _enemies.AddRange(zones.OldRoadEnemies(plan.Kind) ?? new List<string>());
                 else _battles.Add(plan.Battle);
             }
+            if (!oldRoad && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon) && Session.Current?.Content?.Battles is { } groups)
+                foreach (string monster in groups.Everyone(quest.Dungeon, quest.Difficulty)) Foes.Enqueue(monster);
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
         }
 
@@ -145,6 +148,7 @@ internal static class CombatAssetPrewarm
                     _classes = null;
                     foreach (var enemy in _enemies) QueueActor(enemy);
                     foreach (var battle in _battles) QueueBattle(battle);
+                    foreach (var monster in Foes) QueueBody(monster);
                     _battles = (_enemies = null);
                 }
             }
@@ -194,6 +198,13 @@ internal static class CombatAssetPrewarm
         if (!_reported && _battles == null && Work.Count == 0 && Actors.Count == 0
             && Handles.All(h => !h.IsValid() || h.IsDone))
         {
+            // The bodies are here: now DD1's monsters step into them, one in a picture while the party walks.
+            while (Foes.Count > 0)
+            {
+                Teach(Foes.Dequeue());
+                if (!_hurried || frame.Elapsed.TotalMilliseconds >= HurriedMilliseconds) return;
+            }
+            if (Work.Count > 0) return;
             _reported = true;
             _hurried = false;
             SetPriority(null);
@@ -361,6 +372,21 @@ internal static class CombatAssetPrewarm
         });
     }
 
+    /// <summary>The body one of DD1's monsters has in DD2, and the one its corpse has.</summary>
+    private static void QueueBody(string monster)
+    {
+        if (Dd1FoeClasses.Body(monster) is not { } body) return;
+        QueueActor(body.Of);
+        QueueActor(body.Corpse);
+    }
+
+    private static void Teach(string monster)
+    {
+        string id = Dd1FoeClasses.Body(monster) == null ? null : Dd1FoeClasses.ClassOf(monster);
+        if (id == null || !Dd1FoeClasses.Ensure(id) || Dd1FoeClasses.Of(id) is not { } foe) return;
+        foreach (string called in foe.Calls) QueueBody(called);
+    }
+
     private static void QueueArt(IResourceActorArt art)
     {
         if (art == null || art is not UnityEngine.Object resource || !ActorArt.Add(resource.GetInstanceID())) return;
@@ -431,6 +457,7 @@ internal static class CombatAssetPrewarm
         SkillKeys.Clear();
         ActorArt.Clear(); PartyActors.Clear();         Actors.Clear();
         Heroes.Clear();
+        Foes.Clear();
         _battles = (_enemies = (_classes = null));
 _expedition = null;         _reported = (_limited = (_hurried = false));
         _jobs = (_entries = 0);

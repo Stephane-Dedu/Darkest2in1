@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using Assets.Code.Actor;
 using Assets.Code.Buff;
 using Assets.Code.Effect;
 using Assets.Code.Library;
+using Assets.Code.Math;
 using Assets.Code.Source;
 using Assets.Code.Stress;
 using Assets.Code.Token;
@@ -63,7 +66,8 @@ internal static partial class Dd1Stress
         return expedition != null ? new Rng(unchecked(expedition.Seed*31 + ++expedition.RandomCounter*977)) : new Rng(++_fixtureCounter*977);
     }
     internal static float StressModifier(ActorInstance actor) => !Owns(actor) ? 1 : Math.Max(0,1+TraitBuffs(actor)
-        .Where(b=>b.Stat=="stress_dmg_received_percent").Sum(b=>b.Amount));
+        .Where(b=>b.Stat=="stress_dmg_received_percent").Sum(b=>b.Amount)
+        +actor.BuffContainer.GetInstances().Sum(b=>Dd1FoeRules.StressTakenBy(b.Definition.Id)));
     internal static IEnumerable<Dd1Buff> TraitBuffs(ActorInstance actor)
     {
         var session=Session.Current;
@@ -221,6 +225,26 @@ internal static class ExpeditionResolveDamage
         if(Dd1Stress.Owns(__instance)) damage=(float)Math.Round(damage*Dd1Stress.StressModifier(__instance)*10,MidpointRounding.AwayFromZero)/10;
     }
     private static void Postfix(ActorInstance __instance) => Dd1Stress.Changed(__instance);
+}
+/// <summary>DD2 counts stress in whole points, ten of DD1's each. What a blow or a dot does to a hero of ours stays exact.</summary>
+[HarmonyPatch(typeof(EffectApplyCombinedResult),nameof(EffectApplyCombinedResult.Apply))]
+internal static class ExpeditionStressToThePoint
+{
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+    {
+        bool stress=false;
+        foreach (var step in code)
+        {
+            if (stress && step.operand is MethodInfo { Name: nameof(MathUtils.Round) })
+            {
+                yield return new CodeInstruction(OpCodes.Ldarg_1);
+                yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(ExpeditionStressToThePoint),nameof(Whole)));
+            }
+            else yield return step;
+            stress=step.opcode==OpCodes.Ldfld && step.operand is FieldInfo { Name: "m_Stress" };
+        }
+    }
+    private static float Whole(float stress,ActorInstance target) => Dd1Stress.Owns(target) ? stress : MathUtils.Round(stress);
 }
 [HarmonyPatch(typeof(ActorInstance),nameof(ActorInstance.ApplyStressHeal))]
 internal static class ExpeditionResolveHeal

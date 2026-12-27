@@ -56,16 +56,17 @@ public sealed class Dd1FoeInAction
         if (_done) return Deed;
         if (Deed != null)
         {
-            var left = Deed.Targets.Where(new HashSet<uint>(reach(Deed.Id)).Contains).ToList();
+            var open = new HashSet<uint>(Reached(Deed.Skill, fighters, reach).Select(f => f.Id));
+            var left = Deed.Targets.Where(open.Contains).ToList();
             if (left.Count == Deed.Targets.Count) return Deed;
             Deed = left.Count == 0 ? null : new Dd1FoeDeed { Skill = Deed.Skill, Id = Deed.Id, Targets = left };
             if (Deed != null) return Deed;
         }
-        var open = Foe.Skills.Where(s => _last != null ? s.Dd1.Id == _last : !_mind.KeepsForLast(s.Dd1.Id))
+        var ready = Foe.Skills.Where(s => _last != null ? s.Dd1.Id == _last : !_mind.KeepsForLast(s.Dd1.Id))
             .Select(s => (Skill: s, Targets: Reached(s, fighters, reach))).Where(s => s.Targets.Count > 0).ToList();
-        if (_mind.Choose(fighters, open.Select(s => (s.Skill.Dd1, (IReadOnlyList<Dd1Fighter>)s.Targets)).ToList(),
-                skill => open.First(s => s.Skill.Dd1 == skill).Skill.HarderOnTheMarked, rng) is not { } choice) return null;
-        var (chosen, targets) = open.First(s => s.Skill.Dd1 == choice.Skill);
+        if (_mind.Choose(fighters, ready.Select(s => (s.Skill.Dd1, (IReadOnlyList<Dd1Fighter>)s.Targets)).ToList(),
+                skill => ready.First(s => s.Skill.Dd1 == skill).Skill.HarderOnTheMarked, rng) is not { } choice) return null;
+        var (chosen, targets) = ready.First(s => s.Skill.Dd1 == choice.Skill);
         return Deed = new Dd1FoeDeed { Skill = chosen, Id = Way(chosen, rng), Targets = Struck(chosen.Dd1, choice.Target, targets, rng) };
     }
 

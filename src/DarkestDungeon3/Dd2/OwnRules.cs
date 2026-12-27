@@ -47,6 +47,10 @@ internal static class OwnRules
     private static bool Has<T>(string id) where T : class, ILibraryElement<string> =>
         SingletonMonoBehaviour<Library<string, T>>.Instance is { } library && library.GetHasLibraryKey(id);
 
+    /// <summary>DD2's entry of this id, or null.</summary>
+    internal static T Get<T>(string id) where T : class, ILibraryElement<string> =>
+        Has<T>(id) ? SingletonMonoBehaviour<Library<string, T>>.Instance.GetLibraryElement(id) : null;
+
     private static void Put<T>(T rule) where T : class, ILibraryElement<string> =>
         SingletonMonoBehaviour<Library<string, T>>.Instance.AddLibraryElement(rule, overrideCSV: true);
 }

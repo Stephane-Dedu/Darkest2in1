@@ -71,7 +71,12 @@ internal static class Dd2Combat
         return true;
     }
 
-    private static void OnRound(Assets.Code.Combat.Events.EventBattleStartRound e) => _round = e.m_Round;
+    private static void OnRound(Assets.Code.Combat.Events.EventBattleStartRound e)
+    {
+        _round = e.m_Round;
+        Dd1FoeFights.RoundStarts();
+    }
+
     public static string LastBattleId { get; private set; }
 
     private static HashSet<string> _knownScenes;
@@ -108,8 +113,8 @@ internal static class Dd2Combat
     /// one id that each translated DD1 encounter replaces. Null if DD2 doesn't know one of them.</summary>
     private static string RegisterLineUp(List<string> enemies)
     {
-        var actors = SingletonMonoBehaviour<Library<string, ActorDataClass>>.Instance;
-        var unknown = enemies.Where(e => actors == null || !actors.GetHasLibraryKey(e)).ToList();
+        // DD1's monsters are taught to DD2 as they are needed; a saved fight names them too.
+        var unknown = enemies.Where(e => !Dd1FoeClasses.Ensure(e)).ToList();
         if (unknown.Count > 0) { Plugin.Log.LogWarning($"[combat] DD2 has no enemy {string.Join(", ", unknown)}; using the zone table"); return null; }
         try
         {
@@ -230,6 +235,7 @@ internal static class Dd2Combat
         AdvanceClock();
         Ready();
         StuckDeath.Tick();
+        Dd1FoeLooks.Tick();
         HandBack();
         if (!_returnPending || !FightTransition.ReturnDone(_clock - _returnClock)) return;
         _returnPending = false;
@@ -281,6 +287,7 @@ internal static class Dd2Combat
         StuckDeath.Reset();
         CombatSupplies.Begin();
         ExplorationDots.Begin();
+        Dd1FoeFights.Begin();
         Retreated = false;
         _retreatTries = 0;
         _round = 0;
@@ -354,6 +361,7 @@ internal static class Dd2Combat
         ExplorationDots.End();
         EventManager.RemoveListener<EventBattleStartRound>(OnRound);
         FightBuffs.Remove(_buffed);
+        Dd1FoeLooks.End();
         Dd1MonsterView.Clear();
         Dd1Backdrop.End();
     }

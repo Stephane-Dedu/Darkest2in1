@@ -51,7 +51,10 @@ internal static class Dd1FoeClasses
             ?.GetValue(Singleton<ResourceDatabaseActors>.Instance) as IDictionary : null;
 
     /// <summary>The DD1 monster behind a class of these, alive or as its corpse, or null for any other class.</summary>
-    internal static Dd1Foe Of(string classId) => Dd1Foe.MonsterOf(classId) == null ? null : Foes?.OfClass(classId);
+    internal static Dd1Foe Of(string classId) => Foes?.OfClass(classId);
+
+    /// <summary>The DD2 class a DD1 monster fights as, one of these or DD2's own, or null.</summary>
+    internal static string ClassOf(string monster) => Foes?.ClassOf(monster);
 
     /// <summary>What a class of these is made from, or null for any other class.</summary>
     internal static ResourceActor Resource(string classId) => classId != null && Made.TryGetValue(classId, out var made) ? made : null;

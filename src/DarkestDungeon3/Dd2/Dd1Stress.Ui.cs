@@ -1,8 +1,13 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Assets.Code.Actor;
+using Assets.Code.Dot;
+using Assets.Code.Effect;
 using Assets.Code.UI;
 using Assets.Code.UI.Tooltips;
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,5 +59,33 @@ internal static class ResolveNativeStressNumbers
             && (type==EffectDisplayType.STRESS_DAMAGE || type==EffectDisplayType.STRESS_DAMAGE_SMALL
                 || type==EffectDisplayType.STRESS_HEAL || type==EffectDisplayType.STRESS_HEAL_SMALL))
             element.NumberData*=Core.Expedition.ResolveStress.Dd1PerUnit;
+    }
+}
+
+/// <summary>What DD2 writes about its skills and effects gives stress in its own points, a tenth of what our heroes carry.</summary>
+[HarmonyPatch]
+internal static class ResolveStressInWords
+{
+    internal static bool Ours => Driver.Instance is { } driver && driver.Phase != Phase.Off;
+
+    private static IEnumerable<MethodBase> TargetMethods() =>
+        AccessTools.GetDeclaredMethods(typeof(EffectDescription)).Where(m => m.Name.Contains("g__nameAndFloatRange|"));
+
+    private static void Prefix(string __0, ref float __1, ref float __2)
+    {
+        if (!Ours || !__0.StartsWith("effect_tooltip_stress_", System.StringComparison.Ordinal)) return;
+        __1 = ResolveStress.Dd1(__1);
+        __2 = ResolveStress.Dd1(__2);
+    }
+}
+
+/// <summary>The same for a dot that eats at the mind: DD2 rounds to its own points and would call half of one nothing.</summary>
+[HarmonyPatch(typeof(DotDescription), nameof(DotDescription.GetDotMagnitude), new[] { typeof(DotDefinition) })]
+internal static class ResolveStressOfADot
+{
+    private static void Postfix(DotDefinition dotDefinition, ref int __result)
+    {
+        float stress = dotDefinition.m_Effects.Sum(e => e.m_StressDamage + e.m_StressHeal);
+        if (stress > 0f && ResolveStressInWords.Ours) __result = Mathf.RoundToInt(ResolveStress.Dd1(stress));
     }
 }

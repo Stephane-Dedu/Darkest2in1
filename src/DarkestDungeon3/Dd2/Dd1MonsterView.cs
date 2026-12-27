@@ -263,11 +263,7 @@ internal static class Dd1MonsterView
             if (!m.SkillFor.TryGetValue(skill, out int pick)) m.SkillFor[skill] = pick = m.SkillFor.Count % skills.Count;
             var dd1 = skills[pick % skills.Count];
             Play(m, dd1.Anim ?? "combat", loop: false);
-            if (m.Torch.TryGetValue(skill, out int darken) && Runtime.Driver.Instance?.Crawl is { } crawl)
-            {
-                crawl.Darken(darken);
-                Ui.Gui.Announce("The darkness deepens.");
-            }
+            if (m.Torch.TryGetValue(skill, out int darken)) Runtime.Driver.Instance?.Darken(darken);
             if (dd1.Fx != null && Fx(m.Family, dd1.Fx) is { } fx)
                 Effects.Add(new Effect { Rig = fx, Anchor = m.Actor, Since = Time.unscaledTime, Scale = m.Scale, Flip = true, Fixed = m.Feet });
             if (dd1.TargetFx != null && Fx(m.Family, dd1.TargetFx) is { } hit)
