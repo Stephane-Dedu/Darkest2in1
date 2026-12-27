@@ -42,7 +42,7 @@ internal static partial class Dd1Stress
             case "heal_self": actor.ApplyHealthHeal(actor.CurrentHpMax*act.Amount,false,SourceType.STATUS,false);break;
             case "buff_random_party_member": if (PickOther() is { } buffed) ApplyDd1Effect(actor,buffed,act.Effect);break;
             case "buff_party": foreach (var ally in allies) ApplyDd1Effect(actor,ally,act.Effect);break;
-            case "mark_self": NativeEffect(actor,"m_TokenAddTag,combo,\nm_TokenAddAmount,1,\n");break;
+            case "mark_self": Mark(actor);break;
             case "change_pos":
                 bool back=binding.State.TraitId=="fearful" || (binding.State.TraitId!="masochistic" && NextRng().Chance(.5));
                 actor.MoveTeamPosition(back ? -1 : 1,SourceType.STATUS,actorGuid);break;
@@ -53,11 +53,9 @@ internal static partial class Dd1Stress
     private static void Hurt(ActorInstance source,ActorInstance target,float fraction)
     { if (fraction>0) target.ApplyHealthDamage(target.CurrentHpMax*fraction,false,false,source,DeathType.EFFECT,SourceType.STATUS,"dd1_affliction",false); }
 
-    private static void NativeEffect(ActorInstance target,string csv)
-    {
-        var effect=new EffectDefinition("dd3_resolve_act",csv+"m_IgnoreResist,True,\n");
-        EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[]{effect},target),SourceType.STATUS,Source);
-    }
+    /// <summary>DD1's mark, which draws its monsters to him.</summary>
+    private static void Mark(ActorInstance target) =>
+        EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[]{Dd1FoeClasses.Mark()},target),SourceType.STATUS,Source);
     private static void ApplyDd1Effect(ActorInstance performer,ActorInstance target,string name)
     {
         var e=Session.Current?.Content?.Effects.Get(name);if (e==null || target==null || !target.IsLiving) return;
@@ -65,7 +63,7 @@ internal static partial class Dd1Stress
         float stress=e.Float("stress"),relief=e.Float("healstress");
         if (stress>0) target.ApplyStressDamage(ResolveStress.Units(stress),false,SourceType.STATUS,Source,performer.ActorGuid);
         if (relief>0) target.ApplyStressHeal(ResolveStress.Units(relief),SourceType.STATUS);
-        if (e.Float("tag")>0) NativeEffect(target,"m_TokenAddTag,combo,\nm_TokenAddAmount,1,\n");
+        if (e.Float("tag")>0) Mark(target);
         foreach (var buffId in e.Values("buff_ids"))
         {
             var dd1=Session.Current.Content.Buffs.Get(buffId);var effect=Dd1TrinketEffect.Adapt(dd1);

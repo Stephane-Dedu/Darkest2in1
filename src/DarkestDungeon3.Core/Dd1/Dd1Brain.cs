@@ -20,6 +20,8 @@ public sealed class Dd1Fighter
     /// <summary>Stress in DD1's points.</summary>
     public float Stress;
     public bool Marked, Stunned, Guarded, Guarding, Hidden, Taunting, Afflicted, Virtuous, AtDeathsDoor;
+    /// <summary>A hero's body. DD1 leaves none; DD2 lets it lie for some rounds, and it takes up its rank.</summary>
+    public bool Fallen;
     /// <summary>Its resistance to one of DD1's kinds of harm ("bleed", "poison", "stun", "move", "disease").</summary>
     public Func<string, float> Resists = _ => 0f;
 
@@ -74,7 +76,7 @@ public sealed class Dd1Brain
     }
 
     /// <summary>The skill it uses now.</summary>
-    /// <param name="fighters">Everyone in the fight, itself and the corpses too.</param>
+    /// <param name="fighters">Everyone in the fight, itself and the corpses of its own side too.</param>
     /// <param name="usable">Those of its skills that reach somebody and need no rest.</param>
     /// <param name="turn">Its first, second, … turn in this fight.</param>
     public SkillShape Skill(IReadOnlyList<Dd1Fighter> fighters, IReadOnlyList<SkillShape> usable, Func<SkillShape, bool> harderOnTheMarked, int turn, Rng rng)

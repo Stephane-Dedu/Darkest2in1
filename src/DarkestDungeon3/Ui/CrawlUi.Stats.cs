@@ -34,7 +34,8 @@ internal sealed partial class CrawlUi
             DamageDealt = actor.GetClampedStatValue(ActorStatType.HEALTH_DAMAGE_DEALT_PERCENT),
             DamageReceived = actor.GetClampedStatValue(ActorStatType.HEALTH_DAMAGE_RECEIVED_PERCENT),
             Speed = actor.GetClampedStatValue(ActorStatType.SPEED),
-            DeathblowResist = actor.GetClampedStatValue(ActorStatType.RESISTANCE, "death") };
+            // DD2 has no bounds for a resistance, and writes an error for whoever asks for them.
+            DeathblowResist = actor.GetUnclampedStatValue(ActorStatType.RESISTANCE, "death") };
         var tray = HeroPanel.Tray(actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR), stats.DeathblowResist,
             D.Expedition.TravelEffects.Where(e => e.HeroId == hero), waiting);
         if (Dd1Stress.Trait(actor) != null)

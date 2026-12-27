@@ -89,6 +89,7 @@ internal static class Dd1FoeFights
         {
             Id = actor.ActorGuid,
             Hero = hero,
+            Fallen = hero && IsCorpse(actor),
             Class = hero ? actor.ActorDataId : IsCorpse(actor) ? actor.Size > 1 ? "corpse_large" : "corpse"
                 : Dd1Foe.MonsterOf(actor.ActorDataId) is { } monster ? Dd1Bestiary.Split(monster).Family : actor.ActorDataId,
             Rank = actor.GetFrontRank() + 1,   // DD2 counts from 0
@@ -98,7 +99,7 @@ internal static class Dd1FoeFights
             Marked = Has(Dd1FoeRules.Mark), Stunned = Has("stun"), Guarded = Has("guard"), Guarding = guarding, Hidden = Has("stealth"), Taunting = Has("taunt"),
             Afflicted = afflicted, Virtuous = !afflicted && Dd1Stress.Trait(actor) != null,
             AtDeathsDoor = actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
-            Resists = harm => actor.GetClampedStatValue(ActorStatType.RESISTANCE, harm == "poison" ? "blight" : harm),
+            Resists = harm => actor.GetUnclampedStatValue(ActorStatType.RESISTANCE, harm == "poison" ? "blight" : harm),
         };
     }
 

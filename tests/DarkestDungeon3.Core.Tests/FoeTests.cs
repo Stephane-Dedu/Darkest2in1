@@ -370,6 +370,51 @@ public class FoeTests
         Assert.Same(other, acting.Decide(all, Left, rng));
     }
 
+    // DD2 leaves a dead hero's body lying in his rank for some rounds.
+    [Fact]
+    public void TheDeadAreLeftAloneWhileSomebodyLives()
+    {
+        var foe = Foes.Of("brigand_cutthroat_A");
+        var party = Party();
+        party[1].Fallen = party[2].Fallen = true;
+        var line = Line(new[] { "brigand_cutthroat_A", "brigand_cutthroat_A", "brigand_fusilier_A" });
+        var all = party.Concat(line).ToList();
+        var rng = new Rng(5);
+        int alone = 0, together = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            var acting = Foes.Enter(foe);
+            acting.TurnStarts();
+            var deed = acting.Decide(all, Dd2Reach(foe, line[0], party, line), rng);
+            if (deed.Skill.Dd1.AllTargets) { together++; Assert.Equal(deed.Skill.Dd1.TargetRanks.Count, deed.Targets.Count); }
+            else { alone++; Assert.All(deed.Targets, t => Assert.False(all.Single(f => f.Id == t).Fallen)); }
+        }
+        Assert.True(alone > 20 && together > 20, $"{alone} {together}");
+
+        // Both he can reach are dead: he makes his way to the others.
+        (party[0].Fallen, party[2].Fallen) = (true, false);
+        var stab = foe.Skills.Single(s => s.Dd1.Id == "bandit_stabby");
+        var cuts = Foes.Enter(foe);
+        cuts.TurnStarts();
+        var way = cuts.Decide(all, id => stab.Ways.Any(w => w.Id == id) ? new uint[] { 100, 101 } : Array.Empty<uint>(), rng);
+        Assert.Same(stab, way.Skill);
+        Assert.True(all.Single(f => f.Id == Assert.Single(way.Targets)).Fallen);
+        Assert.Same(way, cuts.Decide(all, id => stab.Ways.Any(w => w.Id == id) ? new uint[] { 100, 101 } : Array.Empty<uint>(), rng));
+    }
+
+    // DD2 complains otherwise: what takes a token from the one who acts comes after the blow.
+    [Fact]
+    public void NobodyLosesATokenBeforeHisOwnBlow()
+    {
+        var rules = Everyone().SelectMany(f => f.Rules).Distinct().ToList();
+        var own = rules.Where(r => r.Kind == "Effect").ToDictionary(r => r.Id, r => r.Text);
+        var wrong = new List<string>();
+        foreach (var (_, id, text) in rules.Where(r => r.Kind == "ActorDataEffects"))
+            foreach (string effect in text.Split('\n').Where(l => l.StartsWith("performer_effects,")).SelectMany(l => l.Split(',').Skip(1)))
+                if ((own.TryGetValue(effect, out string says) || Dd2.TryGetValue(("Effect", effect), out says)) && says.Contains("m_TokenRemove")) wrong.Add(id + ": " + effect);
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
     // DD1 gives some blows a chance to reach one more: DD2 draws two for them, and the mind still has all to choose from.
     [Fact]
     public void SomeBlowsReachOneMore()

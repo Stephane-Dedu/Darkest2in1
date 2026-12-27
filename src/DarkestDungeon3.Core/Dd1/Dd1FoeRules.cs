@@ -67,6 +67,9 @@ public sealed class Dd1FoeRules
         if (_written.Add(kind + ":" + id)) _rules.Add((kind, id, string.Join("\n", lines) + "\n"));
     }
 
+    /// <summary>The effect that marks somebody, for those who do it to themselves.</summary>
+    public string MarkOnly() => MarkIt(1f);
+
     /// <summary>What a DD1 skill does besides its damage.</summary>
     public Dd1FoeDeeds Of(SkillShape skill)
     {
@@ -109,7 +112,7 @@ public sealed class Dd1FoeRules
         if (e.Int("summon_count") > 0) { Summon(e, to); return true; }
 
         var on = e.Str("target", "target").StartsWith("performer", StringComparison.Ordinal) ? to.Self : to.Target;
-        int before = on.Count, turns = e.Has("duration") ? e.Int("duration") : Turns;
+        int before = on.Count + to.After.Count, turns = e.Has("duration") ? e.Int("duration") : Turns;
         if (e.Int("dotBleed") > 0) on.Add(Wound("bleed", e.Int("dotBleed"), turns, chance));
         if (e.Int("dotPoison") > 0) on.Add(Wound("blight", e.Int("dotPoison"), turns, chance));
         if (e.Int("dotStress") > 0) on.Add(Horror(e.Int("dotStress"), turns, chance));
@@ -120,7 +123,8 @@ public sealed class Dd1FoeRules
         if (e.Has("shuffletarget") || e.Has("shuffleparty")) on.Add(chance >= 1f ? "move_shuffle" : Effect("dd3_shuffle", chance, "m_Shuffle,True"));
         if (e.Has("disease")) on.Add(Disease(e.Str("disease"), chance));
         if (e.Int("tag") > 0) on.Add(MarkIt(chance));
-        if (e.Int("clearguarded") > 0) on.Add("remove_all_guard");
+        // What takes a token from the one who acts, DD2 allows only after the blow.
+        if (e.Int("clearguarded") > 0) (on == to.Self ? to.After : on).Add("remove_all_guard");
         if (e.Int("guard") > 0) on.Add("add_2_guard");
         if (e.Int("combat_stat_buff") > 0)
         {
@@ -135,7 +139,7 @@ public sealed class Dd1FoeRules
         foreach (var buff in e.Values("buff_ids").Select(_buffs).Where(b => b != null))
             if (buff.Stat == "resistance") on.Add(LessResistance(buff.Sub, buff.Amount, turns, chance));
             else if (buff.Stat == "stress_dmg_received_percent") on.Add(StressTaken(buff.Amount, turns, chance));
-        return on.Count > before;
+        return on.Count + to.After.Count > before;
     }
 
     // DD1 changes a fighter's numbers for a few rounds. DD2 has numbers for some of them and a token for the others.

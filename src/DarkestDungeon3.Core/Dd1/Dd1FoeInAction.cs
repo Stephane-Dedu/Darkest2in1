@@ -37,7 +37,7 @@ public sealed class Dd1FoeInAction
     /// <summary>The round is over for everybody else: whether it acts once more, at most once in a round.</summary>
     public bool TakesTheLastTurn(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters)
     {
-        if (_given || (_last = _mind.AtTheRoundsEnd(self, fighters)) == null) return false;
+        if (_given || (_last = _mind.AtTheRoundsEnd(self, fighters.Where(f => !f.Fallen).ToList())) == null) return false;
         return _given = true;
     }
 
@@ -56,18 +56,32 @@ public sealed class Dd1FoeInAction
         if (_done) return Deed;
         if (Deed != null)
         {
-            var open = new HashSet<uint>(Reached(Deed.Skill, fighters, reach).Select(f => f.Id));
-            var left = Deed.Targets.Where(open.Contains).ToList();
+            var still = new HashSet<uint>(Reached(Deed.Skill, fighters, reach).Select(f => f.Id));
+            var left = Deed.Targets.Where(still.Contains).ToList();
             if (left.Count == Deed.Targets.Count) return Deed;
             Deed = left.Count == 0 ? null : new Dd1FoeDeed { Skill = Deed.Skill, Id = Deed.Id, Targets = left };
             if (Deed != null) return Deed;
         }
-        var ready = Foe.Skills.Where(s => _last != null ? s.Dd1.Id == _last : !_mind.KeepsForLast(s.Dd1.Id))
+        var open = Foe.Skills.Where(s => _last != null ? s.Dd1.Id == _last : !_mind.KeepsForLast(s.Dd1.Id))
             .Select(s => (Skill: s, Targets: Reached(s, fighters, reach))).Where(s => s.Targets.Count > 0).ToList();
-        if (_mind.Choose(fighters, ready.Select(s => (s.Skill.Dd1, (IReadOnlyList<Dd1Fighter>)s.Targets)).ToList(),
+        // DD1's minds know nothing of dead heroes: they see the living, and them alone.
+        var standing = fighters.Where(f => !f.Fallen).ToList();
+        var ready = open.Select(s => (s.Skill, Targets: s.Targets.Where(t => !t.Fallen).ToList())).Where(s => s.Targets.Count > 0).ToList();
+        if (ready.Count == 0) return Deed = AgainstTheFallen(open, rng);
+        if (_mind.Choose(standing, ready.Select(s => (s.Skill.Dd1, (IReadOnlyList<Dd1Fighter>)s.Targets)).ToList(),
                 skill => ready.First(s => s.Skill.Dd1 == skill).Skill.HarderOnTheMarked, rng) is not { } choice) return null;
         var (chosen, targets) = ready.First(s => s.Skill.Dd1 == choice.Skill);
+        // A blow at everybody strikes those who lie there with the others.
+        if (chosen.Dd1.AllTargets) targets = open.First(s => s.Skill == chosen).Targets;
         return Deed = new Dd1FoeDeed { Skill = chosen, Id = Way(chosen, rng), Targets = Struck(chosen.Dd1, choice.Target, targets, rng) };
+    }
+
+    // Nobody it could strike is alive: it clears the way to those behind.
+    private static Dd1FoeDeed AgainstTheFallen(List<(Dd1FoeSkill Skill, List<Dd1Fighter> Targets)> open, Rng rng)
+    {
+        if (open.Where(s => s.Skill.Dd1.DamageMax > 0).ToList() is not { Count: > 0 } blows) return null;
+        var (skill, bodies) = rng.Pick(blows);
+        return new Dd1FoeDeed { Skill = skill, Id = Way(skill, rng), Targets = Struck(skill.Dd1, rng.Pick(bodies), bodies, rng) };
     }
 
     /// <summary>It has done it: nothing that happens now changes its mind any more.</summary>
@@ -86,7 +100,7 @@ public sealed class Dd1FoeInAction
         // DD2 draws the two such a skill may strike before anyone is asked. The mind has all of them to choose from, unless
         // one of the two draws every blow to himself.
         if (known.Count > 0 && !skill.Dd1.AllTargets && skill.Dd1.ExtraTargets > 0 && !fighters.Any(f => f.Taunting && known.Contains(f.Id)))
-            known.UnionWith(fighters.Where(f => f.Hero && !f.Hidden && skill.Dd1.TargetRanks.Contains(f.Rank)).Select(f => f.Id));
+            known.UnionWith(fighters.Where(f => f.Hero && !f.Fallen && !f.Hidden && skill.Dd1.TargetRanks.Contains(f.Rank)).Select(f => f.Id));
         return fighters.Where(f => known.Contains(f.Id)).ToList();
     }
 

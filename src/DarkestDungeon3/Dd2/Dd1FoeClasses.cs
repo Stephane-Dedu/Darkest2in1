@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Assets.Code.Actor;
+using Assets.Code.Effect;
 using Assets.Code.Resource;
 using Assets.Code.Skill;
 using Assets.Code.Utils;
@@ -94,11 +95,26 @@ internal static class Dd1FoeClasses
         }
     }
 
+    /// <summary>The effect that marks somebody for DD1's monsters.</summary>
+    internal static EffectDefinition Mark()
+    {
+        var rules = new Dd1FoeRules(_ => null, _ => null, _ => null);
+        string mark = rules.MarkOnly();
+        if (!OwnRules.Has("Effect", mark))
+        {
+            OwnTokens.Add(Dd1FoeRules.Mark, "marked_for_death");
+            foreach (var (kind, id, text) in rules.All)
+                if (!OwnRules.Has(kind, id)) OwnRules.Add(kind, id, text);
+            OwnWords.Add(rules.Words);
+        }
+        return OwnRules.Get<EffectDefinition>(mark);
+    }
+
     private static void Teach(Dd1Foe first)
     {
         var all = new List<Dd1Foe>();
         WithThoseItCalls(first, all);
-        OwnTokens.Add(Dd1FoeRules.Mark, "marked_for_death");
+        Mark();
         // Some call each other: DD2 hears of every class before it learns an effect that names one.
         foreach (var foe in all)
             foreach (var (kind, id, text) in foe.Rules.Where(r => IsClass(foe, r.Id) && r.Kind != "ActorDataEffects")) OwnRules.Add(kind, id, text);
