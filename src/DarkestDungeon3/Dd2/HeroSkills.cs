@@ -37,9 +37,10 @@ internal static class HeroSkills
     {
         if (classId == Core.Campaign.Town.ExperimentalHeroes.Vilhelm)
         {
-            var donor=ForClass(Core.Campaign.Town.ExperimentalHeroes.VilhelmDonor);
-            return donor == null ? null : Core.Campaign.Town.VilhelmKit.Skills.Select(s => new Skill
-                { Id=s.Id,Starting=true,Icon=donor.FirstOrDefault(d => d.Id==s.Donor)?.Icon }).ToList();
+            Sprite Borrowed(Core.Campaign.Town.VilhelmKit.Skill s) =>
+                ForClass(Core.Campaign.Town.ExperimentalHeroes.VilhelmDonor)?.FirstOrDefault(d => d.Id==s.Donor)?.Icon;
+            return Core.Campaign.Town.VilhelmKit.Skills.Select(s => new Skill
+                { Id=s.Id,Starting=true,Icon=SoulsHeroClasses.Icon(s) ?? Borrowed(s) }).ToList();
         }
         // A DD1-only class (the Shieldbreaker): her DD1 skills as their DD2 ids, all known from the start.
         if (Core.Campaign.Town.RecruitClasses.IsDd1Only(classId))

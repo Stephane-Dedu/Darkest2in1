@@ -11,23 +11,23 @@ using UnityEngine.ResourceManagement.ResourceLocations;
 namespace DarkestDungeon3.Dd2;
 
 /// <summary>The Onyx Blade's own black flame, as the picture of it that came with the sword: along the blade, in his left
-/// hand, or loose in the world.</summary>
+/// hand, or loose in the world. Two layers of the same picture make it: a full black body, and over it the picture's fine
+/// veins in a pale violet, which let it be seen on a dark ground.</summary>
 internal sealed class VilhelmBlackflame : IDisposable
 {
     private GameObject _root;
     private ParticleSystem _particles;
     private ParticleSystem _coreParticles;
     private GameObject _coreRoot;
-    private Material _material;
+    private Material _body, _veins;
     private static Texture2D _texture;
     private ParticleSystemRenderer _renderer;
     private AsyncOperationHandle<Material> _template;
     private static IResourceLocation _templateLocation;
     private float _weight, _size;
-    private int _let;
     internal bool Visible => _weight>.01f;
     internal int ParticleCount => (_particles!=null ? _particles.particleCount : 0)+(_coreParticles!=null ? _coreParticles.particleCount : 0);
-    internal bool MaterialReady => _material!=null;
+    internal bool MaterialReady => _body!=null;
     private float _diagnoseAt;
     private int _diagnosed;
 
@@ -45,7 +45,7 @@ internal sealed class VilhelmBlackflame : IDisposable
     }
     /// <summary>The flame that gathers in his left hand.</summary>
     internal static VilhelmBlackflame InHand(Transform hand,Vector3 palm) =>
-        Make(hand,palm,Quaternion.identity,new Vector3(.07f,.07f,.07f),.62f,loose:false);
+        Make(hand,palm,Quaternion.identity,new Vector3(.08f,.08f,.08f),.8f,loose:false);
     /// <summary>Flame that stays where it was let go: see <see cref="Let"/>.</summary>
     internal static VilhelmBlackflame Loose(Transform owner) => Make(owner,Vector3.zero,Quaternion.identity,Vector3.one*.01f,1,loose:true);
 
@@ -113,7 +113,7 @@ internal sealed class VilhelmBlackflame : IDisposable
         main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
         main.startSize = new ParticleSystem.MinMaxCurve(0.28f * _size, 0.42f * _size);
-        main.startColor = new Color(0.75f, 0.71f, 0.82f, 0.65f);
+        main.startColor = new Color(0.86f, 0.80f, 1f, 0.9f);
         var shape = _particles.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = box;
@@ -150,33 +150,39 @@ internal sealed class VilhelmBlackflame : IDisposable
     }
     private void PrepareMaterial()
     {
-        if (_material!=null || !_template.IsValid() || !_template.IsDone || _template.Status!=AsyncOperationStatus.Succeeded || _template.Result==null) return;
-        // This shader's UniversalForward pass uses the transparent queue. Retain
-        // the native material's queue and blend/depth states.
-        _material=new Material(_template.Result) { name="Onyx Blade black flame" };
-        var tags=Enumerable.Range(0,_material.shader.passCount).Select(i => _material.shader.FindPassTagValue(i,new UnityEngine.Rendering.ShaderTagId("LightMode")).name).ToArray();
-        foreach (string property in new[] { "_Texture","_MainTex" }) if (_material.HasProperty(property)) _material.SetTexture(property,_texture);
-        foreach (string property in new[] { "_Color","_BaseColor","_Tint" }) if (_material.HasProperty(property)) _material.SetColor(property,Color.white);
-        void Set(string property,float value) { if (_material.HasProperty(property)) _material.SetFloat(property,value); }
-        Set("_Alpha",1); Set("_Power",1); Set("_RGBAlpha",0); Set("_Use_LerpColor",0);
+        if (_body!=null || !_template.IsValid() || !_template.IsDone || _template.Status!=AsyncOperationStatus.Succeeded || _template.Result==null) return;
+        _body=Paint("Onyx Blade dark flame",Color.white,.45f);
+        _veins=Paint("Onyx Blade black flame",new Color(1.5f,1.36f,1.9f,1),1.15f);
+        _coreParticles.GetComponent<ParticleSystemRenderer>().sharedMaterial=_body;
+        _renderer.sharedMaterial=_veins;
+        Plugin.Log.LogInfo("[vilhelm] native flame material ready: "+_body.shader.name+"; queue "+_body.renderQueue);
+    }
+    /// <summary>DD2's own flame material with his picture on it. A power under 1 fills the thin parts of the picture, one above
+    /// 1 leaves only its veins.</summary>
+    private Material Paint(string name,Color tint,float power)
+    {
+        // This shader's UniversalForward pass uses the transparent queue. Retain the native material's queue and blend/depth states.
+        var paint=new Material(_template.Result) { name=name };
+        foreach (string property in new[] { "_Texture","_MainTex" }) if (paint.HasProperty(property)) paint.SetTexture(property,_texture);
+        foreach (string property in new[] { "_Color","_BaseColor" }) if (paint.HasProperty(property)) paint.SetColor(property,Color.white);
+        if (paint.HasProperty("_Tint")) paint.SetColor("_Tint",tint);
+        void Set(string property,float value) { if (paint.HasProperty(property)) paint.SetFloat(property,value); }
+        Set("_Alpha",1); Set("_Power",power); Set("_RGBAlpha",0); Set("_Use_LerpColor",0);
         Set("_CameraFade",0); Set("_DepthFade",0); Set("_Cull",0);
         // The DS3 atlas has independent alpha, including its near-black core.
-        _material.DisableKeyword("_RGBALPHA_ON");
-        _material.DisableKeyword("_USE_LERPCOLOR_ON"); _material.DisableKeyword("_CAMERAFADE_ON"); _material.DisableKeyword("_DEPTHFADE_ON");
-        _renderer.sharedMaterial=_material;
-        _coreParticles.GetComponent<ParticleSystemRenderer>().sharedMaterial=_material;
-        Plugin.Log.LogInfo("[vilhelm] native flame material ready: "+_material.shader.name+"; queue "+_material.renderQueue+"; passes "+string.Join(",",tags));
+        foreach (string word in new[] { "_RGBALPHA_ON","_USE_LERPCOLOR_ON","_CAMERAFADE_ON","_DEPTHFADE_ON" }) paint.DisableKeyword(word);
+        return paint;
     }
     /// <summary>A puff of loose flame at a point of the world, on its way at so many metres a second.</summary>
     internal void Let(Vector3 at,Vector3 speed,float size,float life,int count=1)
     {
-        if (_particles==null || _material==null) return;
+        if (_particles==null || _body==null) return;
         for (int i=0;i<count;i++)
         {
             var puff=new ParticleSystem.EmitParams { position=at+UnityEngine.Random.insideUnitSphere*(size*.25f),velocity=speed*UnityEngine.Random.Range(.85f,1.15f),
                 startSize=size*UnityEngine.Random.Range(.8f,1.2f),startLifetime=life*UnityEngine.Random.Range(.8f,1.2f) };
             _coreParticles.Emit(puff,1);
-            if ((_let++&1)==0) _particles.Emit(puff,1);
+            _particles.Emit(puff,1);
         }
     }
     /// <summary>Burns on at a strength from 0 to 1.</summary>
@@ -198,7 +204,8 @@ internal sealed class VilhelmBlackflame : IDisposable
     {
         if (_root!=null) UnityEngine.Object.Destroy(_root);
         if (_coreRoot!=null) UnityEngine.Object.Destroy(_coreRoot);
-        if (_material!=null) UnityEngine.Object.Destroy(_material);
+        if (_body!=null) UnityEngine.Object.Destroy(_body);
+        if (_veins!=null) UnityEngine.Object.Destroy(_veins);
         if (_template.IsValid()) Addressables.Release(_template);
     }
 }

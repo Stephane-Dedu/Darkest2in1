@@ -41,6 +41,16 @@ internal static class SoulsHeroClasses
         return _portrait = Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100);
     }
 
+    private static readonly Dictionary<string,Sprite> Icons=new();
+
+    /// <summary>The picture of one of his skills, or null when the mod's folder has none.</summary>
+    internal static Sprite Icon(VilhelmKit.Skill skill)
+    {
+        if (Icons.TryGetValue(skill.Key,out var known) && known!=null) return known;
+        var texture=Art.Own("vilhelm."+skill.Key);
+        return Icons[skill.Key]=texture==null ? null : Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100);
+    }
+
     internal static bool TryRegister()
     {
         // The option controls new invitations. Existing visitors still need their
@@ -125,6 +135,7 @@ internal static class SoulsHeroClasses
             var copy=UnityEngine.Object.Instantiate(resource); copy.name=skill.Id+rank; copy.hideFlags=HideFlags.HideAndDontSave;
             AccessTools.Field(typeof(ResourceSkillBase),"m_DataSkillIdOverride")?.SetValue(copy,null);
             AccessTools.Field(typeof(ResourceSkillBase),"m_SelectSkillIdOverride")?.SetValue(copy,skill.Donor);
+            if (Icon(skill) is { } picture) copy.m_SkillSprite=picture;
             made.Add(copy);
         }
     }

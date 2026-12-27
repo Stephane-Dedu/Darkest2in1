@@ -227,7 +227,8 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private HeroGait _gait;
     private readonly Transform[] _leftArm = new Transform[3];
     private Transform _carrier, _fingers;
-    private Transform[] _chest = Array.Empty<Transform>();
+    private Transform[] _chest = Array.Empty<Transform>(), _head = Array.Empty<Transform>();
+    private Vector3 _looks;
     private readonly float[] _sample = new float[4];
     private bool _failed;
 
@@ -330,6 +331,9 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         (_leftArm[0], _leftArm[1], _leftArm[2]) = (N("L_UpperArm"), N("L_Forearm"), N("L_Hand"));
         (_carrier, _fingers) = (N("Master"), N("L_Finger2"));
         _chest = new[] { N("Spine"), N("Spine1"), N("Spine2") }.Where(t => t != null).ToArray();
+        _head = new[] { N("Neck"), N("Head") }.Where(t => t != null).ToArray();
+        // As he was modelled he looks straight ahead: that says which way a turned head looks.
+        if (_head.Length > 0) _looks = Quaternion.Inverse(_head[_head.Length - 1].rotation) * Forward(N("L_Thigh"), N("R_Thigh"));
         _culling = _animator.cullingMode; _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         Ready = true;
         int weapon=Array.FindIndex(_model.Joints,i => _nodes[i].name=="R_Weapon");
@@ -439,6 +443,13 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         foreach (var bone in _chest) bone.Rotate(up, at.Twist * weight / _chest.Length, Space.World);
         var target = upper.position + (ahead * at.Ahead + up * at.Up + left * at.Out) * arm;
         HeroGait.Bend(upper, fore, hand, Vector3.Lerp(hand.position, target, at.Weight * weight), left * .6f - up - ahead * .3f);
+        // The sword's clips look after the sword; here he looks at the one he reaches for, a little to the viewer's side.
+        foreach (var bone in _head)
+        {
+            var last = _head[_head.Length - 1];
+            var turn = Quaternion.FromToRotation(last.rotation * _looks, (ahead - left * .35f - up * .06f).normalized);
+            bone.rotation = Quaternion.Slerp(Quaternion.identity, turn, (bone == last ? .85f : .4f) * at.Weight * weight) * bone.rotation;
+        }
         if (_fingers == null) return;
         var opened = Quaternion.FromToRotation(_fingers.position - hand.position, up * .9f + ahead * .45f) * hand.rotation;
         hand.rotation = Quaternion.Slerp(hand.rotation, opened, at.Weight * weight * Mathf.Clamp01(at.Ahead * 1.2f));

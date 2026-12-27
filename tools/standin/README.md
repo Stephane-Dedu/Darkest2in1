@@ -43,7 +43,8 @@ Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. Orders, in the orde
 - move: `stand=<roomId>`, `rooms`, `cast`, `room=n`, `door=n`, `travel=n`, `to=n`, `tile=corridor,tile`, `hall=corridor,tile[,back]`, `hold=-1|0|1`, `leave`
 - time and pictures: `wait=sec` (no cameras), `film=sec` (cameras run), `still` (cameras keep their last picture), `shot=name`,
   `flat=name`, `strip=name,count,gap[,cols]`, `ui=name,count,frames[,cols]`, `nofilm`
-- pages: `click=x,y`, `hover=`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
+- skills: `describe=vilhelm` or `describe=<skill id>` (DD2's own classes read the rules and write what a skill does), `act=<skill>,<seconds>[,<total>[,x of each foe]]` in a fight (Sir Vilhelm at a moment of a skill; negative: before the blow, `+0`: runs on)
+- pages: `click=x,y`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
 - fights: `fight[=seconds]`, `fightend`; heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
 - sound: `narrator`, `tell=occasion,tag`, `sound`, `say`; `FMODLOG=file` writes every sound and `mix.py` mixes the run
 

@@ -73,6 +73,14 @@ _Avoid_: Roaming boss, random boss
 The building where a hero takes up a path of their class; the Guild only teaches and masters skills.
 _Avoid_: Path tab, specialisation page
 
+**Dark Sigil**:
+Sir Vilhelm's own token. He gains one for striking a foe that burns, for Elfriede's Blackflame and for the Dark Shield, and holds three at most.
+_Avoid_: charge, stack, dark token
+
+**Dark Hand**:
+Sir Vilhelm's great spell: a thrust of the left hand that spends all his Dark Sigils (it needs two) and gives him life.
+_Avoid_: dark spell, lifedrain
+
 **Seal**:
 DD2's wax seal that stands for one path of a class.
 _Avoid_: Path icon, badge

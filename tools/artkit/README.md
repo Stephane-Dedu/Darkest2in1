@@ -13,6 +13,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `place.py` | Reads a painted place from its pack and draws what the expedition's camera sees of it (`packs pack file.gltf out.png [x] [scale]`) |
 | `ground.py` | Paints floors: finds a place's level ground and the light on it, then draws dirt, sand or forest floor under that light |
 | `floors.py` | Writes the floors of all places in its table (`packs out-folder [pack/place… \| index]`) and `floors.json` |
+| `skillicons.py` | Draws the icons of Sir Vilhelm's own skills from points (`<folder>`); they are in the repo's `data/ui` |
 | `pack.py` | Writes, lists and reads the packs the mod loads (`write folder name`, `list name [word]`, `read name file`) |
 | `look.py`, `inside.py`, `view.py` | Contact sheets of models, of the parts of big prefabs, and of things as the expedition's camera sees them |
 

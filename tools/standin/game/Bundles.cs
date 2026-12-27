@@ -38,7 +38,7 @@ namespace Sim
             {
                 case AssetClassID.GameObject: { Tree(f, info.PathId); return made.TryGetValue(key, out var g) ? g : null; }
                 case AssetClassID.Transform: case AssetClassID.RectTransform: case AssetClassID.MeshFilter: case AssetClassID.MeshRenderer: case AssetClassID.SkinnedMeshRenderer: case AssetClassID.Animator: case AssetClassID.SpriteRenderer: { Tree(f, am.GetBaseField(f, info)["m_GameObject"]["m_PathID"].AsLong); return made.TryGetValue(key, out var c) ? c : null; }
-                case AssetClassID.Mesh: return ReadMesh(f, am.GetBaseField(f, info)); case AssetClassID.Material: return ReadMat(f, am.GetBaseField(f, info)); case AssetClassID.Texture2D: return ReadTex(f, am.GetBaseField(f, info)); case AssetClassID.Sprite: return ReadSprite(f, am.GetBaseField(f, info)); case AssetClassID.Shader: { var n = am.GetBaseField(f, info)["m_ParsedForm"]["m_Name"].AsString; return Shaders.Get(n, ShaderKind(n)); }
+                case AssetClassID.Mesh: return ReadMesh(f, am.GetBaseField(f, info)); case AssetClassID.Material: return ReadMat(f, am.GetBaseField(f, info)); case AssetClassID.Texture2D: return ReadTex(f, am.GetBaseField(f, info)); case AssetClassID.Sprite: return ReadSprite(f, am.GetBaseField(f, info)); case AssetClassID.Shader: { var form = am.GetBaseField(f, info)["m_ParsedForm"]; var n = form["m_Name"].AsString; var shader = Shaders.Get(n, ShaderKind(n)); QueueOf(form, Reg.Of<SShader>(shader)); return shader; }
                 case AssetClassID.Font: { var b = am.GetBaseField(f, info); var d = b["m_FontData.Array"]; var bytes = d.Value?.ValueType == AssetValueType.ByteArray ? d.AsByteArray : d.Children.Select(c => (byte)c.AsSByte).ToArray(); if (bytes.Length == 0) { Log.Note("font without data: " + b["m_Name"].AsString); return null; } return N.UnityEngine_Font.Make(b["m_Name"].AsString, bytes); }
                 case AssetClassID.AnimationClip: return Clips.Read(f, am.GetBaseField(f, info)); case AssetClassID.AnimatorController: { var o = New<RuntimeAnimatorController>(); Reg.Attach(o, new SControl { name = am.GetBaseField(f, info)["m_Name"].AsString, file = f, data = am.GetBaseField(f, info) }); return o; }
                 case AssetClassID.AnimatorOverrideController: { var b = am.GetBaseField(f, info); var o = New<RuntimeAnimatorController>(); var s = Reg.Attach(o, new SControl { name = b["m_Name"].AsString, file = f, data = null, under = Ref(f, b["m_Controller"]) as RuntimeAnimatorController }); foreach (var c in b["m_Clips.Array"].Children) s.swaps.Add((Ref(f, c["m_OriginalClip"]) as AnimationClip, Ref(f, c["m_OverrideClip"]) as AnimationClip)); return o; }
@@ -112,6 +112,17 @@ namespace Sim
             Reg.Attach(s, o); return s;
         }
         static Rect R(F r) => new(X(r, "x"), X(r, "y"), X(r, "width"), X(r, "height")); static byte[] Bytes(F v) { if (v.Value?.ValueType == AssetValueType.ByteArray) return v.AsByteArray; var a = v["Array"]; if (a.Value?.ValueType == AssetValueType.ByteArray) return a.AsByteArray; return a.Children.Select(c => (byte)c.AsInt).ToArray(); }
+        /// <summary>The place in the drawing order that the shader's own tag asks for ("Transparent+10").</summary>
+        static void QueueOf(F form, SShader shader)
+        {
+            var subs = form["m_SubShaders.Array"].Children; if (shader == null || subs.Count == 0) return;
+            foreach (var tag in subs[0]["m_Tags"]["tags.Array"].Children)
+            {
+                if (!string.Equals(tag["first"].AsString, "Queue", StringComparison.OrdinalIgnoreCase)) continue;
+                var word = tag["second"].AsString; int cut = word.IndexOfAny(new[] { '+', '-' }), more = cut < 0 ? 0 : int.Parse(word.Substring(cut)); if (cut >= 0) word = word.Substring(0, cut);
+                shader.queue = more + (word.Trim().ToLowerInvariant() switch { "background" => 1000, "alphatest" => 2450, "geometrylast" => 2500, "transparent" => 3000, "overlay" => 4000, _ => 2000 });
+            }
+        }
         static Material ReadMat(AssetsFileInstance f, F b)
         {
             var sh = Ref(f, b["m_Shader"]) as Shader; if (sh == null) { sh = Shaders.Get("missing shader", "native"); } var o = New<Material>(); var m = Reg.Attach(o, new SMat { sh = Reg.Of<SShader>(sh), name = b["m_Name"].AsString, queue = b["m_CustomRenderQueue"].AsInt }); foreach (var k in b["m_ValidKeywords.Array"].Children) m.words.Add(k.AsString); var p = b["m_SavedProperties"]; foreach (var t in p["m_TexEnvs.Array"].Children) { int id = Ids.Of(t["first"].AsString); m.props[id] = Ref(f, t["second"]["m_Texture"]) as Texture; var s = V2(t["second"]["m_Scale"]); var q = V2(t["second"]["m_Offset"]); if (s != Vector2.one || q != Vector2.zero) m.props[~id] = new Vector4(s.x, s.y, q.x, q.y); } foreach (var t in p["m_Floats.Array"].Children) m.props[Ids.Of(t["first"].AsString)] = t["second"].AsFloat; foreach (var t in p["m_Ints.Array"].Children) m.props[Ids.Of(t["first"].AsString)] = (float)t["second"].AsInt; foreach (var t in p["m_Colors.Array"].Children) m.props[Ids.Of(t["first"].AsString)] = Col(t["second"]); return o;

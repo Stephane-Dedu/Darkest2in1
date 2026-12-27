@@ -76,7 +76,7 @@ internal static class VilhelmCombatCheck
             try
             {
                 Dd2Heroes.Apply(hero,actor);
-                foreach (var skill in VilhelmKit.Skills)
+                foreach (var skill in VilhelmKit.Skills.Where(s => VilhelmKit.Loadout.Contains(s.Id)))
                 {
                     string id=skill.Id+(mastered ? "_u" : "");
                     var instance=actor.GetCombatSkillInstance(id);

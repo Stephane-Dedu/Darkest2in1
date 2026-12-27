@@ -13189,3 +13189,30 @@ strips of the first four fights showed, with the cause of each:
   has level 6 (`QuestBoard.DarkestDungeonAt`), or simply none this week.
 - The town's page asks for the valley in advance (`Prewarm`). In the stand-in it needs about 9 s to load after a cold start, so
   wait there before taking a picture, or the page is black behind the names.
+
+## 2026-12-27 (06:45): Sir Vilhelm's own skills and the Dark Hand
+
+- **Kit** (`Core/Campaign/Town/VilhelmKit.cs`): eight skills, all written in DD2's own rule words. Onyx Slash, Onyx Sweep (lays
+  burn), Great Heal, Elfriede's Blackflame, Dark Hand, Advancing Strike (burn), Black Serpent (both back ranks, burn), Dark
+  Shield. He brings Slash, Sweep, Heal, Blackflame and Hand; a Vilhelm hired earlier with the untouched old five is given the
+  Hand once (`Estate.DarkHandOffered`).
+- **Dark Sigils** (`dd3_dark_sigil`, at most 3) come from striking a foe that burns, from Blackflame and from the Shield. The
+  Dark Hand needs two, spends all of them, does half as much again with three, ignores block and gives him back 20 % (30 %
+  mastered) of his health.
+- **Order inside a DD2 hit**: performer per target, per crit, performer from target, target. A blow does not see the burn it
+  lays itself: the first Sweep gives no sigil, a Sweep on burning foes gives one each.
+- **Registering own rules**: `OwnRules.Add(kind, id, text)`; the token before the effects that name it. `ConditionDefinition.PostInit`
+  only compares with a tag list made at start: leave it out for new conditions. `OwnTokens` gives a token a copy of DD2's
+  picture and tells `PopTextManager` about it. Texts go through `Localization.GetLocalizedStrings`, the one look-up behind the others.
+- **Motions**: his clips know no thrust of the left hand, so `DarkHandPose` lays the arm, the chest and a step over the clip
+  that leaves the arm free; the head turns to the foe. His root stands about 45 degrees towards the viewer in a fight, so
+  "ahead" is the world's right, never `_root.forward`.
+- **Black flame**: two layers of the same picture. `_Power` .45 fills the body black, 1.15 with a violet tint leaves the veins:
+  one grey layer could not be seen on dark ground. It burns on the blade, in the left hand (it grows with the sigils) and
+  loose in the world (`Let`): the serpent along the ground, the life that streams back into the hand.
+- **Icons**: `data/ui/vilhelm.<skill>.png`, drawn from points by `tools/artkit/skillicons.py` (no game art in them).
+- **Stand-in**: `describe=vilhelm` or `describe=<skill id>` lets DD2's own classes read and describe a skill;
+  `act=<skill>,<seconds>[,<total>[,x of each foe]]` holds him at a moment of it (negative: before the blow; `+0`: runs on);
+  `wheel=x,y,notches`. Particles can be emitted singly, see-through shaders are drawn in the order of their queue tag, and
+  the translator finds a constant block whose binding the shader leaves out (that one had made the flame invisible).
+
