@@ -57,6 +57,19 @@ internal static partial class Dd1Audio
         Play(way + (CurrentZone != null && _events.ContainsKey(way + CurrentZone) ? CurrentZone : "crypts"));
     }
 
+    private const string Scratch = "/ui/shared/text_loop";
+    private static float _scratchedAt;
+
+    /// <summary>A line is being written: DD1's quill scratches on as long as letters come.</summary>
+    public static void Letter()
+    {
+        const float Apart = .0824f;   // the event is one sound over and over, this far apart
+        if (Time.unscaledTime - _scratchedAt < Apart || !Ensure() || !_events.TryGetValue(Scratch, out var sound) || sound.Layers.Count == 0) return;
+        _scratchedAt = Time.unscaledTime;
+        var layer = sound.Layers[0];
+        PlaySample(layer.Samples[Rng.Next(layer.Samples.Count)], layer.Loudness, 0f, 0f, layer.Speed);
+    }
+
     private static float _torch;
 
     /// <summary>The last of the torch is heard going.</summary>

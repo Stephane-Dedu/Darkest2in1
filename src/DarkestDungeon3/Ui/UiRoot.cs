@@ -175,6 +175,7 @@ internal sealed class UiRoot : MonoBehaviour
                         _crawl.DrawFightCorner(1f - Dd2Combat.CoverAlpha);
                         PassHint.Draw();
                     }
+                    _crawl.DrawTalkInFight();
                     Gui.DrawAnnouncement();
                     _crawl.DrawCloseUpInFight();
                     break;

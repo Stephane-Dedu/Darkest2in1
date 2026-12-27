@@ -140,6 +140,20 @@ internal sealed class HeroStage : MonoBehaviour
     internal Vector3 WorldFloor(float virtualX) =>
         _root.TransformPoint(new Vector3(virtualX / PixelsPerUnit, (720 - FeetY) / PixelsPerUnit, 0));
 
+    /// <summary>Where a hero's head is on this stage now, or null.</summary>
+    internal Vector3? Head(uint guid)
+    {
+        var actor = _heroes.Find(h => h.guid == guid).actor;
+        return PresentationReady(actor) ? ActorHeads.Of(actor) : null;
+    }
+
+    /// <summary>Where the stage's own picture shows a point of it (1920 by 720).</summary>
+    internal Vector2 OnThePage(Vector3 point)
+    {
+        var at = _root.InverseTransformPoint(point) * PixelsPerUnit;
+        return new Vector2(at.x, 720f - at.y);
+    }
+
     internal Camera CreateExpeditionCamera(GameObject owner)
     {
         var camera = owner.AddComponent<Camera>();

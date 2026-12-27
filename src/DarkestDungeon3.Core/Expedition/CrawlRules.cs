@@ -69,6 +69,8 @@ public sealed class CrawlRules
     public float AmbushCampChance = 0.33f;
     /// <summary>DD1 combat retreat: chance, bonus per failed attempt (shared/rules.json).</summary>
     public float RetreatChance = 0.7f, RetreatBonusPerAttempt = 0.05f;
+    /// <summary>How often the heroes speak up: round the fire ("masterBarkChance") and at a critical hit of their own.</summary>
+    public float TalkChance = 0.5f, CritTalkChance = HeroTalk.Crit;
     public int CampPoints = 12;
     public float CampRestoreTorch = 100f;
     /// <summary>A camp ambush changes the torch by this much (DD1 -100: the fight is in the dark).</summary>
@@ -143,6 +145,8 @@ public sealed class CrawlRules
         r.AmbushCampChance = Get(rules, "ambush_camping_base_chance", r.AmbushCampChance);
         r.RetreatChance = Get(rules, "combat_retreat_chance", r.RetreatChance);
         r.RetreatBonusPerAttempt = Get(rules, "combat_retreat_bonus_chance_per_attempt", r.RetreatBonusPerAttempt);
+        r.TalkChance = Get(rules, "masterBarkChance", r.TalkChance);
+        r.CritTalkChance = Get(rules, "playerCritBarkChance", r.CritTalkChance);
         r.CampPoints = (int)Get(rules, "camp_start_camping_points", r.CampPoints);
         r.CampRestoreTorch = Get(rules, "camp_restore_torch", r.CampRestoreTorch);
         r.ProvisionHeal = Get(rules, "provision_hp_heal", r.ProvisionHeal);

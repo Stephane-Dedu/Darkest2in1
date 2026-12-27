@@ -90,6 +90,7 @@ internal sealed partial class CrawlUi
             var original = GUI.color;
             GUI.color = new Color(original.r, original.g, original.b, original.a * partyAlpha);
             DrawHeroes(exp, partyInScene: partyScene != null);
+            DrawTalk(exp, partyScene != null);
             DrawNumbers(exp, partyScene != null);
             GUI.color = original;
         }
@@ -879,6 +880,7 @@ internal sealed partial class CrawlUi
     private void DrawCamp(Crawl crawl, ExpeditionState exp)
     {
         if (!CampOpen(exp)) return;
+        if (D.TurningIn) { HurryTalk(); return; }
         float down = CampPanelOffset(exp);
         if (!exp.Camp.Ate)
         {
@@ -905,7 +907,7 @@ internal sealed partial class CrawlUi
         if (CampButton(rest, Words("camping_respite_rest", "REST"), ready))
         {
             _campSkillPending = null;
-            D.BreakCamp();
+            D.Rest();
         }
         else
         {

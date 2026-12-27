@@ -119,6 +119,7 @@ internal static partial class Dd1Stress
                         ResolveEvent.LostVirtue => ": Virtue lost",
                         _ => ": Heart attack!"
                     };
+                    if (result.Event == ResolveEvent.HeartAttack) Talk.Say(binding.Hero.Id,"heart_attack",byTrait:true,patience:8f);
                     Ui.Gui.Announce(message,3.5f);
                     Driver.Instance?.Say(message);
                     Dd1Audio.Play(result.Event switch

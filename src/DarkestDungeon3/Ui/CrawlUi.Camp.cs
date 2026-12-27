@@ -95,7 +95,7 @@ internal sealed partial class CrawlUi
             var skill = S.Content.Camping.Get(skills[i]);
             if (skill == null) continue;
             var slot = new Rect(520 + i * 76, 755f, 72f, 72f);
-            string why = crawl.WhyCantUseCampSkill(hero, skill.Id);
+            string why = D.TurningIn ? "The party is turning in." : crawl.WhyCantUseCampSkill(hero, skill.Id);
             bool hover = slot.Contains(Event.current.mousePosition);
             bool pending = _campSkillPending == skill.Id && _campSkillUser == hero;
             var old = GUI.color;

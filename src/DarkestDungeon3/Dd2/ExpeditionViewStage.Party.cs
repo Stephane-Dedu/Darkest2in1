@@ -24,10 +24,11 @@ internal sealed partial class ExpeditionViewStage
     private const long MaxUnpacked = 419430400L;
     private const float PicturesPerSecond = 30f;
 
-    internal Vector2? PartyContact(float rankX)
+    internal Vector2? PartyContact(float rankX) => HeroStage.Instance == null ? null : OnThePage(HeroStage.Instance.WorldFloor(rankX));
+
+    /// <summary>Where the party's last picture shows a point of the stage it stands on, on the scene's strip (1920 by 720).</summary>
+    internal Vector2? OnThePage(Vector3 point)
     {
-        if (HeroStage.Instance == null) return null;
-        var point = HeroStage.Instance.WorldFloor(rankX);
         var clip = _partyClip * new Vector4(point.x, point.y, point.z, 1);
         if (clip.w <= 0) return null;
         return new Vector2((1 + clip.x / clip.w) * 960, (1 - clip.y / clip.w) * 360);

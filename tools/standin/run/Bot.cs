@@ -111,7 +111,7 @@ namespace Run
         {
             Steps(20); if (x.Camp == null || !c.CanContinueCamp) return; if (!x.Camp.Ate) { D.EatMeal((Meal)Math.Min(3, x.Pack.Count("food") / Math.Max(1, c.MealForAll))); if (!x.Camp.Ate) D.EatMeal(Meal.None); Steps(6); return; }
             foreach (var hero in D.Party.Alive.ToArray()) foreach (var skill in x.CampSkills.TryGetValue(hero, out var l) ? l.ToArray() : Array.Empty<string>()) { if (c.WhyCantUseCampSkill(hero, skill) != null) continue; if (D.UseCampSkill(hero, skill, D.Party.Alive[dice.Next(D.Party.Alive.Count)])) { Count("camp skill"); Steps(6); } if (x.PendingSpoils != null) return; }
-            D.BreakCamp(); Steps(10);
+            D.Rest(); Steps(10);
         }
         /// <summary>The results page is read to its end by its own buttons.</summary>
         static bool Back()

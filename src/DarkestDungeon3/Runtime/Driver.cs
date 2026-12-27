@@ -104,6 +104,7 @@ internal sealed partial class Driver : MonoBehaviour
                         boss: Expedition is { InRoom: true } && Crawl?.CurrentRoom?.Content == Core.Dungeon.RoomContent.Boss,
                         won: LastReport?.Result == "complete", fires: view?.FiresHeard ?? default);
         Ancestor.Update(Phase);
+        Talk.Tick(this);
         if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
         var stage = HeroStage.Instance;
         // A fight in place keeps showing the corridor heroes until the fight itself shows through: they stop, turn to
@@ -147,6 +148,8 @@ internal sealed partial class Driver : MonoBehaviour
         Walk(kb);
         if (Phase != Phase.Crawling || Crawl == null) return;   // a step can end the expedition
         UpdateSceneMotion();
+        TalkOnTheWay();
+        if (Phase != Phase.Crawling || Crawl == null) return;   // the night can end it too
         if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
     }
 
@@ -868,6 +871,9 @@ internal sealed partial class Driver : MonoBehaviour
                 (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : ""));
             if (report.Scouted) Dd1Audio.Play("/general/map/scout_start");
             if (report.QuirkGained != null) Dd1Audio.PlayAfter(QuirkAfter, S.Catalog.IsPositive(report.QuirkGained) ? "/general/char/quirk_pos" : "/general/char/quirk_neg");
+            // Said when its scroll is closed. DD1: an afflicted friend has the first word, else one time in four who opened it.
+            if (!FriendsComment(heroId, "comment_curio_interaction", patience: 60f) && Talk.Chance(HeroTalk.Remark))
+                Talk.Say(heroId, HeroTalk.OfTheCurio(report.Category(S.Catalog.IsPositive)), patience: 60f);
             foreach (var drop in overflow) Say($"No room for {drop}: make room in the pack to take it.");
             if (Expedition.QuestComplete) Say("The quest is complete! You may return to the Hamlet.");
             if (overflow.Count > 0) Ancestor.On("inventory_full");
@@ -934,7 +940,8 @@ internal sealed partial class Driver : MonoBehaviour
     }
     public bool UseCampSkill(string hero, string skill, string target)
     {
-        if (!Crawl.UseCampSkill(hero, skill, target)) return false;
+        if (TurningIn || !Crawl.UseCampSkill(hero, skill, target)) return false;
+        if (!Crawl.CampSkillRefused) Talk.Say(hero, "bark_" + skill);
         Dd1Audio.Play("/camp/skill/" + skill);
         S.Persist();
         return true;
@@ -996,10 +1003,12 @@ internal sealed partial class Driver : MonoBehaviour
                     surprised = e.HeroesSurprised;
                     monstersSurprised = e.MonstersSurprised;
                     Announce(e.ContentId == "camp" ? "The camp is ambushed in the night!" : "Something stirs in the dark...");
+                    if (e.ContentId == "camp") Talk.Someone("night_ambush_bark_" + new Rng(Expedition.Seed + Expedition.CampsMade).Next(4), patience: 8f);
                     break;
                 case CrawlEventType.TrapSprung:
                     Dd1Audio.Play("/props/traps/" + (e.ContentId ?? "spikes"));
                     Announce($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "The party"} springs the trap!");
+                    FriendsComment(e.HeroId, "comment_trap_triggered", patience: 6f);
                     Ancestor.On("trap");
                     break;
                 case CrawlEventType.TrapDisarmed:

@@ -44,4 +44,58 @@ public class HeroLinesTests
         var alike = classes.Where(c => c != "flagellant" && lines.Pick(c, "afflicted", "paranoid", new Rng(3)) == lines.Pick("nobody", "afflicted", "paranoid", new Rng(3)));
         Assert.Empty(alike);   // nobody makes do with the shared lines there
     }
+
+    private static readonly string[] Heroes = { "abomination", "bounty_hunter", "crusader", "duelist", "flagellant", "grave_robber", "hellion", "highwayman",
+        "jester", "leper", "man_at_arms", "occultist", "plague_doctor", "runaway", "shieldbreaker", "sir_vilhelm", "vestal" };
+
+    [Fact]
+    public void Dd2s_words_for_the_same_moments_join_dd1s()
+    {
+        var lines = new HeroLines();
+        lines.Add("str_bark_bleeddot", "It won't close!");
+        lines.ReadDd2("\uFEFFbark_dot_bleed+leper=My blood <i>flows</i> yet.\r\nbark_dot_bleed=Ah!\nbark_dot_burn=It burns!\n"
+            + "bark_dot_blight=Back to the coach!\nbark_stall=\nbark_route_node=This way.\n");
+        Assert.Equal(4, lines.Count);
+        var leper = Enumerable.Range(0, 60).Select(i => lines.Pick("leper", "bark_bleeddot", null, new Rng(i))).Distinct().ToList();
+        Assert.Contains("My blood flows yet.", leper);
+        Assert.Contains("It won't close!", leper);   // one line of their own is not enough for a whole expedition
+        Assert.Equal("It burns!", lines.Pick("vestal", "bark_firedot", null, new Rng(1)));
+        Assert.Null(lines.Pick("vestal", "bark_poisondot", null, new Rng(1)));
+    }
+
+    [Fact]
+    public void Every_hero_of_the_mod_has_words_for_whatever_their_resolve_makes_them_do()
+    {
+        var dd1 = Dd1TestInstall.Find();
+        var lines = HeroLines.Load(dd1);
+        var rules = ResolveStress.Load(dd1, Core.Campaign.Dd1Campaign.Load(dd1).Rules);
+        string[] Words(ResolveTrait trait, ResolveAct act) => act.Id != "change_pos" ? new[] { act.Id }
+            : Enumerable.Range(0, 20).Select(i => act.MovesBack(new Rng(i)) ? "change_pos_back" : "change_pos_fwd").Distinct().ToArray();
+        var silent = from trait in rules.Traits.Where(t => t.Generated)
+            from act in trait.Acts.Where(a => a.Chance > 0 && a.Id != "nothing").Concat(trait.Reactions.Values.Where(r => r.Chance > 0))
+            from hero in Heroes.Where(h => h != "flagellant")   // DD2's Toxic does none of it
+            from words in Words(trait, act).Append("heart_attack")
+            where lines.Pick(hero, words, trait.Id, new Rng(3)) == null
+            select $"{hero} {trait.Id} {words}";
+        Assert.Empty(silent.Distinct());
+    }
+
+    [Fact]
+    public void Every_hero_of_the_mod_has_words_for_the_road_the_fire_and_a_fight()
+    {
+        var lines = HeroLines.Load(Dd1TestInstall.Find(), System.IO.Path.Combine(Dd2TestInstall.StreamingAssets(), "Localization", "Sources"));
+        string[] occasions = { "bark_startmoving", "bark_stopmoving", "bark_backingup", "bark_torch_0", "bark_torch_1", "bark_torch_2",
+            "bark_increasingstress", "bark_bigwound", "bark_bigwound_ally", "bark_deathsdoor", "bark_deathsdoor_ally", "bark_deathsdoorsurvive",
+            "bark_deathsdoorsurvive_ally", "bark_bleeddot", "bark_poisondot", "bark_firedot", "bark_stressdot", "combat_wastingtime", "combat_knockback",
+            "critbyhero", "bark_curiobad", "bark_curiomeh", "bark_curiogood", "night_ambush_bark_0", "night_ambush_bark_1", "night_ambush_bark_2",
+            "night_ambush_bark_3", "bark_hp_selflow", "bark_hp_selfhigh", "bark_stress_selfhigh", "bark_stress_selflow", "bark_party_great_condition",
+            "bark_party_poor_condition", "bark_hp_partyhigh", "bark_hp_partylow", "bark_stress_partylow", "bark_stress_partyhigh", "bark_firewood_low",
+            "bark_firewood_high", "bark_provisions_low", "bark_provisions_high", "bark_companionship", "monster_attack_unholy_smite",
+            "monster_attack_unholy_judgement", "monster_attack_unholy_curse", "monster_attack_obliterate_enraged", "monster_attack_light_fuse",
+            "monster_attack_prophet_mark" };
+        Assert.Empty(from hero in Heroes from occasion in occasions where lines.Pick(hero, occasion, null, new Rng(3)) == null select hero + " " + occasion);
+        // Sir Vilhelm speaks in his own voice where neither game has one for him.
+        var vilhelm = Enumerable.Range(0, 40).Select(i => lines.Pick("sir_vilhelm", "ignore_command", "selfish", new Rng(i))).ToList();
+        Assert.True(vilhelm.Count(l => l is "No." or "That order dies here." or "My blade stays where it is.") > 15);
+    }
 }

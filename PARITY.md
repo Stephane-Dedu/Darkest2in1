@@ -1363,7 +1363,11 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at
    camp and in a fight (there in DD2's own pause). Drawn in the stand-in; Vilhelm and the Shieldbreaker have no gesture for it yet.
-2. [ ] Heroes who speak: DD1's lines in its balloons (resolve, acts and refusals, misses, camp, curios).
+2. [?] Heroes who speak: DD1's lines, and DD2's for the same moments, in DD1's balloons: what an affliction or virtue makes them do or
+   refuse (with what they do above it), hits and misses, critical hits, wounds, bleeding, death's door, the falling light, curios,
+   traps, setting out, camp skills, the talk round the fire before the night, a night ambush. Drawn in the stand-in; never in the game.
+   - [ ] The Hamlet: the roster and the stagecoach (rules in MODLOG 2026-12-27).
+   - [ ] `block_move`: an afflicted friend who will not give way when a hero is moved in a fight.
 3. [ ] Close-ups for curios, traps and rubble.
 4. [?] More different fights: DD1's own groups hold two of three fights in DD2's regions (31 to 36 more groups a region for
    beginners), with DD1's skills, stress and minds on DD2's bodies ("DD1 skills on DD2 bodies first", 27 December 09:29). Whole

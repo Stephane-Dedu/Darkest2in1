@@ -13379,3 +13379,49 @@ Played 15:22 to 15:49: two quests (Sprawl, Tangle), three fights won, no error o
 - `wall_audit.py` checked 44 models at 136 poses. The gatehouse's wall has 1.7 baked texels per pixel. The near
   gate sides stretch badly at x = ±5. Revisit Sprawl faces 131 and 127 and the Shroud beside them. Depth tests here
   include opaque geometry and omit the moving gate shade. See `tools/artkit/README.md` for repeated checks.
+
+## 2026-12-27 · The owner's test of build 307d155 (18:25 to 18:52)
+
+- One Sprawl quest, four fights won, no error from the mod. The letters are DD1's; no `stuck death` line. Road 8.7 to 9.5 ms a frame,
+  fights 11.0.
+- Still slow: one frame of 2,117 ms in the first room (cause unknown); in three of four fights one frame of 129 to 142 ms under
+  "DD3 expedition fight camera" (`ExpeditionViewStage.Fight.cs`, `SceneColours.Finish`); 125 to 158 ms on two clicks; loading pages up to
+  525 ms; the results page 383 ms.
+- Seen in his pictures: the walls beside the gates are smeared up close; dark shapes stand before the party in `hall-stacks`.
+
+## 2026-12-27 · A new machine in the cloud (`tools/standin/offline/`)
+
+- NuGet and Microsoft's hosts are closed there; Ubuntu, PyPI, npm, conda and `git clone` are open. The libraries were built from their
+  sources into a local feed, with a small test runner and GL binding of our own. The stand-in works from a copy that `sync.sh` keeps equal.
+- Not available there: the bench (HarmonyX and MonoMod would have to be built from source) and `prof.sh`.
+
+## 2026-12-27 · Heroes who speak (gap 2)
+
+DD1's rules, read in the private code map and its data:
+- One balloon at a time. It fades in in .2 s, writes a letter every .03 s to a quill's sound, and stands .06 s a letter, at least one second.
+- One time in four: stress passing 50, 75 or 90 (nobody broken or resolute), life falling under three tenths, each tick of a bleeding or
+  blight, light reaching 50, 25 or 0 (anybody), a square walked back, the hero's own word on a curio when no friend had one. One time in
+  twenty: setting out or stopping in a hall. Always: death's door and a deathblow survived. For wounds and death's door a friend speaks
+  up one time in four. Three times in four at a hero's critical hit.
+- An afflicted hero's word about what befell them weighs on all the others, about a friend on that friend. The party does not react the
+  same way twice in a row, unless a hero of it is hit. After a blow: whoever was hit, else one friend, else a cry over a boss's skill
+  (six skills have lines); then one friend about the hero who struck.
+- After REST and before the night the party talks: the afflicted (one in two, stress for all), low and full life, high and low stress, one
+  line about them all, the firewood, the food; "companionship" when fewer than three lines were said. DD1's own code mixes up its two
+  lines about the party's stress; here they mean what they say.
+- `change_pos` in the trait data: 1 is back (fearful, paranoid), -1 forward (masochistic), 0 either. The mod drew lots for the paranoid.
+- `comment_move` has lines but the game never asks for them. `block_move` is rolled by the friend who would have to give way when the
+  player moves a hero in a fight; the turn is not spent. Not built yet.
+- The Hamlet, for later: a visible roster hero speaks 15 to 25 s after the list appears, then every 20 to 30 s. One of six occasions is drawn
+  (stress up to 25, between, from 75; affliction or virtue; what they are doing; back from the Darkest Dungeon), the next one is tried
+  when nobody fits. In the stagecoach each recruit speaks once, half a second after the page opens, then 2.5 s apart. The lines are
+  `str_roster_list_*_bark` and `str_stagecoach_idle`; the balloon beside the list is `bark_balloon_side.png` (tail at 395,110).
+
+In DD2: `BarkManager` lets heroes speak in five battle states; `CombatBhv.MoveNext` runs once a frame when nothing is being shown any more.
+Our lines take the place of DD2's (`FightTalk`), except what an effect or a boss makes a hero say. A fight waits until an act has been
+said, and for a remark until it can be read. DD2's own lines for the same moments join DD1's (`HeroLines.SameMoment`); its heroes have none
+for a friend's death.
+
+Checked: every hero has words for every act, refusal, comment, for the road, the fire and a fight (tests); balloons drawn on the road, at
+camp and in a pretend fight; a pretend player talked through five weeks. Order `speak=index,occasion[,trait[,deed]]` and `rest` in the
+stand-in. Not seen in the game.

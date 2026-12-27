@@ -90,7 +90,7 @@ internal sealed class Session
                     session.ResolveRules = ResolveStress.Load(dd1Install, session.Campaign.Rules);
                     Stage(5, "Reading names and campaign lore");
                     session.Lore = Dd1Lore.Load(dd1Install);
-                    session.Lines = HeroLines.Load(dd1Install);
+                    session.Lines = HeroLines.Load(dd1Install, Path.Combine(streamingAssetsPath, "Localization", "Sources"));
                     session.Narration = Narration.Load(dd1Install);
                     Dd1Text.Prepare(dd1Install);
                     Stage(6, "Preparing the provisioner");

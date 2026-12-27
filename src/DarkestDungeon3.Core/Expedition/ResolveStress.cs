@@ -43,6 +43,8 @@ public sealed class ResolveAct
     public float Amount, Chance;
     public int RaidLimit;
     public List<string> Classes = new();
+    /// <summary>Which way "change_pos" goes: DD1 gives 1 for back, -1 for forward and 0 for either.</summary>
+    public bool MovesBack(Rng rng) => Amount > 0 || Amount == 0 && rng.Chance(.5);
 }
 
 public enum ResolveEvent { None, Affliction, Virtue, Toxic, Cured, LostVirtue, HeartAttack, HeartAttackDeath }

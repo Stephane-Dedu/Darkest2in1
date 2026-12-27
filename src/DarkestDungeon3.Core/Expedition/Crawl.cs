@@ -851,6 +851,9 @@ public sealed class Crawl
         return false;
     }
 
+    /// <summary>The last camp skill cost its respite, but the hero would not do it.</summary>
+    public bool CampSkillRefused { get; private set; }
+
     /// <summary>Use a camp skill. Individual-target skills need a target hero.</summary>
     public bool UseCampSkill(string heroId, string skillId, string targetId = null)
     {
@@ -864,7 +867,8 @@ public sealed class Crawl
         string key = heroId + ":" + skillId;
         camp.Uses[key] = (camp.Uses.TryGetValue(key, out var n) ? n : 0) + 1;
 
-        if ((_party as IResolveParty)?.Allows(heroId,"block_camping_skill_performer")==false) return true;
+        CampSkillRefused = (_party as IResolveParty)?.Allows(heroId,"block_camping_skill_performer")==false;
+        if (CampSkillRefused) return true;
         var accepted=new Dictionary<string,bool>();
 
         var rng = NextRng();
@@ -932,6 +936,24 @@ public sealed class Crawl
                 break;
             // DD2 owns death's door recovery.
         }
+    }
+
+    /// <summary>The respite is over: what the party says round the fire before it sleeps, once a camp. Whoever hears it may
+    /// feel it (<see cref="Hear"/>).</summary>
+    public List<HeroTalk.Remarked> TalkRoundTheFire(IReadOnlyList<HeroTalk.Camper> party)
+    {
+        if (!CanContinueCamp || State.Camp.Talked) return new List<HeroTalk.Remarked>();
+        State.Camp.Talked = true;
+        return HeroTalk.RoundTheFire(party, State.Pack.Count(Supply.Firewood), State.Pack.Count(Supply.Food), _rules.TalkChance, NextRng());
+    }
+
+    /// <summary>Something was said that weighs on everybody.</summary>
+    /// <param name="effect">DD1's name of what it does ("BarkStress"), or null.</param>
+    public void Hear(string effect)
+    {
+        if (effect == null || State.Ended || _content?.Curios == null) return;
+        var rng = NextRng();
+        foreach (var hero in _party.Alive) _content.Curios.ApplyEffect(effect, hero, _party, rng, state: State);
     }
 
     /// <summary>Strike camp, preserving skill torch changes, and roll for a night ambush.</summary>

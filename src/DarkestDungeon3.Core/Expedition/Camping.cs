@@ -267,6 +267,8 @@ public sealed class CampState
 {
     public int RespiteLeft;
     public bool Ate;
+    /// <summary>The party has said what it had to say round the fire (<see cref="HeroTalk.RoundTheFire"/>).</summary>
+    public bool Talked;
     public float AmbushReduction;
     public Dictionary<string, int> Uses = new();      // "heroId:skillId" -> times used
     /// <summary>DD1 camp buffs per hero, applied as DD2 tokens at the next fights.</summary>

@@ -11,7 +11,18 @@ internal static class Balloon
 
     private const float Largest = 26f, Smallest = 17f;
     private static readonly Rect Words = new(40f, 22f, 280f, 102f);   // the picture's own room for them
-    private static readonly Vector2 Tail = new(62f, 180f);
+    private static readonly Vector2 Size = new(359f, 180f), Tail = new(62f, 180f);
+
+    /// <summary>The room it takes on the page.</summary>
+    internal static Rect Around(Vector2 mouth, float scale) => new(mouth - Tail * scale, Size * scale);
+
+    /// <summary>The colour of its letters. DD1's own dark red is hard to read on the balloon's dark ground.</summary>
+    internal static Color Ink(Mood mood) => mood switch
+    {
+        Mood.Afflicted => Color.Lerp(Dd1Palette.Get("harmful", new Color(.69f, .1f, 0f)), new Color(1f, .82f, .68f), .5f),
+        Mood.Heroic => Dd1Palette.Get("notable", Gui.Gold),
+        _ => Dd1Palette.Get("neutral", Gui.Dd1Text),
+    };
 
     /// <param name="mouth">Where the balloon's tail ends.</param>
     /// <param name="letters">How many of the line's letters stand already.</param>
@@ -32,13 +43,7 @@ internal static class Balloon
         float size = Largest * scale;
         while (size > Smallest * scale && Style(size).CalcHeight(new GUIContent(line), room.width) > room.height) size -= 1f;
         var style = Style(size);
-        style.normal.textColor = mood switch
-        {
-            // DD1's own dark red is hard to read on the balloon's dark ground.
-            Mood.Afflicted => Color.Lerp(Dd1Palette.Get("harmful", new Color(.69f, .1f, 0f)), new Color(1f, .82f, .68f), .5f),
-            Mood.Heroic => Dd1Palette.Get("notable", Gui.Gold),
-            _ => Dd1Palette.Get("neutral", Gui.Dd1Text),
-        };
+        style.normal.textColor = Ink(mood);
         // The letters to come take their place already, so that no word jumps to the next line while it is being said.
         letters = Mathf.Clamp(letters, 0, line.Length);
         string said = letters == line.Length ? line : line.Substring(0, letters) + "<color=#00000000>" + line.Substring(letters) + "</color>";

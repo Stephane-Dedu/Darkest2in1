@@ -49,6 +49,7 @@ namespace Run
             foreach (var a in shown) if (a != null && a.IsInitialized && awake.Add(a)) a.Show();
             foreach (var (a, look) in looks) if (a != null) look.Keep(a);
             if (runsAt >= 0 && Time.unscaledTime >= runsAt && entersAt < 0) { runsAt = -1; Ring.Running = true; }
+            if (scene != null && Dd2Combat.InFight) Talk.Holds(BattleState.AFTER_TURN);   // every step of DD2's has been shown: the heroes may speak
         }
         public static void End() { SingletonMonoBehaviour<CombatBhv>.s_instance = null; Dd2Combat.ReturnInPlace(); }
         /// <summary>The player quits in the middle of it.</summary>

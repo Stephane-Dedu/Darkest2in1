@@ -81,6 +81,9 @@ namespace Run
                     case "resolve": { var tested = Session.Current.Save.Estate.Hero(D.Expedition.Party[I(a[0])]); uint who = D.Party.Guid(tested.Id); var body = Dd2Api.Actor(who); bool held = a[1] is "focused" or "powerful" or "stalwart" or "vigorous" or "courageous";
                         tested.Resolve = new ResolveState { TraitId = a[1], Virtuous = held }; Dd1Stress.Bind(body, tested, tested.Resolve); ResolveMoments.Add(body, tested, a[1], held); Console.WriteLine($"{tested.Name} the {tested.ClassId}: {a[1]}; says \"{ResolveMoments.Of(who)?.Line}\"");
                         if (D.Phase == Phase.Fighting) { ResolveStage._shows = who; var before = Loop.Before; Loop.Before = () => { before?.Invoke(); if (ResolveStage._shows == who && ResolveMoments.Of(who) == null) ResolveStage._shows = 0; }; } break; }
+                    // speak=index,occasion[,trait[,what they do]]: a hero has the word ("speak=1,critbyhero", "speak=0,ignore_command,trait,refuses to act")
+                    case "speak": Console.WriteLine("speaks: " + Talk.Say(D.Expedition.Party[I(a[0])], a[1], byTrait: a.Length > 2 && a[2] != "", deed: a.Length > 3 ? a[3] : null, act: a.Length > 3, patience: 60f)); break;
+                    case "rest": D.Rest(); break;   // the respite ends: the party talks at the fire, then the night falls
                     case "way": way = v; break;
                     // die=index: a hero of the party (0 = front) falls
                     case "die": { var fallen = Troupe.Get(D.Party.Guids.ElementAt(I(v))); fallen.hp = 0; fallen.dead = true; Console.WriteLine($"{fallen.name} the {fallen.cls} falls"); break; }

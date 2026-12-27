@@ -50,6 +50,7 @@ internal sealed class Dd2Party : IParty, ITravelResistance, IResolveParty
         if (a == null || maxHpFraction <= 0) return;
         a.ApplyHealthDamage(maxHpFraction * a.CurrentHpMax, isCrit: false, isRiposte: false, a, DeathType.EFFECT,
                             SourceType.DRIVING, cause, hasDisplayed: false);
+        if (cause is "bleed" or "blight" && Talk.Chance(HeroTalk.Remark)) Talk.Say(heroId, cause == "bleed" ? "bark_bleeddot" : "bark_poisondot");
     }
 
     public void Heal(string heroId, float maxHpFraction)

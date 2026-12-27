@@ -28,13 +28,15 @@ internal static partial class Dd1Stress
         var allies=Actors.Values.Where(b=>Owns(b.Actor) && b.Actor.IsLiving && b.Actor.TeamIndex==actor.TeamIndex).Select(b=>b.Actor).ToList();
         var others=allies.Where(a=>a!=actor).ToList();
         ActorInstance PickOther() => others.Count>0 ? NextRng().Pick(others) : null;
+        string words=act.Id;
         switch (act.Id)
         {
             case "ignore_command": binding.Pass=true;break;
             case "random_command": binding.RandomCommand=true;break;
             case "attack_self": Hurt(actor,actor,act.Amount);break;
             case "attack_friendly":
-                if (PickOther() is { } target) { Hurt(actor,target,act.Amount); ApplyDd1Effect(actor,target,act.Effect);binding.Pass=true; }
+                if (PickOther() is not { } target) return;
+                Hurt(actor,target,act.Amount); ApplyDd1Effect(actor,target,act.Effect);binding.Pass=true;
                 break;
             case "bark_stress": if (PickOther() is { } stressed) ApplyDd1Effect(actor,stressed,act.Effect);break;
             case "stress_heal_self": ApplyDd1Effect(actor,actor,act.Effect);break;
@@ -44,12 +46,45 @@ internal static partial class Dd1Stress
             case "buff_party": foreach (var ally in allies) ApplyDd1Effect(actor,ally,act.Effect);break;
             case "mark_self": Mark(actor);break;
             case "change_pos":
-                bool back=binding.State.TraitId=="fearful" || (binding.State.TraitId!="masochistic" && NextRng().Chance(.5));
+                bool back=act.MovesBack(NextRng());
+                words+=back ? "_back" : "_fwd";
                 actor.MoveTeamPosition(back ? -1 : 1,SourceType.STATUS,actorGuid);break;
         }
-        Ui.Gui.Announce(binding.Hero.Name+": "+Name(binding.State.TraitId)+" · "+Ui.HamletUi.Pretty(act.Id),2.5f);
+        Tell(binding,words,Deed(act.Id),act:true);
         Plugin.Log.LogInfo($"[resolve act] {binding.Hero.Id}: {act.Id}");
     }
+
+    /// <summary>They say it themselves, with what they do over their words. Without words it is announced.</summary>
+    private static void Tell(Binding who,string words,string deed,bool act=false,float patience=4f,System.Action then=null)
+    {
+        if (Talk.Say(who.Hero.Id,words,byTrait:true,deed:deed,act:act,patience:patience,then:then)) return;
+        then?.Invoke();
+        Ui.Gui.Announce(who.Hero.Name+": "+Name(who.State.TraitId)+(deed==null ? "" : ", "+deed),2.5f);
+    }
+
+    /// <summary>What an act or a refusal means for the player, who may have wanted something else.</summary>
+    private static string Deed(string id) => id switch
+    {
+        "ignore_command" => "refuses to act",
+        "random_command" => "does as they please",
+        "attack_friendly" => "turns on a friend",
+        "attack_self" => "hurts themself",
+        "mark_self" => "draws the enemy",
+        "change_pos" => "breaks the ranks",
+        "stress_heal_self" => "takes heart",
+        "stress_heal_party" or "buff_party" => "heartens everyone",
+        "buff_random_party_member" => "heartens a friend",
+        "heal_self" => "shakes off the pain",
+        "block_move" => "will not move",
+        "block_heal" => "refuses the healing",
+        "block_buff" or "block_camping_skill_target" => "wants no help",
+        "block_item" => "will not take it",
+        "block_combat_retreat" => "will not retreat",
+        "block_effect" => "stands firm",
+        "block_camping_meal" => "will not eat",
+        "block_camping_skill_performer" => "will not do it",
+        _ => null,
+    };
     private static void Hurt(ActorInstance source,ActorInstance target,float fraction)
     { if (fraction>0) target.ApplyHealthDamage(target.CurrentHpMax*fraction,false,false,source,DeathType.EFFECT,SourceType.STATUS,"dd1_affliction",false); }
 
@@ -80,13 +115,21 @@ internal static partial class Dd1Stress
             .Select(id => effects.GetLibraryElement(id)).Where(definition => definition != null).ToList();
         if(mapped.Count>0) EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(mapped,1,performer,target),SourceType.STATUS,Source);
     }
+    // DD1's party does not react the same way twice in a row, unless a hero of it is hit.
+    private static string _lastReaction;
+    private static bool Reacts(Binding who,string reaction,out ResolveAct act)
+    {
+        act=null;
+        if (who.Restoring || who.Applying || !who.Actor.IsLiving || reaction==_lastReaction) return false;
+        if (Session.Current?.ResolveRules?.Get(who.State.TraitId)?.Reactions.TryGetValue(reaction,out act)!=true || act.Chance<=0 || !NextRng().Chance(act.Chance)) return false;
+        if (reaction!="comment_self_hit") _lastReaction=reaction;
+        return true;
+    }
     internal static bool Refuses(ActorInstance actor,string reaction)
     {
-        if (!Owns(actor)) return false;
-        var binding=Actors[actor.ActorGuid];if(binding.Restoring || binding.Applying || !actor.IsLiving)return false;
-        var trait=Session.Current?.ResolveRules?.Get(binding.State.TraitId);
-        if (trait?.Reactions.TryGetValue(reaction,out var act)!=true || act.Chance<=0 || !NextRng().Chance(act.Chance))return false;
-        Ui.Gui.Announce(binding.Hero.Name+": "+Name(binding.State.TraitId)+" · Refuses",2.5f);
+        if (!Owns(actor) || !Reacts(Actors[actor.ActorGuid],reaction,out _)) return false;
+        var binding=Actors[actor.ActorGuid];
+        Tell(binding,reaction,Deed(reaction));
         Plugin.Log.LogInfo($"[resolve reaction] {binding.Hero.Id}: {reaction}");
         return true;
     }
@@ -96,16 +139,24 @@ internal static partial class Dd1Stress
         var trait=Session.Current?.ResolveRules?.Get(Trait(actor));
         return trait?.Reactions.TryGetValue("block_effect",out var reaction)==true && reaction.Effect==effect && Refuses(actor,"block_effect");
     }
-    internal static void Reaction(ActorInstance actor,string reaction)
+    /// <summary>An afflicted hero has something to say about what befell them or a friend. It weighs on whom it is said to,
+    /// or on all the others, as soon as they hear it.</summary>
+    internal static bool Comments(ActorInstance speaker,string reaction,ActorInstance about,float patience=4f)
     {
-        if(!Owns(actor) || !actor.IsLiving)return;
-        var binding=Actors[actor.ActorGuid];var trait=Session.Current.ResolveRules.Get(binding.State.TraitId);
-        if(binding.Restoring || binding.Applying || trait?.Reactions.TryGetValue(reaction,out var act)!=true || act.Chance<=0)return;
-        if(!NextRng().Chance(act.Chance))return;
-        var others=Actors.Values.Where(b=>Owns(b.Actor) && b.Actor.IsLiving && b.Actor.TeamIndex==actor.TeamIndex && b.Actor!=actor).Select(b=>b.Actor).ToList();
-        if(others.Count>0)ApplyDd1Effect(actor,NextRng().Pick(others),act.Effect);
-        Ui.Gui.Announce(binding.Hero.Name+": "+Name(binding.State.TraitId),2.5f);
+        if (!Owns(speaker) || !Reacts(Actors[speaker.ActorGuid],reaction,out var act)) return false;
+        var binding=Actors[speaker.ActorGuid];
+        Tell(binding,reaction,null,patience:patience,then:() =>
+        {
+            foreach (var hearer in Actors.Values.Where(b=>Owns(b.Actor) && b.Actor!=speaker && b.Actor.TeamIndex==speaker.TeamIndex && (about==speaker || b.Actor==about)).Select(b=>b.Actor).ToList())
+                ApplyDd1Effect(speaker,hearer,act.Effect);
+        });
+        Plugin.Log.LogInfo($"[resolve reaction] {binding.Hero.Id}: {reaction}");
+        return true;
     }
+
+    /// <summary>The others, one after the other, until somebody has something to say about this hero.</summary>
+    internal static bool Others(ActorInstance about,string reaction,float patience=4f) => (Driver.Instance?.Party?.Guids ?? Enumerable.Empty<uint>())
+        .Select(Dd2Api.Actor).Where(a=>a!=null && a!=about).ToList().Any(a=>Comments(a,reaction,about,patience));
     internal static bool Pass(ActorInstance actor) => Owns(actor) && Actors[actor.ActorGuid].Pass;
     internal static bool Pass(ActorControllerBase controller,ActorInstance actor)
     {
@@ -174,22 +225,29 @@ internal static class ResolveRefuseHealing
     { if(heal>0 && Dd1Stress.Refuses(__instance,"block_heal"))heal=0; }
 }
 
+/// <summary>What a blow makes the party say, in DD1's order: whoever was hit or missed, else a friend of theirs; a friend of
+/// the hero who struck; and the hero themself at a critical hit. What nobody comments may draw a cry over the monster's skill.</summary>
 [HarmonyPatch(typeof(Assets.Code.Skill.Events.EventSkillFinalizeResults),nameof(Assets.Code.Skill.Events.EventSkillFinalizeResults.Trigger))]
 internal static class ResolveSkillReactions
 {
     private static void Postfix(SkillCalculation.SkillResult skillResult)
     {
-        foreach(var result in skillResult.ActorResults)
+        var blows=skillResult.ActorResults.Select(r=>(Result:r,Target:Dd2Api.Actor(r.m_TargetActorGuid),Performer:Dd2Api.Actor(r.m_PerformerActorGuid)))
+            .Where(b=>b.Target!=null && b.Performer!=null && b.Target.TeamIndex!=b.Performer.TeamIndex).ToList();
+        if(blows.Count==0)return;
+        var struck=blows.Where(b=>Dd1Stress.Owns(b.Target)).ToList();
+        if(struck.Count>0)
         {
-            var target=Dd2Api.Actor(result.m_TargetActorGuid);var performer=Dd2Api.Actor(result.m_PerformerActorGuid);
-            if(target==null || performer==null || target.TeamIndex==performer.TeamIndex)continue;
-            Dd1Stress.Reaction(target,result.IsHit ? "comment_self_hit" : "comment_self_missed");
-            foreach(var guid in Driver.Instance?.Party?.Guids ?? Enumerable.Empty<uint>())
-            {
-                var observer=Dd2Api.Actor(guid);if(observer==null || observer==target || observer==performer)continue;
-                if(observer.TeamIndex==target.TeamIndex) Dd1Stress.Reaction(observer,result.IsHit ? "comment_ally_hit" : "comment_ally_missed");
-                if(observer.TeamIndex==performer.TeamIndex) Dd1Stress.Reaction(observer,result.IsHit ? "comment_ally_attack_hit" : "comment_ally_attack_missed");
-            }
+            bool said=false;
+            foreach(var blow in struck)said|=Dd1Stress.Comments(blow.Target,blow.Result.IsHit ? "comment_self_hit" : "comment_self_missed",blow.Target);
+            var seen=struck[Dd1Stress.NextRng().Next(struck.Count)];
+            said|=Dd1Stress.Others(seen.Target,seen.Result.IsHit ? "comment_ally_hit" : "comment_ally_missed");
+            if(!said && HeroTalk.OfTheSkill(skillResult.m_SkillId) is { } cry)Talk.Someone(cry);
         }
+        var hero=blows.FirstOrDefault(b=>Dd1Stress.Owns(b.Performer)).Performer;
+        if(hero==null)return;
+        bool critical=blows.Any(b=>b.Result.IsCrit);
+        if(critical && Talk.Chance(Session.Current?.Rules?.CritTalkChance ?? HeroTalk.Crit) && FightTalk.HeroOf(hero.ActorGuid) is { } id)Talk.Say(id,"critbyhero");
+        Dd1Stress.Others(hero,blows.Any(b=>b.Result.IsHit) ? "comment_ally_attack_hit" : "comment_ally_attack_missed");
     }
 }

@@ -1,0 +1,73 @@
+using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+
+namespace DarkestDungeon3.Ui;
+
+/// <summary>DD1's balloon over whoever has the word (<see cref="Talk"/>): on the road, at the fire and in a fight.</summary>
+internal sealed partial class CrawlUi
+{
+    private const float TalkSize = 1.12f, FlatHead = 300f;
+    private static readonly Vector2 FromTheMouth = new(16f, -26f);
+
+    /// <summary>Somebody new may speak: the party can be seen and nothing waits for the player's answer.</summary>
+    internal static bool MayTalk(Driver driver, ExpeditionState exp)
+    {
+        if (UiRoot.ModalOpen || driver.FadeAlpha > 0f || ResolveMoments.Next != null || Ancestor.Speaking) return false;
+        var view = ExpeditionViewStage.Instance;
+        return view == null || !view.IsCrossing(exp) && view.Shade <= 0f;
+    }
+
+    private static void DrawTalk(ExpeditionState exp, bool partyInScene)
+    {
+        if (Event.current.type == EventType.Repaint && Talk.Now is { } speech && OnTheRoad(exp, speech.Hero, partyInScene) is { } head)
+            DrawSpeech(speech, head);
+    }
+
+    internal void DrawTalkInFight()
+    {
+        if (Event.current.type != EventType.Repaint || Talk.Now is not { } speech || IsClosingUp || D.Expedition is not { } exp) return;
+        // Until the fight shows through it is the stage's hero who stands there.
+        var head = Dd2Combat.CoverAlpha > .5f ? null : FightTalk.Head(D.Party.Guid(speech.Hero));
+        if ((head ?? OnTheRoad(exp, speech.Hero, partyInScene: false)) is { } at) DrawSpeech(speech, at);
+    }
+
+    /// <summary>Where the road's page shows a hero's head.</summary>
+    private static Vector2? OnTheRoad(ExpeditionState exp, string hero, bool partyInScene)
+    {
+        int rank = Rank(hero);
+        if (rank < 0 || rank > 3) return null;
+        var stage = HeroStage.Instance;
+        if (stage != null && stage.Head(D.Party.Guid(hero)) is { } head)
+            return partyInScene ? ExpeditionViewStage.Instance?.OnThePage(head) : stage.OnThePage(head);
+        return new Vector2(HeroFormation.X(rank, ExpeditionViewStage.Seated(exp)), Feet - FlatHead);
+    }
+
+    private static void DrawSpeech(Speech speech, Vector2 head)
+    {
+        var mood = speech.Mood switch
+        {
+            SpeechMood.Afflicted => Balloon.Mood.Afflicted, SpeechMood.Heroic => Balloon.Mood.Heroic, _ => Balloon.Mood.Plain,
+        };
+        // All of it stays on the page.
+        var room = Balloon.Around(Vector2.zero, TalkSize);
+        var mouth = new Vector2(Mathf.Clamp(head.x + FromTheMouth.x, 10f - room.xMin, Gui.W - 10f - room.xMax), Mathf.Max(head.y + FromTheMouth.y, 60f - room.yMin));
+        Balloon.Draw(mouth, speech.Line, Talk.Letters, mood, TalkSize, Talk.Shown);
+        if (speech.Deed == null) return;
+        room = Balloon.Around(mouth, TalkSize);
+        var colour = Balloon.Ink(mood);
+        ExpeditionSkin.OutlinedHeading(new Rect(room.x - 60f, room.y - 28f, room.width + 120f, 32f), speech.Deed, 25f,
+            new Color(colour.r, colour.g, colour.b, Talk.Shown * GUI.color.a), TextAnchor.MiddleCenter);
+    }
+
+    /// <summary>A click or a key has the next one speak.</summary>
+    private static void HurryTalk()
+    {
+        var e = Event.current;
+        if (e.type != EventType.MouseDown && !(e.type == EventType.KeyDown && e.keyCode is KeyCode.Space or KeyCode.Return or KeyCode.Escape)) return;
+        Talk.Hurry();
+        e.Use();
+    }
+}
