@@ -10,6 +10,7 @@ using Assets.Code.Skill;
 using Assets.Code.Unlock;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Campaign.Town;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
@@ -33,13 +34,37 @@ internal static class SoulsHeroClasses
     internal static IEnumerable<string> BorrowedSkills =>
         VilhelmKit.Skills.SelectMany(skill => new string[] { skill.Donor, skill.Donor + "_u" }).Distinct();
 
-    internal static Sprite Portrait()
+    private static readonly Dictionary<ResourceActor.PortraitIconType,Sprite> Portraits=new();
+
+    /// <summary>One of the pictures DD2 shows of a hero, cut from his own painted model (<c>tools/artkit/portraits.py</c>).
+    /// Without his pack all of them are the plain one that came with the model.</summary>
+    internal static Sprite Portrait(ResourceActor.PortraitIconType type=ResourceActor.PortraitIconType.Color)
     {
-        if (_portrait != null) return _portrait;
-        var texture = Art.Png(Path.Combine(Folder,"portrait.png"));
-        if (texture == null) return ActorResources.Get(ExperimentalHeroes.VilhelmDonor)?.GetPortraitIconByType(ResourceActor.PortraitIconType.Color);
-        return _portrait = Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100);
+        if (Portraits.TryGetValue(type,out var known) && known!=null) return known;
+        string file=Path.Combine(ExpeditionViewStage.PaintedRoot,"sir_vilhelm","portrait."+type switch
+        {
+            ResourceActor.PortraitIconType.TurnOrder => "turn", ResourceActor.PortraitIconType.CombatBar => "bar",
+            ResourceActor.PortraitIconType.BlackAndWhite => "bw", ResourceActor.PortraitIconType.Map => "map",
+            ResourceActor.PortraitIconType.Story => "story", _ => "color",
+        }+".png");
+        try
+        {
+            if (PackFiles.Exists(file))
+            {
+                var picture=new Texture2D(2,2,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Clamp, hideFlags=HideFlags.HideAndDontSave };
+                if (picture.LoadImage(PackFiles.ReadAllBytes(file),true)) return Portraits[type]=Whole(picture);
+                UnityEngine.Object.Destroy(picture);
+            }
+        }
+        catch (Exception e) { Plugin.Log.LogWarning("[vilhelm] portrait "+type+": "+e.Message); }
+        if (_portrait!=null) return Portraits[type]=_portrait;
+        var plain=Art.Png(Path.Combine(Folder,"portrait.png"));
+        if (plain==null) return ActorResources.Get(ExperimentalHeroes.VilhelmDonor)?.GetPortraitIconByType(ResourceActor.PortraitIconType.Color);
+        return Portraits[type]=_portrait=Whole(plain);
     }
+
+    private static Sprite Whole(Texture2D picture) =>
+        Sprite.Create(picture,new Rect(0,0,picture.width,picture.height),new Vector2(.5f,.5f),100);
 
     private static readonly Dictionary<string,Sprite> Icons=new();
 
@@ -48,7 +73,7 @@ internal static class SoulsHeroClasses
     {
         if (Icons.TryGetValue(skill.Key,out var known) && known!=null) return known;
         var texture=Art.Own("vilhelm."+skill.Key);
-        return Icons[skill.Key]=texture==null ? null : Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100);
+        return Icons[skill.Key]=texture==null ? null : Whole(texture);
     }
 
     internal static bool TryRegister()
@@ -84,10 +109,11 @@ internal static class SoulsHeroClasses
             clone.m_StartingCombatSkills = donor.m_StartingCombatSkills.Where(s => s != null
                 && (s.GetSkillId().Contains("_move") || s.GetSkillId().Contains("_pass"))).Concat(kit.Where(s => !s.name.EndsWith("_u",StringComparison.Ordinal))).ToList();
             clone.m_AdditionalCombatSkills = kit.Where(s => s.name.EndsWith("_u",StringComparison.Ordinal)).ToList();
-            var portrait = Portrait();
-            if (portrait != null)
-                foreach (string name in new[] { "m_TurnOrderIcon","m_CombatBarPortrait","m_BWPortrait","m_ColorPortrait","m_MapPortrait","m_StoryPortrait" })
-                    AccessTools.Field(typeof(ResourceActor),name)?.SetValue(clone,portrait);
+            foreach (var (place,type) in new[] { ("m_TurnOrderIcon",ResourceActor.PortraitIconType.TurnOrder),
+                ("m_CombatBarPortrait",ResourceActor.PortraitIconType.CombatBar), ("m_BWPortrait",ResourceActor.PortraitIconType.BlackAndWhite),
+                ("m_ColorPortrait",ResourceActor.PortraitIconType.Color), ("m_MapPortrait",ResourceActor.PortraitIconType.Map),
+                ("m_StoryPortrait",ResourceActor.PortraitIconType.Story) })
+                if (Portrait(type) is { } portrait) AccessTools.Field(typeof(ResourceActor),place)?.SetValue(clone,portrait);
             if (_resource!=null) UnityEngine.Object.Destroy(_resource);
             foreach (var old in OwnedSkills) if (old!=null) UnityEngine.Object.Destroy(old);
             OwnedSkills.Clear(); OwnedSkills.AddRange(kit); _resource=clone;
