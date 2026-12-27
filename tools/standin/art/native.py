@@ -7,7 +7,7 @@ def load():
     if os.path.exists(p): return pickle.load(open(p,'rb'))
     import UnityPy,lz4.block
     UnityPy.config.FALLBACK_UNITY_VERSION='2022.3.0f1'; got=None
-    for b in ('shaders_assets_all.bundle','c54ec5a455bda9e73475662a238974c8_unitybuiltinshaders.bundle','globalgamemanagers.assets','resources.assets'):
+    for b in ('shaders_assets_all.bundle','c54ec5a455bda9e73475662a238974c8_unitybuiltinshaders.bundle','globalgamemanagers.assets','resources.assets','characters_shared_assets_all.bundle'):
         for o in UnityPy.load(f'{D}/bundles/{b}').objects:
             if o.type.name!='Shader': continue
             t=o.read_typetree(); f=t['m_ParsedForm']; blob=bytes(t['compressedBlob']); i=t['platforms'].index(4); q=lambda k: t[k][i] if isinstance(t[k][i],list) else [t[k][i]]
@@ -53,6 +53,8 @@ def stage(q,c):
             if t==1: slot[n]=i
             elif t==0: tex.append([n,i,x&255 if x>=0 else 2])
             elif t==2: buf.append([n,i])
+    lost=[n for n in bufs if n and n not in slot]; free=[k for k in size if k not in slot.values()]
+    if len(lost)==len(free)==1: slot[lost[0]]=free[0]  # a block whose binding the file leaves out
     return dict(keywords=sorted(v),src=src,sizes={str(k):n for k,n in size.items()},buffers=[dict(name=n,slot=slot.get(n,-1),params=ps) for n,ps in bufs.items() if n],textures=tex,structured=buf,inputs=signature(d,b'ISGN'),outputs=signature(d,b'OSGN'))
 out=dict(name=name,keywords=kw,passes=[],props=[dict(name=x['m_Name'],type=x['m_Type'],flags=x['m_Flags'],value=[x[f'm_DefValue_{i}_'] if f'm_DefValue_{i}_' in x else x.get('m_DefValue[%d]'%i,0) for i in range(4)],tex=x['m_DefTexture']['m_DefaultName']) for x in F['m_PropInfo']['m_Props']])
 for PASS in F['m_SubShaders'][0]['m_Passes']:

@@ -13216,3 +13216,12 @@ strips of the first four fights showed, with the cause of each:
   `wheel=x,y,notches`. Particles can be emitted singly, see-through shaders are drawn in the order of their queue tag, and
   the translator finds a constant block whose binding the shader leaves out (that one had made the flame invisible).
 
+## 2026-12-27 (07:35): the broken coach on the Old Road
+
+- The Old Road has places of its own (`SceneCast`, when the quest's map is `PlotMap.Opening`): it starts in `room-aqueduct` and
+  ends in `room-checkpoint`. The Tangle's usual entrance (`room-outpost`) has a covered wagon painted into it: two wagons in one
+  picture tell nothing, and taking the painted one out leaves holes, because the baker cuts away what no camera saw.
+- The coach is DD2's `wagon_art_destroyed_skin_base` (bundle `stagecoach_skin_base_wagon_assets`; the kit's set `coach`), baked as
+  the object `old_road_coach` of the pack `props`, kind `scenery`: it belongs to a place, not to a square (`SceneStand.Scenery`),
+  has no used state and is never lit up as something to touch. It stands behind the party's line at the left
+  (`SceneStands.CoachAt`, `CoachBehind`).

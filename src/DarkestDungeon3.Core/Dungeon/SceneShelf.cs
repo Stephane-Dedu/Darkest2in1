@@ -143,7 +143,7 @@ public static class ScenePlan
     {
         var found = new List<ExpeditionViewPack.Scene>();
         if (pack == null || exp?.Map == null) return found;
-        var cast = pack.Cast(exp.Map, exp.Seed);
+        var cast = pack.Cast(exp);
         if (atCamp) Add(pack.Camp);
         var rooms = new Queue<int>();
         var seen = new HashSet<int>();

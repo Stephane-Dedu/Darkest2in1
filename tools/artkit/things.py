@@ -11,7 +11,8 @@ _sets = {}
 SETS = {'common': ('biome_common_assets',), 'city': ('biome_common_assets', 'biome_city_assets'),
         'farm': ('biome_common_assets', 'biome_farm_assets'), 'forest': ('biome_common_assets', 'biome_forest_assets'),
         'coast': ('biome_common_assets', 'biome_coast_assets'), 'camp': ('biome_common_assets', 'biome_camp_assets'),
-        'cave': ('biome_common_assets', 'biome_cave_assets'), 'valley': ('biome_common_assets', 'biome_valley_assets')}
+        'cave': ('biome_common_assets', 'biome_cave_assets'), 'valley': ('biome_common_assets', 'biome_valley_assets'),
+        'coach': ('biome_common_assets', 'stagecoach_assets', 'stagecoach_skin_base_wagon_assets')}
 
 
 def library(name):

@@ -22,6 +22,9 @@ Python packages: `UnityPy numpy scipy Pillow etcpak xatlas`.
 
 Many of DD2's props are painted on one side only: if a model comes out black, turn it by 180 degrees.
 
+An object's kind (`@prop(name, kind=…)`) tells the mod where it may stand: `hall`, `room`, `block`, `trap`, or `scenery` for what
+belongs to one place only and is never touched (the broken coach on the Old Road). `take('coach', …)` reads DD2's stagecoach.
+
 After baking an object: `bake.py <folder> index`, then `pack.py write <folder> <packs>/props`. The volumes `props.000`,
 `props.001` stand beside the regions' packs in `expedition-painted`.
 

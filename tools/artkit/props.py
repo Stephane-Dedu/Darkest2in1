@@ -12,7 +12,7 @@ import numpy as np
 
 from things import Paint, Thing, block, lathe, library, shape, take, tube
 
-STAGE = {}          # id -> (maker, where it stands: 'hall', 'room', 'block', 'trap')
+STAGE = {}          # id -> (maker, where it stands: 'hall', 'room', 'block', 'trap'; 'scenery' is only looked at)
 
 
 def prop(*ids, kind='hall'):
@@ -811,6 +811,18 @@ def beacon():
     bowl, slab = part('city', 'city_gate_main_bridge_brazier_01').size(1.5), part('common', 'gravestone_10').size(.95, .8, 2.4).grounded()
     a = slab + bowl.at(0, slab.box[1][1] - .04, 0)
     return a.tint(.8), a.tint(1.15) + flame(1.5, 2.1).at(0, a.box[1][1] - .75, 0)
+
+
+# --- only to look at --------------------------------------------------------------------------------------------------
+
+@prop('old_road_coach', kind='scenery')
+def old_road_coach():
+    """The heir's coach as DD2 shows it when it has broken down for good, its open door to the viewer. It is the same after
+    the party has left it."""
+    coach = take('coach', 'wagon_art_destroyed_skin_base').turn(180)
+    low, high = coach.box
+    coach = coach.at(-(low[0] + high[0]) / 2, -low[1], -(low[2] + high[2]) / 2).size(1.28)
+    return coach.at(0, -.12, 0), coach.at(0, -.12, 0)
 
 
 @prop('tutorial_shovel')

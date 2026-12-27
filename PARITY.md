@@ -1346,7 +1346,8 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Enemies follow the party's resolve (DD1's apprentice monsters): 75 % health and damage for beginners, all of it once they
       have outgrown the quest.
 - [?] The Old Road in the Tangle, with DD2's bandits (one, then two) at 70 % health and 60 % damage.
-- [ ] A wrecked stagecoach at the Old Road's start.
+- [?] A wrecked stagecoach at the Old Road's start (DD2's own broken-down coach, under the old arches); the road ends at the
+      brigands' gate.
 - [?] DD1's expedition screen: a torch seen burning down, a dark that closes in with it (road and fight alike), the quest's
       corner with its flag, the quest-won page, the way out that no longer enters the left room.
 - [?] Provisions with DD1's gold: every purchase leaves the purse at once, prices under the goods, DD1's questions on Embark.

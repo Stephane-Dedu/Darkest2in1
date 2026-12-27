@@ -45,7 +45,7 @@ internal sealed partial class ExpeditionViewStage
     private SceneCast.Look LookHere(ExpeditionState exp, bool camp)
     {
         if (camp && _catalog?.Camp != null) return new SceneCast.Look(_catalog.Camp, false);
-        return _catalog?.Cast(exp.Map, exp.Seed)?.Here(exp) ?? default;
+        return _catalog?.Cast(exp)?.Here(exp) ?? default;
     }
 
     private ExpeditionViewPack.Scene SceneHere(ExpeditionState exp) => LookHere(exp, _atCamp).Place;

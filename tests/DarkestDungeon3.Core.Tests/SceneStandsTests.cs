@@ -66,6 +66,44 @@ public class SceneStandsTests
     }
 
     [Fact]
+    public void TheOldRoadBeginsAtTheBrokenCoachAndEndsAtTheBrigandsGate()
+    {
+        var tangle = ExpeditionViewPack.Parse("""
+            {
+              "version": 1, "region": "dd2_forest", "painted": 1,
+              "corridors": [{"file":"hall-path.gltf","start":-14,"end":14,"width":19.2}],
+              "rooms": [
+                {"file":"room-aqueduct.gltf","role":"any","start":0,"width":19.2},
+                {"file":"room-checkpoint.gltf","role":"battle","start":0,"width":19.2},
+                {"file":"room-hollow.gltf","role":"any","start":0,"width":19.2},
+                {"file":"room-outpost.gltf","role":"entrance","start":0,"width":19.2}
+              ]
+            }
+            """, "dd2_forest", ".");
+        var props = ScenePropIndex.Parse("""
+            {"version": 1, "props": {"old_road_coach": ["scenery", -4.2, 4.2, 4.6, -3.7, 3.7], "skull_altar": ["room", -1.2, 1.2, 2.0, -0.8, 0.8]}}
+            """);
+        var exp = Trip((HallContent.Empty, null));
+        exp.Map.EntranceRoomId = exp.RoomId = 0;
+        exp.CorridorId = -1;
+
+        Assert.Equal("room-outpost.gltf", Path.GetFileName(tangle.Cast(exp).Room(0).Place.File));
+        Assert.Empty(SceneStands.Here(exp, tangle.Cast(exp), props, _ => null));
+
+        exp.Map = Trip((HallContent.Empty, null)).Map;
+        exp.Map.EntranceRoomId = 0;
+        exp.Quest.MapName = PlotMap.Opening;
+        var cast = tangle.Cast(exp);
+        Assert.Equal("room-aqueduct.gltf", Path.GetFileName(cast.Room(0).Place.File));
+        Assert.Equal("room-checkpoint.gltf", Path.GetFileName(cast.Room(1).Place.File));
+        var coach = Assert.Single(SceneStands.Here(exp, cast, props, _ => null));
+        Assert.Equal((SceneStand.Scenery, false), (coach.Spot, coach.Used));
+        // Behind the party's line with all of it, and on its left.
+        Assert.True(coach.Z - 3.7f > 0 && coach.X < -4.2f);
+        Assert.DoesNotContain(SceneStands.Ahead(exp, cast, props, _ => null), stand => stand.Used);
+    }
+
+    [Fact]
     public void WhatIsDoneWithStaysTheWayItWasLeft()
     {
         var exp = Trip((HallContent.Curio, "crate"), (HallContent.Obstacle, "rubble"), (HallContent.Trap, "spikes"), (HallContent.Trap, "spikes"));

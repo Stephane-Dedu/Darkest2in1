@@ -148,7 +148,7 @@ internal sealed partial class ExpeditionViewStage
         if (!ReferenceEquals(exp, _standsFor) || mark != _standsMark)
         {
             (_standsFor, _standsMark) = (exp, mark);
-            var cast = _catalog.Cast(exp.Map, exp.Seed);
+            var cast = _catalog.Cast(exp);
             _standing = SceneStands.Here(exp, cast, index, SpriteOf);
             _wantedProps = SceneStands.Ahead(exp, cast, index, SpriteOf);
             _gatesChanged = true;   // the place's own picture shows them too

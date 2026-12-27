@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Core.Presentation;
 using Newtonsoft.Json.Linq;
 
@@ -195,13 +196,20 @@ public sealed class ExpeditionViewPack
 
     private Scene[] Made(string role) => _rooms.TryGetValue(role, out var places) ? places : Array.Empty<Scene>();
 
+    /// <summary>The place in this file (without its ending), or null when the region has none of that name.</summary>
+    internal Scene RoomNamed(string name) =>
+        _rooms.Values.SelectMany(places => places).FirstOrDefault(place => Path.GetFileNameWithoutExtension(place.File) == name);
+
     private SceneCast _cast;
 
-    /// <summary>How this region's places are dealt out over a map. Kept for the map the party is on.</summary>
-    public SceneCast Cast(DungeonMap map, int seed)
+    /// <summary>How this region's places are dealt out over the map of an expedition. Kept for the map the party is on.</summary>
+    public SceneCast Cast(ExpeditionState exp) =>
+        exp?.Map == null ? null : Cast(exp.Map, exp.Seed, exp.Quest?.MapName == PlotMap.Opening);
+
+    public SceneCast Cast(DungeonMap map, int seed, bool oldRoad = false)
     {
         if (map == null) return null;
-        if (_cast == null || !_cast.IsFor(map, seed)) _cast = new SceneCast(this, map, seed);
+        if (_cast == null || !_cast.IsFor(map, seed)) _cast = new SceneCast(this, map, seed, oldRoad);
         return _cast;
     }
 

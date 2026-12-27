@@ -11,7 +11,8 @@ namespace DarkestDungeon3.Core.Dungeon;
 /// <summary>The objects of the art pack "props" by name: what kind each one is, and how much room it takes.</summary>
 public sealed class ScenePropIndex
 {
-    public enum Kind { Hall, Room, Block, Trap }
+    /// <summary>Scenery is only looked at: nobody can use it, and it never changes.</summary>
+    public enum Kind { Hall, Room, Block, Trap, Scenery }
 
     /// <summary>How far an object reaches from its foot: to the left and toward the viewer (below 0), to the right, up and
     /// away.</summary>
@@ -104,9 +105,12 @@ public sealed class ScenePropIndex
 /// <summary>One object on its spot in a place, seen by a party that comes from one side.</summary>
 public readonly struct SceneStand : IEquatable<SceneStand>
 {
+    /// <summary>The spot of a thing that belongs to the place itself.</summary>
+    public const int Scenery = -2;
+
     public readonly ExpeditionViewPack.Scene Place;
     public readonly bool Mirrored;
-    /// <summary>The square of the hall, or -1 in a room.</summary>
+    /// <summary>The square of the hall, -1 in a room, or <see cref="Scenery"/>.</summary>
     public readonly int Spot;
     public readonly string Name;
     public readonly bool Used;
@@ -148,6 +152,10 @@ public static class SceneStands
     // further off, toward the middle of its free side. Nothing reaches further left than the first hero's shoulder.
     private const float BeforeTheParty = 1040f, InTheRoom = 1180f, Shoulder = 905f, PointsPerUnit = 100f;
 
+    // The Old Road begins where the heir's coach broke down: behind the two who climbed out of it, on their left.
+    private const string Coach = "old_road_coach";
+    private const float CoachAt = -7.4f, CoachBehind = .9f;
+
     /// <summary>What stands in this place now.</summary>
     public static List<SceneStand> Here(ExpeditionState exp, SceneCast cast, ScenePropIndex props, Func<string, string> spriteOf)
     {
@@ -180,7 +188,7 @@ public static class SceneStands
             AddRoom(found, exp, cast, props, spriteOf, exp.Map.Corridor(exp.CorridorId).Other(exp.HeadingRoomId), unseen: false);
         }
         for (int i = 0; i < here; i++)
-            if (!found[i].Used) found.Add(found[i].As(used: true));
+            if (!found[i].Used && found[i].Spot != SceneStand.Scenery) found.Add(found[i].As(used: true));
         return found.Distinct().ToList();
     }
 
@@ -201,9 +209,12 @@ public static class SceneStands
         if (id < 0 || id >= exp.Map.Rooms.Count || unseen) return;
         var room = exp.Map.Room(id);
         var look = cast.Room(id);
-        if (look.Place == null || room.CurioId == null || props.Curio(room.CurioId, spriteOf?.Invoke(room.CurioId)) is not { } name)
-            return;
-        Add(into, props, look.Place, look.Turned, -1, name, room.CurioTaken, look.Place.Start, InTheRoom);
+        if (look.Place == null) return;
+        if (exp.Quest?.MapName == PlotMap.Opening && id == exp.Map.EntranceRoomId && props.TryGet(Coach, out var coach)
+            && Path.GetFileNameWithoutExtension(look.Place.File) == SceneCast.OldRoadStart)
+            into.Add(new SceneStand(look.Place, look.Turned, SceneStand.Scenery, Coach, used: false, look.Place.Start + CoachAt, CoachBehind - coach.Near));
+        if (room.CurioId != null && props.Curio(room.CurioId, spriteOf?.Invoke(room.CurioId)) is { } name)
+            Add(into, props, look.Place, look.Turned, -1, name, room.CurioTaken, look.Place.Start, InTheRoom);
     }
 
     private static void AddHall(List<SceneStand> into, ExpeditionState exp, SceneCast cast, ScenePropIndex props,

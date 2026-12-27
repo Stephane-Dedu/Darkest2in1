@@ -33,14 +33,19 @@ public sealed class SceneCast
     /// <summary>The boss's lair should not have been seen before the boss.</summary>
     private const float Lair = 100;
 
+    /// <summary>The Old Road leads from the arches where the heir's coach broke down to the brigands' gate.</summary>
+    internal const string OldRoadStart = "room-aqueduct", OldRoadEnd = "room-checkpoint";
+
     private readonly DungeonMap _map;
     private readonly int _seed;
+    private readonly bool _oldRoad;
     private readonly Look[] _rooms, _halls;
 
-    internal SceneCast(ExpeditionViewPack pack, DungeonMap map, int seed)
+    internal SceneCast(ExpeditionViewPack pack, DungeonMap map, int seed, bool oldRoad)
     {
         _map = map;
         _seed = seed;
+        _oldRoad = oldRoad;
         _rooms = new Look[map.Rooms.Count];
         _halls = new Look[map.Corridors.Count];
         var doors = Doors(map);
@@ -64,6 +69,11 @@ public sealed class SceneCast
                      .ThenBy(room => room.IsSecret).ThenBy(room => entrance < 0 || entrance >= steps.Length
                          ? 0 : steps[entrance][room.Id]).ThenBy(room => room.Id))
         {
+            if (_oldRoad && pack.RoomNamed(room.Id == entrance ? OldRoadStart : OldRoadEnd) is { } own)
+            {
+                _rooms[room.Id] = new Look(own, turned: false);
+                continue;
+            }
             var options = new List<(Look Look, float Cost)>();
             foreach (var (place, borrowed) in pack.PlacesFor(room))
                 foreach (bool turned in place.Role == "entrance" ? new[] { false } : new[] { false, true })
