@@ -67,6 +67,8 @@ public sealed class HallTile
 
     // Expedition state.
     public bool Visited, Scouted, Resolved;
+    /// <summary>A trap that went off, unlike one that was disarmed: it stays as it struck.</summary>
+    public bool Sprung;
     /// <summary>Something came here after the party had passed (<see cref="Expedition.WalkedHall"/>): it is news on the next
     /// step onto this square, and the map says nothing of it until it is scouted.</summary>
     public bool Fresh;

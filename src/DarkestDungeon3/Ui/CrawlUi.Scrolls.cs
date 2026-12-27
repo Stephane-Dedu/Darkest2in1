@@ -3,6 +3,7 @@ using System.Linq;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -52,7 +53,7 @@ internal sealed partial class CrawlUi
     private static Texture2D Scroll(string file) => Art.Dd1("scrolls", file);
     private static string CurioWords(string id, string otherwise = null) => Dd1Text.Get("curios", id) ?? otherwise;
     private static string CurioName(string curio) =>
-        NativeCurioArt.DisplayName(curio) ?? CurioWords("str_curio_title_" + curio)
+        (ExpeditionViewStage.HasProp(curio) ? null : NativeCurioArt.DisplayName(curio)) ?? CurioWords("str_curio_title_" + curio)
             ?? CurioWords("str_curio_title_" + Session.Current.Content.Curios.WordsOf(curio), HamletUi.Pretty(curio));
 
     // ---------------- something to deal with ----------------
@@ -128,8 +129,9 @@ internal sealed partial class CrawlUi
     private static void DrawObstaclePrompt(ExpeditionState exp, HallTile tile)
     {
         var page = Page.Sidebar;
-        page.Draw(Words($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
-        page.Say(Words($"str_obstacle_{tile.ContentId}_description", "The way is blocked."));
+        var words = ScenePropIndex.BlockerWords(ExpeditionViewStage.Instance?.NameAt(tile.Index));
+        page.Draw(words?.Title ?? Words($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
+        page.Say(words?.Text ?? Words($"str_obstacle_{tile.ContentId}_description", "The way is blocked."));
         if (S.Content.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true)
         {
             if (ScrollButton(page.At(-62f, 240f, 124f, 69f), "byhand.png", Words("obstacle_tooltip_ancestor_talk", "Listen..."))) D.ClearObstacle(byHand: true);
@@ -218,9 +220,11 @@ internal sealed partial class CrawlUi
         page.Draw(CurioName(report.CurioId));
         string who = S.Save.Estate.Hero(report.HeroId)?.Name ?? "";
         var lines = new List<string>();
-        lines.Add($"{who}: {NativeCurioArt.ResultText(report.CurioId, report.Text ?? HamletUi.Pretty(report.OutcomeType))}");
+        // Some paintings came with words of their own; an object of the place is what DD1 says it is.
+        string Told(string text) => ExpeditionViewStage.HasProp(report.CurioId) ? text : NativeCurioArt.ResultText(report.CurioId, text);
+        lines.Add($"{who}: {Told(report.Text ?? HamletUi.Pretty(report.OutcomeType))}");
         if (report.ItemUsed != null) lines.Add($"Used {HamletUi.Pretty(report.ItemUsed)}.");
-        lines.AddRange(report.Effects.Select(effect => NativeCurioArt.ResultText(report.CurioId, effect)));
+        lines.AddRange(report.Effects.Select(Told));
         if (report.QuirkGained != null) lines.Add($"Gained the quirk {HamletUi.QuirkName(report.QuirkGained)}.");
         if (report.Purged != null) lines.Add($"Rid of {HamletUi.QuirkName(report.Purged)}.");
         if (report.Scouted) lines.Add("The way ahead is revealed.");

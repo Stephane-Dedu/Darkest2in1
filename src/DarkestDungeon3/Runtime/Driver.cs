@@ -376,7 +376,8 @@ internal sealed partial class Driver : MonoBehaviour
         {
             NativeCurioArt.Prepare(expedition);
             float waited = Time.realtimeSinceStartup - since;
-            if ((NativeCurioArt.Ready || waited >= 2f) && (CombatAssetPrewarm.PartyReady || waited >= 10f)) break;
+            bool furnished = NativeCurioArt.Ready && ExpeditionViewStage.Instance?.PropsReady(expedition) != false;
+            if ((furnished || waited >= 2f) && (CombatAssetPrewarm.PartyReady || waited >= 10f)) break;
             yield return null;
         }
         if (expedition == null || !ReferenceEquals(expedition, Expedition) || callback != _roadArtCallback || Phase != Phase.Embarking)

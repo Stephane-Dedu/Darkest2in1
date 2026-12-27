@@ -99,6 +99,7 @@ internal sealed partial class ExpeditionViewStage
         var corridor = exp.InRoom ? null : crawl.CurrentCorridor;
         void Submit(string id, bool used, int tile)
         {
+            if (Shows(tile)) return;
             if (id != null && !(id == "faded_memory") && NativeCurioArt.TryGet(id, used, out var texture, out var art))
             {
                 (NativeCurioPainting, float, float) key = (art, scene.Width, scene.AnchorX);
@@ -157,21 +158,20 @@ internal sealed partial class ExpeditionViewStage
         area = default;
         if (!_drawnCurios.TryGetValue(tile, out var prop) || prop.Id != id || prop.Used != used) return false;
         if (!interactive || used) return true;
-        area = ProjectedArea(prop);
+        area = ProjectedArea(prop.Shape.Mesh.bounds, prop.Clip);
         hit = area.Contains(mouse) && prop.Shape.Hits(prop.Clip, prop.Art, mouse);
         if (hit) { _hoveredTile = tile; _hoveredFrame = Time.frameCount; }
         return true;
     }
 
-    private static Rect ProjectedArea(DrawnCurio prop)
+    private static Rect ProjectedArea(Bounds bounds, Matrix4x4 clip)
     {
-        var bounds = prop.Shape.Mesh.bounds;
         Vector2 low = new(float.PositiveInfinity, float.PositiveInfinity), high = -low;
         for (int i = 0; i < 8; i++)
         {
             var corner = new Vector3((i & 1) == 0 ? bounds.min.x : bounds.max.x,
                 (i & 2) == 0 ? bounds.min.y : bounds.max.y, (i & 4) == 0 ? bounds.min.z : bounds.max.z);
-            var point = prop.Clip.MultiplyPoint(corner);
+            var point = clip.MultiplyPoint(corner);
             var pixel = new Vector2((1 + point.x) * 960, (1 - point.y) * 360);
             low = Vector2.Min(low, pixel); high = Vector2.Max(high, pixel);
         }
@@ -187,7 +187,7 @@ internal sealed partial class ExpeditionViewStage
     {
         opaque = padding = default;
         if (!_drawnCurios.TryGetValue(tile, out var prop) || prop.Id != id || prop.Used != used) return false;
-        var area = ProjectedArea(prop);
+        var area = ProjectedArea(prop.Shape.Mesh.bounds, prop.Clip);
         var hits = new List<Vector2>();
         bool gap = false;
         for (int y = 1; y < 40; y++)

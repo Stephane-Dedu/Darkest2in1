@@ -87,6 +87,22 @@ public class NativeCurioArtTests
     }
 
     [Fact]
+    public void WhatThePlaceShowsAsAnObjectNeedsNoPainting()
+    {
+        using var pack = new Pack();
+        var state = State();
+        Dd2.ExpeditionViewStage.Props = id => id == "curio0";
+        try
+        {
+            NativeCurioArt.Prepare(state);
+            Pump(state, () => NativeCurioArt.Ready);
+            Assert.Equal(0, NativeCurioArt.ResidentPairs);
+            Assert.False(NativeCurioArt.TryGet("curio0", false, out _, out _));
+        }
+        finally { Dd2.ExpeditionViewStage.Props = null; }
+    }
+
+    [Fact]
     public void AChangedUsedFileFailsTheWholePairWithoutSubstitutingAnotherObject()
     {
         using var pack=new Pack();var state=State();

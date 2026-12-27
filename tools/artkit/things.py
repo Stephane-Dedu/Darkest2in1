@@ -158,6 +158,27 @@ class Thing:
             return ~((c >= low) & (c <= high)).all(1)
         return self._keep(test)
 
+    def cut(self, normal, at):
+        """Cut in two by a plane (points where normal·p = at), as (what lies below, what lies above)."""
+        n = np.asarray(normal, float)
+        n = n / np.linalg.norm(n)
+        below, above = [], []
+        for m in self.meshes:
+            far = m.points @ n - at
+            low, high = _clip(m, -far), _clip(m, far)
+            below += [low] if low else []
+            above += [high] if high else []
+        return Thing(below), Thing(above)
+
+    def faceted(self):
+        """Every face lit by the way it really looks: some of DD2's flat walls carry normals bent for its own shader."""
+        meshes = []
+        for m in self.meshes:
+            points, uv = m.points[m.faces].reshape(-1, 3), m.uv[m.faces].reshape(-1, 2)
+            faces = np.arange(len(points)).reshape(-1, 3)
+            meshes.append(Mesh(points, uv, flat_normals(points, faces), faces, m.paint, m.name))
+        return Thing(meshes)
+
     def named(self, *names):
         return Thing([m for m in self.meshes if any(n in m.name for n in names)])
 
@@ -205,6 +226,35 @@ class Thing:
             start += len(m.points)
         out = [Thing(o) for o in out if o and sum(len(x.faces) for x in o) >= least]
         return sorted(out, key=lambda t: t.box[0][0])
+
+
+def _clip(m, side):
+    """The part of a mesh where side >= 0, its cut triangles divided along the edge."""
+    s = side[m.faces]
+    count = (s >= 0).sum(1)
+    faces, extra = [m.faces[count == 3]], []
+    points, uv, normals = [m.points], [m.uv], [m.normals]
+    start = len(m.points)
+    for f, v in zip(m.faces[(count > 0) & (count < 3)], s[(count > 0) & (count < 3)]):
+        ring = []
+        for k in range(3):
+            a, b = k, (k + 1) % 3
+            if v[a] >= 0:
+                ring.append(f[a])
+            if (v[a] >= 0) != (v[b] >= 0):
+                t = v[a] / (v[a] - v[b])
+                points.append((m.points[f[a]] * (1 - t) + m.points[f[b]] * t)[None])
+                uv.append((m.uv[f[a]] * (1 - t) + m.uv[f[b]] * t)[None])
+                normals.append((m.normals[f[a]] * (1 - t) + m.normals[f[b]] * t)[None])
+                ring.append(start)
+                start += 1
+        extra += [[ring[0], ring[k], ring[k + 1]] for k in range(1, len(ring) - 1)]
+    if extra:
+        faces.append(np.array(extra, np.int32))
+    faces = np.concatenate(faces)
+    if not len(faces):
+        return None
+    return Mesh(np.concatenate(points), np.concatenate(uv), np.concatenate(normals), faces, m.paint, m.name)
 
 
 SKIP = ('vfx', 'smoke', 'glow', 'collider', 'collision', 'shadow', 'fog')

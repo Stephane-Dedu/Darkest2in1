@@ -13111,3 +13111,26 @@ strips of the first four fights showed, with the cause of each:
 - **DD1's own trinkets** (`Dd1Trinkets.Finds`): 158 of the 170 ordinary ones have effects that all work in DD2's fights
   (`Dd1TrinketEffect.Whole`). Two in three finds, rewards and wagon goods are theirs (`TrinketPool.Dd1Share`), heroes' own only
   for classes the stagecoach can bring. The words lost their notes ("DD1 ACC adaptation"), and equal lines are added up.
+
+## 2026-12-27 (04:20): curios, obstacles and traps are objects of the place
+
+- 62 objects (`tools/artkit/props.py`), 77 names in two states, are put together from DD2's own models: crates, bookshelves,
+  shrines, spikes, the beastmen's stakes, a bone cart, a wrecked boat, the Shambler's altar. DD1's paintings are only drawn
+  where no object exists (`faded_memory`), in the curio check pages, or when the pack is missing.
+- **`.prop` file**: 88-byte head `<4s11i10f` (`DD3P`, version 1, points, solid and cut indices, sizes of the paint, light and
+  ground-shadow maps, body length, shadow rectangle, box), then a deflated body: points, paint coordinates, triangles, the
+  paint's red, green, blue planes, four light planes (sky, lamp from the left, lamp from the right, own glow), holes, shadow.
+  Rows are stored as differences to the row above. `SceneProp` (Core) reads it and lights the picture once per hall: paint ×
+  (sky × `HeroLight` tint + lamps × left/right + glow), linear, with a shoulder above .75, whole mip chain. 4.5 ms to read and
+  10 ms to light on a worker thread; 1.4 MB per picture.
+- **`props.json`** holds kind (`hall`, `room`, `block`, `trap`) and size per object. `SceneStands` (Core) says what stands where:
+  hall objects at screen x 1040, room objects at 1180, never left of 905 where the party stands; obstacles and traps on the road.
+- **`ExpeditionViewStage.Props.cs`** loads what the current and the next places need (two workers, at most 48 lit objects), draws
+  them into the place itself, so they are in the road, in the passage and behind the fight, and draws the rim: eight shifted
+  copies in one colour, pushed back along the line of sight. The loading page waits up to 2 s for them.
+- A trap that went off keeps its sprung shape (`HallTile.Sprung`), a disarmed one lies as it lay. Cleared obstacles and opened
+  curios stay.
+- An opened chest needs its lid hinged at the back edge of the cut; DD2's fountains bend with the wall and must be pressed flat
+  before they are cut (`Thing.faceted`), or the two halves are lit differently.
+- Stand-in: `furnish=[#hall,]crate,-,b:rubble,t:spikes*,room:id` puts objects on a hall's squares, `hall=corridor,tile[,back]`
+  puts the party there. Wait 2.5 s after `hall=` for the fade.

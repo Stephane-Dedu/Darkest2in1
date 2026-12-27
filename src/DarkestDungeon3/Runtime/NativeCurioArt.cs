@@ -66,7 +66,8 @@ internal static class NativeCurioArt
         // and prevent the new current tile from ever entering the cache.
         var desired = new List<NativeCurioPainting>();
         long desiredPixels = 0;
-        foreach (var art in Nearby(expedition).Select(id => _catalog.Get(id, expedition.Quest?.Dungeon)?.Art).Where(art => art != null)
+        // What the place shows as an object of its own needs no painting.
+        foreach (var art in Nearby(expedition).Where(id => !Dd2.ExpeditionViewStage.HasProp(id)).Select(id => _catalog.Get(id, expedition.Quest?.Dungeon)?.Art).Where(art => art != null)
                      .GroupBy(art => art.Id).Select(group => group.First()))
         {
             if (desired.Count >= MaxResidentPairs) break;

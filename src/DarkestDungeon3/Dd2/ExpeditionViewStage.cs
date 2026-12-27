@@ -290,7 +290,11 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (driver.Phase == Phase.Embarking)
         {
             _colours.Ready();
-            if (_catalogLoad == null && exp.Map != null) Stock(exp, null, null);
+            if (_catalogLoad == null && exp.Map != null)
+            {
+                Stock(exp, null, null);
+                TickProps(exp, hurry: true);
+            }
         }
         TickPassage(exp);
         DrawRoad(exp);
@@ -335,6 +339,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             if (plate == null && (scene == null || !scene.Painted)) _sceneRead.Request(scene);
         }
         Stock(exp, scene, _nightfall ? _next : (IsCrossing(exp) && !_arriving ? BehindTheGate(exp) : null));
+        TickProps(exp, hurry: Shade >= 1f);
         if (scene != null && scene.Painted && _geometry == null && !_plateFailed)
         {
             try
@@ -441,6 +446,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         {
             if (dark) foreach (var part in _sceneMeshes) DrawPart(part, _geometry.transform.localToWorldMatrix, _camera);
             DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
+            DrawProps(Matrix4x4.Translate(Origin), _camera);
             DrawStars(scene, Matrix4x4.Translate(Origin), x, _camera);
         }
         _camera.enabled = redraw;
@@ -857,6 +863,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         ReleaseScene();
         ReleaseCamera();
         LeaveCamp();
+        ClearProps();
         if (_vertexPaintHandle.IsValid()) Addressables.Release(_vertexPaintHandle);
         _vertexPaintHandle = default;
         _vertexPaint = null;

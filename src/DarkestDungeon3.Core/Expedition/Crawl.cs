@@ -1083,6 +1083,7 @@ public sealed class Crawl
             Emit(CrawlEventType.TrapDisarmed, tile: tile, contentId: tile.ContentId, heroId: hero);
             return;
         }
+        tile.Sprung = true;
         if (hero != null)
         {
             if (trap != null)

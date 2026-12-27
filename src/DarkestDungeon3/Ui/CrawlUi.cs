@@ -499,11 +499,14 @@ internal sealed partial class CrawlUi
         ExpeditionViewStage partyView = null)
     {
         if (PreviewCurio != null) { DrawProp("curios", PreviewCurio, false, PropX, hoverable: true); return; }
+        // A place of the 3D scenery shows its own objects; here they are only pointed at.
+        var place = floor != null ? ExpeditionViewStage.Instance : null;
         if (exp.InRoom)
         {
             var room = crawl.CurrentRoom;
             bool memory = FadedMemory.Here(exp);
-            if (room?.CurioId != null)
+            if (room?.CurioId != null && place?.Shows(-1) == true) PointAt(place, "curios", -1, !memory && !room.CurioTaken);
+            else if (room?.CurioId != null)
             {
                 var roomPlacement = floor?.Project(PropX);
                 DrawPlacedProp("curios", room.CurioId, room.CurioTaken,
@@ -527,6 +530,11 @@ internal sealed partial class CrawlUi
                 HallContent.Obstacle => "obstacles",
                 _ => "traps",
             };
+            if (place?.Shows(i) == true)
+            {
+                if (k == 0) PointAt(place, kind, i, !tile.Resolved);
+                continue;
+            }
             var placement = floor?.Project(PropX, i);
             float x = placement?.X ??
                 (PropX + CorridorSceneMotion.PropOffset(panorama?.width ?? 0, panorama?.height ?? 0, c.Tiles.Count, k, slide));
@@ -634,6 +642,19 @@ internal sealed partial class CrawlUi
     }
 
     private const float PropX = 1040;
+
+    /// <summary>The object on the party's square, which the place draws: click a curio or drop something on it, click a
+    /// spotted trap to disarm it (DD1).</summary>
+    private static void PointAt(ExpeditionViewStage place, string kind, int spot, bool open)
+    {
+        if (!open || kind == "obstacles" || !place.PropAt(spot, Event.current.mousePosition, out var area)) return;
+        if (kind == "curios") InteractWithPainting(area);
+        else
+        {
+            Gui.Text(new Rect(area.center.x - 120, area.y - 30, 240, 26), "Click to disarm", 18, Color.white, TextAnchor.MiddleCenter);
+            if (Gui.Hotspot(area)) TrapClicked = true;
+        }
+    }
 
     private static void InteractWithPainting(Rect area)
     {

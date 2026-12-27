@@ -1356,7 +1356,8 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
       fight, DD1's own trinkets beside DD2's.
 - [ ] Trinkets against a kind of monster (DD1's man, beast, unholy) and those that change food or stress healing: left out of
       the finds until they work.
-- [ ] Curios and obstacles in DD2's style, all in place when a hall is entered.
+- [?] Curios, obstacles and traps as 3D objects made of DD2's own models, each before and after use, lit by the region's lamps
+      and all in place when a hall is entered; a thin line of light round what the party can use.
 - [ ] Finer ground in every region.
 - [ ] Hamlet: red for what can't be paid, closed buildings take no hero, a better Guild.
 - [ ] Quest map: depth, camera, regions told apart.

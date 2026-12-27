@@ -57,6 +57,7 @@ internal sealed partial class ExpeditionViewStage
                 var space = Matrix4x4.Translate(Aside) * _geometry.transform.localToWorldMatrix;
                 foreach (var sceneMesh in _sceneMeshes) DrawPart(sceneMesh, space, _fightCamera);
                 DrawGates(exp, _choice, Matrix4x4.Translate(Origin + Aside), _fightCamera);
+                DrawProps(Matrix4x4.Translate(Origin + Aside), _fightCamera);
                 DrawStars(_choice, Matrix4x4.Translate(Origin + Aside), _viewAt, _fightCamera);
                 _fightCamera.enabled = true;
             }

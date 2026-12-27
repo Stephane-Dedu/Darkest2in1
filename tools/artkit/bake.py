@@ -1,0 +1,247 @@
+"""Turns the objects of props.py into the files the mod reads: one atlas each, with the light left open.
+
+The mod lights an object itself, on the spot where it stands. So a file holds the paint, and beside it how much of
+the sky, of a lamp on the left and of a lamp on the right reaches every point (shadows of the object on itself
+included), and how much it shines by itself.
+
+  python bake.py out-folder [id… | missing | index]
+"""
+import json
+import os
+import struct
+import sys
+import zlib
+
+import numpy as np
+import xatlas
+from scipy import ndimage
+
+import look
+import props
+import soft
+import view
+
+DENSITY = 124            # picture points for one unit of the place
+EYES = (-11.5, -6., 0., 6., 11.5)
+LEFT = np.array([-.80, .42, -.43])      # toward the lamp on the left
+RIGHT = LEFT * [-1, 1, 1]
+
+
+HEAD = struct.Struct('<4s11i10f')
+
+
+def seen(thing):
+    """The triangles that some seat in the picture can see (what stands behind cut-out paint counts as seen)."""
+    keep = [np.zeros(len(m.faces), bool) for m in thing.meshes]
+    for x in EYES:
+        for with_cut in (False, True):
+            picture = soft.Picture(1500, 1500)
+            firsts = []
+            for m in thing.meshes:
+                if m.paint.cut and not with_cut:
+                    firsts.append(None)
+                    continue
+                v = view.project(m.points, x=x, scale=2)
+                v[:, 0] += 750 + x * 200
+                v[:, 1] += 1400 - 900
+                firsts.append(picture.draw(v, m.faces))
+            shown = np.unique(picture.face)
+            for k, (first, m) in enumerate(zip(firsts, thing.meshes)):
+                if first is not None:
+                    mine = shown[(shown >= first) & (shown < first + len(m.faces))] - first
+                    keep[k][mine] = True
+    for k, m in enumerate(thing.meshes):
+        corner = m.points[m.faces]
+        flat = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+        middle = corner.mean(1)
+        facing = np.zeros(len(m.faces), bool)
+        for x in EYES:
+            facing |= ((view.EYE + [x, 0, 0] - middle) * flat).sum(1) > 0
+        keep[k] &= facing | m.paint.cut
+        # small neighbours of what is seen, so that no pinhole opens where one was missed
+        points = np.unique(m.faces[keep[k]])
+        touch = np.isin(m.faces, points).all(1) & facing
+        keep[k] |= touch
+    return keep
+
+
+def rays_for(thing):
+    corners = np.concatenate([m.points[m.faces].reshape(-1, 9) for m in thing.meshes])
+    return soft.Rays(corners)
+
+
+def around(n, count, seed=3):
+    """Directions spread over the half sphere about each normal, more of them near it."""
+    r = np.random.default_rng(seed)
+    u, v = (np.arange(count) + .5) / count, (np.arange(count) * .61803399) % 1
+    a = 2 * np.pi * (v[None] + r.random((len(n), 1)))
+    s = np.sqrt(u)[None]
+    side = np.where(np.abs(n[:, :1]) < .7, [[1., 0, 0]], [[0, 1., 0]])
+    t = np.cross(n, side)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    b = np.cross(n, t)
+    return (t[:, None] * (np.cos(a) * s)[..., None] + b[:, None] * (np.sin(a) * s)[..., None]
+            + n[:, None] * np.sqrt(1 - u)[None, :, None]).astype(np.float32)
+
+
+def light(rays, p, n, sky=40, lamp=8):
+    """(sky, left lamp, right lamp) that reach points of a surface."""
+    n = np.where(np.isfinite(n).all(1, keepdims=True) & (np.abs(n).sum(1, keepdims=True) > .1), n, [[0, 1, 0]]).astype(np.float32)
+    start = p + n * .012
+    way = around(n, sky)
+    flat = way.reshape(-1, 3)
+    many = np.repeat(start, sky, 0)
+    far = rays.reach(many, flat, far=3.0)
+    open_ = np.clip(far / 3.0, 0, 1) ** .6
+    down = flat[:, 1] < -.05                      # toward the ground: it throws back a little
+    ground = np.where(down, many[:, 1] / np.maximum(-flat[:, 1], .05), 9e9)
+    open_ = np.where(down & (ground < far), .42 * np.clip(ground / 1.2, .25, 1), open_)
+    out = [open_.reshape(-1, sky).mean(1)]
+    r = np.random.default_rng(9)
+    for toward in (LEFT, RIGHT):
+        d = toward + r.normal(0, .09, (len(p) * lamp, 3))
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        free = rays.reach(np.repeat(start, lamp, 0), d.astype(np.float32), far=6.0) >= 6.0
+        out.append(np.clip((n * toward).sum(1) * 1.08 + .08, 0, 1) * free.reshape(-1, lamp).mean(1))
+    return np.stack(out, 1).astype(np.float32)
+
+
+def grow(picture, held, steps):
+    """Fills the gaps between the charts with their nearest colour."""
+    where = ndimage.distance_transform_edt(~held, return_distances=False, return_indices=True)
+    return picture[where[0], where[1]]
+
+
+def ground_shadow(thing, rays, step=24, margin=.8):
+    """How much of the sky the object keeps from the ground round its foot."""
+    low, high = thing.box
+    x0, x1, z0, z1 = low[0] - margin, high[0] + margin, max(low[2] - margin, -2.2), high[2] + margin
+    w, h = int(np.ceil((x1 - x0) * step / 8) * 8), int(np.ceil((z1 - z0) * step / 8) * 8)
+    x, z = np.meshgrid(x0 + (np.arange(w) + .5) / w * (x1 - x0), z0 + (np.arange(h) + .5) / h * (z1 - z0))
+    p = np.stack([x.ravel(), np.full(x.size, .02), z.ravel()], 1).astype(np.float32)
+    n = np.tile(np.array([[0, 1, 0]], np.float32), (len(p), 1))
+    far = rays.reach(np.repeat(p, 72, 0), around(n, 72).reshape(-1, 3), far=2.6)
+    shade = 1 - (np.clip(far / 2.6, 0, 1) ** .7).reshape(-1, 72).mean(1).reshape(h, w)
+    shade = ndimage.gaussian_filter(shade, 1.2)
+    edge = np.minimum(np.minimum(np.arange(w), np.arange(w)[::-1])[None] / (margin * step * .8),
+                      np.minimum(np.arange(h), np.arange(h)[::-1])[:, None] / (margin * step * .8)).clip(0, 1)
+    return (x0, z0, x1, z1), (np.clip(shade * 1.25, 0, 1) * edge * 235).astype(np.uint8)
+
+
+def bake(thing):
+    thing = thing.cut((0, 1, 0), -.06)[1]
+    keep = seen(thing)
+    blocks = rays_for(thing)
+    parts = [(m, k) for m, k in zip(thing.meshes, keep) if k.any()]
+    atlas = xatlas.Atlas()
+    for m, k in parts:
+        atlas.add_mesh(m.points, m.faces[k].astype(np.uint32), m.normals)
+    chart, pack = xatlas.ChartOptions(), xatlas.PackOptions()
+    chart.max_iterations = 2
+    chart.max_cost = 4.0
+    pack.padding, pack.bilinear, pack.resolution, pack.texels_per_unit = 3, True, 0, DENSITY
+    atlas.generate(chart, pack)
+    w, h = atlas.width, atlas.height
+    w, h = (w + 3) // 4 * 4, (h + 3) // 4 * 4
+    colour = np.zeros((h * 2, w * 2, 4), np.float32)
+    lamp = np.zeros((h // 2, w // 2, 4), np.float32)
+    fine, coarse = np.zeros((h * 2, w * 2), bool), np.zeros((h // 2, w // 2), bool)
+    points, uvs, solid, cut = [], [], [], []
+    first = 0
+    for i, (m, k) in enumerate(parts):
+        back, faces, uv = atlas[i]
+        uv = uv * [atlas.width / w, atlas.height / h]
+        faces = faces.astype(np.int32)
+        p, n, t = m.points[back], m.normals[back], m.uv[back]
+        for grid, held, target in ((2, fine, colour), (.5, coarse, lamp)):
+            gh, gw = held.shape
+            picture = soft.Picture(gw, gh)
+            picture.draw(np.column_stack([uv[:, 0] * gw, uv[:, 1] * gh, np.zeros(len(uv)), np.ones(len(uv))]), faces)
+            mine = picture.face >= 0
+            f, b = faces[picture.face[mine]], picture.bary[mine][:, :, None]
+            if grid == 2:
+                at = (t[f] * b).sum(1)
+                s, ty, ox, oy = m.paint.tiling
+                c = soft.sample(look.texture(m.paint.reader), at[:, 0] * s + ox, at[:, 1] * ty + oy)
+                tint = np.array(m.paint.tint, np.float32)
+                target[mine] = np.column_stack([np.clip(c[:, :3], 0, 1) * tint, c[:, 3] if m.paint.cut else np.ones(len(c))])
+            else:
+                q, r = (p[f] * b).sum(1), (n[f] * b).sum(1)
+                r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
+                if m.paint.cut:
+                    r[r[:, 2] > 0] *= -1
+                target[mine] = np.column_stack([light(blocks, q.astype(np.float32), r.astype(np.float32)),
+                                                np.full(len(q), min(1, m.paint.glow), np.float32)])
+            held |= mine
+        points.append(p)
+        uvs.append(uv)
+        (cut if m.paint.cut else solid).append(faces + first)
+        first += len(p)
+    colour, lamp = grow(colour, fine, 6), grow(lamp, coarse, 3)
+    colour = colour.reshape(h, 2, w, 2, 4).mean((1, 3))
+    lamp = np.stack([ndimage.gaussian_filter(lamp[:, :, c], .5) for c in range(4)], 2)
+    shadow = ground_shadow(thing, blocks)
+    empty = np.zeros((0, 3), np.int32)
+    return dict(points=np.concatenate(points), uv=np.concatenate(uvs), solid=np.concatenate(solid) if solid else empty,
+                cut=np.concatenate(cut) if cut else empty, colour=colour, lamp=lamp, shadow=shadow, box=thing.box)
+
+
+def pack(b):
+    """The file: 'DD3P', version, then sizes, then everything deflated."""
+    colour, lamp = b['colour'], b['lamp']
+    h, w = colour.shape[:2]
+    has_cut = len(b['cut']) > 0
+    paint = np.clip(np.round(colour[:, :, :3] * 127.5 / 2) * 2, 0, 255).astype(np.uint8)   # up to twice white, in even steps
+    # each row as the difference to the one above: flat paint becomes zeros
+    rows = np.vstack([paint[:1], paint[1:] - paint[:-1]])
+    layers = np.clip(np.round(lamp * 255), 0, 255).astype(np.uint8)
+    layers = np.vstack([layers[:1], layers[1:] - layers[:-1]])
+    rect, shade = b['shadow']
+    body = b''.join([
+        b['points'].astype('<f4').tobytes(), np.clip(np.round(b['uv'] * 65535), 0, 65535).astype('<u2').tobytes(),
+        b['solid'].astype('<i4').tobytes(), b['cut'].astype('<i4').tobytes(),
+        np.moveaxis(rows, 2, 0).tobytes(), np.moveaxis(layers, 2, 0).tobytes(),
+        np.clip(np.round(colour[:, :, 3] * 255), 0, 255).astype(np.uint8).tobytes() if has_cut else b'', shade.tobytes()])
+    deflate = zlib.compressobj(9, zlib.DEFLATED, -15)
+    packed = deflate.compress(body) + deflate.flush()
+    low, high = b['box']
+    head = HEAD.pack(b'DD3P', 1, len(b['points']), b['solid'].size, b['cut'].size, w, h, lamp.shape[1], lamp.shape[0],
+                       shade.shape[1], shade.shape[0], len(body), *rect, *low, *high)
+    return head + packed
+
+
+def room(folder, name):
+    """How far both states of an object reach from its foot: left, right, up, toward the viewer, away."""
+    boxes = []
+    for state in ('new', 'used'):
+        with open(os.path.join(folder, f"{name.replace(':', '-')}.{state}.prop"), 'rb') as file:
+            boxes.append(HEAD.unpack(file.read(HEAD.size))[-6:])
+    low, high = np.min(boxes, 0), np.max(boxes, 0)
+    return [round(float(v), 3) for v in (low[0], high[3], high[4], low[2], high[5])]
+
+
+def main(folder, names):
+    """One object after the other: DD2's bundles are too large to be open more than once."""
+    os.makedirs(folder, exist_ok=True)
+    total = 0
+    for name in names:
+        for n, state in enumerate(props.STAGE[name][0]()):
+            b = bake(state)
+            data = pack(b)
+            total += len(data)
+            open(os.path.join(folder, f"{name.replace(':', '-')}.{'used' if n else 'new'}.prop"), 'wb').write(data)
+            low, high = b['box']
+            print(f"{name + (' used' if n else ''):34} {len(data) // 1024:5} kB  {b['colour'].shape[1]}x{b['colour'].shape[0]}  "
+                  f"{len(b['solid']) + len(b['cut']):6} triangles  {'x'.join(f'{v:.1f}' for v in high - low)}", flush=True)
+    index = {name.replace(':', '-'): [kind, *room(folder, name)] for name, (_, kind) in props.STAGE.items()
+             if os.path.exists(os.path.join(folder, f"{name.replace(':', '-')}.new.prop"))}
+    with open(os.path.join(folder, 'props.json'), 'w') as file:
+        json.dump({'version': 1, 'props': index}, file)
+    print(f'{total / 1e6:.1f} MB')
+
+
+if __name__ == '__main__':
+    out, wanted = sys.argv[1], sys.argv[2:]
+    if wanted == ['missing']:
+        wanted = [n for n in props.STAGE if not os.path.exists(os.path.join(out, f"{n.replace(':', '-')}.used.prop"))]
+    main(out, [] if wanted == ['index'] else wanted or list(props.STAGE))

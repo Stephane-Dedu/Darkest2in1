@@ -6,6 +6,8 @@ namespace DarkestDungeon3.Dd2;
 internal sealed class ExpeditionViewStage
 {
     [System.ThreadStatic] internal static ExpeditionViewStage Instance;
+    [System.ThreadStatic] internal static System.Func<string, bool> Props;
+    internal static bool HasProp(string curio) => Props?.Invoke(curio) == true;
     private ExpeditionState _crossing;
     internal int Captures { get; private set; }
     internal (int Corridor, int Room) Endpoint { get; private set; }

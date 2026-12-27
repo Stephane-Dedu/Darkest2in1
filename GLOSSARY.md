@@ -39,6 +39,18 @@ _Avoid_: Random pick, assignment
 The place where a region's boss waits; it is never used for another room.
 _Avoid_: Boss room
 
+**Object**:
+A curio, obstacle or trap as a 3D thing of the place, made from DD2's models, with one shape before and one after use.
+_Avoid_: Prop (only the code says prop), sprite, painting
+
+**Stand**:
+Where an object is put in a place: the spot of its square, which way it looks, and whether it has been used.
+_Avoid_: Slot, anchor
+
+**Rim**:
+The thin line of light round an object the party can use from where it stands: gold for curios, red for traps.
+_Avoid_: Outline, highlight, glow
+
 **Rest**:
 The two rooms after setting out, eating or camping in which hunger keeps away.
 _Avoid_: Hunger buffer, hunger cooldown

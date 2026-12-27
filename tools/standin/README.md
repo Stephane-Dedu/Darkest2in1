@@ -38,8 +38,9 @@ Three runs at once fit four cores. `DRAFT=.6` draws at 60 %. Orders, in the orde
   `rich[=weeks]`, `event=<town event>`, `vilhelm`, `go`
   (or `opening[=picture]`: a new estate's Old Road, through its own pages)
 - once it stands: `calm` (the Hamlet has no event), `peace`, `clear`, `done` (the quest's goal is met),
-  `put=Content[,id[,scouted]]`
-- move: `stand=<roomId>`, `rooms`, `cast`, `room=n`, `door=n`, `travel=n`, `to=n`, `tile=corridor,tile`, `hold=-1|0|1`, `leave`
+  `put=Content[,id[,scouted]]`, `furnish=[#hall,]crate,-,b:rubble,t:spikes*,room:id` (what stands on a hall's squares: `b:`
+  blocks the way, `t:` a seen trap, `*` after use, `room:` the curio of the room at its end)
+- move: `stand=<roomId>`, `rooms`, `cast`, `room=n`, `door=n`, `travel=n`, `to=n`, `tile=corridor,tile`, `hall=corridor,tile[,back]`, `hold=-1|0|1`, `leave`
 - time and pictures: `wait=sec` (no cameras), `film=sec` (cameras run), `still` (cameras keep their last picture), `shot=name`,
   `flat=name`, `strip=name,count,gap[,cols]`, `ui=name,count,frames[,cols]`, `nofilm`
 - pages: `click=x,y`, `hover=`, `drag=`, `key=Escape`, `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
