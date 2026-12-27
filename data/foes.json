@@ -64,7 +64,7 @@
       "slime_lg": "ectoplasm_large_sword_attack", "slime_stun": "ectoplasm_large_goo_attack", "summon_little_slime": "ectoplasm_large_goo_buff" } },
     "crone": { "body": "coven_dedicant", "skills": {
       "curse_vulnerability": "dedicant_add_herbs", "fetid_censer": "dedicant_stab", "embrace_the_dark": "dedicant_buff" } },
-    "unclean_giant": { "body": "coven_custode", "skills": {
+    "unclean_giant": { "body": "coven_custode", "scale": 1.25, "skills": {
       "club_smack": "custode_melee_1", "confusion_spores": "custode_melee_2", "poison_spores": "custode_add_herbs" } },
     "virago_hateful": { "body": "coven_hateful_virago", "skills": {
       "ruinous_hex": "hateful_virago_ruinous_hex", "putrefying_breath": "hateful_virago_curse", "from_death_comes_life": "hateful_virago_add_herbs" } },

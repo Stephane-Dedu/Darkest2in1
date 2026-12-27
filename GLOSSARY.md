@@ -97,8 +97,20 @@ _Avoid_: Quest scroll, dossier, quest panel
 Where the quest map's eye stands when it has flown to a region; from everywhere else it sees the whole valley.
 _Avoid_: Lean, zoom level
 
+**Foe**:
+A monster of Darkest Dungeon 1 as it fights here: its own life, skills and mind on a body of Darkest Dungeon II.
+_Avoid_: Creature, port, converted enemy
+
+**Body**:
+The Darkest Dungeon II monster whose figure, movements and sounds a foe borrows.
+_Avoid_: Donor model, skin
+
 ## Working without the game
 
 **Stand-in**:
 The program in `tools/standin` that runs the mod's own code with the player's data on a machine without the game and draws its pictures.
 _Avoid_: Simulator, emulator, mock
+
+**Bench**:
+The part of the stand-in that plays whole fights by Darkest Dungeon II's own rules and tells what they cost, without pictures.
+_Avoid_: Combat simulator, auto battler

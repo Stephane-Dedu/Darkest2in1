@@ -1,4 +1,4 @@
-using System; using System.Collections; using System.Collections.Generic; using System.Linq; using System.Runtime.CompilerServices; using Assets.Code.Actor; using Assets.Code.Game; using Assets.Code.Roster; using Assets.Code.Utils; using DarkestDungeon3; using DarkestDungeon3.Core.Campaign; using DarkestDungeon3.Core.Expedition; using DarkestDungeon3.Dd2; using UnityEngine; using UObj = UnityEngine.Object;
+using System; using System.Collections; using System.Collections.Generic; using System.IO; using System.Linq; using System.Runtime.CompilerServices; using Assets.Code.Actor; using Assets.Code.Game; using Assets.Code.Roster; using Assets.Code.Utils; using DarkestDungeon3; using DarkestDungeon3.Core.Campaign; using DarkestDungeon3.Core.Expedition; using DarkestDungeon3.Dd2; using UnityEngine; using UObj = UnityEngine.Object;
 namespace Sim
 {
     /// <summary>A hero of the pretended run: what the mod reads from the game's own actor.</summary>
@@ -17,8 +17,34 @@ namespace Sim
         public static string Bundle(string cls) => cls is "crusader" or "sir_vilhelm" ? "dlc_dul_cru/dlc_dul_cru_hero_crusader_assets_all.bundle" : $"hero_{cls}_assets_basegame.bundle"; public static ActorBhv Make(uint guid, Transform parent, int layer, string pose)
         {
             var h = Troupe.Get(guid); if (h == null) return null; var go = new GameObject("actor_" + h.cls); go.transform.SetParent(parent, false); var a = go.AddComponent<ActorBhv>(); a.m_ActorGuid = guid; var f = new Figure { guid = guid, cls = h.cls, readyAt = Time.unscaledTime + LoadSeconds }; of.Add(a, f); string cls = h.cls; var path = cls is "crusader" or "sir_vilhelm" ? "Assets/DLC_dul_cru/Data/Characters/Heroes/crusader/crusader_art_prefab.prefab" : $"Assets/Data/Characters/Heroes/{cls}/{cls}_art_prefab.prefab"; var prefab = Store.Load(Bundle(cls), path, typeof(GameObject)) as GameObject; if (prefab == null) { var alt = Store.Names(Bundle(cls)).FirstOrDefault(n => n.EndsWith("_art_prefab.prefab")); if (alt != null) prefab = Store.Load(Bundle(cls), alt, typeof(GameObject)) as GameObject; } if (prefab == null) { Missing.Hit("no model for " + cls); return a; }
-            f.art = UObj.Instantiate(prefab, go.transform, false); f.art.name = cls; f.art.SetActive(false); foreach (var t in f.art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; var modes = f.art.GetComponentInChildren<ActorModesBhv>(true); if (modes != null && modes.m_bindings != null) foreach (var m in modes.m_bindings) f.modes.Add((m.modeId, m.root, m.root.GetComponentInChildren<Animator>(true), 0)); else f.modes.Add(("", f.art, f.art.GetComponentInChildren<Animator>(true), 0));
-            for (int i = 0; i < f.modes.Count; i++) { var m = f.modes[i]; if (m.anim == null) continue; var p = Player.Of(m.anim); f.modes[i] = (m.id, m.root, m.anim, p.g != null && p.now >= 0 ? (int)p.g.states[p.now].name : 0); } var own = f.art.GetComponent<MaterialPropertyBhv>(); a.m_MaterialPropertyBlocks = own != null ? new() { own } : f.art.GetComponentsInChildren<MaterialPropertyBhv>(true).Where(m => m.transform.parent.GetComponentInParent<MaterialPropertyBhv>(true) == null).ToList(); if (pose != null) { Show(f); f.Now?.Play(pose); } return a;
+            Dress(a, f, prefab, layer); if (pose != null) { Show(f); f.Now?.Play(pose); } return a;
+        }
+        static void Dress(ActorBhv a, Figure f, GameObject prefab, int layer)
+        {
+            f.art = UObj.Instantiate(prefab, a.transform, false); f.art.name = f.cls; f.art.SetActive(false); foreach (var t in f.art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; var modes = f.art.GetComponentInChildren<ActorModesBhv>(true); if (modes != null && modes.m_bindings != null) foreach (var m in modes.m_bindings) f.modes.Add((m.modeId, m.root, m.root.GetComponentInChildren<Animator>(true), 0)); else f.modes.Add(("", f.art, f.art.GetComponentInChildren<Animator>(true), 0));
+            for (int i = 0; i < f.modes.Count; i++) { var m = f.modes[i]; if (m.anim == null) continue; var p = Player.Of(m.anim); f.modes[i] = (m.id, m.root, m.anim, p.g != null && p.now >= 0 ? (int)p.g.states[p.now].name : 0); } var own = f.art.GetComponent<MaterialPropertyBhv>(); a.m_MaterialPropertyBlocks = own != null ? new() { own } : f.art.GetComponentsInChildren<MaterialPropertyBhv>(true).Where(m => m.transform.parent.GetComponentInParent<MaterialPropertyBhv>(true) == null).ToList();
+        }
+        static Dictionary<string, (string Bundle, string Path)> arts;
+        /// <summary>Where the art prefab of one of DD2's creatures is, in whichever faction's bundle.</summary>
+        public static (string Bundle, string Path)? Art(string id)
+        {
+            if (arts == null)
+            {
+                arts = new(StringComparer.OrdinalIgnoreCase);
+                foreach (var file in Directory.GetFiles(Store.Root + "/", "*faction_*.bundle", SearchOption.AllDirectories))
+                {
+                    string bundle = Path.GetRelativePath(Store.Root + "/", file);
+                    foreach (var n in Store.Names(bundle)) if (n.EndsWith("_art_prefab.prefab", StringComparison.OrdinalIgnoreCase)) arts[Path.GetFileName(n).Replace("_art_prefab.prefab", "")] = (bundle, n);
+                }
+            }
+            return arts.TryGetValue(id, out var x) || arts.TryGetValue(id.Replace("cave_", ""), out x) ? x : null;   // the caves' swine are named without their caves
+        }
+        /// <summary>One of DD2's creatures as a figure of its own, for a pretended fight.</summary>
+        public static ActorBhv Foe(string id, uint guid, Transform parent, int layer)
+        {
+            if (Art(id) is not { } at || Store.Load(at.Bundle, at.Path, typeof(GameObject)) is not GameObject prefab) { Missing.Hit("no model for " + id); return null; }
+            var go = new GameObject("actor_" + id); go.transform.SetParent(parent, false); var a = go.AddComponent<ActorBhv>(); a.m_ActorGuid = guid;
+            var f = new Figure { guid = guid, cls = id, readyAt = Time.unscaledTime }; of.Add(a, f); Dress(a, f, prefab, layer); a.m_CharacterRoot = f.art.transform; return a;
         }
         public static void Show(Figure f) { if (f.art == null) return; f.shown = true; f.art.SetActive(true); for (int i = 0; i < f.modes.Count; i++) if (f.modes.Count > 1) f.modes[i].root.SetActive(i == f.mode); if (f.Now != null) Player.Of(f.Now).Play(f.modes[f.mode].idle, 0); }
         public static void Animate(float dt) { foreach (var a in Reg.Snapshot().OfType<SAnim>()) if (a.enabled && a.go.Live && a.controller != null && (a.cull == AnimatorCullingMode.AlwaysAnimate || Seen(a))) Player.Of(a).Tick(a.mode == AnimatorUpdateMode.UnscaledTime ? Clock.UnscaledDelta : dt); } static bool Seen(SAnim a) => true;
@@ -55,7 +81,7 @@ namespace N
         public static void ApplyStressDamage(ActorInstance a, float damage, bool resist, Assets.Code.Source.SourceType s, string id, uint by) { var h = H(a); h.stress = Math.Min(h.stressMax, h.stress + damage); }
         public static void ApplyStressHeal(ActorInstance a, float heal, Assets.Code.Source.SourceType s) { var h = H(a); h.stress = Math.Max(0, h.stress - heal); }
         static Hero H(ActorInstance a) => Troupe.Of(a) ?? throw new Exception("an actor of the game itself"); public static uint get_ActorGuid(ActorInstance a) => H(a).guid; public static float get_HpRaw(ActorInstance a) => H(a).hp; public static float get_HpRounded(ActorInstance a) => Mathf.CeilToInt(H(a).hp); public static float get_CurrentHpMax(ActorInstance a) => H(a).hpMax; public static float get_Stress(ActorInstance a) => H(a).stress; public static float get_StressMax(ActorInstance a) => H(a).stressMax; public static bool get_IsLiving(ActorInstance a) => !H(a).dead; public static string get_ActorDataId(ActorInstance a) => H(a).cls; public static string get_ActorName(ActorInstance a) => H(a).name; public static IReadOnlyList<string> GetEquippedCombatSkillIds(ActorInstance a) => H(a).skills; public static IReadOnlyList<string> GetEquippedCombatSkillIds(ActorInstance a, Predicate<Assets.Code.Skill.SkillInstance> ok, bool a1, bool a2, bool a3, bool a4, bool a5, bool a6) => H(a).skills;
-        static float Stat(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => t == Assets.Code.Actor.ActorStatType.CRIT_CHANCE ? .05f : t == Assets.Code.Actor.ActorStatType.SPEED ? 3 : t == Assets.Code.Actor.ActorStatType.RESISTANCE ? sub == "death" ? .75f : .2f : 0; public static float GetClampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t) => Stat(a, t, null); public static float GetClampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => Stat(a, t, sub); public static bool GetIsStatusActive(ActorInstance a, Assets.Code.Actor.ActorStatusType t) => false;
+        static float Stat(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => t == Assets.Code.Actor.ActorStatType.CRIT_CHANCE ? .05f : t == Assets.Code.Actor.ActorStatType.SPEED ? 3 : t == Assets.Code.Actor.ActorStatType.RESISTANCE ? sub == "death" ? .75f : .2f : 0; public static float GetClampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t) => Stat(a, t, null); public static float GetClampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => Stat(a, t, sub); public static float GetUnclampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => Stat(a, t, sub); public static bool GetIsStatusActive(ActorInstance a, Assets.Code.Actor.ActorStatusType t) => false;
     }
     public static class DarkestDungeon3_Dd2_Dd2Party
     {

@@ -1,16 +1,21 @@
 // patch open <out> <dlls...>            : every type and member public (compile references)
 // patch wire <native.dll> <out> <dlls…> : same, and engine calls go to the stand-in
+//   KEEP=Type,Type::Method,… : code of the game that keeps itself although the stand-in has a substitute (dots and slashes as _)
 using Mono.Cecil; using Mono.Cecil.Cil; using Mono.Cecil.Rocks;
+// patch rename <from> <to> <out> <dlls…> : a library under another name, and the references of the others to it
+if(args[0]=="rename"){ foreach(var f in args.Skip(4)){ var m=ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(f))); if(m.Assembly.Name.Name==args[1]){ m.Assembly.Name.Name=args[2]; m.Name=args[2]+".dll"; } foreach(var r in m.AssemblyReferences) if(r.Name==args[1]) r.Name=args[2]; m.Write(Path.Combine(args[3],m.Assembly.Name.Name+".dll")); } return; }
 string mode=args[0]; string nativePath=mode=="wire"?args[1]:null; string outDir=args[mode=="wire"?2:1]; var files=args.Skip(mode=="wire"?3:2).SelectMany(a=>Directory.Exists(a)?Directory.GetFiles(a,"*.dll"):new[]{a}).ToList();
 Directory.CreateDirectory(outDir); var resolver=new DefaultAssemblyResolver(); foreach(var d in files.Select(Path.GetDirectoryName).Distinct()) resolver.AddSearchDirectory(d); if(nativePath!=null) foreach(var np in nativePath.Split(',')) resolver.AddSearchDirectory(Path.GetDirectoryName(np)); foreach(var d in new[]{"/home/user/refs/managed","/home/user/refs/bepinex","/home/user/sim/extra"}) resolver.AddSearchDirectory(d);
 var natives=nativePath==null?null:nativePath.Split(',').Select(np=>ModuleDefinition.ReadModule(np,new ReaderParameters{AssemblyResolver=resolver})).ToList(); var native=natives?[0];
 var table=new Dictionary<string,List<MethodDefinition>>(); MethodDefinition missing=null;
 if(native!=null) foreach(var part in natives){ foreach(var t in part.Types){ if(t.Name=="Missing"&&t.Namespace=="Sim") missing=t.Methods.First(m=>m.Name=="Hit"); if(t.Namespace!="N") continue; foreach(var m in t.Methods) if(m.IsStatic&&m.IsPublic){ var k=t.Name+"::"+m.Name; if(!table.TryGetValue(k,out var l)) table[k]=l=new(); l.Add(m);} } }
+var keep=new HashSet<string>((Environment.GetEnvironmentVariable("KEEP")??"").Split(',',StringSplitOptions.RemoveEmptyEntries));
 int wired=0,stub=0; var used=new HashSet<string>(); var known=new HashSet<string>();
 foreach(var f in files){ ModuleDefinition mod; try{ mod=ModuleDefinition.ReadModule(f,new ReaderParameters{AssemblyResolver=resolver}); }catch(BadImageFormatException){ continue; }
  foreach(var t in mod.GetTypes().ToList()){ if(native==null) Open(t); else if(t.FullName=="HarmonyLib.AccessTools") foreach(var hf in t.Fields) hf.IsInitOnly=false; var tn=t.FullName.Replace('.','_').Replace('/','_').Replace('`','_'); known.Add(tn);
   foreach(var m in t.Methods.ToList()){ if(native==null) continue; bool ext=(m.IsInternalCall||m.IsPInvokeImpl)&&!m.HasBody; 
    MethodDefinition to=null; if(table.TryGetValue(tn+"::"+Nice(m.Name),out var c)) to=Match(m,c);
+   if(to!=null&&!ext&&(keep.Contains(tn)||keep.Contains(tn+"::"+Nice(m.Name)))) continue;   // the game's own code stays
    if(to==null&&!ext) continue; if(to!=null) used.Add(tn+"::"+to.Name+"/"+to.Parameters.Count);
    m.PInvokeInfo=null; m.IsInternalCall=false; m.IsPInvokeImpl=false; m.ImplAttributes&=~(MethodImplAttributes.InternalCall|MethodImplAttributes.Native|MethodImplAttributes.PreserveSig); var b=m.Body=new MethodBody(m); var il=b.GetILProcessor();
    if(to!=null){ int n=m.Parameters.Count+(m.HasThis?1:0); for(int i=0;i<n;i++) il.Append(Arg(il,m,i)); MethodReference r=mod.ImportReference(to); if(to.HasGenericParameters){ var g=new GenericInstanceMethod(r); foreach(var p in m.GenericParameters.Count==to.GenericParameters.Count?m.GenericParameters:m.DeclaringType.GenericParameters) g.GenericArguments.Add(p); r=g; } il.Emit(OpCodes.Call,r); if(to.ReturnType.FullName=="System.Void"&&m.ReturnType.FullName!="System.Void") throw new Exception("returns nothing: "+m.FullName); if(to.ReturnType.FullName!="System.Void"&&m.ReturnType.FullName=="System.Void") il.Emit(OpCodes.Pop); il.Emit(OpCodes.Ret); wired++; }

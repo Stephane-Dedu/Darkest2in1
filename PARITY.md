@@ -1341,6 +1341,11 @@ pictures of the mod's own code (`tools/standin`) and by tests.
   DD1's own lettering for headings, Ubuntu (DD1's text face) for texts.
 - [?] "look up dd1 menu, i think trinkets should be bottom right still": DD1's trinket button on the quest map and the provisions
   page, where the Hamlet has it. "Embark" stands beside the party, where "Provision" does.
+- [?] A monster killed by a critical hit leaves the field at once (it fell as a corpse and the fight waited up to 8 s for it: seen
+  in the log of this test).
+- [?] "vilhelm does something weird when using dark hand, i think his hand uses wrongs axes": the arm has its own axes (MODLOG 10:30).
+- [ ] "for later on, we need to make him more darkest dungeon 2 style if possible, maybe remaking his entire model if necessary": a
+  picture first.
 - [x] "can you make a case study of darkest dungeon 1 too": https://claude.ai/artifact/Cc8Vq2967HEKqWvuxuGrH8
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
@@ -1348,7 +1353,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
    camp and in a fight (there in DD2's own pause). Drawn in the stand-in; Vilhelm and the Shieldbreaker have no gesture for it yet.
 2. [ ] Heroes who speak: DD1's lines in its balloons (resolve, acts and refusals, misses, camp, curios).
 3. [ ] Close-ups for curios, traps and rubble.
-4. [ ] More different fights for beginners (7 to 19 groups a region today, 31 to 36 in DD1).
+4. [?] More different fights: DD1's own groups hold two of three fights in DD2's regions (31 to 36 more groups a region for
+   beginners), with DD1's skills, stress and minds on DD2's bodies ("DD1 skills on DD2 bodies first", 27 December 09:29). Whole
+   fights played on the bench by DD2's rules, every group looked at in its place (MODLOG 2026-12-27, 15:30).
 5. [ ] A way back after a wipe: the Shrieker's quest gives lost trinkets back.
 6. [ ] Money that forces a choice, checked by play.
 7. [ ] Pages that read at a glance: the lettering.

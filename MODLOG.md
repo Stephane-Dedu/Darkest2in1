@@ -13298,3 +13298,41 @@ strips of the first four fights showed, with the cause of each:
   thrust at the foe, a claw that slowly closes while the life streams into it, and a fist that takes it home. The flame in his hand
   stands upright in the hollow of the palm however the hand is turned (`VilhelmBlackflame.InHand`).
 - The stand-in's order `gallery=name,seconds,id[@turn][,id…]` photographs DD2's creatures side by side.
+
+## 2026-12-27 (15:30): Darkest Dungeon 1's monsters on DD2's bodies
+
+The owner's choice (27 December, 09:29): DD1's skills on DD2's 3D bodies first; models made from DD1's drawings only for doubtful
+ones, after he has liked a picture. Every one of DD1's 48 regular families has found an animated body.
+
+- **`data/foes.json`**: family -> DD2 class whose body, movements and sounds it borrows, scale, tint and saturation (0 = stone),
+  what lies there after its death (`corpse`, "" = nothing), and which of the body's skills shows which of DD1's.
+  `same` = another family's entry, `as` = a DD2 class taken as it is (the crone's mushrooms).
+- **Core**: `Dd1Foes` makes a `Dd1Foe` of a DD1 monster: a DD2 class `dd3_foe_<monster>` with its skills `dd3__<donor>__<monster>_<skill>`
+  as DD2's own rule texts (`Rules`) and words. `Dd1FoeRules` translates DD1's effects one by one: every effect of all regular monsters is
+  said (`Unsaid` is empty; a test reads both games' data). `Dd1Brain` + `Dd1FoeInAction` are DD1's own `*.brain` files: desires by
+  weight, target rules, "last skill of the round", turns lost to a mark. Numbers: DD1's life x 1/.85/.75 and damage x 1/.9/.8 for the
+  tiers A/B/C, half of DD1's growth of resistance, protection as block at the start, dodge as dodge tokens.
+- **Plugin**: `Dd1FoeClasses` teaches DD2 a class the first time a group needs it (libraries, databases, `Dd1FoeClasses.Ensure`),
+  bodies load while the party walks; `Dd1FoeFights` puts the brain in DD2's place for choosing (`Chooses`) and says when turns begin and
+  end; `Dd1FoeLooks` scales the figure and colours it (`_ColorTintColor`, `_Saturation`, priority 12). Do not patch
+  `ResourceDatabaseAddressable<,>.GetResource`: it breaks the loading of the heroes.
+- **Who holds a fight** (`Crawl.GroupInDd2sRegion`): two of three fights of a DD2 region are DD1's groups of its twin region, the
+  third DD2's own; a retreat finds the same group again; never the same group twice in a row.
+- **DD1's resting place of the numbers**: DD1's groups are never weakened by `ExpeditionCombatBalance` (they are DD1's apprentice,
+  veteran and champion groups already); DD2's own groups strike with .9 of their damage at level 1 and .8 above, times the party's share.
+- **What a fight costs** (`fights.sh cost 48 3`, party of the region's level, about 2,300 fights, all won), life lost at level 1/3/5:
+  DD1's groups Sprawl 17/22/26 %, Foetor 14/21/29, Tangle 12/21/29, Shroud 20/24/26; DD2's Sprawl 15/24/30, Foetor 13/18/31,
+  Tangle 19/25/31, Shroud 16/23/26. Four to six rounds. Before, DD1's cost 20-35/29-38/45-51 %.
+- **An old fault: a critical kill waited for nobody.** The rule "no corpse after a critical hit" spoke only in `ActorInstance.Kill`. DD2
+  shows a skill before that: the results are settled (`HandleEventSkillFinalizeResults`), the figure turns into its corpse
+  (`StartKill(GetIsDeathClassValid)`), and only then it is killed. The dead one stayed on the field until `StuckDeath` cleared it after up
+  to 8 s; a fight's end waited for it. `CorpseRule.DecideBeforeItIsShown` decides when the results are settled.
+- An afflicted hero who marks himself broke the turn (an effect DD2 had never set up: `EffectDefinition` needs `Init` and `PostInit`),
+  and Vilhelm's flame broke every frame once its victim was gone.
+- `GetClampedStatValue` does not know `RESISTANCE`: an error four times a second from the hero's panel. Use `GetUnclampedStatValue`.
+- The arena of a fight in place (`..._occultist_origin_2`) sets none of DD2's material presets, so the monsters keep their paint's own
+  colours; the mod's lamps light them. That is why the tints in `foes.json` are plain multiplications.
+
+**The bench** (`tools/standin/run/Bench.cs`, README there): whole fights by DD2's own rules, without its pictures. `bench.sh` joins the
+libraries so that DD2's actors stay what they are and puts the mod's Harmony patches on. It taught all 113 monsters, played thousands of
+fights and found four faults no page could show. `fights.sh cost` and `fights.sh tell` are the two ways to use it.

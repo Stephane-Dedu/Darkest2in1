@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.Linq; using Assets.Code.Actor; using Assets.Code.Combat; using Assets.Code.Game; using Assets.Code.Utils; using DarkestDungeon3; using DarkestDungeon3.Dd2; using DarkestDungeon3.Runtime; using Sim; using UnityEngine; using UnityEngine.Rendering.Universal;
+using System; using DarkestDungeon3.Core.Dungeon; using DarkestDungeon3.Core.Expedition; using System.Collections.Generic; using System.Linq; using Assets.Code.Actor; using Assets.Code.Combat; using Assets.Code.Game; using Assets.Code.Utils; using DarkestDungeon3; using DarkestDungeon3.Dd2; using DarkestDungeon3.Runtime; using Sim; using UnityEngine; using UnityEngine.Rendering.Universal;
 namespace Run
 {
     /// <summary>A pretended DD2 fight with the party's own heroes, as DD2's combat scene shows them: the heroes' side turned 90 degrees before a camera at (0, .74, -8.3), field of view 38.</summary>
@@ -21,15 +21,33 @@ namespace Run
             menu = GameObject.Find("Main Camera"); var cam = menu.GetComponent<Camera>(); eye = (menu.transform.position, cam.fieldOfView, cam.cullingMask, cam.depth); menu.transform.position = new Vector3(0, .74f, -8.3f); menu.transform.rotation = Quaternion.identity; cam.fieldOfView = 38f; cam.nearClipPlane = .3f; cam.farClipPlane = 200f; cam.cullingMask = 1 << 7 | 1 << 10 | 1; cam.allowHDR = true;
             var team = new GameObject("Team 0").transform; team.SetParent(scene.transform, false); team.localRotation = Quaternion.Euler(0, 90, 0); int n = 0;
             foreach (var g in D.Party.Guids.Where(g => g != 0)) { var a = Figures.Make(g, team, 10, null); a.transform.localPosition = new Vector3(0, 0, Ranks[Math.Min(n++, 3)]); a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = g; shown.Add(a); }
+            Oppose();
             scene.AddComponent<Director>().film = cam; Director.Goal = null;
             Dd2Combat._revealedAt = Time.unscaledTime; Plugin.Log.LogInfo("[sim] DD2 entered its fight");
         }
+        /// <summary>Who stands against them (foes=…), front rank first: DD1's monsters on the bodies the mod gives them, or DD2's own by their ids.</summary>
+        public static readonly List<string> Foes = new();
+        static readonly List<(ActorBhv Figure, Dd1FoeLooks.Look Look)> looks = new();
+        static void Oppose()
+        {
+            // DD2 turns this side like the heroes' and mirrors it.
+            var team = new GameObject("Team 1").transform; team.SetParent(scene.transform, false); team.localRotation = Quaternion.Euler(0, 90, 0); team.localScale = new Vector3(1, 1, -1); int rank = 0; uint guid = 900;
+            foreach (string id in Foes)
+            {
+                string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family); string info = Session.Current.Dd1.PathOf("monsters", family, id, id + ".info.darkest");
+                int size = System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : 1;
+                var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
+                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a);
+                if (body is { AsItIs: false }) looks.Add((a, new Dd1FoeLooks.Look(a, body)));
+            }
+        }
         static readonly List<ActorBhv> shown = new(); static readonly HashSet<ActorBhv> awake = new();
-        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); awake.Clear(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
+        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); awake.Clear(); looks.Clear(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
         static void Tick()
         {
             if (entersAt >= 0 && Time.unscaledTime >= entersAt) { entersAt = -1; Enter(); }
             foreach (var a in shown) if (a != null && a.IsInitialized && awake.Add(a)) a.Show();
+            foreach (var (a, look) in looks) if (a != null) look.Keep(a);
             if (runsAt >= 0 && Time.unscaledTime >= runsAt && entersAt < 0) { runsAt = -1; Ring.Running = true; }
         }
         public static void End() { SingletonMonoBehaviour<CombatBhv>.s_instance = null; Dd2Combat.ReturnInPlace(); }

@@ -7,7 +7,7 @@ namespace Run
     {
         const BindingFlags All = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
         // The word in the data files, the class, its library. Later kinds look the earlier ones up.
-        static readonly (string Word, Type Kind, Type Library)[] Kinds =
+        static readonly List<(string Word, Type Kind, Type Library)> Kinds = new()
         {
             ("Cost", typeof(Assets.Code.Cost.CostDefinition), typeof(Assets.Code.Cost.LibraryCost)),
             ("RunDataStats", typeof(Assets.Code.Run.RunDataStats), typeof(Assets.Code.Run.LibraryRunDataStats)),
@@ -33,10 +33,27 @@ namespace Run
         };
         static bool _read; static Dictionary<string, List<(string, string)>> _texts;
 
-        public static void Read()
+        /// <summary>The rest of DD2's libraries, for whole fights: battles, bosses, crises, what the light does. The data calls most of them by their class.</summary>
+        static void AddTheRest()
+        {
+            var parts = new[] { "LibraryItemSubType", "LibrarySkillReplacement", "LibraryRunGoal", "LibraryQuestStep", "LibraryNodeReplacement", "LibraryStoryChoiceReplacement", "LibraryAffinityTickTrigger", "LibraryBiomeModifier", "LibraryInnUpgrade", "LibraryActOutDefinition", "LibrarySummonSequenceElement", "LibraryBossModifier" };   // what others are made of
+            foreach (var library in Types().Where(t => !t.IsAbstract && Kinds.All(k => k.Library != t)).OrderBy(t => Array.IndexOf(parts, t.Name) is var at && at < 0 ? parts.Length : at))
+            {
+                var generic = library; while (generic != null && !(generic.IsGenericType && generic.GetGenericTypeDefinition() == typeof(Library<,>))) generic = generic.BaseType;
+                if (generic == null || generic.ContainsGenericParameters || generic.GetGenericArguments()[0] != typeof(string)) continue;
+                var kind = generic.GetGenericArguments()[1]; if (Kinds.Any(k => k.Kind == kind)) continue; string plain = kind.Name.Replace("Definition", "");
+                string word = new[] { kind.Name, plain, plain + "Table", plain.Replace("Tables", "Table"), plain.Replace("SubType", "Subtype") }.FirstOrDefault(_texts.ContainsKey); if (word == null) { Console.WriteLine($"  no texts for {library.Name} of {kind.Name}"); continue; }
+                Kinds.Add((word, kind, library));
+            }
+        }
+
+        static object Make(Type kind, string id, string text) =>
+            kind.GetConstructor(All, null, new[] { typeof(string), typeof(string), typeof(int) }, null) is { } withPlace ? withPlace.Invoke(new object[] { id, text, 0 }) : Activator.CreateInstance(kind, All, null, new object[] { id, text }, null);
+
+        public static void Read(bool everything = false)
         {
             if (_read) return; _read = true;
-            var watch = System.Diagnostics.Stopwatch.StartNew(); var texts = _texts = Texts(); var made = new Dictionary<string, System.Collections.IList>(); var wrong = new Dictionary<string, int>(); var ids = new Dictionary<object, string>(ReferenceEqualityComparer.Instance);
+            var watch = System.Diagnostics.Stopwatch.StartNew(); var texts = _texts = Texts(); if (everything) AddTheRest(); var twice = new List<(object First, object Second)>(); var places = new Dictionary<string, System.Collections.IDictionary>(); var libraries = new Dictionary<string, object>(); var made = new Dictionary<string, System.Collections.IList>(); var wrong = new Dictionary<string, int>(); var ids = new Dictionary<object, string>(ReferenceEqualityComparer.Instance);
             // The game's lists of words (statistics, ranks, sorts) count themselves only once they were touched.
             foreach (var type in Types()) for (var b = type.BaseType; b != null; b = b.BaseType) if (b.IsGenericType && b.GetGenericTypeDefinition() == typeof(CustomEnum<>) && !type.ContainsGenericParameters) { try { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(type.TypeHandle); } catch (Exception e) { Wrong("words of " + type.Name, e); } break; }
             foreach (var (word, kind, library) in Kinds)
@@ -44,13 +61,36 @@ namespace Run
                 var lib = new UnityEngine.GameObject("rules " + word).AddComponent(library); var generic = library; while (!(generic.IsGenericType && generic.GetGenericTypeDefinition() == typeof(Library<,>))) generic = generic.BaseType;
                 var all = (System.Collections.IList)Activator.CreateInstance(generic.GetField("m_LibraryElements", All).FieldType); var byId = (System.Collections.IDictionary)Activator.CreateInstance(generic.GetField("m_LibraryDictionary", All).FieldType);
                 generic.GetField("m_LibraryElements", All).SetValue(lib, all); generic.GetField("m_LibraryDictionary", All).SetValue(lib, byId); generic.GetField("m_IsInitializedStarted", All).SetValue(lib, true); generic.GetField("m_IsInitializedFinished", All).SetValue(lib, true);
-                typeof(SingletonMonoBehaviour<>).MakeGenericType(generic).GetField("s_instance", All).SetValue(null, lib); made[word] = all; if (lib is Assets.Code.Unlock.LibraryUnlock unlocks) unlocks.m_Unlockables = new();
-                foreach (var (id, text) in texts.TryGetValue(word, out var of) ? of : new()) if (!byId.Contains(id)) try { var one = Activator.CreateInstance(kind, id, text); byId.Add(id, one); all.Add(one); ids[one] = id; } catch (Exception e) { Wrong(word, e); }
+                typeof(SingletonMonoBehaviour<>).MakeGenericType(generic).GetField("s_instance", All).SetValue(null, lib); made[word] = all; places[word] = byId; libraries[word] = lib; if (lib is Assets.Code.Unlock.LibraryUnlock unlocks) unlocks.m_Unlockables = new();
+            }
+            foreach (var (word, kind, _) in Kinds)
+            {
+                var all = made[word]; var byId = places[word];
+                foreach (var (id, text) in texts.TryGetValue(word, out var of) ? of : new()) try { var one = Make(kind, id, text); ids[one] = id; if (byId.Contains(id)) { twice.Add((byId[id], one)); continue; } byId.Add(id, one); all.Add(one); } catch (Exception e) { Wrong(word, e); }
             }
             foreach (var (word, kind, _) in Kinds) foreach (var one in made[word]) try { SetUp(one, ids[one]); } catch (Exception e) { Wrong(word + " set-up", e); }
+            // Some entries are written in two files: the second adds to the first.
+            foreach (var (first, second) in twice) if (first is IAddable) try { SetUp(second, ids[second]); ((IAddable)first).Add((IAddable)second); } catch (Exception e) { Wrong(first.GetType().Name + " second part", e); }
+            // A library lists all the tags of its entries; conditions are checked against that.
+            foreach (var (word, kind, library) in Kinds)
+            {
+                FieldInfo list = null; for (var t = library; t != null && list == null; t = t.BaseType) list = t.GetField("m_AllTags", All | BindingFlags.DeclaredOnly); if (list == null) continue;
+                FieldInfo own = null; for (var t = kind; t != null && own == null; t = t.BaseType) own = t.GetField("m_Tags", All | BindingFlags.DeclaredOnly); var potential = kind.GetMethod("GetPotentialTags", All, null, Type.EmptyTypes, null);
+                var tags = made[word].Cast<object>().SelectMany(one => { try { return (potential?.Invoke(one, null) ?? own?.GetValue(one)) as IEnumerable<string> ?? Array.Empty<string>(); } catch (Exception e) { Wrong(word + " tags", e); return Array.Empty<string>(); } }).Distinct().ToList();
+                list.SetValue(libraries[word], tags);
+            }
+            // Its other lists stay empty: what they are for (hints, relationships, regions) does not come up in a fight by itself.
+            foreach (var (word, _, library) in Kinds) for (var t = library; t != null && t.Assembly == library.Assembly; t = t.BaseType) foreach (var f in t.GetFields(All | BindingFlags.DeclaredOnly)) if (!f.IsStatic && f.FieldType.IsGenericType && !f.FieldType.ContainsGenericParameters && f.GetValue(libraries[word]) == null) try { var plain = f.FieldType.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) ? typeof(List<>).MakeGenericType(f.FieldType.GetGenericArguments()) : f.FieldType; if (!plain.IsInterface) f.SetValue(libraries[word], Activator.CreateInstance(plain)); } catch (Exception e) { Wrong(word + " list " + f.Name, e); }
             foreach (var (word, kind, _) in Kinds) { var post = kind.GetMethod("PostInit", All, null, Type.EmptyTypes, null); if (post != null) foreach (var one in made[word]) try { post.Invoke(one, null); } catch (Exception e) { Wrong(word + " end of set-up", e); } }
-            Console.WriteLine($"DD2's rules: {string.Join(", ", made.Select(m => $"{m.Value.Count} {m.Key}"))} in {watch.Elapsed.TotalSeconds:0.0} s"); foreach (var w in wrong.Take(12)) Console.WriteLine($"  {w.Value} x {w.Key}");
+            Console.WriteLine($"DD2's rules: {string.Join(", ", made.Select(m => $"{m.Value.Count} {m.Key}"))} in {watch.Elapsed.TotalSeconds:0.0} s"); foreach (var w in wrong.Take(40)) Console.WriteLine($"  {w.Value} x {w.Key}");
             void Wrong(string where, Exception e) { e = e.InnerException ?? e; string at = where + ": " + e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()?.Trim(); wrong[at] = wrong.TryGetValue(at, out int n) ? n + 1 : 1; }
+        }
+
+        /// <summary>The single rules of a run: how a turn order is drawn, what a retreat costs, how much a bag holds.</summary>
+        public static void MakeRules()
+        {
+            var rules = new UnityEngine.GameObject("rules").AddComponent<Assets.Code.Rules.RulesManager>(); SingletonMonoBehaviour<Assets.Code.Rules.RulesManager>.s_instance = rules; rules.m_Rules ??= new();
+            foreach (var (id, text) in _texts["Rules"]) { var type = CustomEnum<Assets.Code.Rules.RulesType>.Cast(id); if (type == null) { Console.WriteLine("  no sort of rules " + id); continue; } var made = type.m_CreateRulesLambda(text); rules.m_Rules[type.m_RulesClassType] = made; try { made.Init(); } catch (Exception e) { Console.WriteLine($"  the rules {id} are not whole: {e.GetType().Name} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); } }
         }
 
         static IEnumerable<Type> Types() { try { return typeof(Assets.Code.Skill.ActorDataSkill).Assembly.GetTypes(); } catch (ReflectionTypeLoadException some) { return some.Types.Where(t => t != null); } }
@@ -86,6 +126,11 @@ namespace Run
             Console.WriteLine($"== {id}: {Try(() => Assets.Code.Skill.SkillDescription.GetNameText(skill))} | {Try(() => Assets.Code.Skill.SkillDescription.GetDamageCritString(skill))} | {Try(() => Assets.Code.Skill.SkillDescription.GetCooldownText(skill))} | from {string.Join("", skill.m_LaunchRanks ?? (IEnumerable<int>)new int[0])} at {string.Join("", skill.m_TargetRanks ?? (IEnumerable<int>)new int[0])}");
             Console.WriteLine("  top: " + Try(() => Assets.Code.Skill.SkillDescription.GetTopBarString(skill)).Replace("\n", " / "));
             Console.WriteLine("  does: " + Try(() => string.Join(" || ", Assets.Code.Skill.SkillDescription.GetResultStringsByTargetType(skill, true, 0))).Replace("\n", " / "));
+        }
+        /// <summary>The mod reads the texts of DD2's entries again when it makes its own from them.</summary>
+        public static void GiveTexts()
+        {
+            Read(); foreach (var (word, kind, _) in Kinds) if (_texts.TryGetValue(word, out var of)) DarkestDungeon3.Dd2.Dd1SkillData.Texts[kind] = of.GroupBy(t => t.Item1).ToDictionary(g => g.Key, g => g.First().Item2);
         }
         // The visitor's skills as the mod itself adds them, with its words where a Harmony patch would put them.
         static void Vilhelm()

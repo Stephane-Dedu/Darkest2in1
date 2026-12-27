@@ -62,6 +62,19 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 
 `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
 
+## Whole fights by DD2's own rules
+The pretend fight of the pages (`fight`) knows no rules. The bench (`run/Bench.cs`, `run/Captain.cs`) does: DD2's battle, libraries
+and effects run as they are, with the mod's Harmony patches on them; DD1's monsters choose with their own minds, `Captain` plays
+the heroes. Build `fetchharmony/` once, then after every build of the mod `./bench.sh` joins its libraries into `bench/`.
+
+- `./fights.sh cost <count> <seed> [regions] [levels]`: life, stress, rounds and deaths a fight costs (`NATIVES=1`: DD2's own groups).
+  48 fights of one region and level take 90 s; three run at once.
+- `./fights.sh tell <level> <seed> "<monsters>" ...`: these groups turn by turn (`tell 1 3 "maggot_A maggot_A cultist_witch_A"`).
+- `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
+  `bench=traits[,n]`: fights of heroes with each affliction and virtue.
+- In the pages' own fight `foes=<id>,<id>,...` (before `fight`) sets the enemies: DD1 monsters (`skeleton_common_A`) or DD2 classes, on
+  their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another.
+
 ## What a frame costs
 `prof.sh <name> <orders…>` records a run with `dotnet-trace` (its release for Linux goes in `tools/`), then
 `dotnet prof/bin/Release/net8.0/prof.dll /tmp/<name>.nettrace alloc|cpu <from s> <to s> <frames>` lists what the mod's own

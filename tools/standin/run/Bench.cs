@@ -1,0 +1,424 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using Assets.Code.Actor;
+using Assets.Code.Actor.Events;
+using Assets.Code.Actor.ActorController;
+using Assets.Code.Combat;
+using Assets.Code.Combat.BattleConfiguration;
+using Assets.Code.Combat.Events;
+using Assets.Code.Events;
+using Assets.Code.Game;
+using Assets.Code.Library;
+using Assets.Code.Resource;
+using Assets.Code.Run;
+using Assets.Code.Skill;
+using Assets.Code.Utils;
+using LoadingSequencer.Src;
+using DarkestDungeon3.Core;
+using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
+using HarmonyLib;
+using Sim;
+using UnityEngine;
+using Core = DarkestDungeon3.Core.Expedition.ExpeditionCombatBalance;
+using Dd2Battle = Assets.Code.Combat.Battle;
+using Console = System.Console;
+
+namespace Run
+{
+    /// <summary>
+    /// Whole fights by DD2's own rules, without its pictures: its battle, its libraries of skills and effects, and the mod's
+    /// patches on both. DD1's monsters take their turns as they do in the game; <see cref="Captain"/> plays the heroes.
+    /// Needs the libraries bench.sh joins, in which the game's actors stay what they are.
+    /// </summary>
+    internal static class Bench
+    {
+        private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+        internal static void Go(string[] a)
+        {
+            var watch = Stopwatch.StartNew();
+            Scenes.Home(false);
+            Singleton<GameTypeMgr>.m_instance = new GameTypeMgr();
+            Rules.Read(everything: true);
+            Rules.GiveTexts();
+            Rules.MakeRules();
+            Say("rules", watch);
+            Databases();
+            Say("databases", watch);
+            Managers();
+            Patches();
+            Say("patches", watch);
+            string what = a[0];
+            if (what == "teach") Teach(a.Skip(1).ToArray());
+            else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
+            else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
+            Say("done", watch);
+        }
+
+        private static void Say(string what, Stopwatch watch) => Console.WriteLine($"bench: {what} at {watch.Elapsed.TotalSeconds:0.0} s");
+
+        // ---- DD2 without its scenes ----
+
+        /// <summary>The databases of actors, skills and what an actor can wear, filled by DD2's own code from its catalogue.</summary>
+        private static void Databases()
+        {
+            N.Assets_Code_DLC_DLCManager.Labels = AllLabels();
+            Singleton<AddressableReferencesManager>.m_instance ??= new AddressableReferencesManager();
+            var host = new GameObject("databases").AddComponent<Runner>();
+            var states = new List<(Type Type, OperationExecutionState State)>();
+            foreach (var type in new[] { typeof(ResourceDatabaseActors), typeof(ResourceDatabaseSkills), typeof(ResourceDatabaseActorSkins), typeof(ResourceDatabaseActorWeaponKits), typeof(ResourceDatabaseActorPaths), typeof(ResourceDatabaseActorPalettes), typeof(Assets.Code.Token.ResourceDatabaseTokens) })
+            {
+                var database = Activator.CreateInstance(type, true);
+                typeof(Singleton<>).MakeGenericType(type).GetField("m_instance", Any).SetValue(null, database);
+                var state = new OperationExecutionState();
+                states.Add((type, state));
+                var fill = Method(type, "LoadAddressablesLocations");
+                host.StartCoroutine((IEnumerator)fill.Invoke(database, new object[] { state }));
+            }
+            Stage.Until(() => states.All(s => Count(s.Type) > 0), 20, "DD2's databases");
+            Console.WriteLine("bench: " + string.Join(", ", states.Select(s => $"{Count(s.Type)} {s.Type.Name.Replace("ResourceDatabase", "")}")));
+
+            static int Count(Type type) => ((IDictionary)Field(type, "m_ResourceLocationDictionary").GetValue(typeof(Singleton<>).MakeGenericType(type).GetField("m_instance", Any).GetValue(null)))?.Count ?? 0;
+        }
+
+        private sealed class Runner : MonoBehaviour { }
+
+        private static List<string> AllLabels()
+        {
+            // The labels of the catalogue that name a part of the game, the base game and each add-on.
+            var labels = new List<string>();
+            foreach (var locator in Depot.Locators)
+                foreach (var key in locator.Keys.OfType<string>())
+                    if (key.Length < 24 && (key == "BaseGame" || key.StartsWith("DLC", StringComparison.OrdinalIgnoreCase)) && !labels.Contains(key)) labels.Add(key);
+            Console.WriteLine("bench: labels " + string.Join(", ", labels));
+            return labels;
+        }
+
+        private static MethodInfo Method(Type type, string name)
+        {
+            for (var t = type; t != null; t = t.BaseType) if (t.GetMethod(name, Any | BindingFlags.DeclaredOnly) is { } found) return found;
+            throw new MissingMethodException(type.Name, name);
+        }
+
+        private static FieldInfo Field(Type type, string name)
+        {
+            for (var t = type; t != null; t = t.BaseType) if (t.GetField(name, Any | BindingFlags.DeclaredOnly) is { } found) return found;
+            throw new MissingFieldException(type.Name, name);
+        }
+
+        /// <summary>What DD2 has at hand during a run: its stress, its light, its list of actors.</summary>
+        private static void Managers()
+        {
+            var actors = new GameObject("actors").AddComponent<LibraryActors>();
+            SingletonMonoBehaviour<Library<uint, ActorInstance>>.s_instance = actors;
+            actors.m_LibraryElements = new List<ActorInstance>();
+            actors.m_LibraryDictionary = new Dictionary<uint, ActorInstance>();
+            actors.m_IsInitializedStarted = actors.m_IsInitializedFinished = true;
+            if (actors.m_NextActorGuid == 0) actors.m_NextActorGuid = 1;
+
+            var profiles = Stands<Assets.Code.Profile.ProfileBhv>();
+            Stands<Assets.Code.Serialization.SaveLoadMgr>();
+            Stands<Assets.Code.Kingdom.KingdomBhv>();
+            Stands<Assets.Code.Tutorial.TutorialMgr>();
+            Stands<Assets.Code.Achievements.AchievementsMgr>();
+            Stands<Assets.Code.Analytics.AnalyticsBhv>();
+            Stands<Assets.Code.Presentation.GameSpeedMgr>();
+            Stands<Assets.Code.Profile.PlayerCollectionMgr>();
+            Stands<Assets.Code.Map.MapMgrBhv>();
+            Stands<Assets.Code.Management.MonoBehaviourRunner>();
+            var profile = Profile();
+            profiles.m_Profiles = new() { profile };
+            profiles.m_ProfileGuidInfo = new() { m_CurrentGuid = profile.ProfileGuid };
+            Singleton<GameModeMgr>.m_instance ??= new GameModeMgr();
+            Singleton<GameModeMgr>.Instance.m_CurrentMode = GameModeType.COMBAT;
+            var game = Singleton<GameTypeMgr>.Instance;
+            game.AddEventListeners();
+            var run = Stands<RunBhv>();
+            run.CreateManagers();
+            run.m_RunValues.m_RunDataManager = run.m_RunDataManager; run.m_RunValues.m_StageCoach = run.m_StageCoach;
+            game.m_RunDataManager = run.m_RunDataManager; game.m_RunLogManager = run.m_RunLogManager; game.m_PlayerInventory = run.m_PlayerInventory;
+            game.m_TorchManager = run.m_TorchManager; game.m_AffinityManager = run.m_AffinityManager; game.m_StressManager = run.m_StressManager;
+            game.m_BarkManager = run.m_BarkManager; game.m_ActOutManager = run.m_ActOutManager; game.m_StageCoach = run.m_StageCoach;
+            game.m_RosterManager = new Assets.Code.Roster.RosterManager();
+            game.m_RosterManager.InitPreLoad();
+            game.m_LootManager = run.m_LootManager; game.m_RunValues = run.m_RunValues; game.m_BiomeManager = run.m_BiomeManager; game.m_CombatManager = run.m_CombatManager;
+        }
+
+        /// <summary>One of DD2's lasting objects without its start: its lists are there and empty.</summary>
+        private static T Stands<T>() where T : SingletonMonoBehaviour<T>
+        {
+            var one = Pipe.Bare<T>(typeof(T).Name);
+            SingletonMonoBehaviour<T>.s_instance = one;
+            foreach (var field in typeof(T).GetFields(Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.GetValue(one) == null))
+            {
+                var kind = field.FieldType.GetGenericTypeDefinition();
+                if (kind == typeof(List<>) || kind == typeof(Dictionary<,>) || kind == typeof(HashSet<>)) field.SetValue(one, Activator.CreateInstance(field.FieldType));
+            }
+            return one;
+        }
+
+        /// <summary>A player who has just begun.</summary>
+        private static Assets.Code.Profile.ProfileInstance Profile()
+        {
+            foreach (var make in typeof(Assets.Code.Profile.ProfileInstance).GetConstructors(Any).Where(c => !c.IsStatic))
+            {
+                var with = make.GetParameters().Select(p => p.ParameterType == typeof(uint) ? 1u : p.ParameterType == typeof(string) ? "bench" : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : (object)null).ToArray();
+                try { return (Assets.Code.Profile.ProfileInstance)make.Invoke(with); }
+                catch (Exception e) { Console.WriteLine($"bench: no player by ({string.Join(", ", make.GetParameters().Select(p => p.ParameterType.Name))}): {(e.InnerException ?? e).GetType().Name} {(e.InnerException ?? e).StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
+            }
+            throw new Exception("no player");
+        }
+
+        /// <summary>The mod puts its own patches on when it starts. Out of the way go DD2's pages, its saves and its loot.</summary>
+        private static void Patches()
+        {
+            var harmony = new Harmony("bench");
+            foreach (var (type, method) in PagesOnly)
+                foreach (var one in type.GetMethods(Any | BindingFlags.DeclaredOnly).Where(m => m.Name == method && (m.ReturnType == typeof(void) || m.ReturnType == typeof(bool))))
+                    harmony.Patch(one, prefix: new HarmonyMethod(typeof(Bench), nameof(Not)));
+            harmony.Patch(typeof(SkillCalculation).GetMethod("FinalizeResults", Type.EmptyTypes), postfix: new HarmonyMethod(typeof(Bench), nameof(Settled)));
+            Captain.TakesOver(harmony);
+            if (Environment.GetEnvironmentVariable("PATCHES") != null)
+                foreach (var one in Harmony.GetAllPatchedMethods())
+                    Console.WriteLine($"bench: {one.DeclaringType?.Name}.{one.Name} <- " + string.Join(", ", Harmony.GetPatchInfo(one) is { } on ? on.Prefixes.Concat(on.Postfixes).Concat(on.Transpilers).Concat(on.Finalizers).Select(x => x.PatchMethod.DeclaringType?.Name + "." + x.PatchMethod.Name) : new string[0]));
+        }
+
+        /// <summary>What DD2 does in a fight only for its pages, its saves and its own loot.</summary>
+        private static readonly (Type, string)[] PagesOnly = { (typeof(ActorInstance), "CheckForCharacterSheetNotifications"), (typeof(Assets.Code.Utils.Serialization.SaveUtils), "SaveCurrentGameMode"), (typeof(Assets.Code.Loot.LibraryLoot), "CollectLoot"), (typeof(Assets.Code.Run.RunScoreManager), "SetGameOver") };
+        private static bool Not() => false;
+
+
+        // ---- Teaching ----
+
+        private static readonly string[] Regions = { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" };
+
+        /// <summary>Every monster of the four regions' groups, taught to DD2 one after the other: how long each takes, and what goes wrong.</summary>
+        private static void Teach(string[] only)
+        {
+            var battles = Session.Current.Content.Battles;
+            var monsters = only.Length > 0 ? only.ToList()
+                : Regions.SelectMany(r => new[] { 1, 3, 5 }.SelectMany(level => battles.Everyone(r, level))).Distinct().ToList();
+            var times = new List<(long Ms, string Monster)>();
+            int bad = 0;
+            foreach (string monster in monsters)
+            {
+                var watch = Stopwatch.StartNew();
+                string cls = Dd1FoeClasses.ClassOf(monster);
+                bool known = cls != null && Dd1FoeClasses.Ensure(cls);
+                times.Add((watch.ElapsedMilliseconds, monster));
+                if (known) continue;
+                bad++;
+                Console.WriteLine($"bench: {monster} ({cls}) cannot be taught");
+            }
+            var slow = times.OrderByDescending(t => t.Ms).ToList();
+            Console.WriteLine($"bench: {monsters.Count} monsters taught in {times.Sum(t => t.Ms)} ms, {bad} failed; the middle one {slow[slow.Count / 2].Ms} ms; the slowest {string.Join(", ", slow.Take(6).Select(t => $"{t.Monster} {t.Ms}"))}");
+        }
+
+        // ---- Fights ----
+
+        private static readonly string[] Party = { "man_at_arms", "highwayman", "plague_doctor", "vestal" };   // from the front
+        private static readonly Dictionary<string, int> Deeds = new();
+        private static bool _tell;
+
+        private static void Fights(string region, int level, int count, int seed)
+        {
+            var rng = new Rng(seed);
+            var battles = Session.Current.Content.Battles;
+            _tell = count == 1;
+            Troupe.Hosting = true;
+            EventManager.AddListener<Assets.Code.Skill.Events.EventSkillFinalizeResults>(Note);
+            var won = new List<(string Group, int Rounds, float Life, float Stress, int Dead, string End)>();
+            for (int i = 0; i < count; i++)
+            {
+                string where = i % 3 == 2 ? "room" : "hall";
+                List<string> monsters = Environment.GetEnvironmentVariable("GROUP")?.Split(' ').ToList();
+                for (int t = 0; t < 30 && monsters == null; t++)
+                    if (battles.RollEncounter(region, level, where, rng) is { Count: > 0 } group && Dd1FoeClasses.HaveBodies(group)) monsters = group;
+                if (monsters == null) { Console.WriteLine($"bench: no DD1 group for {region} {level} {where}"); return; }
+                Captain.Begin(seed * 1000 + i);
+                if (Environment.GetEnvironmentVariable("NATIVES") != null) won.Add(Natives(region, level, where, rng));
+                else won.Add(Fight(string.Join(" ", monsters), Dd1FoeClasses.Group(monsters), level));
+            }
+            foreach (var f in won) Console.WriteLine($"bench: {f.End} after {f.Rounds} rounds, life lost {f.Life:0} %, stress {f.Stress:0} each, {f.Dead} heroes dead: {f.Group}");
+            Console.WriteLine($"bench: {won.Count} fights, {won.Average(w => w.Rounds):0.0} rounds, life lost {won.Average(w => w.Life):0} %, stress {won.Average(w => w.Stress):0} each, {won.Average(w => w.Dead):0.0} dead; " + string.Join(", ", won.GroupBy(w => w.End).Select(g => $"{g.Count()} {g.Key}")));
+            foreach (var d in Deeds.OrderBy(d => d.Key)) Console.WriteLine($"bench: deed {d.Key} x{d.Value}");
+        }
+
+        /// <summary>Fights of heroes who are all afflicted, or virtuous, in the same way.</summary>
+        private static void Traits(int count)
+        {
+            Troupe.Hosting = true;
+            var rng = new Rng(3);
+            foreach (var trait in Session.Current.ResolveRules.Traits)
+                for (int i = 0; i < count; i++)
+                {
+                    List<string> monsters = null;
+                    while (monsters == null || !Dd1FoeClasses.HaveBodies(monsters)) monsters = Session.Current.Content.Battles.RollEncounter("dd2_city", 1, "hall", rng);
+                    _trait = trait;
+                    Captain.Begin(i);
+                    var (_, rounds, life, stress, dead, end) = Fight(string.Join(" ", monsters), Dd1FoeClasses.Group(monsters), 1);
+                    Console.WriteLine($"bench: all {trait.Id}: {end} after {rounds} rounds, life lost {life:0} %, stress {stress:0} each, {dead} dead");
+                }
+            _trait = null;
+        }
+        private static DarkestDungeon3.Core.Expedition.ResolveTrait _trait;
+
+        /// <summary>A fight against DD2's own monsters of the region, as strong as the mod leaves them for heroes who have the
+        /// region's level and no more.</summary>
+        private static (string, int, float, float, int, string) Natives(string region, int level, string where, Rng rng)
+        {
+            var zones = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText("/home/user/sim/bench/data/zones.json"))["zones"];
+            string table = rng.Pick(zones[region]["battles"][level.ToString()][where].Select(t => ((string)t).Substring("table:".Length)).ToList());
+            var ids = new List<string>();
+            foreach (string file in System.IO.Directory.GetFiles("/home/user/dd2/Darkest Dungeon II_Data/StreamingAssets/Excel", "*battle_configuration_table*.csv", System.IO.SearchOption.AllDirectories))
+                foreach (var (id, type, _, lines) in DarkestDungeon3.Core.Dd2Data.Dd2Tables.BlockLines(file))
+                    if (id == table) ids.AddRange(lines.Where(l => l[0] == "m_ids").SelectMany(l => l.Skip(1)).Where(i => i.Length > 0));
+            var known = SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.Instance;
+            var line = known.GetLibraryElement(rng.Pick(ids.Where(known.GetHasLibraryKey).ToList())).m_EnemyActors.ToList();
+            float party = 1f - (level == 1 ? 2 : 1) * .125f;
+            var kind = where == "hall" ? DarkestDungeon3.Core.Expedition.FightKind.Hall : DarkestDungeon3.Core.Expedition.FightKind.Room;
+            ExpeditionCombatBalance._pending = new(party * Core.HealthMultiplier(region, level, kind), party * Core.DamageMultiplier(level, kind));
+            ExpeditionCombatBalance._budget = new(ExpeditionCombatBalance._pending, line);
+            try { return Fight(string.Join(" ", line), line, level); }
+            finally { ExpeditionCombatBalance.Clear(); }
+        }
+
+        private static (string, int, float, float, int, string) Fight(string group, List<string> classes, int level)
+        {
+            var game = Singleton<GameTypeMgr>.Instance;
+            var library = LibraryActors.LibraryActorsInstance;
+            var heroes = Party.Select(library.CreateActor).ToList();
+            var foes = classes.Select(library.CreateActor).ToList();
+            Troupe.Party.Clear();
+            Troupe.Party.AddRange(heroes);
+            game.m_RosterManager.m_Entries.Clear();
+            foreach (uint g in heroes)
+            {
+                var hero = library.GetLibraryElement(g);
+                hero.m_IsInParty = true;
+                game.m_RosterManager.m_Entries.Add(new Assets.Code.Roster.RosterEntry(hero.ActorDataId, g) { m_RosterStatus = Assets.Code.Roster.RosterStatusType.PARTY });
+                Dd1Stress.Bind(hero, Session.Current.Hamlet.MakeHero(hero.ActorDataId, new Rng((int)g), 0),
+                    _trait == null ? null : new() { TraitId = _trait.Id, Virtuous = _trait.Virtuous });
+                if (_trait != null) hero.m_Stress = _trait.Virtuous ? 4.5f : 12f;
+                Dd1Stress.CompleteRestore(hero);
+                Grown(hero, level);
+            }
+            var configuration = new BattleConfigurationDefinition("dd3_bench", "m_Chance,1,\nm_EnemyActors," + string.Join(",", classes) + ",\n");
+            configuration.Init();
+            configuration.PostInit();
+            SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.Instance.AddLibraryElement(configuration, true);
+            game.m_CurrentCombatScenarioData = new CombatScenarioData("dd3_bench", null, CombatSource.DUNGEON, heroes) { m_IsLoadStarted = true };
+            var teams = new BattleTeams.Parameters();
+            foreach (var side in new[] { heroes, foes })
+                teams.m_TeamParameters.Add(new BattleTeams.Parameters.TeamParameters { m_TeamSize = 4, m_ActorControllertype = ActorControllerType.RANDOM });
+            teams.m_TeamParameters[0].m_Guids.AddRange(heroes);
+            teams.m_TeamParameters[1].m_Guids.AddRange(foes);
+
+            var combat = Pipe.Bare<CombatBhv>("combat");
+            SingletonMonoBehaviour<CombatBhv>.s_instance = combat;
+            EventManager.AddListener<EventCreateActor>(Create, false, 1000);
+            EventManager.AddListener<EventActorDeath>(Dies, false, 0);
+            Gone.Clear();
+            Dd2Combat.InFight = true;
+            Dd1FoeFights.Begin();
+            string end = "no end";
+            int rounds = 0;
+            try
+            {
+                var battle = combat.m_Battle = new Dd2Battle(new BattleParameters(teams, new BattleTurnOrder.Parameters(), null));
+                int round = -1;
+                for (int step = 0; step < 6000 && battle.GetIsActive(); step++)
+                {
+                    battle.Update(0);
+                    foreach (uint gone in Gone.ToList()) EventActorRemove.Trigger(gone, true);
+                    Gone.Clear();
+                    if (!battle.GetIsActive()) break;
+                    if (battle.CurrentRound != round)
+                    {
+                        round = battle.CurrentRound;
+                        rounds++;
+                        Dd1FoeFights.RoundStarts();
+                        if (_tell) Console.WriteLine($"bench: -- round {round}: " + Line(battle));
+                    }
+                }
+                end = heroes.All(g => !library.GetLibraryElement(g).IsLiving) ? "lost" : battle.GetIsActive() ? "no end" : "won";
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"bench: the fight against {group} broke: {e}");
+                Console.WriteLine($"bench: act outs {Singleton<GameTypeMgr>.Instance.ActOutManager != null}, " + string.Join("; ", heroes.Concat(foes).Select(library.GetLibraryElement).Select(a => $"{a?.ActorDataId} {a?.m_ActorController?.GetType().Name} {a?.m_CurrentBattleTurnType}")));
+                end = "broken";
+            }
+            Dd2Combat.InFight = false;
+            EventManager.RemoveListener<EventCreateActor>(Create);
+            EventManager.RemoveListener<EventActorDeath>(Dies);
+            var party = heroes.Select(library.GetLibraryElement).ToList();
+            // A dead hero is his corpse now, and has lost everything.
+            var dead = party.Where(h => h == null || !h.IsLiving || h.ActorDataClass.ContainsTag("corpse")).ToList();
+            float all = party.Except(dead).Sum(h => h.GetHpMax(true, true)) + dead.Count * party.Except(dead).Select(h => h.GetHpMax(true, true)).DefaultIfEmpty(1f).Average();
+            float left = party.Except(dead).Sum(h => h.HpRaw);
+            return (group, rounds, 100f * (1f - left / all), party.Except(dead).Sum(h => h.Stress * 10) / 4f, dead.Count, end);
+        }
+
+        /// <summary>The weapon and the armour of a hero who goes to a region of this level.</summary>
+        private static void Grown(ActorInstance hero, int level)
+        {
+            var (damage, life) = level >= 5 ? (.30f, .30f) : level >= 3 ? (.15f, .20f) : (0f, 0f);
+            if (damage == 0) return;
+            var stats = new ActorDataStats("dd3_bench_level", FormattableString.Invariant($"multiply_stat,health_max,{life},\nkey_map,health_damage_dealt_percent,\nadd_stats,{damage},\n"));
+            stats.Init("dd3_bench_level");
+            stats.SetSource(Assets.Code.Source.SourceType.COMBAT, "dd3_bench_level");
+            hero.ActorData.AddChild(stats);
+            hero.RefreshStats();
+            hero.m_Hp = hero.GetHpMax(true, true);
+        }
+
+        // CombatBhv makes the actor, and only then the teams take it in.
+        private static void Create(EventCreateActor e) =>
+            e.m_CreatedActorGuid = e.ReuseExistingActor ? e.m_ExistingActorGuid : LibraryActors.LibraryActorsInstance.CreateActor(e.m_NewActorClassId);
+
+        // Who leaves no corpse goes when DD2 has shown the death.
+        private static void Dies(EventActorDeath e)
+        {
+            if (!e.m_IsDeathClassValid) Gone.Add(e.m_DyingActorGuid);
+            if (Shown.TryGetValue(e.m_DyingActorGuid, out bool corpse) && corpse != e.m_IsDeathClassValid)
+                Console.WriteLine($"bench: {Name(e.m_DyingActorGuid)} is shown {(corpse ? "leaving a corpse and leaves none" : "leaving nothing and leaves a corpse")}");
+            Shown.Remove(e.m_DyingActorGuid);
+        }
+        private static readonly List<uint> Gone = new();
+
+        /// <summary>DD2 shows a deadly blow once it is settled and only then lets it kill: by what holds now, the figure falls into a corpse or not.</summary>
+        private static void Settled(SkillCalculation __instance)
+        {
+            foreach (var blow in __instance.FinalResult.ActorResults.Where(r => r.IsKill))
+                if (LibraryActors.LibraryActorsInstance.GetLibraryElement(blow.m_TargetActorGuid) is { } falls) Shown[falls.ActorGuid] = falls.GetIsDeathClassValid(DeathType.SKILL);
+        }
+        private static readonly Dictionary<uint, bool> Shown = new();
+
+        private static string Name(uint guid) => LibraryActors.LibraryActorsInstance.GetLibraryElement(guid)?.ActorDataId.Replace("dd3_foe_", "") ?? guid.ToString();
+
+        private static string Line(Dd2Battle battle)
+        {
+            var words = new List<string>();
+            foreach (var team in battle.m_BattleTeams.m_Teams)
+                words.Add(string.Join(" ", team.Actors.Select(a => $"{Name(a.ActorGuid)} {a.HpRaw:0}/{a.GetHpMax(true, true):0}{(a.Stress > 0 ? $" s{a.Stress * 10:0}" : "")}[{string.Join(",", a.TokenContainer.GetInstances().GroupBy(t => t.Definition.Id).Select(g => g.Key + (g.Count() > 1 ? "x" + g.Count() : "")))}]")));
+            return string.Join("  |  ", words);
+        }
+
+        private static void Note(Assets.Code.Skill.Events.EventSkillFinalizeResults e)
+        {
+            var by = LibraryActors.LibraryActorsInstance.GetLibraryElement(e.PerformerGuid);
+            if (by == null) return;
+            if (by.TeamIndex == 1) Deeds[e.SkillId] = Deeds.TryGetValue(e.SkillId, out int n) ? n + 1 : 1;
+            if (!_tell) return;
+            Console.WriteLine($"bench:   {Name(e.PerformerGuid)} {e.SkillId} on " + string.Join(", ", e.ActorResults.Where(r => r.m_TargetActorGuid != 0).Select(r =>
+                $"{Name(r.m_TargetActorGuid)} {(r.IsHit ? r.IsCrit ? "crit" : "hit" : "miss")}{(r.HealthDamage > 0 ? $" -{r.HealthDamage:0.#}" : "")}{(r.StressDamage > 0 ? $" stress {r.StressDamage * 10:0.#}" : "")}{(r.HealthHeal > 0 ? $" +{r.HealthHeal:0.#}" : "")}")));
+        }
+    }
+}

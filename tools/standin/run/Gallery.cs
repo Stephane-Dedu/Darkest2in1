@@ -5,26 +5,12 @@ namespace Run
     /// gallery=name,seconds,id[@turn][,id…] (the art prefab of each id, wherever a faction's bundle holds it).</summary>
     public static class Gallery
     {
-        static Dictionary<string, (string Bundle, string Path)> all;
-        static (string Bundle, string Path)? Find(string id)
-        {
-            if (all == null)
-            {
-                all = new(StringComparer.OrdinalIgnoreCase);
-                foreach (var file in Directory.GetFiles(Store.Root + "/", "*faction_*.bundle", SearchOption.AllDirectories))
-                {
-                    string bundle = Path.GetRelativePath(Store.Root + "/", file);
-                    foreach (var n in Store.Names(bundle)) if (n.EndsWith("_art_prefab.prefab", StringComparison.OrdinalIgnoreCase)) all[Path.GetFileName(n).Replace("_art_prefab.prefab", "")] = (bundle, n);
-                }
-            }
-            return all.TryGetValue(id, out var x) ? x : null;
-        }
         public static void Take(string[] a)
         {
             var ids = a.Skip(2).ToArray(); const float Each = 2.45f; int w = 1920, h = 640; float half = Each * ids.Length / 2 * h / w; var ground = new Vector3(4000, 0, 0); var made = new List<GameObject>();
             for (int i = 0; i < ids.Length; i++)
             {
-                var part = ids[i].Split('@'); if (Find(part[0]) is not { } at) { Console.WriteLine("no such creature: " + part[0]); continue; }
+                var part = ids[i].Split('@'); if (Figures.Art(part[0]) is not { } at) { Console.WriteLine("no such creature: " + part[0]); continue; }
                 if (Store.Load(at.Bundle, at.Path, typeof(GameObject)) is not GameObject prefab) { Console.WriteLine("no prefab: " + at.Path); continue; }
                 var stand = new GameObject("creature " + part[0]); stand.transform.position = ground + new Vector3(((ids.Length - 1) / 2f - i) * Each, 0, 0); stand.transform.rotation = Quaternion.Euler(0, part.Length > 1 ? float.Parse(part[1]) : 90, 0);
                 var art = UnityEngine.Object.Instantiate(prefab, stand.transform, false); foreach (var t in art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 10; art.SetActive(true); made.Add(stand);

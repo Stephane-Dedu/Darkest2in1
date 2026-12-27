@@ -61,6 +61,7 @@ namespace Run
                     case "gallery": Gallery.Take(a); break;   // DD2's creatures side by side
                     case "portrait": Portrait.Take(a); break;   // one hero alone on a see-through ground
                     case "act": Rehearsal.Take(a); break;   // Vilhelm in one of his skills: act=skill,seconds before (-) or after the blow[,skill's length[,distance of each foe...]]
+                    case "bench": Bench.Go(a); break;   // fights by DD2's own rules, without pictures (bench.sh)
                     case "describe": foreach (var id in a) Rules.Describe(id); break;   // what the game writes about a skill, read by its own rules
                     case "speed": { var report = UnityEngine.Object.FindObjectOfType<SpeedReport>(); report.Save(); Console.WriteLine(File.ReadAllText(SpeedReport.File)); break; }   // the lasting speed report, as the mod writes it
                     case "still": foreach (var c in UnityEngine.Object.FindObjectsOfType<Camera>()) c.enabled = false; break;   // pages only: the places keep their last picture
@@ -85,6 +86,7 @@ namespace Run
                     case "die": { var fallen = Troupe.Get(D.Party.Guids.ElementAt(I(v))); fallen.hp = 0; fallen.dead = true; Console.WriteLine($"{fallen.name} the {fallen.cls} falls"); break; }
                     case "use": Ring.Begin ??= _ => Battle.Begin(); D.Investigate(D.SelectedHeroId ?? D.Expedition.Party[0], v == "hand" ? null : v); Console.WriteLine($"used {v}: visitor {typeof(Crawl).GetProperty("Visitor")?.GetValue(D.Crawl)} fight waits {D.Crawl.FightWaiting} coming {D.FightComing} light {D.Expedition.Light}"); break;
                     case "visit": Ring.Begin ??= _ => Battle.Begin(); foreach (var c in D.Expedition.Map.Corridors) foreach (var t in c.Tiles) if (t.Content == HallContent.Battle) { typeof(HallTile).GetField("Visitor")?.SetValue(t, v); t.Resolved = false; } break;
+                    case "foes": Battle.Foes.Clear(); Battle.Foes.AddRange(a.Where(id => id != "")); break;   // who stands against the party in the next fight
                     case "fight": if (v != "") Battle.Load = F(v); Battle.Begin(true); break; case "fightend": Battle.End(); break; case "cam": Director.Goal = v == "" ? null : a.Select(F).ToArray(); break;
                     case "turn": if (float.IsNaN(turned)) { var before = Loop.Animate; Loop.Animate = dt => { before?.Invoke(dt); if (!float.IsNaN(turned)) HeroStage.Instance?.SetBattleBlend(null, 0f, turned); }; } turned = F(v); break;
                     case "yaw": { var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; if (yaws == null) { var before = Loop.Animate; Loop.Animate = dt => { before?.Invoke(dt); if (yaws.Length == 0) return; int n = 0; foreach (var h in (System.Collections.IEnumerable)typeof(HeroStage).GetField("_heroes", bf).GetValue(HeroStage.Instance)) { var slot = (Transform)h.GetType().GetField("Item2").GetValue(h); if (slot != null) slot.localRotation = Quaternion.Euler(0f, yaws[Math.Min(n, yaws.Length - 1)], 0f); n++; } }; } yaws = v == "" ? new float[0] : a.Select(F).ToArray(); break; }

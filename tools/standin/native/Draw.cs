@@ -37,7 +37,9 @@ namespace Sim
                 default: Gpu.Blend(BlendMode.One, BlendMode.Zero, BlendMode.One, BlendMode.Zero); g.DepthMask(true); g.Disable(EnableCap.CullFace); break;
             } return true;
         }
-        public static void CullBy(int mode, Matrix4x4 m) { var g = Gpu.gl; if (mode == 0) { g.Disable(EnableCap.CullFace); return; } g.Enable(EnableCap.CullFace); g.CullFace(mode == 1 ? TriangleFace.Front : TriangleFace.Back); float d = m.m00 * (m.m11 * m.m22 - m.m12 * m.m21) - m.m01 * (m.m10 * m.m22 - m.m12 * m.m20) + m.m02 * (m.m10 * m.m21 - m.m11 * m.m20); g.FrontFace(d < 0 && !ByHand ? FrontFaceDirection.Ccw : FrontFaceDirection.CW); }
+        public static void CullBy(int mode, Matrix4x4 m) { var g = Gpu.gl; if (mode == 0) { g.Disable(EnableCap.CullFace); return; } g.Enable(EnableCap.CullFace); g.CullFace(mode == 1 ? TriangleFace.Front : TriangleFace.Back); g.FrontFace(Mirrors(m) && !ByHand ? FrontFaceDirection.Ccw : FrontFaceDirection.CW); }
+        /// <summary>Whether a placement turns left into right, as DD2's does for the whole side of the enemies.</summary>
+        public static bool Mirrors(Matrix4x4 m) => m.m00 * (m.m11 * m.m22 - m.m12 * m.m21) - m.m01 * (m.m10 * m.m22 - m.m12 * m.m20) + m.m02 * (m.m10 * m.m21 - m.m11 * m.m20) < 0;
         /// <summary>What is drawn by Graphics.DrawMesh keeps its winding under a mirroring matrix (seen in the real game, 26 Dec: a turned hall lost its solid parts); scene objects do not.</summary>
         public static bool ByHand;
     }
@@ -69,7 +71,7 @@ namespace Sim
         public Bounds Local() { if (local.HasValue) return local.Value; if (kind == 'k') return Reg.Of<SMesh>(mesh)?.bounds ?? default; if (kind == 's') return sprite == null ? default : sprite.bounds; if (kind == 'p') return new Bounds(Vector3.zero, Vector3.one * 5); return Reg.Of<SMesh>((go.comps.Select(Reg.Of).OfType<SFilter>().FirstOrDefault())?.mesh)?.bounds ?? default; }
         public static Bounds Turn(Bounds b, Matrix4x4 m) { var c = m.MultiplyPoint3x4(b.center); var e = b.extents; return new Bounds(c, 2 * new Vector3(Mathf.Abs(m.m00) * e.x + Mathf.Abs(m.m01) * e.y + Mathf.Abs(m.m02) * e.z, Mathf.Abs(m.m10) * e.x + Mathf.Abs(m.m11) * e.y + Mathf.Abs(m.m12) * e.z, Mathf.Abs(m.m20) * e.x + Mathf.Abs(m.m21) * e.y + Mathf.Abs(m.m22) * e.z)); }
         // skins to world space
-        Mesh posed; public Mesh Posed(out Matrix4x4 pose) { var t = root != null ? Reg.Of<STr>(root) ?? go.tr : go.tr; pose = Matrix4x4.TRS(t.World.GetColumn(3), t.Rotation, Vector3.one); if (posed == null) posed = new Mesh { name = "skin of " + go.name, hideFlags = HideFlags.HideAndDontSave }; Skin(Reg.Of<SMesh>(posed), pose.inverse); return posed; }
+        Mesh posed; public Mesh Posed(out Matrix4x4 pose) { var t = root != null ? Reg.Of<STr>(root) ?? go.tr : go.tr; pose = Matrix4x4.TRS(t.World.GetColumn(3), t.Rotation, Shaders.Mirrors(t.World) ? new Vector3(-1, 1, 1) : Vector3.one); if (posed == null) posed = new Mesh { name = "skin of " + go.name, hideFlags = HideFlags.HideAndDontSave }; Skin(Reg.Of<SMesh>(posed), pose.inverse); return posed; }
         public Mesh Bake() { if (baked == null) baked = new Mesh { name = "skin", hideFlags = HideFlags.HideAndDontSave }; var d = Reg.Of<SMesh>(baked); Skin(d, Matrix4x4.identity); return baked; }
         public void Skin(SMesh d, Matrix4x4 to)
         {
