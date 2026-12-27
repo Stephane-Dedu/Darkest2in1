@@ -9,11 +9,11 @@ public static class HeroPaths
     public const int TrainingGold = 1000;
 
     public static string Refusal(Estate estate, HeroRecord hero, HeroPathCatalog catalog, string pathId,
-        bool expeditionActive, bool guildOpen, int cost)
+        bool expeditionActive, bool open, int cost)
     {
         if (expeditionActive) return "Retrain in the Hamlet";
         if (hero == null || !estate.Roster.Contains(hero)) return "Choose a roster hero";
-        if (!guildOpen) return "The Guild is not open";
+        if (!open) return "The Academy is not open";
         if (!hero.IsAvailable) return "Hero is unavailable";
         string target = pathId ?? catalog.DefaultId(hero.ClassId);
         if (!catalog.IsValid(hero.ClassId, target)) return "This class has no such Path";
@@ -24,15 +24,15 @@ public static class HeroPaths
     }
 
     public static bool Train(Estate estate, HeroRecord hero, HeroPathCatalog catalog, string pathId,
-        bool expeditionActive, bool guildOpen, int cost)
+        bool expeditionActive, bool open, int cost)
     {
         cost = System.Math.Max(0, cost);
-        if (Refusal(estate, hero, catalog, pathId, expeditionActive, guildOpen, cost) != null) return false;
+        if (Refusal(estate, hero, catalog, pathId, expeditionActive, open, cost) != null) return false;
         string target = pathId ?? catalog.DefaultId(hero.ClassId);
         hero.PathId = target == catalog.DefaultId(hero.ClassId) ? null : target;
         estate.Add(Currency.Gold, -cost);
         // Learned/mastered/equipped IDs stay attached to the underlying skill across every Path.
-        CampaignJournal.Town(estate, $"{hero.Name} retrained at the Guild.", hero);
+        CampaignJournal.Town(estate, $"{hero.Name} took up a new path at the Academy.", hero);
         return true;
     }
 }

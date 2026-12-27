@@ -59,6 +59,12 @@ internal static partial class Art
         Dd1("campaign", "town", "buildings", building, building + ".icon.png")
         ?? Dd1("campaign", "town", "buildings", building, building + ".character.png");
 
+    private static readonly string AcademySign = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".", "data", "ui", "academy.town_button.png");
+
+    /// <summary>A building's sign for the column at the left. The Academy is not one of DD1's and brings its own.</summary>
+    public static Texture2D BuildingSign(string building) => building == Core.Campaign.Town.Buildings.Academy ? Png(AcademySign)
+        : Dd1("campaign", "town", "buildings", building, building + ".town_button.png");
+
     public static Texture2D BuildingBackground(string building) =>
         Dd1("campaign", "town", "buildings", building, building + ".character_background.png");
 

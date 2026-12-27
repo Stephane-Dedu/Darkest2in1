@@ -47,6 +47,8 @@ public sealed class Buildings
     public const string Survivalist = "camping_trainer";
     public const string Graveyard = "graveyard";
     public const string Memorial = "statue";
+    /// <summary>Not one of DD1's: DD2's Academic teaches the hero paths here. It opens with the Guild.</summary>
+    public const string Academy = "academy";
 
     public static readonly string[] All = { StageCoach, Abbey, Tavern, Sanitarium, Guild, Blacksmith, NomadWagon, Survivalist, Graveyard, Memorial };
 
@@ -74,8 +76,11 @@ public sealed class Buildings
     public JObject Data(string building) => _defs.TryGetValue(building, out var d) ? (JObject)d["data"] : new JObject();
 
     /// <summary>DD1 opens buildings as quests are finished (Abbey and Tavern after 2, Guild and Blacksmith after 3...).</summary>
-    public bool IsOpen(string building, Estate e) =>
-        !_defs.TryGetValue(building, out var d) || e.QuestsCompleted >= ((int?)d["requirements"]?["number_of_quests_finished"] ?? 0);
+    public bool IsOpen(string building, Estate e) => e.QuestsCompleted >= QuestsToOpen(building);
+
+    /// <summary>How many finished quests it takes until the building opens.</summary>
+    public int QuestsToOpen(string building) =>
+        _defs.TryGetValue(building == Academy ? Guild : building, out var d) ? (int?)d["requirements"]?["number_of_quests_finished"] ?? 0 : 0;
 
     public ActivityDef Activity(string key) => Activities.FirstOrDefault(a => a.Key == key);
 

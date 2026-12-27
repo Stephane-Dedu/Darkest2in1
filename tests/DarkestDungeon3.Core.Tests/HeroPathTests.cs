@@ -74,7 +74,7 @@ public sealed class HeroPathTests
     [Theory]
     [InlineData("resolve", "Needs resolve 2")]
     [InlineData("gold", "Not enough gold")]
-    [InlineData("closed", "The Guild is not open")]
+    [InlineData("closed", "The Academy is not open")]
     [InlineData("expedition", "Retrain in the Hamlet")]
     [InlineData("missing", "Hero is unavailable")]
     [InlineData("activity", "Hero is unavailable")]

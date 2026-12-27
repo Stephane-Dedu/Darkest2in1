@@ -73,7 +73,19 @@ internal sealed partial class HamletUi
         ExpeditionSkin.Banner(new Rect(x - 170, y - 30, 340, 60), ExpeditionSkin.Brass);
         ExpeditionSkin.OutlinedHeading(new Rect(x - 165, y - 26, 330, 50), Name(hovered), 29,
             IsOpen(hovered) ? ExpeditionSkin.Ivory : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
-        if (!IsOpen(hovered)) ExpeditionSkin.Text(new Rect(x - 170, y + 30, 340, 30), "Not yet restored", 21, ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
+        bool carrying = Drag.Carrying<HeroDrag>();
+        string below = !IsOpen(hovered) ? StillClosed(hovered) : !carrying ? null : TakesHeroes(hovered) ? "Let go to bring them here" : "No place for a hero";
+        if (below != null)
+        {
+            Gui.Fill(new Rect(x - 166, y + 29, 332, 31), new Color(.025f, .023f, .022f, .86f));
+            ExpeditionSkin.Text(new Rect(x - 166, y + 29, 332, 30), below, 20, carrying && (!IsOpen(hovered) || !TakesHeroes(hovered)) ? ExpeditionSkin.Red : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
+        }
+        if (Drag.Drop<HeroDrag>(new Rect(mouse.x - 1, mouse.y - 1, 2, 2), out var brought))
+        {
+            Visit(hovered, brought.HeroId);
+            if (_building == hovered) stage.SetFocus(hovered);
+            return;
+        }
         if (Event.current.type == EventType.MouseDown && Event.current.button == 0)
         {
             Event.current.Use();

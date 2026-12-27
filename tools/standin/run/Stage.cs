@@ -8,10 +8,23 @@ namespace Run
         public static bool Loud = true; public static readonly Stopwatch Watch = Stopwatch.StartNew(); public static Lines Book = new(); public static string Out = "/home/user/look/sim";
         public static int Run(string[] args)
         {
-            First(); Directory.CreateDirectory(Out); Gpu.Width = 1920; Gpu.Height = 1080; Gpu.Start(); World.NewGo((GameObject)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(GameObject)), "scene"); { var root = Environment.GetEnvironmentVariable("ROOT") ?? "/home/user/sim/root"; Paths.SetExecutablePath(root + "/Darkest Dungeon II.exe", root + "/BepInEx", "/home/user/sim/lib", null); } Logger.Listeners.Add(Book); Pipe.Make(); Assets.Code.Utils.SingletonMonoBehaviour<Assets.Code.Actor.ActorCreateGameObjectBhv>.s_instance = Pipe.Bare<Assets.Code.Actor.ActorCreateGameObjectBhv>("actors"); Assets.Code.Utils.SingletonMonoBehaviour<Assets.Code.Rendering.RenderingManager>.s_instance = Pipe.Bare<Assets.Code.Rendering.RenderingManager>("rendering"); Loop.MakeSkin(null); Shaders.Own = Native.Paint; Native.Ambient(new Color(.35f, .35f, .35f)); Loop.Animate = Figures.Animate; Loop.Before = () => Depot.Tick(Clock.UnscaledDelta);
+            First(); Directory.CreateDirectory(Out); Gpu.Width = 1920; Gpu.Height = 1080; Gpu.Start(); World.NewGo((GameObject)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(GameObject)), "scene"); { var root = Environment.GetEnvironmentVariable("ROOT") ?? "/home/user/sim/root"; Paths.SetExecutablePath(root + "/Darkest Dungeon II.exe", root + "/BepInEx", "/home/user/sim/lib", null); } Logger.Listeners.Add(Book); Pipe.Make(); Texts(); Assets.Code.Utils.SingletonMonoBehaviour<Assets.Code.Actor.ActorCreateGameObjectBhv>.s_instance = Pipe.Bare<Assets.Code.Actor.ActorCreateGameObjectBhv>("actors"); Assets.Code.Utils.SingletonMonoBehaviour<Assets.Code.Rendering.RenderingManager>.s_instance = Pipe.Bare<Assets.Code.Rendering.RenderingManager>("rendering"); Loop.MakeSkin(null); Shaders.Own = Native.Paint; Native.Ambient(new Color(.35f, .35f, .35f)); Loop.Animate = Figures.Animate; Loop.Before = () => Depot.Tick(Clock.UnscaledDelta);
             var menu = new GameObject("Main Camera") { tag = "MainCamera" }; var eye = menu.AddComponent<Camera>(); eye.cullingMask = 0; eye.clearFlags = CameraClearFlags.SolidColor; eye.backgroundColor = Color.black; eye.depth = -100; menu.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().SetRenderer(5); UnityEngine.Object.DontDestroyOnLoad(menu);
             var host = new GameObject("BepInEx"); host.AddComponent<Plugin>(); Console.WriteLine($"{Watch.Elapsed.TotalSeconds:0.0}s the plugin is awake; failures {World.Failures.Count}");
             Scenes.Go(args); Console.WriteLine($"{Watch.Elapsed.TotalSeconds:0.0}s done, {World.Failures.Count} kinds of failure"); foreach (var f in World.Failures.Take(20)) Console.WriteLine("  " + f); Environment.Exit(0); return 0;
+        }
+        /// <summary>DD2's own English texts, read by its own code from the player's files.</summary>
+        static void Texts()
+        {
+            try
+            {
+                var dlc = Assets.Code.DLC.DLCManager.Instance; dlc.m_dlcConfigs ??= new(); dlc.m_dlcOwnership ??= new();
+                var english = new Assets.Code.Locale.EnglishLocalizationData();
+                foreach (var folder in Directory.GetDirectories(UnityEngine.Application.streamingAssetsPath + "/Localization/Sources")) english.AddLoadPath(folder, 1);
+                var texts = Assets.Code.Utils.Singleton<Assets.Code.Locale.Localization>.m_instance ??= new Assets.Code.Locale.Localization(); texts.m_loadedLocData = english; texts.m_languageDef = Assets.Code.Locale.LanguageDefinition.CreateISO("en");
+                Console.WriteLine("DD2's texts: " + (texts.TryGetString("skill_name_leper_combat_1_advisor_occlusion", false) ?? "none"));
+            }
+            catch (Exception e) { Console.WriteLine("no DD2 texts: " + (e.InnerException ?? e)); }
         }
         static void First() { var want = Environment.GetEnvironmentVariable("FIRST"); if (want == null) return; int left = 8; AppDomain.CurrentDomain.FirstChanceException += (o, e) => { if (left <= 0 || !e.Exception.GetType().Name.Contains(want)) return; left--; try { Console.WriteLine("first: " + e.Exception.GetType().Name + " " + e.Exception.Message); foreach (var f in new StackTrace(1, false).GetFrames().Take(14)) { var m = f.GetMethod(); Console.WriteLine("    " + m?.DeclaringType?.FullName + "." + m?.Name + " +" + f.GetILOffset()); } } catch { } }; }
         public static bool Real = true; static void Frame(float dt) { var w = Stopwatch.StartNew(); Loop.Frame(dt); if (Real) { double rest = dt * 1000 - w.Elapsed.TotalMilliseconds; if (rest > 1) System.Threading.Thread.Sleep((int)rest); } } /// <summary>Steps without drawing the 3D pictures.</summary>

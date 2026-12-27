@@ -109,6 +109,7 @@ public sealed class Soundscape
         [Buildings.Abbey] = Dd1("amb_town_abbey", -4, 25, 60, new[] { "amb_town_abbey_os_whispers", "amb_town_abbey_os_chants" }),
         [Buildings.Guild] = Dd1("amb_town_guild", -2),
         [Buildings.Survivalist] = Dd1("amb_local_campfire", 12),
+        [Buildings.Academy] = Dd1("amb_local_campfire", 5),   // the hearth of the study
         [Buildings.Sanitarium] = Dd1("amb_town_sanitarium", -4, 5, 14, new[] { "amb_town_sanitarium_os_gen" }),
         [Buildings.Graveyard] = Dd1("amb_town_graveyard", 2, 6, 15, new[] { "amb_town_graveyard_os" }),
         [Buildings.Memorial] = Dd1("amb_town_graveyard", 2, 6, 15, new[] { "amb_town_graveyard_os" }),

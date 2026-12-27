@@ -247,6 +247,41 @@ public class HamletTests
     }
 
     [Fact]
+    public void ABuildingThatIsNotOpenYetSellsNothing()
+    {
+        var h = NewHamlet();
+        foreach (string heirloom in new[] { Currency.Bust, Currency.Portrait, Currency.Deed, Currency.Crest }) h.Estate.Add(heirloom, 100);
+        Assert.Equal(2, B.QuestsToOpen(Buildings.Abbey));
+        Assert.Equal(3, B.QuestsToOpen(Buildings.Guild));
+        Assert.Equal(3, B.QuestsToOpen(Buildings.Academy));   // next door to the Guild, and open with it
+        Assert.Equal(0, B.QuestsToOpen(Buildings.StageCoach));
+
+        h.Estate.QuestsCompleted = 1;
+        int crests = h.Estate.Get(Currency.Crest);
+        Assert.False(B.IsOpen(Buildings.Abbey, h.Estate));
+        Assert.False(h.BuyUpgrade("abbey.prayer", "a"));
+        Assert.Equal(crests, h.Estate.Get(Currency.Crest));
+        Assert.Empty(h.Estate.Upgrades);
+
+        h.Estate.QuestsCompleted = 3;
+        Assert.True(B.IsOpen(Buildings.Academy, h.Estate));
+        Assert.True(h.BuyUpgrade("abbey.prayer", "a"));
+    }
+
+    [Fact]
+    public void ALevelNamesWhatHasToBeBuiltBeforeIt()
+    {
+        var h = NewHamlet();
+        List<string> Missing(string tree, string code) => B.Trees.Missing(h.Estate, B.Trees.Find(tree, code)).Select(l => l.Key).ToList();
+        Assert.Empty(Missing("stage_coach.rostersize", "a"));
+        Assert.Equal(new[] { "stage_coach.rostersize:a" }, Missing("stage_coach.rostersize", "b"));
+        // DD1 holds Experienced Recruits back until the Guild and the Blacksmith can teach and arm them.
+        Assert.Equal(new[] { "guild.skill_levels:b", "blacksmith.weapon:b", "blacksmith.armour:b" }, Missing("stage_coach.upgraded_recruits", "a"));
+        h.Estate.Upgrades.UnionWith(new[] { "guild.skill_levels:b", "blacksmith.weapon:b", "blacksmith.armour:b" });
+        Assert.Empty(Missing("stage_coach.upgraded_recruits", "a"));
+    }
+
+    [Fact]
     public void SideEffectsHappenAtRoughlyDd1Rates()
     {
         int weeks = 0, effects = 0;

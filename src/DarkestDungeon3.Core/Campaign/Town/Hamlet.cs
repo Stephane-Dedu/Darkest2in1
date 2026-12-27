@@ -256,8 +256,8 @@ public sealed class Hamlet
 
     public bool BuyUpgrade(string treeId, string code)
     {
-        if (!Buildings.Trees.TryBuy(Estate, treeId, code)) return false;
         string building = treeId.Split('.')[0];
+        if (!Buildings.IsOpen(building, Estate) || !Buildings.Trees.TryBuy(Estate, treeId, code)) return false;
         CampaignJournal.BuildingUpgrade(Estate, building, treeId, code, Buildings.Trees.Percent(Estate, building));
         return true;
     }
@@ -272,10 +272,10 @@ public sealed class Hamlet
     public int PathTrainingCost => Discounted(HeroPaths.TrainingGold);
 
     public string WhyCantTrainPath(HeroRecord hero, Core.Dd2Data.HeroPathCatalog catalog, string pathId, bool expeditionActive) =>
-        HeroPaths.Refusal(Estate, hero, catalog, pathId, expeditionActive, Buildings.IsOpen(Buildings.Guild, Estate), PathTrainingCost);
+        HeroPaths.Refusal(Estate, hero, catalog, pathId, expeditionActive, Buildings.IsOpen(Buildings.Academy, Estate), PathTrainingCost);
 
     public bool TrainPath(string heroId, Core.Dd2Data.HeroPathCatalog catalog, string pathId, bool expeditionActive) =>
-        HeroPaths.Train(Estate, Estate.Hero(heroId), catalog, pathId, expeditionActive, Buildings.IsOpen(Buildings.Guild, Estate), PathTrainingCost);
+        HeroPaths.Train(Estate, Estate.Hero(heroId), catalog, pathId, expeditionActive, Buildings.IsOpen(Buildings.Academy, Estate), PathTrainingCost);
 
     public int SkillLearnCost(HeroRecord hero, string skillId)
     {

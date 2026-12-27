@@ -19,6 +19,8 @@ namespace Sim
 namespace N
 {
     using Sim;
+    /// <summary>No pad and no console: DD2's plain texts.</summary>
+    public static class Assets_Code_Locale_Localization { public static System.Collections.Generic.IReadOnlyList<string> GetLocalizedStringsForGamepad(Assets.Code.Locale.Localization texts, string key) => null; public static System.Collections.Generic.IReadOnlyList<string> GetLocalizedStringsForPlatform(Assets.Code.Locale.Localization texts, string key) => null; }
     public static class Assets_Code_DLC_DLCManager { static Assets.Code.DLC.DLCManager one; public static System.Collections.Generic.List<string> Labels = new() { "BaseGame" }; public static Assets.Code.DLC.DLCManager get_Instance() => one ??= Pipe.Bare<Assets.Code.DLC.DLCManager>("DLC"); public static System.Collections.Generic.List<string> GetAllOwnedDLCLabels(Assets.Code.DLC.DLCManager m, bool all) => Labels; }
     public static class Assets_Code_Platform_PlatformMgr { static Assets.Code.Platform.PlatformMgr one; public static Assets.Code.Platform.PlatformMgr get_Instance() => one ??= Pipe.Bare<Assets.Code.Platform.EditorPlatformMgr>("platform");  }
     public static class UnityEngine_Rendering_Universal_UniversalAdditionalCameraData { public static void OnDestroy(UniversalAdditionalCameraData c) { } public static void Start(UniversalAdditionalCameraData c) { } public static void SetRenderer(UniversalAdditionalCameraData c, int i) => c.m_RendererIndex = i; }     public static class Assets_Code_Rendering_RenderingManager { public static bool IsHeroShaderPointLightPos(Assets.Code.Rendering.RenderingManager m, UnityEngine.Shader s, string p) => s != null && s.name == "Red Hook/Lit/Hero" && p is "_KeyPointPos" or "_BackPointPos"; }

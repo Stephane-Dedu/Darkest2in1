@@ -50,7 +50,8 @@ internal static class ExpeditionSkin
                      "ui_frame_ability", "ui_frame_ability_selected", "ui_selection_indicator", "ui_routetype_bg", "ui_trinket_slot", "ui_tooltip",
                      "ui_container_store", "ui_container_store_frame_glow", "ui_inventory_slot" })
             Sprites[name] = Load<Sprite>("Assets/Art/UI/HUD/" + name + ".png");
-        Sprites["npc_hoarder"] = Load<Sprite>("Assets/Art/UI/Portraits/npc_hoarder.png");
+        foreach (string name in new[] { "npc_hoarder", "npc_academic" })
+            Sprites[name] = Load<Sprite>("Assets/Art/UI/Portraits/" + name + ".png");
         foreach (string name in new[] { "watch_tower", "story_resist", "dungeon", "cache", "story_hero" })
             Nodes[name] = Load<ResourceNodeType>("Assets/Data/Node/" + name + ".asset");
     }

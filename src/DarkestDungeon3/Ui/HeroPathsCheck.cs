@@ -16,7 +16,7 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
-/// <summary>Opt-in Guild input + all native Path/skill acceptance. Owns a transient save, never an estate slot.</summary>
+/// <summary>Opt-in Academy input + all native Path/skill acceptance. Owns a transient save, never an estate slot.</summary>
 [HarmonyPatch(typeof(Driver), "Update")]
 internal static partial class HeroPathsCheck
 {
@@ -30,7 +30,7 @@ internal static partial class HeroPathsCheck
     private static bool _done, _host;
     private static List<(string Class, string Path, bool Mastered)> _cases;
     internal static bool OwnsSession => _save != null && ReferenceEquals(Session.Current?.Save, _save) && Session.Current.SavePath == null;
-    internal static bool ShowGuild => Requested && OwnsSession && !_host;
+    internal static bool ShowAcademy => Requested && OwnsSession && !_host;
 
     private static void Postfix()
     {
@@ -68,7 +68,7 @@ internal static partial class HeroPathsCheck
                 Application.runInBackground = true;
                 CampaignAssets.Begin(estate);
                 _since = Time.unscaledTime; _next = _since + 4;
-                Plugin.Log.LogInfo("[paths check] transient Guild; no estate path selected");
+                Plugin.Log.LogInfo("[paths check] transient Academy; no estate path selected");
                 return;
             }
             Require(OwnsSession, "Transient save ownership lost");
@@ -91,22 +91,23 @@ internal static partial class HeroPathsCheck
             }
             HeroPathExpedition.CheckNative();
             _done = true;
-            Plugin.Log.LogInfo($"[paths check] PASS {_cases.Count} actors; {_save.Estate.Roster.Count} classes; Guild preview/{(ActorsOnly ? "rule confirmation" : "UI confirmation")}; base/mastered replacements; canonical loadouts/form HUD; expedition buff restore; no estate files accessed");
+            Plugin.Log.LogInfo($"[paths check] PASS {_cases.Count} actors; {_save.Estate.Roster.Count} classes; Academy preview/{(ActorsOnly ? "rule confirmation" : "UI confirmation")}; base/mastered replacements; canonical loadouts/form HUD; expedition buff restore; no estate files accessed");
             if (VisualRequested) BeginVisual();
         }
         catch (Exception e) { _done = true; Plugin.Log.LogError("[paths check] FAIL " + e); }
     }
 
-    internal static void DrawGuild()
+    internal static void DrawAcademy()
     {
         Gui.Begin(); Drag.Begin(); GUI.depth = -1000; Gui.BlockInput(true);
         var original = Event.current;
         Event input = null;
         try
         {
-            if (!_done && _step < 4 && Event.current.type == EventType.Repaint && CampaignAssets.Status.Ready && Time.unscaledTime >= _next)
+            if (!_done && _step < 2 && Event.current.type == EventType.Repaint && CampaignAssets.Status.Ready && Time.unscaledTime >= _next)
             {
-                Vector2 point = _step < 2 ? new Vector2(935, 509) : _step < 4 ? new Vector2(327, 503) : new Vector2(1086, 826);
+                var paths = HeroPathBridge.ForClass("plague_doctor");
+                var point = HamletUi.PathPlace(paths.FindIndex(p => p.Id == "plg_alchemist"), paths.Count).center;
                 input = new Event { type = _step % 2 == 0 ? EventType.MouseDown : EventType.MouseUp, button = 0, mousePosition = point };
                 Event.current = input;
             }
@@ -115,8 +116,7 @@ internal static partial class HeroPathsCheck
             {
                 _next = Time.unscaledTime + .2f;
                 _step++;
-                if (_step == 2) Require(_ui.PathCheckOpen, "Choose Path did not open");
-                if (_step == 4)
+                if (_step == 2)
                 {
                     Require(_ui.PathCheckPreview == "plg_alchemist", "Alchemist preview did not select");
                     Require(_save.Estate.Roster[0].PathId == null && _save.Estate.Get(Currency.Gold) == 50000, "Preview spent gold/changed Path");
@@ -125,15 +125,14 @@ internal static partial class HeroPathsCheck
                 }
             }
             // Repeat actor/HUD checks without taking OS input. The full flag still requires a real button click.
-            if (!_done && _step == 4 && ActorsOnly && _save.Estate.Roster[0].PathId == null)
+            if (!_done && _step == 2 && ActorsOnly && _save.Estate.Roster[0].PathId == null)
                 Require(Session.Current.Hamlet.TrainPath(_save.Estate.Roster[0].Id, HeroPathBridge.Catalog, "plg_alchemist", false), "Rule confirmation failed");
-            if (!_done && _step == 4 && _save.Estate.Roster[0].PathId == "plg_alchemist")
+            if (!_done && _step == 2 && _save.Estate.Roster[0].PathId == "plg_alchemist")
                 {
                     Require(_save.Estate.Roster[0].PathId == "plg_alchemist" && _save.Estate.Get(Currency.Gold) == 50000 - Session.Current.Hamlet.PathTrainingCost,
-                        "Guild confirmation did not train/pay exactly once");
-                    if (!ActorsOnly) Require(!_ui.PathCheckOpen, "Training did not return to skills");
-                    Plugin.Log.LogInfo(ActorsOnly ? "[paths check] Guild rule PASS; UI confirmation acceptance is separate"
-                        : "[paths check] Guild IMGUI PASS: preview is free; confirmation trains and preserves progress");
+                        "Confirming at the Academy did not train/pay exactly once");
+                    Plugin.Log.LogInfo(ActorsOnly ? "[paths check] Academy rule PASS; UI confirmation acceptance is separate"
+                        : "[paths check] Academy IMGUI PASS: preview is free; confirmation trains and preserves progress");
                     _host = true; _step++; _since = Time.unscaledTime;
                     var heroes = new[] { "abomination", "duelist", "crusader", "bounty_hunter" }
                         .Where(c => _save.Estate.Roster.Any(h => h.ClassId == c))
@@ -145,7 +144,7 @@ internal static partial class HeroPathsCheck
                     Require(Driver.Instance.Embark(quest, heroes, pack) == null, "Native host embark rejected");
             }
         }
-        catch (Exception e) { _done = true; Plugin.Log.LogError("[paths check] FAIL Guild " + e); }
+        catch (Exception e) { _done = true; Plugin.Log.LogError("[paths check] FAIL Academy " + e); }
         finally { Event.current = original; }
         Drag.Overlay(); Gui.DrawTip();
     }
@@ -196,8 +195,8 @@ internal static class HeroPathsCheckOverlay
     [HarmonyPriority(Priority.First)]
     private static bool Prefix()
     {
-        if (!HeroPathsCheck.ShowGuild) return true;
-        HeroPathsCheck.DrawGuild(); return false;
+        if (!HeroPathsCheck.ShowAcademy) return true;
+        HeroPathsCheck.DrawAcademy(); return false;
     }
 }
 
@@ -213,10 +212,9 @@ internal static class HeroPathsCheckNoSave
 
 internal sealed partial class HamletUi
 {
-    internal bool PathCheckOpen => _guildPaths;
     internal string PathCheckPreview => _previewPath;
     internal void PathCheckShow(string hero)
     {
-        _building = Buildings.Guild; _panel = Panel.Guild; _heroId = hero;
+        _building = Buildings.Academy; _panel = Panel.Academy; _heroId = hero;
     }
 }

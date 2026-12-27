@@ -56,6 +56,10 @@ public sealed class UpgradeTrees
     public UpgradeLevel Next(Estate estate, string treeId) =>
         Trees.TryGetValue(treeId, out var levels) ? levels.FirstOrDefault(l => !estate.Upgrades.Contains(l.Key)) : null;
 
+    /// <summary>The levels that have to be built before this one: of its own tree, or of other buildings' (Experienced Recruits).</summary>
+    public List<UpgradeLevel> Missing(Estate estate, UpgradeLevel level) =>
+        level.Prerequisites.Where(p => !estate.Upgrades.Contains(p)).Select(p => Find(p.Split(':')[0], p.Split(':')[1])).Where(l => l != null).ToList();
+
     public bool CanBuy(Estate estate, UpgradeLevel level) =>
         level != null
         && !estate.Upgrades.Contains(level.Key)
