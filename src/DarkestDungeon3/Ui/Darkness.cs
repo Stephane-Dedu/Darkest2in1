@@ -39,7 +39,7 @@ internal static class Darkness
         Gui.Fill(page, new Color(0f, 0f, 0f, (1f - dark.Middle) * (1f - near)));
         float x = Mathf.Lerp(TorchDark.X, CloseUp.ChestX, near), y = Mathf.Lerp(TorchDark.Y, CloseUp.ChestY, near);
         float wide = 2f * Hem * Mathf.Lerp(dark.ReachX, 1080f, near), high = 2f * Hem * Mathf.Lerp(dark.ReachY, 760f, near);
-        GUI.color = new Color(0f, 0f, 0f, Mathf.Lerp(1f - dark.Far, .94f, near) * old.a);
+        GUI.color = new Color(0f, 0f, 0f, Mathf.Lerp(1f - dark.Far, .8f, near) * old.a);
         GUI.DrawTextureWithTexCoords(page, Falloff, new Rect(0.5f + (page.x - x) / wide, 0.5f + (y - page.yMax) / high, page.width / wide,
             page.height / high));
         GUI.color = old;

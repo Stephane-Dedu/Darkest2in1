@@ -17,11 +17,12 @@ internal static class Subtitles
     private static float _shown;   // 0 gone, 1 there
     private static Texture2D _band;
 
-    /// <summary>Over the page, under its tooltips. <paramref name="choosing"/>: the quest map or the provisions.</summary>
-    public static void Draw(Driver driver, bool choosing)
+    /// <summary>Over the page, under its tooltips. <paramref name="choosing"/>: the quest map or the provisions;
+    /// <paramref name="quiet"/>: a hero has the word.</summary>
+    public static void Draw(Driver driver, bool choosing, bool quiet)
     {
         if (Event.current.type != EventType.Repaint) return;
-        string text = Ancestor.Subtitle;
+        string text = quiet ? null : Ancestor.Subtitle;
         if (text != null) _text = text;
         _shown = Mathf.MoveTowards(_shown, text != null ? 1f : 0f, Mathf.Min(Time.unscaledDeltaTime, .1f) / (text != null ? InSeconds : OutSeconds));
         if (_shown <= 0f || _text == null) return;

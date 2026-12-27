@@ -4,13 +4,13 @@ namespace DarkestDungeon3.Core.Presentation;
 
 /// <summary>
 /// DD1's close-up of a tested resolve (scripts/timescript/overstressed_*.times): two seconds of "…'s Resolve is Tested…"
-/// while the place grows dark, then in a tenth of a second the camera is at the hero, who shows what it made of them and
+/// while the page grows dark, then in a tenth of a second the camera is at the hero, who shows what it made of them and
 /// says it. Every time is in seconds from the beginning.
 /// </summary>
 public sealed class CloseUp
 {
     public const float Words = 2f, In = .12f, Out = .3f;
-    private const float PageOut = .25f, Creep = .07f, Shudders = 2.25f;
+    private const float TopOut = .4f, Creep = .07f, Shudders = 2.25f, Dusk = .5f, Night = .72f;
     private const float LineAfter = .7f, PerLetter = .03f, LineStays = 1f, PerLetterRead = .045f, LineFades = .2f;
 
     private readonly int _letters;
@@ -40,9 +40,9 @@ public sealed class CloseUp
     /// <summary>How much larger than on the road the hero stands once the camera is there: it never quite rests.</summary>
     public float Size(float t) => 2f + .25f * Share((t - Words) / (Leaves - Words));
 
-    /// <summary>What the place loses of its light. DD1 leaves a fifth.</summary>
-    public float Dark(float t) => t < Words ? .5f * Smooth(t / Words)
-        : t < Leaves ? .5f + .3f * Share((t - Words) / In) : .8f * (1f - Smooth((t - Leaves) / Out));
+    /// <summary>What the place loses of its light. DD1 leaves a fifth of it, but blurs it as well.</summary>
+    public float Dark(float t) => t < Words ? Dusk * Smooth(t / Words)
+        : t < Leaves ? Dusk + (Night - Dusk) * Share((t - Words) / In) : Night * (1f - Smooth((t - Leaves) / Out));
 
     /// <summary>How far the colours have gone over to those of the verdict (DD1's affliction_ and virtue_colour_grade).</summary>
     public float Graded(float t) => t < Words ? 0f : t < Leaves ? Fast((t - Words) / In) : 1f - Smooth((t - Leaves) / Out);
@@ -50,8 +50,11 @@ public sealed class CloseUp
     /// <summary>How much of their colour is left while the words stand. DD1 keeps half.</summary>
     public float Coloured(float t) => 1f - (t < Words ? .5f * Smooth(t / Words) : t < Leaves ? .5f : .5f * (1f - Smooth((t - Leaves) / Out)));
 
-    /// <summary>What shows of the page round the scene: torch, quest, party and pack.</summary>
-    public float Page(float t) => t < Leaves ? 1f - Share(t / PageOut) : Smooth((t - Leaves) / Out);
+    /// <summary>What shows of the page round the scene: party, map and pack stay until the camera goes in.</summary>
+    public float Page(float t) => t < Leaves ? 1f - Share((t - Words) / In) : Smooth((t - Leaves) / Out);
+
+    /// <summary>What shows of the torch: the words stand in its place.</summary>
+    public float Torch(float t) => t < Leaves ? 1f - Share(t / TopOut) : Smooth((t - Leaves) / Out);
 
     /// <summary>The picture's shudder in page units.</summary>
     public (float X, float Y) Shudder(float t)

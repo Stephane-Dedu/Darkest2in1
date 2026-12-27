@@ -1326,7 +1326,7 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] The Shambler's Altar and the visitors of a hall (Shambler in the dark, Collector to a full pack), with their own loot and DD2's stars behind the fight. Tests; drawn in the stand-in with the way back.
 - [?] Trophies of the champion boss quests (they were never given).
 - [?] DD1's party names on the quest map; scouted squares light up one after the other under DD1's banner.
-- [ ] DD1's moments: the camera goes in on the hero for a tested resolve, a curio, a trap, rubble (`scripts/timescript`). In a fight DD2 has its own stage for a tested resolve; the mod still shows a line of text.
+- [ ] DD1's moments: the camera goes in on the hero for a curio, a trap, rubble (`scripts/timescript`); for a tested resolve it does (`[?]`, below).
 - [ ] The Sprawl gate's vault is painted black above the arch.
 
 ## The owner's test of 27 December 2026 (build d075c22)
@@ -1344,7 +1344,8 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [x] "can you make a case study of darkest dungeon 1 too": https://claude.ai/artifact/Cc8Vq2967HEKqWvuxuGrH8
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
-1. [ ] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line.
+1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at
+   camp and in a fight (there in DD2's own pause). Drawn in the stand-in; Vilhelm and the Shieldbreaker have no gesture for it yet.
 2. [ ] Heroes who speak: DD1's lines in its balloons (resolve, acts and refusals, misses, camp, curios).
 3. [ ] Close-ups for curios, traps and rubble.
 4. [ ] More different fights for beginners (7 to 19 groups a region today, 31 to 36 in DD1).

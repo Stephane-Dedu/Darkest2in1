@@ -699,7 +699,7 @@ internal sealed class HeroStage : MonoBehaviour
         var light = _camping && (view is null || !view.LightsCamp(exp))
             ? HeroLight.Campfire((960f - x) / 100f, HeroLight.Flicker(Time.unscaledTime), view?.ShowsCamp(exp) ?? false)
             .Scaled(ExpeditionViewStage.LightStrength) : (view != null ? view.LightOnFigure(x) : HeroLight.None);
-        if (view != null && view.LeftOf(hero) is var left && left < 1f) light = light.Dimmed(left);
+        if (view != null) light = view.LightFor(hero, in light);
         if (slot == _heroes[0].slot) _firstLight = light;
         _palette.Light(actor, in light, FittedHeight * HeroScale);
     }

@@ -23,6 +23,9 @@ internal sealed partial class CrawlUi
     private int _closeFrame;
     private bool _verdictFell, _heroRests, _pageBusy;
 
+    /// <summary>The camera is with a hero, on the road or in a fight.</summary>
+    internal bool IsClosingUp => _closeUp != null;
+
     private static bool AtCamp(ExpeditionState exp) => ExpeditionViewStage.Seated(exp);
 
     /// <summary>The road's page while the camera is with a hero. False: the page is the player's.</summary>
@@ -38,33 +41,37 @@ internal sealed partial class CrawlUi
         UiRoot.ModalOpen = true;
         HurryCloseUp();
         if (!repaint) return true;
-        var party = view?.PartyTextureFor(exp);
-        if (party == null || !StepCloseUp(exp, view, _closeUp.Near(_closeTime)))
+        if (view?.ClosePicture is not { } party || !StepCloseUp(exp, view, _closeUp.Near(_closeTime)))
         {
             EndCloseUp();
             return false;
         }
         float near = view.NearShown, page = _closeUp.Page(_closeTime);
-        DrawHeroPicture(exp, view, party, near);
-        if (page > 0f)
-        {
-            var frame = HeroPictureRect(near);
-            Fade(page, () =>
-            {
-                DrawHeroPicture(exp, view, party, near);
-                WithScene(frame, () => DrawScene(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), partyScene: party));
-                DrawCloseDark(exp, view, near, frame);
-                WithScene(frame, () =>
-                {
-                    DrawHeroes(exp, partyInScene: true);
-                    DrawNumbers(exp, partyInScene: true);
-                });
-                DrawFrame(crawl, exp, 1f);
-            });
-            Gui.ForgetTip();
-        }
+        if (page < 1f) DrawHeroPicture(exp, view, party, near);
+        if (page >= 1f) DrawDuskyPage(crawl, exp, view, party, near);
+        else if (page > 0f) Fade(page, () => DrawDuskyPage(crawl, exp, view, party, near));
+        Gui.ForgetTip();
         DrawVerdict();
         return true;
+    }
+
+    /// <summary>The road's page, growing dark while the camera is on its way.</summary>
+    private void DrawDuskyPage(Crawl crawl, ExpeditionState exp, ExpeditionViewStage view, Texture party, float near)
+    {
+        var frame = HeroPictureRect(near);
+        Gui.Fill(Gui.WholeWindow, Color.black);
+        WithScene(frame, () => DrawScene(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), partyScene: party));
+        DrawCloseDark(exp, view, near, frame);
+        WithScene(frame, () =>
+        {
+            DrawHeroes(exp, partyInScene: true);
+            DrawNumbers(exp, partyInScene: true);
+        });
+        var old = GUI.color;
+        float left = 1f - _closeUp.Dark(_closeTime);
+        GUI.color = new Color(old.r * left, old.g * left, old.b * left, old.a);
+        DrawFrame(crawl, exp, _closeUp.Torch(_closeTime));
+        GUI.color = old;
     }
 
     /// <summary>The same over a fight that has stopped for it.</summary>
@@ -95,7 +102,7 @@ internal sealed partial class CrawlUi
         float t = _closeTime;
         Gui.Fill(Gui.WholeWindow, new Color(0f, 0f, 0f, Mathf.Min(FightDark, _closeUp.Dark(t))));
         float cover = Mathf.Min(Mathf.Clamp01((t - CloseUp.Words) / CloseUp.In), Mathf.Clamp01((_closeUp.Ends - t) / CloseUp.Out));
-        if (cover > 0f && view.NearShown >= 1f && view.PartyTextureFor(exp) is { } party)
+        if (cover > 0f && view.NearShown >= 1f && view.ClosePicture is { } party)
         {
             if (cover >= 1f) DrawHeroPicture(exp, view, party, 1f);
             else Fade(cover, () => DrawHeroPicture(exp, view, party, 1f));
@@ -223,7 +230,7 @@ internal sealed partial class CrawlUi
                 TextAnchor.MiddleCenter);
         var (letters, stands) = _closeUp.Line(t);
         if (stands > 0f)
-            Balloon.Draw(new Vector2(1085f, 330f), _moment.Line, letters, _moment.Virtue ? Balloon.Mood.Heroic : Balloon.Mood.Afflicted, 1.35f, stands);
+            Balloon.Draw(new Vector2(1172f, 318f), _moment.Line, letters, _moment.Virtue ? Balloon.Mood.Heroic : Balloon.Mood.Afflicted, 1.35f, stands);
     }
 
     /// <summary>Words that fall into their place: drawn larger about their middle and coming to rest.</summary>

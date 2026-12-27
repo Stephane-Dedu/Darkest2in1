@@ -13261,3 +13261,24 @@ strips of the first four fights showed, with the cause of each:
   the quest map and the provisions page. The page below hears no click while the trinket window covers it. It closes when the page
   changes.
 
+## 2026-12-27 (09:50): the tested resolve as a moment
+
+- **DD1's script** is `scripts/timescript/overstressed_*.times`: two seconds of words with the place at half its light, then in a
+  tenth of a second the hero in the middle (zoom 2.0, creeping to 2.25), the picture shaking (3 units for an affliction, 1 for a
+  virtue, gone after 2.25 s), and back in .3 s. `Core Presentation/CloseUp.cs` holds these times; DD1's blur is left out, since the
+  owner wants none: the place keeps 28 % of its light and the picture is led through DD1's own colour tables
+  (`colours/affliction_colour_grade.png`, `virtue_…`; `ColourGrade`, `CloseColours`).
+- **Whose picture it is**: always the road's own (`ExpeditionViewStage.CloseUp`): its camera goes from the road's place to one 13
+  units before the hero, 2.1 high; `CrawlUi.CloseUp` lays the picture from the scene's strip out to the whole window. The hero has a
+  light of their own there (`HeroLight.Seen`, golden from above for a virtue: `Exalted`), the companions lose theirs with the place.
+- **In a fight** DD2 has a pause of its own for a meltdown (`StressManager.GetFirstOverstressedActorGuid` names the hero,
+  `OverstressCombatPresentationBhv.RunOverstressSequence` runs the scene). The first now names whoever waits for a verdict
+  (`ResolveStage.Due`), the second returns our coroutine: it waits for the hero's own movement to end, holds DD2's number texts and
+  buttons and gives them back once the page has shown the moment, after 20 s at the latest. DD2's scene itself is not used: the
+  mod keeps DD2's screen effects out of fights, and those are most of it.
+- DD2's hero controllers have the states `meltdown` and `resolute`; both leave by themselves for the fighting stance after about a
+  third of their clip (`HeroStage.Act`, `Rest`). Vilhelm has neither yet: he stays in his stance.
+- **The hero's words**: `Core Dd1/HeroLines.cs` reads DD1's dialogue table: `<class>+str_<occasion>_<trait>`, else
+  `str_<occasion>_<trait>`; Vilhelm's own lines are ours (`VilhelmLines.cs`). `Ui/Balloon.cs` draws DD1's balloon.
+- A moment that finds no picture for six seconds is only said, as before. A click goes on to the verdict, the next one back.
+- The stand-in's order `resolve=index,trait`; its clock starts with the first `shot`, because only a drawn picture opens the page.

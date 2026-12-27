@@ -188,7 +188,7 @@ internal sealed class UiRoot : MonoBehaviour
             // One bad frame must not kill the UI for good.
             Plugin.Log.LogError(e);
         }
-        Subtitles.Draw(d, _embarking);
+        Subtitles.Draw(d, _embarking, quiet: _crawl.IsClosingUp);
         Drag.Overlay();
         if (AskBox.Open)
         {

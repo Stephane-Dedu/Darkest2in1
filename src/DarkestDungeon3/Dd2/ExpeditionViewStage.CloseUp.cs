@@ -39,8 +39,17 @@ internal sealed partial class ExpeditionViewStage
     /// <summary>How near the camera was when it drew the party's last picture.</summary>
     internal float NearShown { get; private set; }
 
-    /// <summary>What a close-up leaves of the light on this hero.</summary>
-    internal float LeftOf(uint hero) => hero == _close.Hero ? 1f : CloseLight;
+    /// <summary>The party's last picture, also while no new one comes for a moment.</summary>
+    internal Texture ClosePicture => _partyTarget != null && _partyTarget.IsCreated() ? _partyTarget : null;
+
+    /// <summary>The camera's hero steps into the light, the others lose theirs with the place.</summary>
+    internal HeroLight LightFor(uint hero, in HeroLight light)
+    {
+        if (!Closing) return light;
+        if (hero != _close.Hero) return light.Dimmed(CloseLight);
+        var seen = _close.Grade == CloseColours.Grade.Virtue ? HeroLight.Exalted : HeroLight.Seen;
+        return HeroLight.Mix(in light, in seen, _close.Near);
+    }
 
     /// <summary>The colour table of the party's picture: DD2's, or its way over to one of DD1's.</summary>
     internal Texture PartyTable => !Closing ? ColourTable

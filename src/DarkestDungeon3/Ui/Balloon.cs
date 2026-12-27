@@ -34,7 +34,8 @@ internal static class Balloon
         var style = Style(size);
         style.normal.textColor = mood switch
         {
-            Mood.Afflicted => Dd1Palette.Get("harmful", new Color(.69f, .1f, 0f)),
+            // DD1's own dark red is hard to read on the balloon's dark ground.
+            Mood.Afflicted => Color.Lerp(Dd1Palette.Get("harmful", new Color(.69f, .1f, 0f)), new Color(1f, .82f, .68f), .5f),
             Mood.Heroic => Dd1Palette.Get("notable", Gui.Gold),
             _ => Dd1Palette.Get("neutral", Gui.Dd1Text),
         };

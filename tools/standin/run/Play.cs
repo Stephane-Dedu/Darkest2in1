@@ -75,6 +75,10 @@ namespace Run
                     // trait=index,id[,stress]: a hero of the roster comes home broken ("depressed") or resolute ("powerful")
                     case "trait": { var h = D.Phase == Phase.Crawling ? Session.Current.Save.Estate.Hero(D.Expedition.Party[I(a[0])]) : Session.Current.Save.Estate.Roster[I(a[0])]; h.Resolve = new ResolveState { TraitId = a[1], Virtuous = a[1] is "focused" or "powerful" or "stalwart" or "vigorous" or "courageous" }; if (a.Length > 2) h.Stress = I(a[2]);
                         if (D.Phase == Phase.Crawling && Dd2Api.Actor(D.Party.Guid(h.Id)) is { } body) Dd1Stress.Bind(body, h, h.Resolve); break; }
+                    // resolve=index,trait: the resolve of a hero of the party is tested, here or in the pretended fight, which stops for it as DD2's would
+                    case "resolve": { var tested = Session.Current.Save.Estate.Hero(D.Expedition.Party[I(a[0])]); uint who = D.Party.Guid(tested.Id); var body = Dd2Api.Actor(who); bool held = a[1] is "focused" or "powerful" or "stalwart" or "vigorous" or "courageous";
+                        tested.Resolve = new ResolveState { TraitId = a[1], Virtuous = held }; Dd1Stress.Bind(body, tested, tested.Resolve); ResolveMoments.Add(body, tested, a[1], held); Console.WriteLine($"{tested.Name} the {tested.ClassId}: {a[1]}; says \"{ResolveMoments.Of(who)?.Line}\"");
+                        if (D.Phase == Phase.Fighting) { ResolveStage._shows = who; var before = Loop.Before; Loop.Before = () => { before?.Invoke(); if (ResolveStage._shows == who && ResolveMoments.Of(who) == null) ResolveStage._shows = 0; }; } break; }
                     case "way": way = v; break;
                     // die=index: a hero of the party (0 = front) falls
                     case "die": { var fallen = Troupe.Get(D.Party.Guids.ElementAt(I(v))); fallen.hp = 0; fallen.dead = true; Console.WriteLine($"{fallen.name} the {fallen.cls} falls"); break; }

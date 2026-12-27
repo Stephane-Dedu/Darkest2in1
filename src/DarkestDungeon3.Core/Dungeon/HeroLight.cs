@@ -10,6 +10,14 @@ public readonly struct HeroLight
     public static readonly HeroLight None = new(1f, 1f, 1f, new Lamp(0f, 0f, 0f, 1f, 0f, -0.4f),
         new Lamp(0f, 0f, 0f, -1f, 0f, -0.4f));
 
+    /// <summary>A hero the camera has come to see: lit well wherever they stand, from the front and a little from behind.</summary>
+    public static readonly HeroLight Seen = new(1.5f, 1.44f, 1.36f, new Lamp(1f, 0.92f, 0.8f, 0.72f, -0.42f, -0.55f),
+        new Lamp(0.42f, 0.44f, 0.5f, -0.85f, -0.35f, 0.4f));
+
+    /// <summary>The same for a hero who has overcome themselves: gold falls on them from above.</summary>
+    public static readonly HeroLight Exalted = new(2.1f, 1.98f, 1.72f, new Lamp(1.9f, 1.55f, 0.95f, 0.5f, -0.78f, -0.38f),
+        new Lamp(0.95f, 0.78f, 0.5f, -0.7f, -0.6f, 0.4f));
+
     public HeroLight(float r, float g, float b, Lamp right, Lamp left)
     {
         R = r;

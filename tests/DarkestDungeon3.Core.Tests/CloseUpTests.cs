@@ -18,6 +18,7 @@ public class CloseUpTests
             Assert.Equal(0f, Affliction.Graded(t), 3);
             Assert.Equal(1f, Affliction.Coloured(t), 3);
             Assert.Equal(1f, Affliction.Page(t), 3);
+            Assert.Equal(1f, Affliction.Torch(t), 3);
             Assert.Equal((0f, 0f), Affliction.Shudder(t));
             Assert.Equal(0f, Affliction.Verdict(t).Shown, 3);
             Assert.Equal(0f, Affliction.WordsShown(t), 3);
@@ -33,7 +34,9 @@ public class CloseUpTests
         Assert.Equal(0f, Affliction.WordsShown(2f));
         Assert.Equal(0f, Affliction.Verdict(1.99f).Shown);
         Assert.Equal(1f, Affliction.Verdict(2.2f).Shown);
-        Assert.Equal(0f, Affliction.Page(0.3f));
+        Assert.Equal(1f, Affliction.Page(1.9f));   // party and pack stay as long as the words
+        Assert.Equal(0f, Affliction.Page(2.13f));
+        Assert.Equal(0f, Affliction.Torch(1f));
         Assert.InRange(Affliction.Size(2.5f), 2f, 2.1f);
     }
 
