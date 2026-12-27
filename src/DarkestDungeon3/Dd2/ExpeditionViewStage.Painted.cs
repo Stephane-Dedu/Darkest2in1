@@ -163,6 +163,7 @@ internal sealed partial class ExpeditionViewStage
     private static SceneBytes ReadPainted(string file)
     {
         var model = GltfModel.Load(file);
+        LayFloor(model, file);
         CheckStatic(model);
         var pictures = new Dictionary<string, PaintedPicture>(StringComparer.Ordinal);
         long unpacked = 0L;
@@ -195,6 +196,32 @@ internal sealed partial class ExpeditionViewStage
         }
         return new SceneBytes { Model = model, Pictures = pictures, Shapes = shapes, Textures = new Dictionary<string,
             byte[]>() };
+    }
+
+    private static readonly Lazy<SceneFloors> Floors = new(() =>
+    {
+        try { return SceneFloors.Load(PaintedRoot); }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] floors: " + ex.Message + "; the places keep their old ones");
+            return null;
+        }
+    });
+
+    /// <summary>Gives the place its floor drawn anew, when the pack "floors" has one for it. Runs on the reader thread.</summary>
+    private static void LayFloor(GltfModel place, string file)
+    {
+        string name = SceneFloors.Name(file);
+        if (Floors.Value?.TryGet(name, out var floor) != true) return;
+        try
+        {
+            if (!SceneFloors.Lay(place, GltfModel.Load(Path.Combine(PaintedRoot, SceneFloors.Folder, name + ".gltf")), floor))
+                Plugin.Log.LogWarning("[expedition3d] " + name + ": the new floor is for another edition of the place");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] " + name + " floor: " + ex.Message + "; the place keeps its old one");
+        }
     }
 
     internal static byte[] Lend(int length) =>
