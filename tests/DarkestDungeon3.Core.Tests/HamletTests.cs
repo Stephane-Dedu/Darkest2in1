@@ -290,6 +290,19 @@ public class HamletTests
     }
 
     [Fact]
+    public void TheWeeksLogSpeaksInDd1sPointsAndPlaces()
+    {
+        var h = NewHamlet(3);
+        h.Estate.QuestsCompleted = 5;
+        h.Estate.Add(Currency.Gold, 10000);
+        var hero = h.Estate.Roster[1];
+        hero.Stress = ResolveStress.Units(120);
+        Assert.True(h.StartActivity(hero.Id, "tavern.bar"));
+        string line = Assert.Single(h.EndWeek(), l => l.Contains("spent the week"));
+        Assert.Equal($"{hero.Name} spent the week in the Bar: stress 120 → {ResolveStress.Dd1(hero.Stress):0}.", line);
+    }
+
+    [Fact]
     public void SideEffectsHappenAtRoughlyDd1Rates()
     {
         int weeks = 0, effects = 0;

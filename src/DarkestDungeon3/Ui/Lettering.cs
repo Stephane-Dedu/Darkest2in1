@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using DarkestDungeon3.Dd2;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
@@ -33,6 +34,16 @@ internal static class Lettering
     private static void Load(string path)
     {
         if (!File.Exists(path)) return;
+        // Should the engine die of this file, the note stays behind and the next start leaves the file alone.
+        string note = Path.Combine(Session.SaveDir, "letters.trying");
+        if (File.Exists(note)) throw new InvalidOperationException($"the last start ended while opening {path} (delete {note} to try again)");
+        File.WriteAllText(note, path);
+        try { Open(path); }
+        finally { File.Delete(note); }
+    }
+
+    private static void Open(string path)
+    {
         var bundle = AssetBundle.LoadFromFile(path);
         if (bundle == null) throw new InvalidOperationException("the engine does not open " + path);
         Font heading = null, body = null;

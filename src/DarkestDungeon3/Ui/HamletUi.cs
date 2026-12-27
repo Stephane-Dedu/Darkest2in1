@@ -677,7 +677,7 @@ internal sealed partial class HamletUi
         var band = Art.Dd1("campaign", "town", "buildings", "stage_coach", "stage_coach.hero_background.png");
         var origin = new Vector2(596 + 450, 102 + 80);
         // Up to seven recruits fill the page to its foot: what to do with them stands above the list.
-        Gui.Text(new Rect(origin.x - 100, origin.y - 40, 500, 28), hamlet.CanRecruit ? "Drag a recruit onto the roster to hire them. Click one to read about them."
+        Gui.Text(new Rect(origin.x - 100, origin.y - 40, 520, 28), hamlet.CanRecruit ? "Drag a recruit onto the roster to hire. Click one to read about them."
             : $"The roster is full ({E.Roster.Count}/{S.Buildings.RosterSize(E)}).", 17, Gui.Dd1Class, TextAnchor.MiddleLeft);
         if (E.Recruits.Count == 0)
             Gui.Text(new Rect(origin.x - 100, origin.y + 200, 600, 40), "No one has come this week.", 22, Gui.Dd1Class, TextAnchor.MiddleCenter);

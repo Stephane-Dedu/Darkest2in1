@@ -50,7 +50,7 @@ internal sealed partial class EmbarkUi
         ExpeditionSkin.Text(new Rect(196f, 517f, 140f, 37f),
             camps switch { 1 => "One camp", 0 => "No camping", _ => "Two camps" }, 22f, camps == 0 ? ExpeditionSkin.Muted
             : ExpeditionSkin.Ivory, TextAnchor.MiddleLeft);
-        ExpeditionSkin.Text(new Rect(300f, 517f, 201f, 37f), Cap(q.Size) + " · " + q.DifficultyName, 22f, q.Difficulty >= 5
+        ExpeditionSkin.Text(new Rect(296f, 517f, 193f, 37f), Cap(q.Size) + " · " + q.DifficultyName, 21f, q.Difficulty >= 5
             ? ExpeditionSkin.Red : ExpeditionSkin.Brass, TextAnchor.MiddleRight);
         ExpeditionSkin.Tip(new Rect(150f, 517f, 180f, 37f), S.Lore?.Text("town_quest_number_of_camps" + camps)
             ?? "Firewood for the night");

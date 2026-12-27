@@ -451,7 +451,7 @@ public sealed class Hamlet
                     float was = hero.Stress;
                     hero.Stress = Math.Max(0, hero.Stress - idleRelief);
                     if (hero.Stress == 0) hero.Resolve?.Clear();
-                    log.Add($"{hero.Name} rested in the Hamlet: stress {was} → {hero.Stress}.");
+                    log.Add($"{hero.Name} rested in the Hamlet: stress {Told(was)} → {Told(hero.Stress)}.");
                 }
                 Capture(hero, first);
                 continue;
@@ -490,12 +490,23 @@ public sealed class Hamlet
         float before = hero.Stress;
         hero.Stress = Math.Max(0, hero.Stress - points);
         if (hero.Stress == 0) hero.Resolve?.Clear();
-        log.Add($"{hero.Name} spent the week at the {activity.Building} ({activity.Id}): stress {before} → {hero.Stress}.");
+        log.Add($"{hero.Name} spent the week in the {Place(activity)}: stress {Told(before)} → {Told(hero.Stress)}.");
 
         if (!rng.Chance(activity.SideEffectChance)) return;
         var effect = PickWeighted(activity.SideEffects, rng);
         if (effect != null) ApplySideEffect(hero, activity, effect, rng, log);
     }
+
+    /// <summary>Stress as every page shows it: DD1's points, 0 to 200.</summary>
+    private static int Told(float stress) => (int)Math.Round(ResolveStress.Dd1(stress));
+
+    /// <summary>What DD1's pages call the place an activity is done in.</summary>
+    private static string Place(ActivityDef activity) => activity.Id.Substring(activity.Id.LastIndexOf('.') + 1) switch
+    {
+        "bar" => "Bar", "gambling" => "Gambling Hall", "brothel" => "Brothel",
+        "meditation" => "Cloister", "prayer" => "Transept", "flagellation" => "Penance Hall",
+        _ => activity.Building,
+    };
 
     private void ApplySideEffect(HeroRecord hero, ActivityDef activity, JObject effect, Rng rng, List<string> log)
     {
@@ -505,7 +516,7 @@ public sealed class Hamlet
         {
             case "activity_lock":
                 hero.ActivityLocked = true;
-                log.Add($"{hero.Name} refuses to leave the {activity.Building}.");
+                log.Add($"{hero.Name} refuses to leave the {Place(activity)}.");
                 break;
             case "go_missing":
                 hero.MissingWeeks = (int?)pick?["duration"] ?? 1;
@@ -518,7 +529,7 @@ public sealed class Hamlet
                 break;
             case "apply_buff":
                 foreach (var b in pick?["buff_library_ids"] ?? new JArray()) hero.PendingBuffs.Add((string)b);
-                log.Add($"{hero.Name} leaves the {activity.Building} worse for wear.");
+                log.Add($"{hero.Name} leaves the {Place(activity)} worse for wear.");
                 break;
             case "remove_currency":
                 int amount = Math.Min(Estate.Get((string)pick?["type"] ?? Currency.Gold), (int?)pick?["amount"] ?? 0);
