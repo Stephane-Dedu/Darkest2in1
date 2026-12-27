@@ -1,13 +1,24 @@
-# Handoff, 27 December 2026 · Codex continuation
+# Handoff, 27 December 2026
 
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (1.2 MB: read its last ten entries, search the rest), the checklist
 is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are in `tools/handoff_history.md`.
 
+## Now (27 December, 22:30; a wake-up message starts here)
+The owner, this evening: "this is still too low quality" (the Sprawl's gate), "you can also iterate so each little detail is high quality, in
+every regions", "can you auto continue, when limits hits then resets?". So carry on without asking, commit and push often, and show them
+pictures drawn at the game's real quality (`DRAFT=1 LEAN=0`).
+1. **Sharp places.** MODLOG "Sharp places" has the reasons and the way: `origins.py` traces a baked place back to DD2's models, the picture
+   is painted again from DD2's clean paint under the old light without its grain. First every room and corridor of the four regions, weakest
+   corridors first; then entrances, camps, and the gates of the Foetor, Tangle and Shroud in `gates.py` (the Sprawl's is done).
+2. **Install** the new gate only together with a build from this commit or later (the signpost moved). Only while the game is closed.
+3. After that the list below, from "Heroes who speak" (done on the road, at the fire and in fights; the Hamlet's roster and stagecoach are
+   left, rules in MODLOG) downwards.
+
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
-- **Source** on the owner's requested branch `codex/expedition-continuation` in the separate `dd3-codex`
-  worktree, based on `48cc100`. Leave the old `mod` checkout and its local changes intact.
-- **Installed on the owner's PC:** build `307d155`, 27 December 15:56. Nobody has played it yet. The build before it (`0f3fe7b`) lies beside
+- **Source**: `main`, which holds Codex's branch `codex/expedition-continuation` too. Leave the old `mod` checkout on the PC and its local
+  changes intact.
+- **Installed on the owner's PC:** build `307d155`, 27 December 15:56. The owner played it from 18:25 (MODLOG). The build before it (`0f3fe7b`) lies beside
   it as `*.0f3fe7b-rollback`.
 - Windows passed 1,828 Core tests, 270 UI tests and 10 art checks. The two loose Sprawl wall textures are installed
   over the packed art. The plugin remains at `307d155`. See MODLOG for the offline checks and rollback paths.

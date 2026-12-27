@@ -8,10 +8,11 @@ namespace DarkestDungeon3.Core.Dungeon;
 public sealed class PaintedGates
 {
     public const string Folder = "gates", Manifest = "gates.json";
-    public const float SignX = -4.05f, SignZ = 2.1f, BoardZ = 1.9399999f, BoardWidth = 2.05f, BoardHeight = 0.56f;
+    /// <summary>The signpost stands before the gate's own pillar, seen from the middle of the gate.</summary>
+    public const float SignX = -4.4f, SignZ = 1f, BoardZ = SignZ - .16f, BoardWidth = 2.05f, BoardHeight = 0.56f;
     private const float TopBoard = 3.42f, BoardStep = 0.68f;
     public static float BoardY(int index) => TopBoard - BoardStep * (float)index;
-    public static float BoardTilt(int index) => (index % 4) switch { 0 => 1.6f, 1 => -SignZ, 2 => 1.1f, _ => -1.3f };
+    public static float BoardTilt(int index) => (index % 4) switch { 0 => 1.6f, 1 => -2.1f, 2 => 1.1f, _ => -1.3f };
     public string Gate { get; private set; }
     public string Post { get; private set; }
     public string Board { get; private set; }

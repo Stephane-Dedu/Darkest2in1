@@ -13425,3 +13425,24 @@ for a friend's death.
 Checked: every hero has words for every act, refusal, comment, for the road, the fire and a fight (tests); balloons drawn on the road, at
 camp and in a pretend fight; a pretend player talked through five weeks. Order `speak=index,occasion[,trait[,deed]]` and `rest` in the
 stand-in. Not seen in the game.
+
+## 2026-12-27 · Sharp places: why the painted ones look soft, and the Sprawl's new gate
+
+The owner, 21:07 on the Sprawl's gate: "this is still too low quality"; 21:24: "you can also iterate so each little detail is high quality,
+in every regions".
+- **The gate** was DD2's background wall `city_bigwall_main/half` at 1.25 of its size: one 1024 picture for 14 m. DD2 has a real gate for
+  its road, `city_gate_main` (4096 picture, 6,000 triangles). `tools/artkit/gates.py` builds ours from it: size 2.4, turned 38 degrees,
+  the way through at (-2.2, .15), portcullis raised by half, near tower, arcade behind, banner, brazier. Right half = left half mirrored
+  with the same picture; the front is `Painted.Baked.0`, the hall `Painted.Hearth.34` (flickers with the fire).
+- The signpost stands at (-4.4, 1) now, before the pillar (`PaintedGates.SignX/SignZ/BoardZ`; the plugin reads the constants). **The new gate
+  and the new build belong together**: with the old build the post stands inside the pillar.
+- **Why everything looks soft up close**: the lost scene baker lit each texel with few rays, and that grain lies over every surface; and it
+  gave most surfaces about one texel a pixel, where DD2's own paint has two to four. An upscaler makes worms of the grain.
+- The way out, `tools/artkit/fresh.py`: keep DD2's own paint islands (xatlas `add_uv_mesh`), only the triangles some eye can see, 2x2
+  samples a texel, light at a quarter of the size with ray-cast shadows and no grain. For the places already baked, `origins.py` finds the
+  DD2 model, triangle and paint behind each baked triangle; then the light is the old bake over DD2's paint, smoothed.
+- Traps met: Unity's x is the other way round, so `Glb.add` also reverses the winding. An island painted from a single point of the texture
+  needs a patch of its own colour. The preview picture must be drawn at the game's 2x (`DRAFT=1 LEAN=0`), else it looks worse than it is.
+
+Checked: Core 1,849 tests, Ui 269 of 270 (the known one needs Windows' `where.exe`); the crossing filmed in the stand-in: the tower passes
+sharp, the dark moment, the next place, no blur. Not seen in the game, not installed.

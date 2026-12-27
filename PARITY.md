@@ -1327,7 +1327,7 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] Trophies of the champion boss quests (they were never given).
 - [?] DD1's party names on the quest map; scouted squares light up one after the other under DD1's banner.
 - [ ] DD1's moments: the camera goes in on the hero for a curio, a trap, rubble (`scripts/timescript`); for a tested resolve it does (`[?]`, below).
-- [ ] The Sprawl gate's vault is painted black above the arch.
+- [?] The Sprawl gate's vault was painted black above the arch: the gate is rebuilt from DD2's `city_gate_main` (27 Dec evening).
 
 ## The owner's test of 27 December 2026 (build d075c22)
 - [?] "old road : bug": the place shrank into the upper left corner in every fight. The fight's finer picture is painted in
@@ -1337,8 +1337,11 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] "still some low quality textures that should be rebuilt like the ground". The Sprawl gate posters fade into
   the arch from both directions. The gate and gatehouse recover fine ink from the city's 2048-square wall.
   Two loose textures installed over the original packs. Checked offline at five camera positions.
-- [ ] Gates seen up close, especially the Sprawl's side walls and the Shroud. The wall audit measured 44 models
-  at 136 positions. On approach the worst Sprawl side panels span over five screen pixels per texel.
+- [ ] Gates seen up close. The Sprawl's is rebuilt sharp from DD2's own gate (`[?]`, not installed yet: it needs the build of the same
+  evening, which moves the signpost). The Foetor's, the Tangle's and the Shroud's still have to be rebuilt the same way.
+- [ ] "this is still too low quality", "you can also iterate so each little detail is high quality, in every regions" (27 Dec, 21:07 and
+  21:24): repaint every room, corridor, entrance and camp with DD2's clean paint and light without grain. Tools: `tools/artkit/origins.py`,
+  `fresh.py`. Weakest first: the Foetor's `hall-lane` and `hall-shambles`, the Shroud's `hall-shore`, the Tangle's `hall-path`.
 - [?] "no mask if no status change": the results page masks no hero who gained and lost no quirk.
 - [?] "weaponsmithing first, 2nd armor, 3rd furnace": every building's upgrades stand in DD1's order.
 - [?] "font needs a rework i think to be more darkest dungeon and readable" (this replaces the wish for DD2's fonts of October 2026):

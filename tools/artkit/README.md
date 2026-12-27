@@ -10,6 +10,10 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `soft.c`, `soft.py` | A small renderer (triangles into pictures, rays for light and shadow), built with gcc on first use |
 | `props.py` | The expedition's objects: for every curio, obstacle and trap a recipe of DD2's models, before and after use |
 | `bake.py` | Lights the objects, paints sky, lamps and own glow into small maps, writes one `.prop` file each and `props.json` (`out-folder [id… \| missing \| index]`) |
+| `gates.py` | Builds the regions' gates from DD2's own (`<packs> <out> [region…]`), as loose files for the folder `gates` |
+| `fresh.py` | Bakes things sharp: DD2's own paint islands, only what an eye can see, light without grain; writes glTF, `.bin` and `.dd3t` |
+| `origins.py` | Finds the DD2 model, triangle and paint behind every triangle of a baked place |
+| `finer.py` | Doubles a picture's size with small networks (`ncnn`, on the CPU), for what cannot be traced |
 | `place.py` | Reads a painted place from its pack and draws what the expedition's camera sees of it (`packs pack file.gltf out.png [x] [scale]`) |
 | `wall_audit.py` | Ranks visible upright surfaces by how far a texel stretches across the screen |
 | `walls.py` | Restores the city wall's finer ink and shades the posters under the gate arch |

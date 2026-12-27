@@ -127,7 +127,7 @@ internal sealed partial class ExpeditionViewStage
             Graphics.DrawMesh(_nearMesh, gate, _nearPaint, Layer, cam, 0, null, ShadowCastingMode.Off,
                 receiveShadows: false, null, LightProbeUsage.Off, null);
             if (!ahead || !SignStands(exp)) continue;
-            var post = gate * Matrix4x4.Translate(new Vector3(-4.05f, 0f, 2.1f));
+            var post = gate * Matrix4x4.Translate(new Vector3(PaintedGates.SignX, 0f, PaintedGates.SignZ));
             foreach (var postMesh in _postMeshes) DrawPart(postMesh, post, cam);
             for (int i = 0; i < WaysOn(exp).Count; i++)
                 foreach (var boardMesh in _boardMeshes) DrawPart(boardMesh, gate * Board(i), cam);
@@ -135,7 +135,7 @@ internal sealed partial class ExpeditionViewStage
     }
 
     private static Matrix4x4 Board(int index) =>
-        Matrix4x4.TRS(new Vector3(-4.05f, PaintedGates.BoardY(index), 1.9399999f),
+        Matrix4x4.TRS(new Vector3(PaintedGates.SignX, PaintedGates.BoardY(index), PaintedGates.BoardZ),
             Quaternion.Euler(0f, 0f, PaintedGates.BoardTilt(index)), Vector3.one);
 
     internal bool GateOnScreen(ExpeditionState exp, bool ahead, out Rect area)
@@ -155,7 +155,7 @@ internal sealed partial class ExpeditionViewStage
         area = default;
         tilt = -PaintedGates.BoardTilt(index);
         if (!GatesStand || _camera == null || TextureFor(exp) == null || !SignStands(exp)) return false;
-        var middle = new Vector3(GatePassage.X(_choice, 0, ahead: true) + -4.05f, PaintedGates.BoardY(index), 1.9399999f);
+        var middle = new Vector3(GatePassage.X(_choice, 0, ahead: true) + PaintedGates.SignX, PaintedGates.BoardY(index), PaintedGates.BoardZ);
         area = OnScreen(middle + new Vector3(-1.025f, -0.28f, 0f), middle + new Vector3(1.025f, -0.28f, 0f),
             middle + new Vector3(-1.025f, 0.28f, 0f), middle + new Vector3(1.025f, 0.28f, 0f));
         return true;
