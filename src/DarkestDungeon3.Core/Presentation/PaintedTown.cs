@@ -60,8 +60,11 @@ public sealed class PaintedTown
         }
     }
 
-    public IReadOnlyDictionary<string, Box> Services { get; private set; }
-    public IReadOnlyDictionary<string, HamletLayout.Point[]> Faces { get; private set; }
+    private readonly Dictionary<string, Box> _services = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HamletLayout.Point[]> _faces = new(StringComparer.Ordinal);
+
+    public IReadOnlyDictionary<string, Box> Services => _services;
+    public IReadOnlyDictionary<string, HamletLayout.Point[]> Faces => _faces;
     public IReadOnlyList<HamletLayout.Point> Smoke { get; private set; }
     public (float R, float G, float B) SmokeColour { get; private set; }
     public IReadOnlyList<Turn> Turns { get; private set; }
@@ -82,8 +85,7 @@ public sealed class PaintedTown
         var doc = JObject.Parse(json, new JsonLoadSettings { DuplicatePropertyNameHandling =
             DuplicatePropertyNameHandling.Error });
         if ((int?)doc["version"] != 1) throw new InvalidDataException("Unknown painted town version");
-        var services = new Dictionary<string, Box>(StringComparer.Ordinal);
-        var faces = new Dictionary<string, HamletLayout.Point[]>(StringComparer.Ordinal);
+        var town = new PaintedTown();
         foreach (var site in HamletLayout.Sites)
         {
             if (!(doc["services"]?[site.Id] is JObject row))
@@ -91,15 +93,23 @@ public sealed class PaintedTown
             var box = new Box(Point(row["min"]), Point(row["max"]));
             if (!(box.Min.X < box.Max.X) || !(box.Min.Y < box.Max.Y) || !(box.Min.Z < box.Max.Z))
                 throw new InvalidDataException("Empty painted service: " + site.Id);
-            services.Add(site.Id, box);
-            faces.Add(site.Id, Rows(row["faces"], 24).Select(Point).ToArray());
+            town.Add(site.Id, box, Rows(row["faces"], 24).Select(Point).ToArray());
         }
         var smoke = doc["smokeColour"] != null ? Rows(doc["smokeColour"], 3).Select(n => Number(n, 0f, 1f)).ToArray()
             : new[] { 0.46f, 0.48f, 0.52f };
         if (smoke.Length != 3) throw new InvalidDataException("A colour of the painted town needs three numbers");
-        return new PaintedTown { SmokeColour = (R: smoke[0], G: smoke[1], B: smoke[2]), Services = services, Faces = faces,
-            Smoke = Rows(doc["smoke"], 40).Select(Point).ToArray(), Turns = ReadTurns(doc["turns"]),
-            Birds = ReadBirds(doc["birds"]) };
+        town.SmokeColour = (R: smoke[0], G: smoke[1], B: smoke[2]);
+        town.Smoke = Rows(doc["smoke"], 40).Select(Point).ToArray();
+        town.Turns = ReadTurns(doc["turns"]);
+        town.Birds = ReadBirds(doc["birds"]);
+        return town;
+    }
+
+    /// <summary>A building one can visit: where it stands, and points on its front that can be clicked.</summary>
+    internal void Add(string id, Box box, HamletLayout.Point[] faces)
+    {
+        _services.Add(id, box);
+        _faces.Add(id, faces);
     }
 
     internal static Turn[] ReadTurns(JToken list) => Rows(list, 8).Select(row => 

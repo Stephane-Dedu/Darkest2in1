@@ -57,7 +57,7 @@ internal sealed partial class HamletUi
         bool overNav = mouse.x < 120 || EstateTitleBounds.Contains(mouse) || ResetViewButton.Contains(mouse) || CameraMotionButton.Contains(mouse);
         bool canHit = interactive && GUI.enabled && !_exchangeOpen && !overNav && mouse.x < RosterX && mouse.y < BarY;
         stage.SetFocus(_panel == Panel.Town ? null : _building);
-        foreach (var id in HamletStage.Services) stage.SetAvailable(id, IsOpen(id));
+        foreach (var id in stage.Houses) stage.SetAvailable(id, IsOpen(id));
         if (Event.current.isMouse && Event.current.type!=EventType.Repaint) _townKeyboardFocus=null;
         bool keyboardAllowed=interactive && GUI.enabled && !_exchangeOpen && !HeroSheet.RealmOpen && !_regionsOpen;
         if (keyboardAllowed) NavigateTown(stage);
@@ -105,7 +105,7 @@ internal sealed partial class HamletUi
         }
         if (e.keyCode==KeyCode.Escape) { _townKeyboardFocus=null; e.Use(); return; }
         if (e.keyCode is not (KeyCode.Tab or KeyCode.LeftArrow or KeyCode.RightArrow or KeyCode.UpArrow or KeyCode.DownArrow)) return;
-        var choices=HamletStage.Services.Select(id=>(Id:id,Point:stage.VisiblePoint(id)))
+        var choices=stage.Houses.Select(id=>(Id:id,Point:stage.VisiblePoint(id)))
             .Where(p=>p.Point.HasValue).OrderBy(p=>p.Point.Value.y).ThenBy(p=>p.Point.Value.x).ToArray();
         if (choices.Length==0) return;
         int index=System.Array.FindIndex(choices,p=>p.Id==_townKeyboardFocus);

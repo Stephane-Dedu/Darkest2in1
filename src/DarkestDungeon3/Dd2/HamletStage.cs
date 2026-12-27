@@ -26,6 +26,8 @@ internal sealed partial class HamletStage : MonoBehaviour
         Instance?.ApplyMotion();
     }
     public static readonly string[] Services = { "tavern", "stage_coach", "sanitarium", "graveyard", "abbey", "guild", "nomad_wagon", "blacksmith", "camping_trainer", "statue" };
+    /// <summary>The buildings that stand in this town. The Academy has a house only in the painted one.</summary>
+    public IReadOnlyList<string> Houses { get; private set; } = Services;
     internal static void EndPreview() => _previewMotion=null;
     internal void Retry() { Clear(); Failure=null; }
 
@@ -114,7 +116,7 @@ internal sealed partial class HamletStage : MonoBehaviour
     private static readonly int Fog = Shader.PropertyToID("_global_fog_enabled"), Ambient = Shader.PropertyToID("_GlobalAmbientColor"),
         AmbientNoShadow = Shader.PropertyToID("_GlobalAmbientColorWithoutShadowColor"), Tint = Shader.PropertyToID("_BaseMap_ColorTint");
     public string Failure { get; private set; }
-    public bool Ready => _rendered && _buildings.Count == Services.Length && Failure == null;
+    public bool Ready => _rendered && _buildings.Count == Houses.Count && Failure == null;
     public Texture Texture => _texture;
     internal Texture GroundPaintTexture => BaseTexture(_groundMaterial);
     internal string SurfaceShaderName => _groundMaterial?.shader.name;
@@ -137,7 +139,7 @@ internal sealed partial class HamletStage : MonoBehaviour
 
     internal string ShownPlace =>
         !_painted || !Ready || _parked || _lease.Activity(Time.frameCount) != HamletSceneActivity.Render ? null : "hamlet";
-    internal bool FacetedServices => _buildings.Count==Services.Length && _buildings.All(b=>b.Renderers.Any(r=>_facetTints.ContainsKey(r)));
+    internal bool FacetedServices => _buildings.Count==Houses.Count && _buildings.All(b=>b.Renderers.Any(r=>_facetTints.ContainsKey(r)));
     internal int MistBands => _root==null?0:_root.GetComponentsInChildren<MeshRenderer>().Count(r=>r.name=="Hamlet distant mist band");
     internal Vector2 Pan => _pan;
     internal float Zoom => _zoom;
@@ -612,7 +614,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         ClearGroundPaint();
         _root = null; _camera = null; _texture = null; _groundMesh = null; _groundMaterial = null;
         _nativeTarget = new NativeCameraTarget();
-        _piece = 0; _rendered = false; _built = false; _parked = false; _focus = null; _hover = null;
+        _piece = 0; _rendered = false; _built = false; _parked = false; _focus = null; _hover = null; Houses = Services;
         _lease.Reset();
     }
 }

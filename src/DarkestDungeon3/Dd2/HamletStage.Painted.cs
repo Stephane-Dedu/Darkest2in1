@@ -95,6 +95,7 @@ internal sealed partial class HamletStage
             || ((IEnumerable<GltfModel.Primitive>)model.Primitives)
             .Sum((Func<GltfModel.Primitive, long>)(p => p.VertexCount)) > 1200000)
             throw new InvalidDataException("The painted town exceeds its mesh budget");
+        AcademyHouse.Build(pack.Town, model);
         pack.Pages = model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct(StringComparer.Ordinal)
             .ToList();
         if (pack.Pages.Count > 24 || pack.Pages.Any(p => 
@@ -249,10 +250,11 @@ internal sealed partial class HamletStage
 
     private void FinishPainted(Shader veil)
     {
-        if (_buildings.Count != Services.Length)
+        Houses = _pack.Town.Services.Keys.ToArray();
+        if (_buildings.Count != Houses.Count)
         {
             throw new InvalidDataException("no picture of "
-                + string.Join(", ", Services.Where(s => _buildings.All(b => b.Id != s))));
+                + string.Join(", ", Houses.Where(s => _buildings.All(b => b.Id != s))));
         }
         foreach (var clump in _live.Where(p => p.Kind.Kind == PaintedScenery.Kind.Flame).GroupBy(p => p.Kind.Clump))
             foreach (var item in clump) item.Drawings = clump.Max(p => p.Kind.Drawing) + 1;
