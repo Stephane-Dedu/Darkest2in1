@@ -187,7 +187,7 @@ internal static partial class Art
     public static Sprite Portrait(string classId, ResourceActor.PortraitIconType type = ResourceActor.PortraitIconType.Color, string modeName = null)
     {
         if (classId == null) return null;
-        if (classId == Core.Campaign.Town.ExperimentalHeroes.Vilhelm) return Dd2.SoulsHeroClasses.Portrait(type);
+        if (classId == Core.Campaign.Town.ExperimentalHeroes.Vilhelm) return Dd2.SoulsHeroClasses.Figure(type);
         if (Core.Campaign.Town.RecruitClasses.IsDd1Only(classId)) return Dd2.Dd1HeroClasses.Portrait(classId);
         string key = classId + "/" + type + (modeName == null ? "" : "/" + modeName);
         if (Portraits.TryGetValue(key, out var s))
@@ -233,7 +233,7 @@ internal static partial class Art
     {
         if (classId == null) return null;
         if (classId == Core.Campaign.Town.ExperimentalHeroes.Vilhelm)
-            return Dd2.SoulsHeroClasses.Portrait(ResourceActor.PortraitIconType.Story);
+            return Dd2.SoulsHeroClasses.Figure(ResourceActor.PortraitIconType.Story);
         string key = classId + "/" + kind;
         if (Large.TryGetValue(key, out var s))
         {

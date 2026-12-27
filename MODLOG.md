@@ -13229,3 +13229,8 @@ strips of the first four fights showed, with the cause of each:
   the 3D places the curios' and walls' flat pictures are no longer read at all; what is left are the loading pages' own
   paintings (50 to 120 ms once, behind the page) and the title picture.
 - The signpost's boards show a room's icon only when the room has been seen or scouted.
+- **Vilhelm's portraits**: DD2 keeps six pictures of a hero, each on its own sheet with margins: turn order 256×256 (opaque, he
+  looks left out of the black), the fight bar's strip 1200×114 (black, slanted right end, the face faint at the left), black and
+  white and colour 400×400 (head about 270 high), glyph 291×331, bust 1200×1200. `tools/artkit/portraits.py` cuts all six from
+  photographs of his painted model (stand-in: `portrait=name,vilhelm,x,y,size,turn,pixels,bones to leave out`). They lie in the
+  pack `sir_vilhelm`. Our own pages draw DD2's packed sprites without their margins: `SoulsHeroClasses.Figure` does the same for his.

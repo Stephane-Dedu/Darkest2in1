@@ -34,7 +34,26 @@ internal static class SoulsHeroClasses
     internal static IEnumerable<string> BorrowedSkills =>
         VilhelmKit.Skills.SelectMany(skill => new string[] { skill.Donor, skill.Donor + "_u" }).Distinct();
 
-    private static readonly Dictionary<ResourceActor.PortraitIconType,Sprite> Portraits=new();
+    private static readonly Dictionary<ResourceActor.PortraitIconType,Sprite> Portraits=new(), Trimmed=new();
+
+    /// <summary>His portrait without the empty margins DD2's sheets have: our own pages fill their frames with the figure.</summary>
+    internal static Sprite Figure(ResourceActor.PortraitIconType type)
+    {
+        if (Trimmed.TryGetValue(type,out var known) && known!=null) return known;
+        var whole=Portrait(type);
+        if (whole==null || !Portraits.ContainsKey(type) || !whole.texture.isReadable) return whole;
+        var picture=whole.texture;
+        var pixels=picture.GetPixels32();
+        int left=picture.width, right=-1, low=picture.height, high=-1;
+        for (int y=0;y<picture.height;y++)
+            for (int x=0;x<picture.width;x++)
+                if (pixels[y*picture.width+x].a>8)
+                {
+                    left=Math.Min(left,x); right=Math.Max(right,x); low=Math.Min(low,y); high=Math.Max(high,y);
+                }
+        if (right<left) return whole;
+        return Trimmed[type]=Sprite.Create(picture,new Rect(left,low,right-left+1,high-low+1),new Vector2(.5f,.5f),100);
+    }
 
     /// <summary>One of the pictures DD2 shows of a hero, cut from his own painted model (<c>tools/artkit/portraits.py</c>).
     /// Without his pack all of them are the plain one that came with the model.</summary>
@@ -52,7 +71,7 @@ internal static class SoulsHeroClasses
             if (PackFiles.Exists(file))
             {
                 var picture=new Texture2D(2,2,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Clamp, hideFlags=HideFlags.HideAndDontSave };
-                if (picture.LoadImage(PackFiles.ReadAllBytes(file),true)) return Portraits[type]=Whole(picture);
+                if (picture.LoadImage(PackFiles.ReadAllBytes(file),false)) return Portraits[type]=Whole(picture);
                 UnityEngine.Object.Destroy(picture);
             }
         }
