@@ -26,6 +26,7 @@ internal static class Dd1FoeClasses
     private static readonly HashSet<string> Failed = new();
     private static Session _session;
     private static Dd1Foes _foes;
+    private static bool _sings;                  // DD2 knows how somebody looks whom a song has taken
 
     private static Dd1Foes Foes
     {
@@ -133,6 +134,8 @@ internal static class Dd1FoeClasses
             OwnWords.Add(foe.Words);
             Embody(foe);
         }
+        if (!_sings && OwnRules.Has("Token", Dd1FoeRules.Enthralled)) OwnTokens.Add(Dd1FoeRules.Enthralled, "daze");
+        _sings = OwnRules.Has("Token", Dd1FoeRules.Enthralled);
     }
 
     private static bool IsClass(Dd1Foe foe, string id) => id == foe.Id || id == foe.CorpseId;

@@ -13947,3 +13947,14 @@ creatures, whole, with their skills, bodies and sounds:
 - **The Swine Prince** waits at the barricade of the Foetor (level 1). DD2's crowned brute carries him: he takes three ranks, Wilbur stands behind and marks, the marked are hit twice as hard, and whenever Wilbur is hurt the Prince
   strikes out of turn at everybody. Bench, 32 fights of a beginners' party: who spares Wilbur loses 49 % of its life and always wins; who does not loses 72 % and every fourth fight. His letter warns.
 - Stand-in: `also=<monsters>` (who has been called already), `foelies=<index>` (DD2 has made a corpse of it), bench `SPARES=<family>`.
+
+## 2026-12-28 · The Siren and her song
+
+- She waits on the strand of the Shroud (level 1), alone, two ranks wide, two turns a round. DD2's gaunt widow carries her unseen. The Leviathan has levels 3 and 5 now.
+- **Her song** (DD1's `control 2`, 70 % against the hero's resistance to debuffs): DD1 leads the hero over to the monsters. DD2 has no way across, so they stay where they stand under a token of ours
+  (`dd3_enthralled`, two of their turns). On their turn they strike a friend as hard as their own skills strike (`Dd1Stress.Sings`), and it costs them 10 stress (`controller: .stress_per_controlled_turn`).
+  The monsters leave them alone while there is anybody else to strike. The song ends with her: `dd3_awaken` takes the token off after the turn in which she fell.
+- **Her mind**: conditions `control_count` and `non_deaths_door_heroes` are read now. The two wishes for her call only make sense if a taken hero takes a rank among the monsters (`monsters_size`) but is not
+  counted as one (`monsters`), so that is how `Dd1Brain.Holds` counts. First in every round she sings while nobody is hers; alone she calls a jellyfish, a harpooner or an octotank.
+- Bench, 16 fights of a beginners' party: all won, 6.8 rounds, 40 % of its life, 35 stress each. She is the shortest of the old bosses: nothing shields her.
+- The owner sent a 3D figure for the Swine Prince (28 Dec, 21:46). It is DD1's own Prince in three dimensions, so it is not painted, rigged or put into the mod by us; his drawing stays at the altar.

@@ -63,6 +63,8 @@ public sealed class Dd1FoeRules
 {
     /// <summary>The token of a hero DD1's monsters have marked.</summary>
     public const string Mark = "dd3_marked";
+    /// <summary>The token of a hero whom a song has taken (DD1's `control`), and the effect that gives them back.</summary>
+    public const string Enthralled = "dd3_enthralled", Awaken = "dd3_awaken";
     /// <summary>Buffs that make a hero take more stress start with this, then say how much in percent.</summary>
     public const string MoreStress = "dd3_more_stress_";
 
@@ -156,6 +158,7 @@ public sealed class Dd1FoeRules
         if (e.Has("shuffletarget") || e.Has("shuffleparty")) on.Add(chance >= 1f ? "move_shuffle" : Effect("dd3_shuffle", chance, "m_Shuffle,True"));
         if (e.Has("disease")) on.Add(Disease(e.Str("disease"), chance));
         if (e.Int("tag") > 0) on.Add(MarkIt(chance));
+        if (e.Int("control") > 0) on.Add(Enthral(e.Int("control"), chance));
         if (e.Int("untag") > 0)
         {
             TheMark();
@@ -263,6 +266,19 @@ public sealed class Dd1FoeRules
         Words["token_" + Mark] = "<sprite name=\"token_marked_for_death\">";
         Words["token_name_" + Mark] = "<color=#{notable}>Marked</color>";
         Words["token_" + Mark + "_description"] = "Some monsters pick out a marked hero, and strike them harder.";
+    }
+
+    // DD1 leads such a hero over to the monsters' side for a few turns. DD2 has no way across: they stay where they are, and
+    // on their turn the plugin lets them strike a friend.
+    private string Enthral(int turns, float chance)
+    {
+        Add("Token", Enthralled, "m_Chance,1", "m_ConsumeTypes,manual", "m_Tags,negative,token,top,vs_resistance_debuff", "m_DurationType,performer_turn_end",
+            "m_DurationAmount," + turns, "m_Limit,1", "m_ShowDescription,True");
+        Words["token_" + Enthralled] = "<sprite name=\"token_daze\">";
+        Words["token_name_" + Enthralled] = "<color=#{notable}>Enthralled</color>";
+        Words["token_" + Enthralled + "_description"] = "Hears nothing but the song. On their turn they strike a friend, and it weighs on them. It ends with the singer.";
+        Effect(Awaken, 1f, "m_TokenRemoveId," + Enthralled, "m_TokenRemoveAmount,99", "m_ShowValue,False");
+        return Effect("dd3_enthral", chance, "m_TokenAddId," + Enthralled, "m_TokenAddAmount,1", "m_ShowValue,False");
     }
 
     private string AgainstTheMarked(float more)

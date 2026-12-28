@@ -110,7 +110,9 @@ public sealed class Dd1FoeInAction
         // one of the two draws every blow to himself.
         if (known.Count > 0 && !skill.Dd1.AllTargets && skill.Dd1.ExtraTargets > 0 && !fighters.Any(f => f.Taunting && known.Contains(f.Id)))
             known.UnionWith(fighters.Where(f => f.Hero && !f.Fallen && !f.Hidden && skill.Dd1.TargetRanks.Contains(f.Rank)).Select(f => f.Id));
-        return fighters.Where(f => known.Contains(f.Id)).ToList();
+        var open = fighters.Where(f => known.Contains(f.Id)).ToList();
+        // Whom a song has taken is one of them, as long as there is anybody else to strike.
+        return open.Any(f => f.Hero && !f.Enthralled) ? open.Where(f => !f.Enthralled).ToList() : open;
     }
 
     private static List<uint> Struck(SkillShape skill, Dd1Fighter meant, List<Dd1Fighter> targets, Rng rng)

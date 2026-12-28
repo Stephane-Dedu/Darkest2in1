@@ -20,6 +20,8 @@ public sealed class Dd1Fighter
     /// <summary>Stress in DD1's points.</summary>
     public float Stress;
     public bool Marked, Stunned, Guarded, Guarding, Hidden, Taunting, Afflicted, Virtuous, AtDeathsDoor;
+    /// <summary>A hero whom a song has taken. DD1 leads them over to the monsters while it lasts, where they take up a rank.</summary>
+    public bool Enthralled;
     /// <summary>Somebody's blow hurt it in the turn that has just passed.</summary>
     public bool JustHurt;
     /// <summary>A hero's body. DD1 leaves none; DD2 lets it lie for some rounds, and it takes up its rank.</summary>
@@ -160,12 +162,14 @@ public sealed class Dd1Brain
     // What has to be true of the fight for a wish to count at all.
     private static bool Holds(JObject w, IReadOnlyList<Dd1Fighter> fighters)
     {
-        int Heroes(Func<Dd1Fighter, bool> which) => fighters.Count(f => f.Hero && which(f));
-        int guarded = fighters.Count(f => !f.Hero && !f.Corpse && f.Guarded), ranks = fighters.Where(f => !f.Hero && !f.Corpse).Sum(f => f.Size);
+        int Heroes(Func<Dd1Fighter, bool> which) => fighters.Count(f => f.Hero && !f.Enthralled && which(f));
+        int guarded = fighters.Count(f => !f.Hero && !f.Corpse && f.Guarded), taken = fighters.Count(f => f.Hero && f.Enthralled);
+        int ranks = fighters.Where(f => !f.Hero && !f.Corpse).Sum(f => f.Size) + taken;
         return Within(w, "marked_heroes", Heroes(f => f.Marked)) && Within(w, "non_marked_heroes", Heroes(f => !f.Marked))
             && Within(w, "virtued_heroes", Heroes(f => f.Virtuous)) && Within(w, "non_stunned_heroes", Heroes(f => !f.Stunned))
             && Within(w, "guarded_monsters", guarded) && Within(w, "monsters_size", ranks)
             && Within(w, "monsters", fighters.Count(f => !f.Hero && !f.Corpse)) && Within(w, "heroes", Heroes(_ => true))
+            && Within(w, "non_deaths_door_heroes", Heroes(f => !f.AtDeathsDoor)) && Within(w, "control_count", taken)
             && ranks <= Whole(w, "monsters_size_limit", int.MaxValue)
             // DD1 keeps such a wish for players who have switched corpses off.
             && Flag(w, "is_valid_when_corpse_enabled", true);

@@ -24,6 +24,8 @@ public sealed class Dd1EnemyKit
     public string Brain { get; private set; }
     /// <summary>The monster family with which it dies: it need not do anything itself (the Shrieker's nest).</summary>
     public string LifeLinkBaseClass { get; private set; }
+    /// <summary>What a turn under its song costs a hero in DD1's stress (`controller`).</summary>
+    public int StressOfTheEnthralled { get; private set; }
     /// <summary>Nobody is blamed for a long fight while it lives.</summary>
     public bool NeverStalls { get; private set; }
     public IReadOnlyList<SkillShape> Skills { get; private set; }
@@ -69,6 +71,7 @@ public sealed class Dd1EnemyKit
             DeathClassId = records.FirstOrDefault(r => r.Type == "death_class" && r.Str("type") == "corpse")?.Str("monster_class_id"),
             Brain = records.FirstOrDefault(r => r.Type == "monster_brain")?.Str("id"),
             LifeLinkBaseClass = bound,
+            StressOfTheEnthralled = records.FirstOrDefault(r => r.Type == "controller")?.Int("stress_per_controlled_turn") ?? 0,
             NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),
             Kinds = records.Where(r => r.Type == "enemy_type").Select(r => r.Str("id")).Where(k => k != null && k != "corpse").Distinct().ToList(),

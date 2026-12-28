@@ -73,6 +73,10 @@ internal static class Dd1FoeFights
         return present;
     }
 
+    /// <summary>The one who lives and has a song that takes a hero's will, or null.</summary>
+    internal static (ActorInstance Actor, Dd1Foe Foe)? Singer => FightState.Teams is { } teams
+        && Foes(teams).FirstOrDefault(f => f.Foe.Foe.StressOfTheEnthralled > 0 && f.Actor.IsLiving) is { Actor: not null } one ? (one.Actor, one.Foe.Foe) : null;
+
     private static bool IsCorpse(ActorInstance actor) => actor.ActorDataClass?.ContainsTag("corpse") == true;
 
     // ---- What a brain sees ----
@@ -99,7 +103,7 @@ internal static class Dd1FoeFights
             Size = actor.Size,
             Life = Dd2Api.HpFraction(actor),
             Stress = hero ? ResolveStress.Dd1(actor.Stress) : 0f,
-            Marked = Has(Dd1FoeRules.Mark), Stunned = Has("stun"), Guarded = Has("guard"), Guarding = guarding, Hidden = Has("stealth"), Taunting = Has("taunt"),
+            Marked = Has(Dd1FoeRules.Mark), Enthralled = hero && Has(Dd1FoeRules.Enthralled), Stunned = Has("stun"), Guarded = Has("guard"), Guarding = guarding, Hidden = Has("stealth"), Taunting = Has("taunt"),
             Afflicted = afflicted, Virtuous = !afflicted && Dd1Stress.Trait(actor) != null,
             AtDeathsDoor = actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
             JustHurt = JustHurt.Contains(actor.ActorGuid),
@@ -182,6 +186,10 @@ internal static class Dd1FoeFights
                 EventBattleAddTurn.Trigger(one, 1, isEndRound: false, isValidOnExtraTurn: true);
             JustHurt.Clear();
             _lastSkill = null;
+            if (Singer != null || !OwnRules.Has("Effect", Dd1FoeRules.Awaken)) return;
+            // Her song has ended, and whoever was under it wakes.
+            foreach (var hero in Present(___m_BattleTeams).Where(a => a.TokenContainer.GetNumberOfInstancesWithId(Dd1FoeRules.Enthralled) > 0))
+                EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[] { OwnRules.Get<EffectDefinition>(Dd1FoeRules.Awaken) }, hero), SourceType.STATUS, "dd3_awaken");
         }
     }
 

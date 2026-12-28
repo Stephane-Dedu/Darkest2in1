@@ -43,6 +43,8 @@
       "obliterate_enraged": "swine_brute_b_shattering_squeal", "obliterate_blind": "swine_brute_b_savage_gore" } },
     "swine_piglet": { "body": "cave_swine_skulker", "voice": true, "scale": 0.72, "tint": [1.75, 1.22, 1.18], "skills": {
       "squeal": "swine_skulker_end_this_one", "squeal_single": "swine_skulker_end_this_one", "wilbur_mark_1": "swine_skulker_end_this_one", "wilbur_mark_2": "swine_skulker_end_this_one" } },
+    "siren": { "body": "shared_lost_soul_widow", "voice": true, "scale": 1.3, "tint": [0.72, 1.12, 1.16], "saturation": 0.7, "skills": {
+      "siren_song": "gaunt_widow_look_at_me", "conch_summon": "gaunt_widow_i_was_pretty", "conch_horror": "gaunt_widow_i_was_pretty", "conch_celldisrupt": "gaunt_widow_dont_look" } },
     "gargoyle": { "body": "cultist_cherub", "tint": [0.78, 0.84, 0.92], "saturation": 0.12, "skills": {
       "claw_flurry": "cherub_brisk_bedevilment", "tail_whip": "cherub_sightless_miasma" } },
     "maggot": { "body": "shared_carrion_eater", "scale": 0.55, "tint": [1.25, 1.2, 0.98], "saturation": 0.55, "skills": {

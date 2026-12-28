@@ -412,6 +412,60 @@ public class FoeTests
         Assert.Null(turn("cannon_B", Dd1Moment.TurnOver, gun, "quick_shot"));
     }
 
+    /// <summary>DD1's Siren: her song comes first in every round while nobody is hers, and she calls the sea while she is alone.</summary>
+    [Fact]
+    public void TheSirenSingsUntilSomebodyIsHers()
+    {
+        var siren = Foes.Of("siren_A");
+        var alone = Line(new[] { "siren_A" });
+        Assert.True(Habits("siren_A", Party(), alone)["siren_song"] > 980);
+        var later = Habits("siren_A", Party(), alone, 2);                       // song 2, sea 2 and 1, two blasts of her conch
+        Assert.InRange(later["siren_song"], 220, 350);
+        Assert.InRange(later["conch_summon"], 360, 500);
+
+        var party = Party();
+        party[1].Enthralled = true;
+        var hers = Habits("siren_A", party, alone);
+        Assert.False(hers.ContainsKey("siren_song"));
+        Assert.InRange(hers["conch_summon"], 260, 410);                         // one of three
+        Assert.False(Habits("siren_A", party, Line(new[] { "siren_A", "octotank_A" })).ContainsKey("conch_summon"));
+        var last = Party().Take(1).ToList();
+        Assert.False(Habits("siren_A", last, alone).ContainsKey("siren_song")); // somebody has to be left to be struck
+
+        Assert.Equal(10, siren.StressOfTheEnthralled);
+        Assert.Equal(0, Foes.Of("necromancer_A").StressOfTheEnthralled);
+        Assert.Contains(siren.Rules, r => r.Id == Dd1FoeRules.Enthralled && r.Kind == "Token" && r.Text.Contains("m_DurationType,performer_turn_end") && r.Text.Contains("m_DurationAmount,2"));
+        Assert.Contains(siren.Rules, r => r.Id == "dd3_enthral_70pct" && r.Text.Contains("m_TokenAddId," + Dd1FoeRules.Enthralled));
+        Assert.Contains(siren.Rules, r => r.Id == Dd1FoeRules.Awaken && r.Text.Contains("m_TokenRemoveId," + Dd1FoeRules.Enthralled));
+        Assert.Empty(siren.Unsaid);
+        Assert.Equal(new[] { "fishman_harpoon_A", "jellyfish_A", "octotank_A" }, siren.Calls.OrderBy(c => c));
+    }
+
+    [Fact]
+    public void WhomTheSongHasTakenIsNotStruckWhileThereIsAnybodyElse()
+    {
+        var siren = Foes.Of("siren_A");
+        var line = Line(new[] { "siren_A" });
+        var party = Party();
+        party[2].Enthralled = true;
+        var reach = Dd2Reach(siren, line[0], party, line);
+        var rng = new Rng(4);
+        for (int i = 0; i < 200; i++)
+        {
+            var acting = Foes.Enter(siren);
+            acting.RoundStarts();
+            acting.TurnStarts();
+            var deed = acting.Decide(party.Concat(line).ToList(), reach, rng);
+            Assert.DoesNotContain(party[2].Id, deed.Targets);
+            if (deed.Skill.Dd1.Id == "conch_horror") Assert.Equal(3, deed.Targets.Count);
+        }
+        foreach (var hero in party) hero.Enthralled = true;
+        var nobody = Foes.Enter(siren);
+        nobody.RoundStarts();
+        nobody.TurnStarts();
+        Assert.NotEmpty(nobody.Decide(party.Concat(line).ToList(), reach, rng).Targets);
+    }
+
     [Fact]
     public void TheBearersLastTurnComesOnceARoundAndIsForTheDead()
     {

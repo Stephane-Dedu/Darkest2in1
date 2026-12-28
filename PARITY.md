@@ -1438,7 +1438,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 ### The owner's boss plan (28 December 2026, 15:42 and 15:48: DD1's bosses at an "altar of the past", levels 1, 3 and 5, trophies for the Mountain)
 - [?] One line of three boss quests for a region instead of two lines of three: level 1, 3 and 5 at the region's levels 2, 4 and 6, one after the other. DD1's old bosses at an altar hold the first two, the
   region's master (DD2's own) the last. The boss beside the line (Exemplar, Meat Hook, Mother, Archduke) has one quest at level 5, after the master is dead. (`LairLine`, `lairs` in `data/zones.json`.)
-  - Altars that stand: Sprawl level 1, the Necromancer; Foetor level 1, the Swine Prince. To do: Hag, Siren; then Prophet, Flesh, Brigand cannon, Drowned Crew. Until then the region's master holds those steps too.
+  - Altars that stand: Sprawl level 1, the Necromancer; Foetor level 1, the Swine Prince; Shroud level 1, the Siren. To do: Hag; then Prophet, Flesh, Brigand cannon, Drowned Crew. Until then the region's master holds those steps too.
 - [?] At an altar everybody is DD1's own drawing with DD1's poses, bursts and sounds, corpses too (owner, 28 Dec, 21:24: "ok for raw"; no 3D copies of them, no switch).
 - [?] The masters' trophies (DD2's own items) open the Mountain's four quests, each the next one, from whichever region. It was region level 6. DD1's own dungeons, if switched on, open it as in DD1.
   - [?] The trophy stands among the rewards on the letter and on the results page; the Mountain's page shows all four, whose the missing ones are, and what opens its next quest.
@@ -1453,6 +1453,8 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 - [?] The Necromancer with DD1's life, three attacks and mind; every attack calls one of his dead, into the rank of a fallen one if need be, and they fall with him. Bench: 16 fights
   of a beginners' party, 10.6 rounds, half its life, one hero lost in ten fights.
 - [?] An old boss calls, cries out and dies with the voice DD1 gave him.
+- [?] The Siren with DD1's life, blows and mind: her song takes a hero for two of their turns, who strikes a friend and gains 10 stress each time; alone she calls the sea. Bench: 40 % of a beginners'
+  party's life. In DD1 the taken hero walks over to her side; here they stay in their rank.
 - [?] DD1's extra turns for monsters: at a round's start, after a turn in which a friend was hurt or a certain skill was used, at its end (for the Swine Prince, the Prophet, the cannon, the Drowned Crew).
 - The mirror of the October plan (Faded Memory) is no longer put into quests: the altar is what it was meant to be.
 

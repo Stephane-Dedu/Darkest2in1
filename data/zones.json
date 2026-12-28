@@ -194,10 +194,11 @@
     },
     "dd2_coast": {
       "name": "The Shroud",
-      "blurb": "A fog-bound shore prowled by coastal crews. Bosses: the Leviathan and the Archduke.",
+      "blurb": "A fog-bound shore prowled by coastal crews. Bosses: the Siren, the Leviathan and the Archduke.",
       "dd1_zone": "cove",
       "lairs": [
-        { "boss": "leviathan", "tiers": [1, 2, 3], "place": "room-stones", "trophy": "trophy_coastal_boss_leviathan", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
+        { "boss": "siren", "altar": true, "tiers": [1], "place": "room-strand", "trinkets": ["dd3_dd1_boss_siren"] },
+        { "boss": "leviathan", "tiers": [2, 3], "place": "room-stones", "trophy": "trophy_coastal_boss_leviathan", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
         { "boss": "archduke", "beside": true, "tiers": [3], "place": "room-garden", "trinkets": ["dd3_dd1_ancestors_signet_ring", "dd3_dd1_ancestors_handkerchief"] }
       ],
       "arenas": {
@@ -210,6 +211,7 @@
         "5": { "hall": ["table:coastal_mashes_hard_champions"], "room": ["table:coastal_mashes_brutal_champions"] }
       },
       "bosses": {
+        "siren": { "battle": "config:coast_dungeon_3", "arena": "combat_arena_coast_dungeon_interior", "scenery": true },
         "leviathan": { "battle": "config:coast_dungeon_3", "arena": "combat_arena_coast_dungeon_interior" },
         "archduke": { "battle": "config:courtier_boss", "arena": "combat_arena_coast_boss_courtier", "scenery": true }
       }

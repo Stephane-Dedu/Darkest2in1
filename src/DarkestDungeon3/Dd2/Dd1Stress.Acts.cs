@@ -14,6 +14,7 @@ using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -23,7 +24,7 @@ internal static partial class Dd1Stress
     {
         if (!Owns(actor) || actor.ActorGuid!=actorGuid || !actor.IsLiving) return;
         var binding=Actors[actorGuid];binding.Pass=binding.RandomCommand=false;binding.RandomSkill=null;
-        if (!valid || turn.m_IsExtra || binding.Restoring || binding.Applying || binding.State.IsToxic || binding.State.TraitId==null) return;
+        if (!valid || turn.m_IsExtra || binding.Restoring || binding.Applying || Sings(binding) || binding.State.IsToxic || binding.State.TraitId==null) return;
         var act=Session.Current.ResolveRules.PickAct(binding.State,binding.Hero.ClassId,NextRng());
         if (act == null || act.Id=="nothing") return;
         var allies=Actors.Values.Where(b=>Owns(b.Actor) && b.Actor.IsLiving && b.Actor.TeamIndex==actor.TeamIndex).Select(b=>b.Actor).ToList();
@@ -53,6 +54,25 @@ internal static partial class Dd1Stress
         }
         Tell(binding,words,Deed(act.Id),act:true);
         Plugin.Log.LogInfo($"[resolve act] {binding.Hero.Id}: {act.Id}");
+    }
+
+    /// <summary>DD1's Siren has taken this hero: they strike a friend as hard as they can strike, and it weighs on them.</summary>
+    private static bool Sings(Binding taken)
+    {
+        if (taken.Actor.TokenContainer.GetNumberOfInstancesWithId(Dd1FoeRules.Enthralled)==0 || Dd1FoeFights.Singer is not { } singer) return false;
+        taken.Pass=true;
+        var friends=Actors.Values.Where(b=>b!=taken && Owns(b.Actor) && b.Actor.IsLiving && b.Actor.TeamIndex==taken.Actor.TeamIndex).ToList();
+        if (friends.Count>0)
+        {
+            var friend=NextRng().Pick(friends);
+            var (low,high)=HeroSkills.DamageRange(taken.Actor);
+            float blow=low+(high-low)*(float)NextRng().NextDouble();
+            friend.Actor.ApplyHealthDamage(Mathf.Max(1f,Mathf.Round(blow)),false,false,taken.Actor,DeathType.EFFECT,SourceType.STATUS,"dd1_song",false);
+            Ui.Gui.Announce($"{taken.Hero.Name} hears only the song, and strikes {friend.Hero.Name}",2.5f);
+        }
+        taken.Actor.ApplyStressDamage(ResolveStress.Units(singer.Foe.StressOfTheEnthralled),false,SourceType.STATUS,Source,singer.Actor.ActorGuid);
+        Plugin.Log.LogInfo($"[song] {taken.Hero.Id} is not themself");
+        return true;
     }
 
     /// <summary>They say it themselves, with what they do over their words. Without words it is announced.</summary>

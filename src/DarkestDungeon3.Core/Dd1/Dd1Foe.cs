@@ -74,6 +74,8 @@ public sealed class Dd1Foe
     public IReadOnlyCollection<string> Calls { get; private set; }
     /// <summary>The DD1 monster it dies with, whether that one is there or not, or null.</summary>
     public string LivesBy { get; private set; }
+    /// <summary>What a turn under its song costs a hero in DD1's stress; 0 for those who do not sing.</summary>
+    public int StressOfTheEnthralled { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
     public IReadOnlyList<(string Kind, string Id, string Text)> Rules { get; private set; }
     /// <summary>Its words for DD2's pages, by DD2's keys.</summary>
@@ -118,6 +120,7 @@ public sealed class Dd1Foe
         var made = new Dd1Foe
         {
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
+            StressOfTheEnthralled = kit.StressOfTheEnthralled,
             Nature = string.Join(" / ", kit.Kinds.Select(MonsterKinds.Name).Where(n => n != null)),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
