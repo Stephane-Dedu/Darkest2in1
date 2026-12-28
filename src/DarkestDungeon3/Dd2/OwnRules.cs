@@ -29,6 +29,7 @@ internal static class OwnRules
             case "Buff": { var rule = new BuffDefinition(id, text); rule.Init(); if (Has<ActorDataEffects>(id)) rule.PostLibraryLoadInit(); Put(rule); break; }
             case "Dot": { var rule = new DotDefinition(id, text); rule.Init(); Put(rule); break; }
             case "Effect": { var rule = new EffectDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }
+            case "SkillBlock": { var rule = new SkillBlockDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }      // a token takes the one of its own name
             case "Token": { var rule = new TokenDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }
             case "Unlock": { var rule = new UnlockDefinition(id, text); rule.Init(); Put(rule); break; }
             case "ActorDataClass": { var rule = new ActorDataClass(id, text, 0); rule.Init(id); rule.PostInit(); Put(rule); break; }
@@ -41,7 +42,7 @@ internal static class OwnRules
     {
         "Condition" => Has<ConditionDefinition>(id), "ActorDataStats" => Has<ActorDataStats>(id), "ActorDataEffects" => Has<ActorDataEffects>(id),
         "ActorDataSkill" => Has<ActorDataSkill>(id), "ActorDataClass" => Has<ActorDataClass>(id), "Buff" => Has<BuffDefinition>(id),
-        "Dot" => Has<DotDefinition>(id), "Effect" => Has<EffectDefinition>(id), "Token" => Has<TokenDefinition>(id), "Unlock" => Has<UnlockDefinition>(id),
+        "Dot" => Has<DotDefinition>(id), "Effect" => Has<EffectDefinition>(id), "Token" => Has<TokenDefinition>(id), "SkillBlock" => Has<SkillBlockDefinition>(id), "Unlock" => Has<UnlockDefinition>(id),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "not a sort of rule the mod can add"),
     };
 

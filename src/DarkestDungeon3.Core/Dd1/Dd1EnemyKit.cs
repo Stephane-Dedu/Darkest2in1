@@ -33,6 +33,13 @@ public sealed class Dd1EnemyKit
     public string EmptyClass { get; private set; }
     public float Simmers { get; private set; }
     public bool LetsGoAtDeathsDoor { get; private set; }
+    /// <summary>What every turn in its hold costs a hero in DD1's stress.</summary>
+    public int Weighs { get; private set; }
+    /// <summary>The family it stands with, the buffs it has while one of them lives, and the part of its life it gets back after every
+    /// turn then (`companion`).</summary>
+    public string Companion { get; private set; }
+    public IReadOnlyList<string> CompanionBuffs { get; private set; }
+    public float CompanionHeals { get; private set; }
     /// <summary>No blow hurts it.</summary>
     public bool Untouchable { get; private set; }
     /// <summary>Nobody is blamed for a long fight while it lives.</summary>
@@ -88,6 +95,10 @@ public sealed class Dd1EnemyKit
             EmptyClass = records.FirstOrDefault(r => r.Type == "captor_full")?.Str("captor_empty_monster_class"),
             Simmers = records.FirstOrDefault(r => r.Type == "captor_full")?.Float("per_turn_damage_percent") ?? 0f,
             LetsGoAtDeathsDoor = Said(records, "captor_full", "release_on_prisoner_at_deaths_door", "true"),
+            Weighs = records.FirstOrDefault(r => r.Type == "captor_full")?.Int("per_turn_stress_damage") ?? 0,
+            Companion = records.FirstOrDefault(r => r.Type == "companion")?.Str("monster_class"),
+            CompanionBuffs = records.FirstOrDefault(r => r.Type == "companion")?.Values("buffs").ToList() ?? new List<string>(),
+            CompanionHeals = records.FirstOrDefault(r => r.Type == "companion")?.Float("heal_per_turn_percent") ?? 0f,
             Untouchable = Said(records, "battle_modifier", "can_be_damaged_directly", "false"),
             NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),

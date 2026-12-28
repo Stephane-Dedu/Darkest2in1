@@ -13999,3 +13999,19 @@ creatures, whole, with their skills, bodies and sounds:
 - Bench: with DD1's numbers no veteran party had a chance. He keeps 65 % of his life and 60 % of his harm, the pews 70 %. 24 fights each: who strikes over the pews at him loses 61 % of the party's life
   and always wins (7 rounds); who breaks the pews first loses 77 % and one fight (10 rounds). The pretend player never steps out of the light; a real one can choose who takes the stone.
 - Stand-in: `aim=<hero>,…` and `aim=none`.
+
+## 2026-12-28 · The Drowned Crew
+
+- Level 3 of the Shroud, in the net loft. The Leviathan has level 5 alone now.
+- **The captain and his men shield each other** (DD1's `companion`): while a man lives who holds somebody, the captain takes half the damage and gets 3 % of his life back after every turn that anybody takes; a man
+  who holds nobody yet takes half the damage while the captain lives. `Dd1FoeRules.With` makes one buff of DD1's, `Dd1FoeFights.Companions` gives and takes it.
+- **The anchor** (`capture` without `capture_remove_from_party`) does not take a hero out of the line as the Hag's pot does. They fight on in their place, cannot be moved (a DD2 `SkillBlock` of the token's own
+  name forbids every move, by themselves or by others), and gain 6 stress after each turn of theirs. It ends when the man dies, when the captain falls, or when the hero's resolve is tested.
+- What is seen: DD1's anchor, chains, weeds and bubbles on the hero (`capture_target`, three clips: it comes, stays, goes), the man pulling at his end of the chain, his own way of letting go and of dying (`release`).
+- **Every strike of a drawn foe is in front of the hero now.** It was drawn at the hero's own depth, so that the body hid most of it: `DrawnFoes.Before` moves it towards the eye and makes it as much smaller, which leaves the picture the
+  same. All bosses at the altars gain by it.
+- DD1 leaves out a space now and then (`.damage_high_multiply -33%.on_hit true`): `DarkestFile` ends a number where the next key begins.
+- Bench, 24 fights each, veterans: who cuts his friend loose at once loses 41 % of the party's life (23 won), who strikes whoever is weakest 52 % (19 won), who strikes only the captain or the men who hold nobody loses most fights.
+  He has 78 % of DD1's life for level 3 and 135 % of its harm, his men 75 % of their life.
+- Not done: DD1's sound that goes on while somebody is held (`capture_loop`); only its beginning and its end are heard.
+- Stand-in: `holds=<foe>,<hero>` and `holds=none,<hero>`.

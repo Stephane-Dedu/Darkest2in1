@@ -59,6 +59,11 @@
       "cannon_boom": "pillager_artillery_boom", "cannon_misfire": "pillager_artillery_misfire", "cannon_summon": "pillager_artillery_loading" } },
     "brigand_fuseman": { "body": "shared_pillager_melee", "voice": true, "life": 0.6, "scale": 0.92, "tint": [1.1, 0.96, 0.8], "skills": {
       "light_fuse": "pillager_melee_low_blow", "hot_shot": "pillager_melee_wild_swing" } },
+    "drowned_captain": { "body": "coastal_captain", "voice": true, "life": 0.78, "harm": 1.35, "scale": 1.3, "tint": [0.86, 1.06, 1.08], "corpse": "", "skills": {
+      "all_hands": "captain_all_hands_on_deck", "gaffer_hook": "captain_all_hands_on_deck", "captain_shout": "captain_all_hands_on_deck", "captain_shout_debuff": "captain_all_hands_on_deck" } },
+    "drowned_anchor": { "body": "coastal_bosun", "voice": true, "life": 0.75, "tint": [0.8, 1.06, 1.1], "corpse": "", "skills": {
+      "anchor_grapple": "bosun_heave_ho" } },
+    "drowned_anchored": { "body": "coastal_bosun", "voice": true, "life": 0.75, "tint": [0.8, 1.06, 1.1], "corpse": "" },
     "gargoyle": { "body": "cultist_cherub", "tint": [0.78, 0.84, 0.92], "saturation": 0.12, "skills": {
       "claw_flurry": "cherub_brisk_bedevilment", "tail_whip": "cherub_sightless_miasma" } },
     "maggot": { "body": "shared_carrion_eater", "scale": 0.55, "tint": [1.25, 1.2, 0.98], "saturation": 0.55, "skills": {

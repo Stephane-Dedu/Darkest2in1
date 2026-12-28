@@ -542,6 +542,42 @@ public class FoeTests
         Assert.Equal(1000, fires["cannon_boom"] + fires["cannon_misfire"]);
     }
 
+    /// <summary>DD1's Drowned Captain calls a man who anchors whoever stands in front. The two of them shield each other, and the captain heals
+    /// for as long as somebody is held.</summary>
+    [Fact]
+    public void TheCaptainCallsAManWithAnAnchor()
+    {
+        var captain = Foes.Of("drowned_captain_B");
+        var man = Foes.Of("drowned_anchor_B");
+        var held = Foes.Of("drowned_anchored_B");
+        string Of(Dd1Foe foe, string kind, string id) => foe.Rules.Single(r => r.Kind == kind && r.Id == id).Text;
+        Assert.Empty(captain.Unsaid);
+        Assert.Empty(man.Unsaid);
+        Assert.Empty(held.Unsaid);
+        Assert.Contains("drowned_anchor_B", captain.Calls);
+
+        var grapple = man.Skills.Single(s => s.Dd1.Id == "anchor_grapple");
+        Assert.Equal((true, false), (grapple.Dd1.Anchors, grapple.Dd1.Captures));                       // he stays in the line
+        Assert.Contains("m_TargetSkillTags,move\n", Of(man, "SkillBlock", Dd1FoeRules.Anchored));
+        Assert.Contains("m_IsRemovedOnSourceDeath,True\n", Of(man, "Token", Dd1FoeRules.Anchored));
+        Assert.Contains("m_TokenRemoveId," + Dd1FoeRules.Anchored + "\n", Of(man, "Effect", Dd1FoeRules.LetGo));
+        Assert.Equal(("drowned_anchored_B", "drowned_anchor_B"), (man.Full, held.Empty));
+        Assert.Contains("m_ChangeClassActorId," + held.Id + "\n", Of(man, "Effect", man.Fills));
+        Assert.Contains("m_ChangeClassActorId," + man.Id + "\n", Of(held, "Effect", held.Empties));
+        Assert.Equal(6, held.Weighs);
+        Assert.Empty(held.Skills);
+
+        Assert.Equal(("drowned_anchored", "drowned_captain"), (captain.Companion, man.Companion));
+        Assert.Equal(.03f, captain.CompanionHeals, 3);
+        Assert.Equal(0f, man.CompanionHeals);
+        Assert.Contains("health_damage_received_percent\nadd_stats,-0.5\n", Of(captain, "ActorDataStats", captain.CompanionHelp.Buff));
+        Assert.Contains("m_BuffRemoveTag," + captain.CompanionHelp.Buff + "\n", Of(captain, "Effect", captain.CompanionHelp.Takes));
+
+        string First(params string[] crew) { var line = Line(crew); return new Dd1Mind(Brains["drowned_captain"]).Extra(Dd1Moment.RoundStarts, line.Last(), line, null, Array.Empty<int>())?.Skill; }
+        Assert.Equal("all_hands", First("drowned_captain_B"));
+        Assert.Null(First("drowned_anchored_B", "drowned_captain_B"));
+    }
+
     /// <summary>DD1's Prophet aims at one or two ranks before a round, and at its end stone comes down on whoever stands in them then.</summary>
     [Fact]
     public void TheProphetsStonesFallOnTheRanksHeAimedAt()

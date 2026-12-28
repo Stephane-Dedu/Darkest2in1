@@ -31,6 +31,8 @@ public sealed class SkillShape
 
     /// <summary>It takes a hero out of the party and puts them into a friend that can hold them (`capture`).</summary>
     public bool Captures;
+    /// <summary>It holds a hero where they stand (`capture` without `capture_remove_from_party`).</summary>
+    public bool Anchors;
 
     /// <summary>It aims at the ranks of those it is meant for and does nothing yet (`performer_rank_target`), or it strikes whoever stands in
     /// the ranks that were aimed at, and nobody else (`clear_rank_target`).</summary>

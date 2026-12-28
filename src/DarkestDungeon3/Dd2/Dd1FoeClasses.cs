@@ -26,7 +26,7 @@ internal static class Dd1FoeClasses
     private static readonly HashSet<string> Failed = new();
     private static Session _session;
     private static Dd1Foes _foes;
-    private static bool _sings;                  // DD2 knows how somebody looks whom a song has taken
+    private static readonly HashSet<string> Signs = new();      // DD2 knows how these tokens look
 
     private static Dd1Foes Foes
     {
@@ -136,8 +136,8 @@ internal static class Dd1FoeClasses
         }
         // A pot that is struck down is a pot with nobody in it, not a corpse.
         foreach (var pot in all.Where(f => f.Empty != null)) Made[pot.Id].m_DeathClassResource = Made[Foes.ClassOf(pot.Empty)];
-        if (!_sings && OwnRules.Has("Token", Dd1FoeRules.Enthralled)) OwnTokens.Add(Dd1FoeRules.Enthralled, "daze");
-        _sings = OwnRules.Has("Token", Dd1FoeRules.Enthralled);
+        foreach (var (token, like) in new[] { (Dd1FoeRules.Enthralled, "daze"), (Dd1FoeRules.Anchored, "immobilize") })
+            if (OwnRules.Has("Token", token) && Signs.Add(token)) OwnTokens.Add(token, like);
     }
 
     private static bool IsClass(Dd1Foe foe, string id) => id == foe.Id || id == foe.CorpseId;

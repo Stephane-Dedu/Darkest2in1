@@ -53,6 +53,7 @@ public static class QuestText
         ["dd2_coast:gather"] = "The Ancestor's cargo still washes ashore, crate by crate. Get to it before the fisherfolk do.",
         ["dd2_coast:activate"] = "The old wards along the shore have gone dark. Light them, and the water will keep its distance.",
         ["dd2_coast:siren"] = "The ebb has bared a black stone on the strand, and at night somebody sings there. The men who went down to listen came home with a stranger's eyes, or not at all. Lay a hand on it and she will sing for you. Keep one eye on her and the other on your friends.",
+        ["dd2_coast:drowned_crew"] = "The net loft has been empty since the great storm took its crew, and still somebody hauls on the ropes at night. There is a black stone among the floats. Lay a hand on it and the captain counts his men again. He is one short, and has an anchor ready for whoever stands in front. Cut your friend loose quickly.",
         ["dd2_coast:leviathan"] = "A shadow as long as the pier has been seen beneath it. Bring a long spear.",
         ["dd2_coast:archduke"] = "A nobleman has taken the caves below the cliffs. His guests arrive by night and never leave, and his glass is never empty. Decline the invitation in person." };
 

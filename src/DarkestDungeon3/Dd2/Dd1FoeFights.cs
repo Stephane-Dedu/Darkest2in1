@@ -35,6 +35,7 @@ internal static class Dd1FoeFights
     private static readonly Dictionary<uint, Dd1FoeInAction> Acting = new();
     private static readonly HashSet<uint> JustHurt = new();     // whom a blow has hurt in this turn
     private static readonly HashSet<int> Aimed = new();         // the ranks something will come down on
+    private static readonly Dictionary<uint, string> Caught = new();   // heroes an anchor holds, and the trait they had when it caught them
     private static string _lastSkill;                           // DD1's name of the skill a monster has used in it
     private static Rng _rng = new(1);
     private static bool _reported;
@@ -44,6 +45,7 @@ internal static class Dd1FoeFights
     {
         Acting.Clear();
         JustHurt.Clear();
+        Caught.Clear();
         Aimed.Clear();
         Ui.AimSign.Forget(anotherFight: true);
         _lastSkill = null;
@@ -240,6 +242,8 @@ internal static class Dd1FoeFights
             JustHurt.Clear();
             _lastSkill = null;
             if (Captive is { } held && Dd1FoeClasses.Of(held.Pot.ActorDataId) is { } pot) DrawnFoes.Simmers(pot);
+            Anchors(___m_BattleTeams);
+            Companions(___m_BattleTeams);
             if (Singer != null || !OwnRules.Has("Effect", Dd1FoeRules.Awaken)) return;
             // Her song has ended, and whoever was under it wakes.
             foreach (var hero in Present(___m_BattleTeams).Where(a => a.TokenContainer.GetNumberOfInstancesWithId(Dd1FoeRules.Enthralled) > 0))
@@ -263,6 +267,59 @@ internal static class Dd1FoeFights
             }
             foreach (uint one in Next(Dd1Moment.RoundStarts, ___m_BattleTeams))
                 ___m_TurnOrder.Insert(0, new BattleTurnOrderElement(one, BattleTurnType.DYNAMIC));
+        }
+    }
+
+    private static void Give(string effect, ActorInstance to, string why) =>
+        EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[] { OwnRules.Get<EffectDefinition>(effect) }, to), SourceType.STATUS, why);
+
+    // The drowned man's anchor. Whoever has caught a hero is another monster from then on (DD1: one that does nothing but hold), every turn
+    // that passes weighs on the hero, and it ends when he dies or when the hero's resolve has been tested, well or badly.
+    private static void Anchors(BattleTeams teams)
+    {
+        if (!OwnRules.Has("Token", Dd1FoeRules.Anchored)) return;
+        var foes = Foes(teams);
+        foreach (var hero in Present(teams).Where(a => a.TeamIndex == BattleTeams.HERO_TEAM_INDEX).ToList())
+        {
+            uint? by = hero.TokenContainer.GetInstances().FirstOrDefault(t => t.Definition.Id == Dd1FoeRules.Anchored)?.SourceActorGuid;
+            if (by == null) { if (Caught.Remove(hero.ActorGuid)) DrawnFoes.LetsGo(hero.ActorGuid); continue; }
+            var (holder, foe) = foes.FirstOrDefault(f => f.Actor.ActorGuid == by);
+            string trait = Dd1Stress.Trait(hero);
+            bool known = Caught.TryGetValue(hero.ActorGuid, out string before), brave = trait != null && !Dd1Stress.Afflicted(hero);
+            if (holder == null || known && trait != before || !known && brave)
+            {
+                Give(Dd1FoeRules.LetGo, hero, "dd3_anchor");
+                Caught.Remove(hero.ActorGuid);
+                DrawnFoes.LetsGo(hero.ActorGuid);
+                if (foe?.Foe.Empties is { } free) Give(free, holder, "dd3_anchor");
+                Plugin.Log.LogInfo($"[anchor] lets go of {hero.ActorDataId}");
+            }
+            else if (!known)
+            {
+                Caught[hero.ActorGuid] = trait;
+                DrawnFoes.Holds(by.Value, hero.ActorGuid);
+                if (foe.Foe.Fills is { } full) Give(full, holder, "dd3_anchor");
+                Plugin.Log.LogInfo($"[anchor] holds {hero.ActorDataId}");
+            }
+            else if (foe.Foe.Weighs > 0)
+            {
+                hero.ApplyStressDamage(ResolveStress.Units(foe.Foe.Weighs), false, SourceType.STATUS, "dd3_anchor", by.Value);
+                DrawnFoes.Simmers(foe.Foe);
+            }
+        }
+    }
+
+    // Some are stronger as long as another of a certain family lives beside them, and mend after every turn.
+    private static void Companions(BattleTeams teams)
+    {
+        var foes = Foes(teams);
+        foreach (var (actor, foe) in foes.Where(f => f.Foe.Foe.Companion != null))
+        {
+            var help = foe.Foe.CompanionHelp;
+            bool with = foes.Any(o => o.Actor != actor && o.Foe.Foe.Family == foe.Foe.Companion);
+            bool has = actor.BuffContainer.GetInstances().Any(b => b.Definition.Id == help.Buff);
+            if (with != has) Give(with ? help.Gives : help.Takes, actor, "dd3_companion");
+            if (with && foe.Foe.CompanionHeals > 0f && Dd2Api.HpFraction(actor) < 1f) actor.ApplyHealthHeal(actor.CurrentHpMax * foe.Foe.CompanionHeals, false, SourceType.STATUS, false);
         }
     }
 

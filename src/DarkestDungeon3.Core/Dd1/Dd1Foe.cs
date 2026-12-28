@@ -81,6 +81,14 @@ public sealed class Dd1Foe
     public string Empty { get; private set; }
     public float Simmers { get; private set; }
     public bool LetsGoAtDeathsDoor { get; private set; }
+    /// <summary>What every turn in its hold costs a hero in DD1's stress, and the effect that makes it one with nobody in its hold.</summary>
+    public int Weighs { get; private set; }
+    public string Empties { get; private set; }
+    /// <summary>The family it stands with: the buff it has while one of them lives, the effects that give it and take it, and the part of
+    /// its life it gets back after every turn then.</summary>
+    public string Companion { get; private set; }
+    public (string Buff, string Gives, string Takes) CompanionHelp { get; private set; }
+    public float CompanionHeals { get; private set; }
     /// <summary>What a turn under its song costs a hero in DD1's stress; 0 for those who do not sing.</summary>
     public int StressOfTheEnthralled { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
@@ -128,14 +136,16 @@ public sealed class Dd1Foe
         {
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
             StressOfTheEnthralled = kit.StressOfTheEnthralled,
-            Full = kit.FullClass, Empty = kit.EmptyClass, Simmers = kit.Simmers, LetsGoAtDeathsDoor = kit.LetsGoAtDeathsDoor,
+            Full = kit.FullClass, Empty = kit.EmptyClass, Simmers = kit.Simmers, LetsGoAtDeathsDoor = kit.LetsGoAtDeathsDoor, Weighs = kit.Weighs,
+            Companion = kit.Companion, CompanionHeals = kit.CompanionHeals,
             Nature = string.Join(" / ", kit.Kinds.Select(MonsterKinds.Name).Where(n => n != null)),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
         made.Skills = kit.Skills.Where(s => body.Skills.ContainsKey(s.Id)).Select(s => made.Teach(s, body.Skills[s.Id], rules, kit.Tier)).ToList();
         made.Rouses = rules.Rouse(kit.BuffsForOthers);
         if (made.Full != null) made.Fills = rules.Becomes(made.Full);
-        if (made.Empty != null) rules.Called.Add(made.Empty);
+        if (made.Empty != null) made.Empties = rules.Becomes(made.Empty);
+        if (made.Companion != null) made.CompanionHelp = rules.With(made.Companion, kit.CompanionBuffs);
         if (made.CorpseId != null) made.Lie(kit, dd2, rules);
         made.Stand(kit, dd2, rules, foe);
         made.Name(lore, rules.Words);
@@ -146,7 +156,7 @@ public sealed class Dd1Foe
     private Dd1FoeSkill Teach(SkillShape skill, string donor, Dd1FoeRules rules, char tier)
     {
         var deeds = rules.Of(skill);
-        (skill.Captures, skill.Aims, skill.StrikesTheAimed) = (deeds.Captures, deeds.Aims, deeds.StrikesTheAimed);
+        (skill.Captures, skill.Anchors, skill.Aims, skill.StrikesTheAimed) = (deeds.Captures, deeds.Anchors, deeds.Aims, deeds.StrikesTheAimed);
         string id = Dd1SkillToDd2.GeneratedId(donor, Monster, skill.Id);
         var ways = new List<Dd1FoeWay>();
         string Next() => ways.Count == 0 ? id : id + "__" + (ways.Count + 1);

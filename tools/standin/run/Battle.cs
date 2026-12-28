@@ -68,6 +68,12 @@ namespace Run
             if (hero < 0) { Sim.Flags.Captive = null; return; }
             var it = Dd2Api.Actor(Fighter(shown[hero]).GetActorGuid()); var pot = Fighter(against[foe]).ActorInstance; Sim.Flags.Captive = () => (it, life, true, pot);
         }
+        /// <summary>holds=foe,hero: its anchor lies on him; holds=none,hero: he is free.</summary>
+        public static void Holds(int foe, int hero)
+        {
+            uint his = Fighter(shown[hero]).GetActorGuid();
+            if (foe < 0) DrawnFoes.LetsGo(his); else DrawnFoes.Holds(Fighter(against[foe]).GetActorGuid(), his);
+        }
         /// <summary>foelies=index: DD2 has made a corpse of it: its class is another now.</summary>
         public static void Lies(int foe)
         {

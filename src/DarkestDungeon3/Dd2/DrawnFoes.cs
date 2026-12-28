@@ -56,8 +56,22 @@ internal static class DrawnFoes
         public float Since, Length, Height, Size;
     }
 
+    // What lies on a hero who is held: it comes, stays for as long as they are, and goes.
+    private sealed class Hold
+    {
+        public SpineFigure.Film Film;
+        public string Family;
+        public (string Name, float Length) Comes, Stays, Goes;
+        public readonly SpineFigure Sheet = new();
+        public CombatActorBhv On;
+        public Vector3 At;
+        public float Since;
+        public float? Left;
+    }
+
     private static readonly Dictionary<uint, One> Standing = new();
     private static readonly List<Burst> Bursts = new();
+    private static readonly Dictionary<uint, Hold> Holding = new();     // what holds a hero, by the hero
     private static readonly Queue<(string Folder, string Stem)> Ahead = new();
     private static bool _listens, _failed, _stumbled, _asTheyWere;
 
@@ -93,7 +107,7 @@ internal static class DrawnFoes
                 }
                 if (known != null && known.Foe.Empty == foe.Monster)
                 {
-                    Fall(known);                                     // it is knocked over first, and stands there empty after that
+                    Fall(known, dies: false);                        // it lets go first, and is the other one after that
                     if (known.Age < TipSeconds) { known.Actor = fighter; continue; }
                 }
                 if (known != null) Leave(guid, known);               // a corpse that was raised is somebody new
@@ -123,8 +137,9 @@ internal static class DrawnFoes
     internal static void End()
     {
         foreach (var one in Standing.ToList()) Leave(one.Key, one.Value);
-        foreach (var burst in Bursts) burst.Sheet.Release();
+        foreach (var sheet in Bursts.Select(b => b.Sheet).Concat(Holding.Values.Select(h => h.Sheet))) sheet.Release();
         Bursts.Clear();
+        Holding.Clear();
         Ahead.Clear();
         _failed = _asTheyWere = false;
         if (!_listens) return;
@@ -170,7 +185,8 @@ internal static class DrawnFoes
         if (foe.Full == null) return;
         string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
         foreach (string pose in new[] { "combat", "defend", "release" }) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, full, pose));
-        Dd1Audio.Expect(new[] { "vo_hurt", "vo_death", "vo_aggro", Inside }.Select(sound => Dd1Cries.Event(full, sound)));
+        if (Dd1MonsterArt.Burst(Session.Current.Dd1, full, Taken) is { } holds) Ahead.Enqueue(holds);
+        Dd1Audio.Expect(new[] { "vo_hurt", "vo_death", "vo_aggro", "vo_release", "capture_fade_in", "capture_fade_out", Inside }.Select(sound => Dd1Cries.Event(full, sound)));
     }
 
     private static void Fail(Exception e)
@@ -206,6 +222,36 @@ internal static class DrawnFoes
 
     /// <summary>A turn has gone by for whoever sits in there.</summary>
     internal static void Simmers(Dd1Foe pot) => Dd1Audio.Play(Dd1Cries.Event(pot.Family, Inside));
+
+    /// <summary>A foe holds a hero where they stand: DD1 draws what holds them over them.</summary>
+    internal static void Holds(uint foe, uint hero)
+    {
+        if (_failed || Session.Current?.Dd1 is not { } dd1 || !Standing.TryGetValue(foe, out var one) || Dd2Figures.Fighting.FirstOrDefault(f => f != null && f.GetActorGuid() == hero) is not { } on) return;
+        string family = one.Foe.Full == null ? one.Foe.Family : Core.Expedition.Dd1Bestiary.Split(one.Foe.Full).Family;
+        if (Dd1MonsterArt.Burst(dd1, family, Taken) is not { } file || SpineFigure.Of(file.Folder, file.Stem) is not { Skeleton: { } skeleton } film) return;
+        (string, float) Clip(string part) => skeleton.Animations.FirstOrDefault(a => a.Name == Taken + part) is { } clip ? (clip.Name, clip.Duration) : (null, 0f);
+        if (Holding.TryGetValue(hero, out var old)) old.Sheet.Release();
+        Holding[hero] = new Hold { Film = film, Family = family, Comes = Clip("_fade_in"), Stays = Clip("_loop"), Goes = Clip("_fade_out"), On = on, At = on.transform.position, Since = Time.unscaledTime };
+        Dd1Audio.Play(Dd1Cries.Event(family, "capture_fade_in"));
+    }
+
+    private const string Taken = "capture_target";
+
+    internal static void LetsGo(uint hero)
+    {
+        if (!Holding.TryGetValue(hero, out var hold) || hold.Left != null) return;
+        hold.Left = Time.unscaledTime;
+        Dd1Audio.Play(Dd1Cries.Event(hold.Family, "capture_fade_out"));
+    }
+
+    // Before whoever it comes upon: at the same place and as large on the picture, but nearer than any body.
+    private static void Before(Camera camera, ref Vector3 at, ref float size)
+    {
+        const float before = 2.6f;
+        Vector3 eye = camera.transform.position, from = at - eye;
+        float deep = Mathf.Max(.1f, Vector3.Dot(from, camera.transform.forward)), nearer = Mathf.Max(camera.nearClipPlane * 1.6f, deep - before) / deep;
+        (at, size) = (eye + from * nearer, size * nearer);
+    }
 
     /// <summary>The middle of a figure's upper edge, or null where DD1's drawing does not stand.</summary>
     internal static Vector3? Top(uint guid) => Standing.TryGetValue(guid, out var one) && one.Film != null ? one.Feet + Vector3.up * (one.Film.High * one.Size) : null;
@@ -246,15 +292,16 @@ internal static class DrawnFoes
         else Fall(one);
     }
 
-    private static void Fall(One one)
+    private static void Fall(One one, bool dies = true)
     {
         if (one.Falls) return;
         one.Falls = true;
         if (one.Flies) return;                                    // it is not dead, it has had enough
         if (one.Foe.Empty != null)
         {
-            Show(one, "release", loop: false);
-            Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_death"));
+            bool both = Pose(one.Foe.Family, "release") is { Skeleton: { } bones } && bones.Animations.Any(clip => clip.Name == "death");
+            Show(one, "release", loop: false, clip: both && dies ? "death" : null);
+            Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, both && !dies ? "vo_release" : "vo_death"));
             return;
         }
         Show(one, "defend", loop: false, clip: "death");
@@ -299,13 +346,28 @@ internal static class DrawnFoes
         try
         {
             foreach (var one in Standing.Values) Draw(one, camera, layer);
+            uint? free = null;
+            foreach (var one in Holding)
+            {
+                var hold = one.Value;
+                float age = Time.unscaledTime - hold.Since, gone = Time.unscaledTime - hold.Left ?? 0f, size = SpineFigure.Unit;
+                if (hold.Left != null && gone > hold.Goes.Length) { free = one.Key; continue; }
+                if (hold.On != null) hold.At = hold.On.transform.position;
+                var at = hold.At;
+                Before(camera, ref at, ref size);
+                var (clip, seconds) = hold.Left != null ? (hold.Goes.Name, gone) : age < hold.Comes.Length ? (hold.Comes.Name, age) : (hold.Stays.Name, age - hold.Comes.Length);
+                if (clip != null) hold.Sheet.Draw(hold.Film, clip, seconds, loop: clip == hold.Stays.Name, at, size, HeroLight.None, 1f, camera, layer, nearer: 2);
+            }
+            if (free is { } let) { Holding[let].Sheet.Release(); Holding.Remove(let); }
             for (int i = Bursts.Count - 1; i >= 0; i--)
             {
                 var burst = Bursts[i];
                 float age = Time.unscaledTime - burst.Since;
                 if (age > burst.Length) { burst.Sheet.Release(); Bursts.RemoveAt(i); continue; }
                 if (burst.On != null) burst.At = burst.On.transform.position;
-                burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, burst.At + Vector3.up * burst.Height, burst.Size, HeroLight.None, 1f, camera, layer, nearer: 2);
+                var (at, size) = (burst.At + Vector3.up * burst.Height, burst.Size);
+                Before(camera, ref at, ref size);
+                burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, at, size, HeroLight.None, 1f, camera, layer, nearer: 2);
             }
         }
         catch (Exception e) { Fail(e); }

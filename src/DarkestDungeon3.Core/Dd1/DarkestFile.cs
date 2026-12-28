@@ -116,6 +116,10 @@ public static class DarkestFile
         public Token(string text, bool quoted) { Text = text; Quoted = quoted; }
     }
 
+    // DD1 forgets a space now and then: "-33%.on_hit true" is a number and the next key.
+    private static bool IsNumber(StringBuilder word) =>
+        word.Length > 0 && (char.IsDigit(word[0]) || word[0] == '-' || word[0] == '.') && (char.IsDigit(word[word.Length - 1]) || word[word.Length - 1] == '%');
+
     private static IEnumerable<Token> Tokenize(string text)
     {
         int i = 0, n = text.Length;
@@ -139,7 +143,7 @@ public static class DarkestFile
                 continue;
             }
             sb.Clear();
-            while (i < n && !char.IsWhiteSpace(text[i])) sb.Append(text[i++]);
+            while (i < n && !char.IsWhiteSpace(text[i]) && !(text[i] == '.' && i + 1 < n && char.IsLetter(text[i + 1]) && IsNumber(sb))) sb.Append(text[i++]);
             yield return new Token(sb.ToString(), quoted: false);
         }
     }

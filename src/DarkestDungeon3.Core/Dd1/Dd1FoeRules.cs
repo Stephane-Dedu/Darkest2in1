@@ -21,6 +21,8 @@ public sealed class Dd1FoeDeeds
     public List<(string Effect, float Share)> Raises { get; } = new();
     /// <summary>It takes whom it strikes out of the party (`capture`).</summary>
     public bool Captures { get; internal set; }
+    /// <summary>It holds whom it strikes where they stand.</summary>
+    public bool Anchors { get; internal set; }
     /// <summary>It aims at ranks, or strikes at those that were aimed at.</summary>
     public bool Aims { get; internal set; }
     public bool StrikesTheAimed { get; internal set; }
@@ -70,6 +72,8 @@ public sealed class Dd1FoeRules
     public const string Mark = "dd3_marked";
     /// <summary>The token of a hero whom a song has taken (DD1's `control`), and the effect that gives them back.</summary>
     public const string Enthralled = "dd3_enthralled", Awaken = "dd3_awaken";
+    /// <summary>The token of a hero who is held where they stand, and the effect that frees them.</summary>
+    public const string Anchored = "dd3_anchored", LetGo = "dd3_let_go";
     /// <summary>Buffs that make a hero take more stress start with this, then say how much in percent.</summary>
     public const string MoreStress = "dd3_more_stress_";
 
@@ -188,7 +192,8 @@ public sealed class Dd1FoeRules
         if (e.Has("disease")) on.Add(Disease(e.Str("disease"), chance));
         if (e.Int("tag") > 0) on.Add(MarkIt(chance));
         if (e.Int("control") > 0) on.Add(Enthral(e.Int("control"), chance));
-        if (e.Int("capture") > 0) { to.Captures = true; on.Add(Effect("dd3_capture", chance, "m_Capture,True", "m_IgnoreResist,True")); }
+        if (e.Int("capture") > 0 && e.Int("capture_remove_from_party") > 0) { to.Captures = true; on.Add(Effect("dd3_capture", chance, "m_Capture,True", "m_IgnoreResist,True")); }
+        else if (e.Int("capture") > 0) { to.Anchors = true; on.Add(Anchor(chance)); }
         if (e.Int("heal") > 0) on.Add(Heal(e.Int("heal") * _tougher));
         if (e.Int("untag") > 0)
         {
@@ -318,6 +323,33 @@ public sealed class Dd1FoeRules
         Words["token_" + Enthralled + "_description"] = "Hears nothing but the song. On their turn they strike a friend, and it weighs on them. It ends with the singer.";
         Effect(Awaken, 1f, "m_TokenRemoveId," + Enthralled, "m_TokenRemoveAmount,99", "m_ShowValue,False");
         return Effect("dd3_enthral", chance, "m_TokenAddId," + Enthralled, "m_TokenAddAmount,1", "m_ShowValue,False");
+    }
+
+    // DD2 takes a captive out of the party. The drowned man's anchor only keeps them in their place: they fight on, and every
+    // turn weighs on them, which is the plugin's to say (Dd1FoeFights).
+    private string Anchor(float chance)
+    {
+        Add("SkillBlock", Anchored, "m_PerformerSkillTags,move", "m_TargetSkillTags,move", "effect_skill_attribute_tags,move");
+        Add("Token", Anchored, "m_Chance,1", "m_ConsumeTypes,manual", "m_Tags,negative,token,top", "m_DurationType,combat_end", "m_DurationAmount,1",
+            "m_Limit,1", "m_ShowDescription,True", "m_IsRemovedOnSourceDeath,True");
+        Words["token_" + Anchored] = "<sprite name=\"token_immobilize\">";
+        Words["token_name_" + Anchored] = "<color=#{notable}>Anchored</color>";
+        Words["token_" + Anchored + "_description"] = "Held by a drowned man's anchor: cannot change places, and every turn that passes weighs on them. It ends when he dies, or when their resolve is tested.";
+        Effect(LetGo, 1f, "m_TokenRemoveId," + Anchored, "m_TokenRemoveAmount,99", "m_ShowValue,False");
+        return Effect("dd3_anchor", chance, "m_TokenAddId," + Anchored, "m_TokenAddAmount,1", "m_ShowValue,False", "m_IgnoreResist,True");
+    }
+
+    /// <summary>What a monster has while its companion lives: DD1's buffs in one of DD2's, the effect that gives it and the one that takes it away.</summary>
+    internal (string Buff, string Gives, string Takes) With(string companion, IEnumerable<string> buffs)
+    {
+        string id = "dd3_with_" + companion;
+        var stats = new List<string>();
+        foreach (var buff in buffs.Select(_buffs).Where(b => b != null))
+            if (buff.Stat == "combat_stat_add" && buff.Sub == "protection_rating") stats.InsertRange(0, new[] { "key_map,health_damage_received_percent", "add_stats," + Number(-buff.Amount) });
+            else if (buff.Stat == "resistance") stats.Add("sub_stat,resistance," + (buff.Sub == "poison" ? "blight" : buff.Sub) + "," + Number(buff.Amount));
+        Add("ActorDataStats", id, stats.ToArray());
+        Add("Buff", id, "m_DurationType,combat_end", "m_DurationAmount,1", "m_Tags,buff," + id);
+        return (id, Effect(id, 1f, "buffs," + id, "m_IsVisible,False"), Effect(id + "_no_more", 1f, "m_BuffRemoveTag," + id, "m_BuffRemoveAmount,9", "m_IsVisible,False"));
     }
 
     private string AgainstTheMarked(float more)
