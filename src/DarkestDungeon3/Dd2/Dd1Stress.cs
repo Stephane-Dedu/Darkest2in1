@@ -86,7 +86,7 @@ internal static partial class Dd1Stress
             string before=binding.State.TraitId;
             var result=rules.Check(binding.State,actor.Stress,actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
                 binding.Hero.ClassId,binding.Hero.ResolveLevel,Driver.Instance?.Expedition?.Quest?.Difficulty ?? binding.Hero.ResolveLevel,
-                actor.GetClampedStatValue(ActorStatType.OVERSTRESS_CHANCE_MODIFIER,"resolute"),
+                actor.GetClampedStatValue(ActorStatType.OVERSTRESS_CHANCE_MODIFIER,"resolute")-actor.GetClampedStatValue(ActorStatType.OVERSTRESS_CHANCE_MODIFIER,"meltdown"),
                 binding.State.TraitId==null && ResolveStress.Reached(actor.Stress,ResolveStress.Break) ? NextRng() : new Rng(0));
             float previous=actor.Stress;
             Raw(actor,result.Stress);

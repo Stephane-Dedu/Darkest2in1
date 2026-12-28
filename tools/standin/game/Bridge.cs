@@ -33,11 +33,14 @@ namespace Sim
             if (arts == null)
             {
                 arts = new(StringComparer.OrdinalIgnoreCase);
-                foreach (var file in Directory.GetFiles(Store.Root + "/", "*faction_*.bundle", SearchOption.AllDirectories))
+                foreach (var file in Directory.GetFiles(Store.Root + "/", "*.bundle", SearchOption.AllDirectories).Where(f => Path.GetFileName(f).Contains("faction_") || Path.GetFileName(f).StartsWith("boss_")))
                 {
                     string bundle = Path.GetRelativePath(Store.Root + "/", file);
                     foreach (var n in Store.Names(bundle)) if (n.EndsWith("_art_prefab.prefab", StringComparison.OrdinalIgnoreCase)) arts[Path.GetFileName(n).Replace("_art_prefab.prefab", "")] = (bundle, n);
                 }
+                // Some creatures share a figure or are called otherwise than it: DD2's catalogue has them in the figure's folder.
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(UnityEngine.Application.streamingAssetsPath + "/aa/catalog.json"), "Enemies/([^/\"]+)/data/([^/\"]+)\\.asset"))
+                    if (!arts.ContainsKey(m.Groups[2].Value) && arts.TryGetValue(m.Groups[1].Value, out var figure)) arts[m.Groups[2].Value] = figure;
             }
             return arts.TryGetValue(id, out var x) || arts.TryGetValue(id.Replace("cave_", ""), out x) ? x : null;   // the caves' swine are named without their caves
         }

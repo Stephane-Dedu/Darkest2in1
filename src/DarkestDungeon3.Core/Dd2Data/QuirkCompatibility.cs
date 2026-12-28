@@ -29,7 +29,7 @@ public static class QuirkCompatibility
         public string Value(string key) => Values(key).FirstOrDefault();
     }
 
-    private static readonly HashSet<string> InactiveActorStats = new(StringComparer.Ordinal)
+    internal static readonly HashSet<string> InactiveActorStats = new(StringComparer.Ordinal)
     {
         "affinity_relationship_tag_chance_modifier", "affinity_relationship_tag_extra_duration",
         "health_heal_percent_between_nodes",

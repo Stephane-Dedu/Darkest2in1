@@ -652,6 +652,7 @@ public sealed class Crawl
         int difficulty = State.Quest?.Difficulty ?? 1;
         State.FightMonsters = Visitor is { } visitor ? new List<string> { visitor }
             : (named != null ? _content?.Battles?.NamedEncounter(State.Quest?.Dungeon, difficulty, named, NextRng()) : null)
+              ?? (kind == "boss" ? _content?.Battles?.BossEncounter(State.Quest?.Dungeon, difficulty, State.Quest?.BossId, NextRng()) : null)
               ?? _content?.Battles?.RollEncounter(State.Quest?.Dungeon, difficulty, kind, NextRng()) ?? new List<string>();
         State.FightAt = FightSpot;
         return State.FightMonsters;
@@ -664,6 +665,9 @@ public sealed class Crawl
     public List<string> GroupInDd2sRegion(string kind, Func<IReadOnlyList<string>, bool> stands)
     {
         if (State.Ended || _content?.Battles == null) return null;
+        // DD1's hand-made maps say who waits where.
+        if ((State.InRoom ? CurrentRoom?.MashName : CurrentTile?.MashName) != null)
+            return FightMonsters(kind) is { Count: > 0 } named && stands(named) ? named : null;
         if (State.FightAt != FightSpot)
         {
             State.FightAt = FightSpot;

@@ -133,7 +133,8 @@ public sealed class Dd1FoeRules
             Weigh("protection_rating", e.Float("protection_rating_add"), turns, chance, on);
             Weigh("damage", e.Float("damage_high_multiply"), turns, chance, on);
             Weigh("crit_chance", e.Float("crit_chance_add"), turns, chance, on);
-            Weigh("speed_rating", e.Float("speed_rating_add"), turns, chance, on);
+            // The Mountain's effects write it without "_add", as nothing else in DD1's files does.
+            Weigh("speed_rating", e.Has("speed_rating_add") ? e.Float("speed_rating_add") : e.Float("speed_rating"), turns, chance, on);
         }
         if (e.Str("buff_type") == "hp_heal_received_percent") on.Add(LessHealing(e.Float("buff_amount"), turns, chance));
         foreach (var buff in e.Values("buff_ids").Select(_buffs).Where(b => b != null))

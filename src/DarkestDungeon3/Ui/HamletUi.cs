@@ -836,7 +836,8 @@ internal sealed partial class HamletUi
                 Description = $"{ServiceLine(a.Id)}Relieves {Span(lo, hi)} stress",
                 Price = shut ? "Closed this week" : cost == null || cost.Amount == 0 ? "Free this week" : Gui.Num(cost.Amount, "#,0"),
                 ShortOfGold = shut || cost != null && E.Get(cost.Type) < cost.Amount,
-                WhyNot = h => hamlet.WhyCantDo(h, act),
+                WhyNot = h => hamlet.WhyCantDo(h, act) is not { } why ? null
+                    : why == Hamlet.QuirkForbids && h.Quirks.FirstOrDefault(q => hamlet.Refused(q).Contains(act)) is { } quirk ? $"Refuses: {QuirkName(quirk)}." : why,
                 Start = h => hamlet.StartActivity(h.Id, act.Key),
             });
         }
@@ -904,7 +905,7 @@ internal sealed partial class HamletUi
                 string noLock = lockedAlready ? null : hamlet.WhyCantLock(hero, q);   // DD1: at most 3 locked
                 bool shortOfGold = cost != null && E.Get(cost.Type) < cost.Amount;
                 bool can = cost != null && !shortOfGold && !lockedAlready && noLock == null;
-                if (noLock != null && row.Contains(Event.current.mousePosition)) Gui.Tip(noLock);
+                if (row.Contains(Event.current.mousePosition)) QuirkTip(q, hero, new Rect(row.x - 10, row.y, 380, 32), noLock);
                 bool hover = can && row.Contains(Event.current.mousePosition);
                 var hl = BuildingArt(Buildings.Sanitarium, highlight);
                 if (hover && hl != null) GUI.DrawTexture(new Rect(row.x - 10, row.y, 380, 32), hl);
@@ -1107,6 +1108,22 @@ internal sealed partial class HamletUi
         foreach (var tag in new[] { "_negative", "_positive", "_neg", "_pos" })
             if (s.EndsWith(tag)) { s = s.Substring(0, s.Length - tag.Length); break; }
         return Pretty(s);
+    }
+
+    /// <summary>The box beside a quirk's name: what it does, what the hero will not do in town because of it, and who the enemies
+    /// are that it speaks of.</summary>
+    public static void QuirkTip(string id, HeroRecord hero = null, Rect? anchor = null, string first = null)
+    {
+        if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(id)) return;
+        bool disease = S.Catalog.IsDisease(id), good = S.Catalog.IsPositive(id);
+        var words = Dd2.QuirkText.Of(id);
+        var refused = S.Hamlet?.Refused(id).Select(a => ServiceName(a.Id)).ToList() ?? new List<string>();
+        string effects = words == null ? "Reading DD2's files…" : words.Effects ?? (refused.Count == 0 ? "No effect in this campaign" : null);
+        if (refused.Count > 0) effects = (effects == null ? "" : effects + "\n") + "Will not go to: " + string.Join(", ", refused);
+        string kind = disease ? "Disease" : good ? "Positive quirk" : "Negative quirk";
+        if (hero?.LockedQuirks.Contains(id) == true) kind += good ? ", locked in" : ", set in: dearer to cure";
+        Gui.QuirkTip(QuirkName(id), kind, disease || !good ? Gui.Blood : Gui.Gold, effects,
+            string.Join("\n", new[] { first, words?.Note }.Where(s => !string.IsNullOrEmpty(s))), words?.Story, anchor);
     }
 
     private static readonly Dictionary<string, string> PrettyNames = new();

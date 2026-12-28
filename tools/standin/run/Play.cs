@@ -188,7 +188,7 @@ namespace Run
             foreach (var t in Dd2Catalog.Tables.Trinkets.Keys.Take(1)) goods["trinket:" + t] = 1;
             if (x.Quest.Stolen.Count == 0) { x.Quest.Rewards.Clear(); x.Quest.Rewards.Add(new Reward("gold", 3000)); x.Quest.Rewards.Add(new Reward("crest", 4)); x.Quest.Rewards.Add(new Reward("trinket", 1, "uncommon")); }
             x.QuestComplete = how == "complete"; x.Retreated = how == "retreat"; var o = ExpeditionParty.Outcomes(x, S.Save.Estate); var quirks = Dd2Catalog.Tables.Quirks.Keys.ToList();
-            string good = quirks.First(S.Catalog.IsPositive), bad = quirks.First(q => !S.Catalog.IsPositive(q)), worse = quirks.Last(q => !S.Catalog.IsPositive(q)); int n = 0;
+            string good = "quirk_slayer_of_gentry_pos", bad = "quirk_thin_blooded_neg", worse = quirks.Last(q => !S.Catalog.IsPositive(q)); int n = 0;
             foreach (var h in o) { var hero = S.Save.Estate.Hero(h.HeroId); h.Quirks = hero.Quirks.ToList(); if (n == 0) h.Quirks.Add(good); if (n == 1) { h.Quirks.Add(bad); h.Quirks.Add(good); hero.ResolveXp = 7; hero.ResolveLevel = 1; } if (n == 2) hero.ResolveXp = 1; h.Stress = n * 3 + 1; if (how == "defeat" || how == "retreat" && n == 3) { h.Died = true; h.CauseOfDeath = n % 2 == 0 ? "slain by a Swine Skiver" : "bled out"; } n++; }
             typeof(Driver).GetMethod("CompleteHomecoming", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(D, new object[] { o });
         }

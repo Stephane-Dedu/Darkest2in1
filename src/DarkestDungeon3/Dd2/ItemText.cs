@@ -20,6 +20,9 @@ internal static class ItemText
         _reading = Task.Run(() => TrinketDescriptions.Load(path));
     }
 
+    /// <summary>DD2's tables of effects and its words for them.</summary>
+    internal static Task<TrinketDescriptions> Files { get { Prime(); return _reading; } }
+
     public static string Effects(string itemId)
     {
         if (itemId == null) return null;
@@ -41,7 +44,7 @@ internal static class ItemText
             {
                 string text = TrinketDescriptions.Plain(Assets.Code.Item.ItemDescription.GetDescription(def, 1, false, 0, false, false,
                     hideTitle: true, showBlockedItems: false, showItemTag: false), key => loc?.TryGetString(key));
-                if (!string.IsNullOrWhiteSpace(text)) return Cache[itemId] = text;
+                if (!string.IsNullOrWhiteSpace(text)) return Cache[itemId] = TrinketDescriptions.Here(text);
             }
         }
         catch (Exception e) { Warn(e); }

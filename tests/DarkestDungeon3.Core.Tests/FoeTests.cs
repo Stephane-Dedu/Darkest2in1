@@ -43,10 +43,16 @@ public class FoeTests
         where row.Type is "hall" or "room" && row.Values("types").Count > 0
         select (region, level, row.Values("types").ToList());
 
+    // The Darkest Dungeon's: named rows, which DD1's hand-made maps put in their places, and its bosses.
+    private static IEnumerable<List<string>> Mountain() =>
+        from row in DarkestFile.Load(Install.PathOf("dungeons", "darkestdungeon", "darkestdungeon.6.mash.darkest"))
+        where row.Type is "named" or "boss" && row.Values("types").Count > 0 && !row.Values("types")[0].StartsWith("ancestor")
+        select row.Values("types").ToList();
+
     // The Shrieker sits on its nest only where DD1's hand-made map puts it.
     private static readonly string[] Perch = { "nest_A", "crow_A", "nest_B", "crow_B", "nest_C", "crow_C" };
 
-    private static List<Dd1Foe> Everyone() => Groups().SelectMany(g => g.Group).Concat(Perch).Distinct().Select(Foes.Of).Where(f => f != null)
+    private static List<Dd1Foe> Everyone() => Groups().SelectMany(g => g.Group).Concat(Perch).Concat(Mountain().SelectMany(g => g)).Distinct().Select(Foes.Of).Where(f => f != null)
         .SelectMany(f => f.Calls.Select(Foes.Of).Where(c => c != null).Prepend(f)).GroupBy(f => f.Id).Select(g => g.First()).ToList();
 
     [Fact]
@@ -56,7 +62,17 @@ public class FoeTests
         Assert.True(missing.Count == 0, string.Join("\n", missing));
         var foes = Everyone();
         _out.WriteLine($"{Groups().Count()} groups, {foes.Count} foes, {foes.SelectMany(f => f.Skills).Count()} skills, {foes.SelectMany(f => f.Rules).Distinct().Count()} rules");
-        Assert.InRange(foes.Count, 100, 140);
+        Assert.InRange(foes.Count, 110, 160);
+    }
+
+    [Fact]
+    public void EveryGroupOfTheDarkestDungeonHasItsBodies()
+    {
+        var groups = Mountain().ToList();
+        Assert.InRange(groups.Count, 30, 40);
+        Assert.All(groups, group => Assert.True(Foes.Group(group) != null, string.Join(" ", group.Where(m => Foes.ClassOf(m) == null))));
+        // Nobody in it is wider than DD2's four ranks allow.
+        Assert.All(groups, group => Assert.InRange(group.Sum(m => Foes.Of(m).Size), 1, 4));
     }
 
     [Fact]

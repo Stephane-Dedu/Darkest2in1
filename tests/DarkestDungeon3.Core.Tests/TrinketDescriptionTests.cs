@@ -552,7 +552,7 @@ public class TrinketDescriptionTests
         Assert.Contains("Apply On Miss: All Allies Behind: +1 Stress", effects);
         effects = Data.Effects("trinket_hero_ves_profane_scroll", out complete);
         Assert.True(complete);
-        Assert.Contains("Self: Ally Behind: Hand of Light: Guardedx2", effects);
+        Assert.Contains("Self: Ally Behind: Hand of Light: Guarded x2", effects);
         Assert.Contains("Gain On Miss: +1 Stress (25%)", effects);
     }
 

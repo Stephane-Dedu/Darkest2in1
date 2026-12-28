@@ -84,7 +84,7 @@ public sealed class ZoneEncounters
             foreach (string battle in options.Where(b => !string.IsNullOrEmpty(b)).Distinct())
                 yield return Finish(new FightPlan
                 {
-                    Battle = battle, Kind = kind, NativePresentation = Dungeon.ZoneBase.IsExtra(zone),
+                    Battle = battle, Kind = kind, NativePresentation = Dungeon.ZoneBase.OnDd2sStage(zone),
                     Arenas = Arenas(z, slot).ToList(),
                 });
         }
@@ -95,7 +95,7 @@ public sealed class ZoneEncounters
             yield return Finish(new FightPlan
             {
                 Battle = (string)boss["battle"], Kind = FightKind.Boss, ArenaIsScenery = (bool?)boss["scenery"] ?? false,
-                NativePresentation = Dungeon.ZoneBase.IsExtra(zone), Arenas = arenas,
+                NativePresentation = Dungeon.ZoneBase.OnDd2sStage(zone), Arenas = arenas,
             });
         }
     }
@@ -103,7 +103,7 @@ public sealed class ZoneEncounters
     public FightPlan Plan(string zone, int difficulty, FightKind kind, Rng rng, string dd1Boss = null)
     {
         var z = _root["zones"]?[zone] as JObject;
-        var plan = new FightPlan { Kind = kind, NativePresentation = Dungeon.ZoneBase.IsExtra(zone) };
+        var plan = new FightPlan { Kind = kind, NativePresentation = Dungeon.ZoneBase.OnDd2sStage(zone) };
 
         if (kind == FightKind.CampAmbush && !plan.NativePresentation)
         {

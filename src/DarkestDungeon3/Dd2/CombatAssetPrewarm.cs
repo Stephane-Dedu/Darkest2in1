@@ -116,6 +116,8 @@ internal static class CombatAssetPrewarm
             }
             if (!oldRoad && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon) && Session.Current?.Content?.Battles is { } groups)
                 foreach (string monster in groups.Everyone(quest.Dungeon, quest.Difficulty)) Foes.Enqueue(monster);
+            else if (quest.Dungeon == Core.Campaign.QuestBoard.DarkestDungeon && expedition.Map is { } map && Session.Current?.Content?.Battles is { } set)
+                foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, quest.BossId)) Foes.Enqueue(monster);
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
         }
 

@@ -741,7 +741,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (visit == null && !memory && !_exportedBossFight && checkpoint == null && kind != FightKind.Boss)
         {
             string where = kind == FightKind.Room ? "room" : "hall";
-            if (!Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon) && S.Bestiary != null)
+            if (!Core.Dungeon.ZoneBase.OnDd2sStage(quest.Dungeon) && S.Bestiary != null)
             {
                 var monsters = Crawl.FightMonsters(where);
                 plan.Enemies = S.Bestiary.Translate(monsters, rng, Dd2Combat.EnemySize);
@@ -754,8 +754,9 @@ internal sealed partial class Driver : MonoBehaviour
                 Plugin.Log.LogInfo($"[combat] {(monsters == null ? "the region's natives" : "DD1 encounter [" + string.Join(", ", monsters) + "]" + (plan.Enemies == null ? ", which could not be made: natives" : ""))}");
             }
         }
-        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body.
-        else if (kind == FightKind.Boss && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null && Crawl.CurrentRoom?.MashName != null
+        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's.
+        else if (kind == FightKind.Boss && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null
+            && (Crawl.CurrentRoom?.MashName != null || quest.Dungeon == QuestBoard.DarkestDungeon)
             && Crawl.FightMonsters("boss") is var named && Dd1FoeClasses.HaveBodies(named))
         {
             plan.Enemies = Dd1FoeClasses.Group(named);

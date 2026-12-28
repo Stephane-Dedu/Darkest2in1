@@ -321,16 +321,17 @@ internal sealed class ResultsUi
     private static void WriteQuirks(HeroResult hero, Rect stain, float alpha)
     {
         if (alpha <= 0f) return;
-        var lines = hero.NewQuirks.Select(q => (Text: HamletUi.QuirkName(q), Colour: S.Catalog.IsPositive(q) ? Gui.Gold : Gui.Blood))
-            .Concat(hero.SetQuirks.Select(q => (Text: HamletUi.QuirkName(q) + " (locked)", Colour: Gui.Blood)))
-            .Concat(hero.LostQuirks.Select(q => (Text: $"No longer {HamletUi.QuirkName(q)}", Colour: Gui.Dim))).Take(4).ToList();
+        var lines = hero.NewQuirks.Select(q => (Quirk: q, Text: HamletUi.QuirkName(q), Colour: S.Catalog.IsPositive(q) ? Gui.Gold : Gui.Blood))
+            .Concat(hero.SetQuirks.Select(q => (Quirk: q, Text: HamletUi.QuirkName(q) + " (locked)", Colour: Gui.Blood)))
+            .Concat(hero.LostQuirks.Select(q => (Quirk: q, Text: $"No longer {HamletUi.QuirkName(q)}", Colour: Gui.Dim))).Take(4).ToList();
         float step = Mathf.Min(30f, stain.height / Mathf.Max(1, lines.Count)), top = stain.center.y - lines.Count * step / 2f;
         for (int i = 0; i < lines.Count; i++)
         {
             var colour = lines[i].Colour;
             colour.a = alpha;
-            Gui.Text(new Rect(stain.center.x - 142f, top + i * step, 284f, step), lines[i].Text,   // between the parted masks
-                24, colour, TextAnchor.MiddleCenter, heading: true);
+            var line = new Rect(stain.center.x - 142f, top + i * step, 284f, step);   // between the parted masks
+            Gui.Text(line, lines[i].Text, 24, colour, TextAnchor.MiddleCenter, heading: true);
+            if (alpha >= .5f && line.Contains(Event.current.mousePosition)) HamletUi.QuirkTip(lines[i].Quirk, anchor: line);
         }
     }
 }

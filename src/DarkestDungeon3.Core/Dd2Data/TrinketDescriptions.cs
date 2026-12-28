@@ -12,9 +12,24 @@ namespace DarkestDungeon3.Core.Dd2Data;
 /// Native ItemDescription remains preferred once its libraries exist. No game library is initialized here.</summary>
 public sealed class TrinketDescriptions
 {
-    private readonly Dictionary<(string, string), List<string[]>> _blocks = new();
-    private readonly Dictionary<string, string> _english = new();
-    private bool _heroContent;
+    private readonly Dictionary<(string, string), List<string[]>> _blocks;
+    private readonly Dictionary<string, string> _english;
+    private readonly bool _heroContent;
+    private TrinketDescriptions _ofHeroes;
+
+    private TrinketDescriptions(Dictionary<(string, string), List<string[]>> blocks, Dictionary<string, string> english, bool heroContent)
+    {
+        _blocks = blocks;
+        _english = english;
+        _heroContent = heroContent;
+    }
+
+    /// <summary>What DD2's two outcomes of a full stress bar are called here, where DD1's stand in their place.</summary>
+    private static readonly Dictionary<string, string> CampaignWords = new()
+    {
+        ["actor_stat_type_formatted_overstress_chance_modifier_resolute"] = "{0} Virtue Chance",
+        ["actor_stat_type_formatted_overstress_chance_modifier_meltdown"] = "{0} Affliction Chance",
+    };
     private static readonly HashSet<string> ValueStats = new()
     {
         "speed", "speed_tie_breaker", "speed_number_of_turns", "health_damage", "health_damage_range",
@@ -25,9 +40,9 @@ public sealed class TrinketDescriptions
 
     public static TrinketDescriptions Load(string streamingAssets, bool includeHeroes = false)
     {
-        var data = new TrinketDescriptions { _heroContent = includeHeroes };
+        var data = new TrinketDescriptions(new(), new(), includeHeroes);
         string excel = Path.Combine(streamingAssets, "Excel");
-        foreach (string file in new[] { "trinkets", "buff", "condition", "effect", "dots", "trinkets_actor_effect_trigger" })
+        foreach (string file in new[] { "trinkets", "buff", "condition", "effect", "dots", "trinkets_actor_effect_trigger", "quirk" })
             foreach (var (id, type, _, lines) in Dd2Tables.BlockLines(Path.Combine(excel, file + "_data_export.Group.csv")))
                 data._blocks[(type, id)] = lines;
         // Native shared Resolute/Meltdown conditions live with Infernal Flame construction data.
@@ -73,6 +88,7 @@ public sealed class TrinketDescriptions
 
     private string RawText(string key, Func<string, string> localize)
     {
+        if (CampaignWords.TryGetValue(key, out string here)) return here;
         string live = localize?.Invoke(key);
         if (!string.IsNullOrWhiteSpace(live) && live != key) return live;
         return _english.TryGetValue(key, out var text) ? text : null;
@@ -86,7 +102,17 @@ public sealed class TrinketDescriptions
         if (!_blocks.ContainsKey(("Item", id))) { complete = false; return null; }
         var lines = new List<string>();
         string external = Field("Item", id, "m_dataExternalBuffsId") ?? id;
-        foreach (string buff in Values("ActorDataExternalBuffs", external, "buffs"))
+        AddBuffs(Values("ActorDataExternalBuffs", external, "buffs"), lines, ref complete, localize);
+        AddTriggered(id, lines, ref complete, localize);
+        if (Values("Item", id, "m_effectIds").Count > 0) complete = false;
+        string note = Text("item_description_" + id, localize);
+        if (!string.IsNullOrEmpty(note)) lines.Add(Plain(note));
+        return lines.Count == 0 ? null : string.Join("\n", lines.Where(s => !string.IsNullOrWhiteSpace(s)));
+    }
+
+    private void AddBuffs(IEnumerable<string> buffs, List<string> lines, ref bool complete, Func<string, string> localize)
+    {
+        foreach (string buff in buffs)
         {
             string authored = Text("buff_desc_" + buff + "_override", localize);
             if (!string.IsNullOrEmpty(authored)) { lines.Add(Plain(authored)); continue; }
@@ -102,14 +128,39 @@ public sealed class TrinketDescriptions
                 if (text == null) complete = false;
                 else lines.Add(text);
             }
-            else complete = false;
+            else if (!_heroContent || Field("Buff", buff, "m_IsVisible") != "False") complete = false;
         }
-        AddTriggered(id, lines, ref complete, localize);
-        if (Values("Item", id, "m_effectIds").Count > 0) complete = false;
-        string note = Text("item_description_" + id, localize);
-        if (!string.IsNullOrEmpty(note)) lines.Add(Plain(note));
-        return lines.Count == 0 ? null : string.Join("\n", lines.Where(s => !string.IsNullOrWhiteSpace(s)));
     }
+
+    /// <summary>What a quirk or a disease does, as DD2's own box says it, less what has no use in this campaign (nobody here is fond
+    /// of anybody, and nobody heals in a coach). Null where that is nothing. What DD2 hides from the player is no gap.</summary>
+    public string Quirk(string id, out bool complete, Func<string, string> localize = null)
+    {
+        if (!_heroContent) return (_ofHeroes ??= new TrinketDescriptions(_blocks, _english, true)).Quirk(id, out complete, localize);
+        complete = _blocks.ContainsKey(("Quirk", id));
+        if (!complete) return null;
+        var lines = new List<string>();
+        if (Field("Quirk", id, "m_ShowDescriptionExplicit") == "True")
+            AddBuffs(Values("ActorDataExternalBuffs", id, "buffs").Where(buff => !Idle(buff)), lines, ref complete, localize);
+        if (Field("Quirk", id, "m_ShowDescriptionFlavor") == "True") lines.Add(Plain(Text(id + "_description", localize)));
+        string all = string.Join("\n", lines.Where(s => !string.IsNullOrWhiteSpace(s)));
+        return all.Length == 0 ? null : all;
+    }
+
+    private bool Idle(string buff)
+    {
+        if (_blocks.ContainsKey(("ActorDataEffects", Field("Buff", buff, "m_ActorDataEffectId") ?? buff))) return false;
+        if (!_blocks.TryGetValue(("ActorDataStats", buff), out var rows)) return false;
+        var stats = rows.Where(row => row[0] == "key_map").SelectMany(row => row.Skip(1))
+            .Concat(rows.Where(row => row[0] == "sub_stat" && row.Length > 1).Select(row => row[1])).ToList();
+        return stats.Count > 0 && stats.All(QuirkCompatibility.InactiveActorStats.Contains);
+    }
+
+    /// <summary>The tokens a quirk hands out, by its buffs' effects.</summary>
+    public IEnumerable<string> QuirkTokens(string id) => Values("ActorDataExternalBuffs", id, "buffs")
+        .SelectMany(buff => _blocks.TryGetValue(("ActorDataEffects", Field("Buff", buff, "m_ActorDataEffectId") ?? buff), out var rows)
+            ? rows.SelectMany(row => row.Skip(1)) : Enumerable.Empty<string>())
+        .Select(effect => Field("Effect", effect, "m_TokenAddId")).Where(token => token != null).Distinct();
 
     public string PathEffects(string id, out bool complete, Func<string, string> localize = null)
     {
@@ -314,7 +365,7 @@ public sealed class TrinketDescriptions
         {
             string description = SimpleEffect(effect, localize, friendly, depth);
             if (description == null) complete = false;
-            else lines.Add((title.Length == 0 ? "" : title + " ") + description);
+            else lines.Add((title.Length == 0 ? "" : title + " ") + description.TrimStart());
         }
     }
 
@@ -345,6 +396,7 @@ public sealed class TrinketDescriptions
         "m_QuirkAddTag", "m_QuirkAddAmount", "m_QuirkAddAmountRange",
         "torch",
         "m_LootIds",
+        "m_HideHealPreview", "m_IsLockedTeamPosition",
     };
 
     private string SimpleEffect(string id, Func<string, string> localize, bool friendly, int depth)
@@ -734,8 +786,9 @@ public sealed class TrinketDescriptions
 
     private string WithCondition(string id, string effect, Func<string, string> localize)
     {
-        // Invisible or unsupported conditions must never appear as unconditional bonuses.
-        if (Field("Condition", id, "m_IsVisible") == "False") return null;
+        // Invisible or unsupported conditions must never appear as unconditional bonuses. That it is for one round only, DD2
+        // leaves out of its own box; here it is told.
+        if (Field("Condition", id, "m_IsVisible") == "False" && Field("Condition", id, "m_ConditionType") != "round") return null;
         string authored = Text("effect_condition_" + id + "_override", localize);
         if (!string.IsNullOrEmpty(authored))
         {
@@ -789,10 +842,19 @@ public sealed class TrinketDescriptions
                     || tagRows.Any(row => !TagConditionFields.Contains(row[0]))
                     || !float.TryParse(Field("Condition", id, "m_ConditionNumber"), NumberStyles.Float,
                         CultureInfo.InvariantCulture, out float tagAmount)) return null;
+                bool plain = numberType == "GREATER_THAN_OR_EQUAL" && tagAmount == 1 && (Field("Condition", id, "m_IsInverse") ?? "False") == "False"
+                    && (Field("Condition", id, "m_SourceConditionActorType") ?? "NONE") == "NONE" && (Field("Condition", id, "m_ActorIsNotSource") ?? "False") == "False";
+                // The one who is struck or, of a blow that is taken, the one who strikes.
+                if (plain && value != "ally" && (actor == "TARGET" || actor == "PERFORMER" && Field("Condition", id, "m_IsSkillConditionInputValid") == "True"))
+                {
+                    string foe = Plain(Text("tag_" + value, localize));
+                    string against = foe == null ? null : Format(Text(key, localize), "vs " + foe, effect);
+                    return against != null && against.Contains(effect) && against.Contains(foe) ? Plain(against) : null;
+                }
                 if (actor == "MONSTERS")
                 {
                     // Rat Skull tests any living Creature in the enemy team, not the wearer or target.
-                    if (value != "animal" || numberType != "GREATER_THAN_OR_EQUAL" || tagAmount != 1
+                    if (numberType != "GREATER_THAN_OR_EQUAL" || tagAmount != 1
                         || (Field("Condition", id, "m_IsInverse") ?? "False") != "False"
                         || (Field("Condition", id, "m_SourceConditionActorType") ?? "NONE") != "NONE"
                         || (Field("Condition", id, "m_ActorIsNotSource") ?? "False") != "False") return null;
@@ -911,6 +973,7 @@ public sealed class TrinketDescriptions
                 if (type.StartsWith("health", StringComparison.Ordinal) && (actor == "TARGET" || actor == "PARTY")) key += "_" + actor.ToLowerInvariant();
                 if (numberType == "MULTIPLE" && (type == "stress" || type == "stress_percent" || type == "round" || type == "turn"))
                 { key += "_multiple"; args = new object[] { effect }; }
+                else if (type == "round" && numberType == "EQUAL") args = new object[] { Field("Condition", id, "m_ConditionNumber"), "", effect };
                 else
                 {
                     string comparison = Compare(id, type.Contains("percent"), localize);
@@ -964,7 +1027,7 @@ public sealed class TrinketDescriptions
     private static readonly HashSet<string> TagConditionFields = new()
     {
         "m_ConditionType", "m_ConditionString", "m_ConditionActorType", "m_ConditionNumberType", "m_ConditionNumber",
-        "m_SourceConditionActorType", "m_ActorIsNotSource", "m_IsVisible", "m_IsInverse",
+        "m_SourceConditionActorType", "m_ActorIsNotSource", "m_IsVisible", "m_IsInverse", "m_IsSkillConditionInputValid",
     };
 
     private string Compare(string id, bool percent, Func<string, string> localize)
@@ -1031,6 +1094,9 @@ public sealed class TrinketDescriptions
         });
     }
 
+    /// <summary>A text DD2 made itself, with this campaign's names for what a full stress bar brings.</summary>
+    public static string Here(string text) => text?.Replace("Resolute Chance", "Virtue Chance").Replace("Meltdown Chance", "Affliction Chance");
+
     public static string Plain(string rich, Func<string, string> localize = null)
     {
         if (string.IsNullOrWhiteSpace(rich)) return null;
@@ -1040,6 +1106,9 @@ public sealed class TrinketDescriptions
         s = Regex.Replace(s, @"[ \t]+", " ");
         s = Regex.Replace(s, @"[ \t]+([,:;/])", "$1");
         s = Regex.Replace(s, @"/[ \t]+", "/");
+        // DD2 sets the number right behind a token's picture, and "+30%" right before its word.
+        s = Regex.Replace(s, @"(?<=[A-Za-z+])x(?=\d)", " x");
+        s = Regex.Replace(s, @"(?<=\d%)(?=[A-Z])", " ");
         // Stock English token comparison templates join 'has' to labels already starting with 'is'.
         s = Regex.Replace(s, @"\bhas is\b", "is");
         s = Regex.Replace(s, @"\s*\n\s*", "\n").Trim();

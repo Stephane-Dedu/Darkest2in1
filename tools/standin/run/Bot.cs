@@ -33,7 +33,7 @@ namespace Run
             {
                 var four = able.OrderBy(_ => dice.Next()).Take(4).ToList(); if (four.Count == 0) { why = "nobody can go"; break; } var bag = new Inventory(); bag.Add("food", 8 + 4 * q.Length); bag.Add("torch", 4 + 3 * q.Length); bag.Add("shovel", 2); bag.Add("bandage", 1); bag.Add("skeleton_key", 1); bag.Add("holy_water", 1); bag.Add("medicinal_herbs", 1); if (q.Length > 1) bag.Add("firewood", q.Length - 1);
                 why = D.Embark(q, four, bag); if (why != null) continue; quests++; Count(q.Dungeon + " " + q.Type); if (q.IsPlot) Count("plot " + q.PlotId); Tell($"== week {E.Week}: {q.Dungeon} {q.Type} length {q.Length} difficulty {q.Difficulty}{(q.IsPlot ? " plot " + q.PlotId + " boss " + q.BossId : "")} goal {q.GoalId}, " + string.Join(" ", four.Select(x => x.ClassId)));
-                double end = Now + 60; while (D.Phase == Phase.Embarking || D.Phase == Phase.Crawling && D.Arriving) { Steps(1); if (Now > end) { Halt("the way out"); return false; } } return D.Phase == Phase.Crawling || D.Phase == Phase.Fighting;
+                double end = Now + 60; while (D.Phase == Phase.Embarking || D.Phase == Phase.Crawling && D.Arriving) { Steps(1); if (D.Arriving) System.Threading.Thread.Sleep(12); if (Now > end) { Halt("the way out"); return false; } } return D.Phase == Phase.Crawling || D.Phase == Phase.Fighting;
             }
             Tell("cannot embark: " + why); return false;
         }
@@ -97,7 +97,7 @@ namespace Run
         static bool Quit(string where)
         {
             quits++; Count("quit " + where); var before = Mark(D.Expedition); if (Dd2Combat.InFight) Battle.Drop(); Troupe.Driving = false; Host.Fighting = false; Ring.Running = false; Steps(3); if (D.Phase != Phase.Off) { Halt("leaving for the menu while " + where); return false; }
-            Troupe.Hosting = false; Steps(dice.Next(20)); D.EnterHamlet(2); double end = Now + 60; while (D.Phase == Phase.Embarking || D.Phase == Phase.Crawling && D.Arriving) { Steps(1); if (Now > end) { Halt("coming back from " + where); return false; } }
+            Troupe.Hosting = false; Steps(dice.Next(20)); D.EnterHamlet(2); double end = Now + 60; while (D.Phase == Phase.Embarking || D.Phase == Phase.Crawling && D.Arriving) { Steps(1); if (D.Arriving) System.Threading.Thread.Sleep(12); if (Now > end) { Halt("coming back from " + where); return false; } }
             if (D.Expedition == null || D.Phase is not (Phase.Crawling or Phase.Fighting)) { Halt("coming back from " + where + " to " + D.Phase + " " + D.RecoveryMessage); return false; } var after = Mark(D.Expedition); if (after != before && where != "a fight") Tell($"after {where} the party came back to something else:\n      was {before}\n      now {after}"); return true;
         }
         static int quits; public static int QuitOneIn = 0; public static bool Bosses;

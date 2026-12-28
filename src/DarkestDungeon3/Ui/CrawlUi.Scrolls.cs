@@ -238,7 +238,10 @@ internal sealed partial class CrawlUi
         if (report.QuirkGained != null) lines.Add($"Gained the quirk {HamletUi.QuirkName(report.QuirkGained)}.");
         if (report.Purged != null) lines.Add($"Rid of {HamletUi.QuirkName(report.Purged)}.");
         if (report.Scouted) lines.Add("The way ahead is revealed.");
-        page.Say(string.Join("\n", lines), height: report.Loot.Count > 0 ? 92f : 230f);
+        float height = report.Loot.Count > 0 ? 92f : 230f;
+        page.Say(string.Join("\n", lines), height: height);
+        var told = page.At(-172f, 136f, 344f, height);
+        if ((report.QuirkGained ?? report.Purged) is { } quirk && told.Contains(Event.current.mousePosition)) HamletUi.QuirkTip(quirk, anchor: told);
 
         int clicked = _curioGrid.DrawCurio(report, page.Middle, page.Top + 232f, S.Content.Items);
         if (clicked >= 0) TakeLeftBehind(D.Crawl, report.LeftBehind, clicked);

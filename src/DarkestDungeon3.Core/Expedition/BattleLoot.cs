@@ -184,6 +184,24 @@ public sealed class BattleLoot
         return Pick(list, rng);
     }
 
+    /// <summary>The boss a quest is after, with whoever stands by it. DD1 lists the bosses of a dungeon together. Null for a boss
+    /// that is on none of its lists.</summary>
+    public List<string> BossEncounter(string zone, int difficulty, string boss, Rng rng) =>
+        BossRows(zone, difficulty, boss) is { Count: > 0 } rows ? Pick(rows, rng) : null;
+
+    private List<Encounter> BossRows(string zone, int difficulty, string boss)
+    {
+        zone = Core.Dungeon.ZoneBase.Of(zone);
+        if (zone == null || boss == null || !_mash.TryGetValue(zone, out var levels) || levels.Count == 0) return null;
+        return levels[Level(levels.Keys, difficulty)].TryGetValue("boss", out var list) ? list.Where(e => e.Monsters.Contains(boss)).ToList() : null;
+    }
+
+    /// <summary>Everyone who waits somewhere on a hand-made map, the quest's boss among them.</summary>
+    public List<string> OnMap(Core.Dungeon.DungeonMap map, string zone, int difficulty, string boss) =>
+        map.Rooms.Select(room => room.MashName).Concat(map.Corridors.SelectMany(hall => hall.Tiles).Select(tile => tile.MashName))
+            .Where(name => name != null).Distinct().SelectMany(name => NamedMonsters(zone, difficulty, name))
+            .Concat(BossRows(zone, difficulty, boss)?.SelectMany(e => e.Monsters) ?? Enumerable.Empty<string>()).Distinct().ToList();
+
     /// <summary>Every DD1 monster that can stand in a zone's halls and rooms on a quest of this difficulty.</summary>
     public List<string> Everyone(string zone, int difficulty)
     {

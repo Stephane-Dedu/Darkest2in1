@@ -13831,3 +13831,24 @@ creatures, whole, with their skills, bodies and sounds:
   and the court where the first quest ends. `arena.py` reads any of DD2's battle scenes whole, for places to come.
 - The floor is `ground.slabs`: slabs with ink joints and a pale lip, cracks, red light that comes up through them, and what stands about mirrored in the polish.
 - `gates.church`: the door between two of its places, iron thorns over it and candles behind; its signpost is the cult's sign.
+- **DD1's monsters of the Mountain on DD2's bodies** (`foes.json`): the Cult's robed four for DD1's cultists (cherub, evangelist, a dark flayer as the warlord, herald), an eye on its stalk and the cult's altar for
+  the two totems, deacon and cardinal for the templars, sycophant and a rabid dog for the two flesh beasts, the eyes and their stalks for cyst and cells, and the lungs' core (at .64 of its size) for the Shuffling
+  Horror. `Cell Weaken` and the two Bolsters carry `speed_rating` where the others have `speed_rating_add`.
+- **A boss room rolls by the quest's own boss** (`BattleLoot.BossEncounter`, `BossRows`): DD1 keeps the bosses of all four parts in one list, so the first part could have met the last part's.
+  `ZoneBase.OnDd2sStage` says where DD1's monsters stand in DD2 bodies: the four regions and the Mountain.
+- The first quest's groups on the bench, 10 fights each with a grown party: 0 to 30 % of the party's life, the Shuffler with his priest 44 %, 27 stress and 6 rounds; none lost.
+- **Its camp**: `stage.py camp`. `borrow` takes what the party carries with it (tent, seats, logs, cauldron, packs) out of a finished camp, the church stands round it. Whole pretend expeditions through all
+  15 rooms (fights, hunger, three camps, quits and returns anywhere) end at home with the reward.
+- Found by one of them: where a painted place does not come within ten seconds, the plan without flat pictures threw on every frame. DD1's own paintings stand there now.
+
+## 2026-12-28 · What a quirk does
+
+- The owner, over a quirk on the results page: "we need to see what it does". No page of the mod said it: the box he saw was only the name again, because it did not fit.
+- `Core Dd2Data/QuirkWords` tells it from DD2's own files (so the Hamlet knows before DD2 opens its libraries): the effects as DD2 words them, who the enemies are that a quirk names and where they live, what
+  "Execution 2" means, what a token does that only a quirk hands out, then DD2's line on the hero. `HamletUi.QuirkTip` shows it on the results page, the hero's page (diseases too), in the Sanitarium and under a
+  curio's result; it also says what the hero will not do in town because of it, and an activity that is refused names the quirk.
+- The describer learned what it was silent on: a kind of enemy on either side of a blow, an enemy kind present, a bonus of the first round only, effects DD2 hides (a bark is no gap). Three of DD2's own secrets are
+  written by hand (Hypochondriac, Brittle Bones, Typhoid). A test holds that every quirk the campaign gives says all it does.
+- **What is not told**: chances of friendship and healing in the coach. Nobody here grows fond of anybody, and there is no coach.
+- **"Resolute" and "Meltdown" are Virtue and Affliction here**, in trinkets too. DD2's +10 % Meltdown Chance did nothing in this campaign; it takes as much from the chance of a virtue now (`Dd1Stress`).
+- In every box: "Round Start:" is gold and a hero's class blue, as in DD2 (they stood in its darkest grey, hardly to be read on black); what follows the same trigger stands under one heading; "Block x2", not "Blockx2".

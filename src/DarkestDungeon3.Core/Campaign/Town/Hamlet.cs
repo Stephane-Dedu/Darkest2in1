@@ -171,6 +171,12 @@ public sealed class Hamlet
 
     public int UsedSlots(string activityKey) => Estate.Roster.Count(h => h.Activity == activityKey);
 
+    public const string QuirkForbids = "Refuses: a quirk forbids it.";
+
+    /// <summary>What a hero with this quirk will not do in town.</summary>
+    public IEnumerable<ActivityDef> Refused(string quirkId) => quirkId == null ? Enumerable.Empty<ActivityDef>()
+        : Buildings.Activities.Where(a => a.ForbiddenQuirks.Any(q => Catalog.MapDd1Quirk(q) == quirkId));
+
     public string WhyCantDo(HeroRecord hero, ActivityDef activity)
     {
         if (hero == null || activity == null) return "Unknown";
@@ -178,7 +184,7 @@ public sealed class Hamlet
         if (!hero.IsAvailable) return hero.MissingWeeks > 0 ? "Missing." : "Busy.";
         if (UsedSlots(activity.Key) >= activity.Slots(Estate)) return "No free slot.";
         var banned = activity.ForbiddenQuirks.Select(Catalog.MapDd1Quirk).Where(q => q != null);
-        if (hero.Quirks.Any(banned.Contains)) return "Refuses: a quirk forbids it.";
+        if (hero.Quirks.Any(banned.Contains)) return QuirkForbids;
         if (Locked(activity)) return "Closed this week.";
         var cost = ActivityCost(activity);
         if (cost != null && Estate.Get(cost.Type) < cost.Amount) return "Not enough " + cost.Type + ".";

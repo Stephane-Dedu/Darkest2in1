@@ -66,6 +66,10 @@ public static class ZoneBase
     /// <summary>One of the extra zones (DD2 regions): fights there are DD2's own, among them groups of DD1's monsters.</summary>
     public static bool IsExtra(string zone) => zone != null && Extra.ContainsKey(zone);
 
+    /// <summary>Whether DD2's figures stand in the fights there: in its own regions, and in the Darkest Dungeon, which is DD2's Mountain
+    /// here. In DD1's own dungeons its monsters are drawn over them.</summary>
+    public static bool OnDd2sStage(string zone) => IsExtra(zone) || Of(zone) == Campaign.QuestBoard.DarkestDungeon;
+
     /// <summary>The bosses an extra zone's kill-boss quests lead to, the first one first; none for DD1's own zones.</summary>
     public static IReadOnlyList<LairBoss> BossesOf(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Bosses : Array.Empty<LairBoss>();
 

@@ -209,6 +209,8 @@ internal sealed partial class CrawlUi
         var scenery = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         var stage = live != null ? live : scenery?.TextureFor(exp);
         if (stage == null && waitFor3D && scenery is not null && (scenery.SceneComing(D) || scenery.PlaceStands)) return false;
+        // The parts of the Darkest Dungeon have no flat pictures: where their place does not come, DD1's paintings stand.
+        if (stage == null && regional is { PaintedOnly: true }) regional = null;
         ExpeditionViewPack.FloorFrame? floor = null;
         if (stage != null)
         {

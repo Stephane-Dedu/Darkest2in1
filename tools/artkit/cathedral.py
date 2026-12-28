@@ -7,7 +7,7 @@ import numpy as np
 
 from fresh import Lamp, Light
 from gates import middle, night
-from stage import Fire, Glow, Ground, Haze, Shaft, Stage
+from stage import Fire, Glow, Ground, Haze, Shaft, Stage, borrow
 from things import Thing, take
 
 RED = Haze((.37, .05, .042), 7., 62., .97, low=.35, high=2.6, power=.8)
@@ -247,5 +247,26 @@ def court(ruin=0.):
     return s.stage(Ground(-26, 26, glow=.75 + .2 * ruin, worn=.6 + .3 * ruin, seed=44), role='boss')
 
 
+def camp(packs, ruin=0.):
+    """The night's rest: the party's own things about their fire, in a corner of the church the cult has left."""
+    s = Scene(97, ruin)
+    s.pillars((-9.4, 9.8), 7.4, .37, lean=0)
+    s.pillars((-4.6, 4.2), 9.6, .33, ('cathedral_pillar_broken_01',), lean=2.)
+    s.pillars((-14.6, 0.4, 15.), 15., .54, lean=0)
+    s.add(model('cathedral_bridge', .8, 180).at(x=6.4, z=12.5, y=.4))
+    s.icon(7.4, 5.6, 2, .8, 6)
+    s.candles(10.6, 5.2, 4, .4)
+    beyond(s, seed_x=-6.)
+    s.lamps.append(Lamp((0., .95, .5), (21., 9.6, 3.), 3.2, .35))
+
+    def ours(a, b):
+        """Of the Sprawl's camp what the party carries with it: no ruins, no books."""
+        return a[0] > -11.6 and b[0] < 10.2 and b[2] < (6.6 if b[0] < 0 else 4.2) and not (b[0] < -10.8 and a[2] > 4.5)
+    night_ = night((.36, .43, .66), (1.0, .22, .19), (.40, .40, .54), (.42, .34, .46))
+    return s.stage(Ground(-26, 26, glow=.25 + .3 * ruin, worn=.35 + .4 * ruin, seed=52, gloss=.22), light=night_, role='quiet',
+                   borrowed=borrow(packs, 'camp/dd2_city', ours), hearth=34)
+
+
 REGIONS = {'darkestdungeon_1': {'hall-nave': nave, 'hall-causeway': causeway, 'room-stairs': stairs, 'room-sign': sign, 'room-bridge': bridge,
                                 'room-altar': altar, 'room-court': court}}
+CAMPS = {'darkestdungeon_1': camp, 'darkestdungeon_2': lambda packs: camp(packs, 1.)}

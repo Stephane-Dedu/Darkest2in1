@@ -349,6 +349,14 @@ class Glb:
             self._pictures[file] = len(self.doc['textures']) - 1
         return self._pictures[file]
 
+    def known(self, file):
+        """A picture that lies in the pack already."""
+        if file not in self._pictures:
+            self.doc['images'].append(dict(uri=file))
+            self.doc['textures'].append(dict(source=len(self.doc['images']) - 1))
+            self._pictures[file] = len(self.doc['textures']) - 1
+        return self._pictures[file]
+
     def add(self, name, points, uv, faces, picture=None, factor=(1, 1, 1, 1), blend=False, both=False):
         # glTF's x runs the other way, so the corners of a triangle do too.
         points = np.asarray(points, np.float32) * np.array([-1, 1, 1], np.float32)

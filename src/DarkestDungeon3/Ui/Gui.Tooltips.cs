@@ -37,10 +37,23 @@ internal static partial class Gui
             new() { Text = name, Size = size * 1.2f, Heading = true, Colour = Dd2Palette.Get("item_nameline", Gold) },
         };
         AddTipLines(rarity, size, rarityColour);
-        AddTipLines(requirement, size, Dd2Palette.Get("item_typeline", Dim));
+        AddTipLines(requirement, size, Dd2Palette.Get("path_verbose", Dim));   // and the hero it is made for is blue
         AddEffectLines(_tip, effects, size);
         AddTipLines(hint, size * .8f, Dd2Palette.Get("item_discardline", Dim));
         if (!string.IsNullOrEmpty(hint)) _tip[_tip.Count - 1].Gap = 10;
+    }
+
+    /// <summary>The same box for what a hero is rather than wears; under the effects what the words in them mean, then the tale.</summary>
+    internal static void QuirkTip(string name, string kind, Color kindColour, string effects, string note, string story, Rect? anchor)
+    {
+        EquipmentTip(name, kind, kindColour, null, effects, null, anchor);
+        if (Event.current.type != EventType.Repaint) return;
+        int from = _tip.Count;
+        AddTipLines(note, TooltipBodySize * .85f, new Color(.72f, .68f, .59f));
+        if (_tip.Count > from) _tip[from].Gap = 14;
+        from = _tip.Count;
+        AddTipLines(story, TooltipBodySize * .85f, new Color(.56f, .52f, .46f));
+        if (_tip.Count > from) _tip[from].Gap = 14;
     }
 
     /// <param name="anchor">What it stands beside, so that none of it is covered. Without one it hangs at the pointer.</param>
@@ -82,7 +95,7 @@ internal static partial class Gui
         foreach (var line in ItemEffectText.Lines(effects))
             lines.Add(new TipLine { Text = line.Text, Size = size, Indent = line.Indent ? 14 : 0,
                 Gap = line.Condition ? 10 : 4,
-                Colour = Dd2Palette.Get(line.Condition ? "item_typeline" : "item_effectline", Parchment) });
+                Colour = Dd2Palette.Get(line.Condition ? "notable" : "item_effectline", Parchment) });   // "Round Start:" is gold in DD2
     }
 
     private static float MeasureLines(List<TipLine> lines, float width)
@@ -115,7 +128,7 @@ internal static partial class Gui
     {
         var lines = new List<TipLine>();
         if (!string.IsNullOrEmpty(requirement))
-            lines.Add(new TipLine { Text = requirement, Size = TooltipBodySize, Colour = Dd2Palette.Get("item_typeline", Dim), Gap = 4 });
+            lines.Add(new TipLine { Text = requirement, Size = TooltipBodySize, Colour = Dd2Palette.Get("path_verbose", Dim), Gap = 4 });
         AddEffectLines(lines, string.IsNullOrWhiteSpace(effects) ? "Description loading…" : effects, TooltipBodySize);
         float height = MeasureLines(lines, area.width - 12);
         bool overflow = height > area.height;

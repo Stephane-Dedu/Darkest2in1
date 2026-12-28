@@ -131,14 +131,21 @@ internal static class HeroSheet
         for (int i = 0; i < pos.Count && i < 5; i++)
         {
             Gui.Text(At(241, 172 + i * 30, 210, 28), HamletUi.QuirkName(pos[i]), 18, Gui.Gold, TextAnchor.MiddleLeft);
+            Explain(h, pos[i], At(205, 172 + i * 30, 246, 28));
             if (h.LockedQuirks.Contains(pos[i]) && lockIcon != null) GUI.DrawTexture(At(205, 172 + i * 30, 28, 28), lockIcon);
         }
         for (int i = 0; i < neg.Count && i < 5; i++)
         {
             Gui.Text(At(486, 172 + i * 30, 220, 28), HamletUi.QuirkName(neg[i]), 18, Gui.Dd1Health, TextAnchor.MiddleRight);
+            Explain(h, neg[i], At(486, 172 + i * 30, 252, 28));
             if (h.LockedQuirks.Contains(neg[i]) && lockIcon != null) GUI.DrawTexture(At(710, 172 + i * 30, 28, 28), lockIcon);
         }
         if (pos.Count + neg.Count == 0) Gui.Text(At(241, 180, 465, 28), "No quirks", 18, Gui.Dim, TextAnchor.MiddleCenter);
+    }
+
+    private static void Explain(HeroRecord h, string quirk, Rect line)
+    {
+        if (line.Contains(Event.current.mousePosition)) HamletUi.QuirkTip(quirk, h, line);
     }
 
     private static void DrawStats(HeroRecord h)
@@ -295,7 +302,10 @@ internal static class HeroSheet
         var diseases = h.Quirks.Where(S.Catalog.IsDisease).ToList();
         if (diseases.Count == 0) Gui.Text(At(800, 674, 330, 28), "None", 18, Gui.Dim, TextAnchor.MiddleCenter);
         for (int i = 0; i < diseases.Count && i < 3; i++)
+        {
             Gui.Text(At(800, 674 + i * 28, 330, 26), HamletUi.QuirkName(diseases[i]), 18, Gui.Dd1Health, TextAnchor.MiddleLeft);
+            Explain(h, diseases[i], At(800, 674 + i * 28, 330, 26));
+        }
     }
 
     // ---- trinket art and words ----

@@ -2,6 +2,7 @@
 
     python stage.py look <file.py> <region/place> <out.png> [camera x,…] [scale]     how it will be seen, in half a minute
     python stage.py bake <file.py> <packs> <out folder> <region> [place…]           the files the mod reads (all without a name)
+    python stage.py camp <file.py> <packs> <out folder> <region>                    its camp, for the pack of that name
 
 The file has REGIONS: region -> {name: a function that gives a `Stage`}. Measures are the places' own (things.py): the party stands on
 z = 0, the camera at z = -23 sees y from -.4 to 6.8 there and more behind; a room is seen from x = 0, a hall from -14 to 14
@@ -89,6 +90,45 @@ class Shaft:
         return np.array(points, np.float32), np.array(uv, np.float32), np.array(faces, np.int32)
 
 
+class Borrowed:
+    """A part of a place that is finished, under its own light: its name, shape, picture's file, colour, and whether one sees
+    through it."""
+
+    def __init__(self, name, points, uv, faces, file, colour, blend):
+        self.name, self.points, self.uv, self.faces, self.file, self.colour, self.blend = name, points, uv, faces, file, colour, blend
+
+
+def borrow(packs, place, wanted, least=.1):
+    """Of a finished place ("camp/dd2_city") every piece, solid or glow, for which wanted(low corner, high corner) holds. Not its
+    ground: what does not rise above `least` stays where it is."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from place import Place
+    pack, file = place.split('/')
+    whole, out = Place(packs, pack, file + '.gltf'), []
+    for part in whole.parts:
+        colour = whole.gltf['materials'][part.source['material']]['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1])
+        if not part.solid:
+            a, b = part.points.min(0), part.points.max(0)
+            if part.name.split('.')[1] not in ('Firmament', 'Skyline', 'Smoke', 'Mist') and wanted(a, b):
+                out.append(Borrowed(part.name, part.points, part.uv, part.faces, part.image, colour, True))
+            continue
+        weld = np.unique(np.round(part.points, 3), axis=0, return_inverse=True)[1].reshape(-1)
+        f = weld[part.faces]
+        graph = coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (weld.max() + 1,) * 2)
+        piece = connected_components(graph, directed=False)[1][f[:, 0]]
+        keep = np.zeros(len(f), bool)
+        for i in np.unique(piece):
+            mine = piece == i
+            p = part.points[part.faces[mine]].reshape(-1, 3)
+            a, b = p.min(0), p.max(0)
+            keep[mine] = b[1] > least and wanted(a, b)
+        if keep.any():
+            used, back = np.unique(part.faces[keep], return_inverse=True)
+            out.append(Borrowed(part.name, part.points[used], part.uv[used], back.reshape(-1, 3)[:, ::-1], part.image, colour, False))      # Place turns x round and leaves the corners' order
+    return out
+
+
 class Ground:
     """A level floor from x0 to x1, painted by one of ground.py's functions on papers of its own."""
 
@@ -102,8 +142,10 @@ class Stage:
     colour of what the camera sees beyond everything."""
 
     def __init__(self, thing, light, haze, sky, floor, hall=False, glows=(), fires=(), shafts=(), cards=(), role='any', width=19.2,
-                 pages=1, clouds=None, party=1., rim=((0, 0, 0), (.95, .2, .3))):
-        """party: how bright the party stands there; rim: a light from behind on either side of them, and where from."""
+                 pages=1, clouds=None, party=1., rim=((0, 0, 0), (.95, .2, .3)), borrowed=(), hearth=0):
+        """party: how bright the party stands there; rim: a light from behind on either side of them, and where from; borrowed: parts
+        of finished places; hearth: how much of a hundred everything near flickers with the fire of a camp."""
+        self.borrowed, self.hearth = list(borrowed), hearth
         self.thing, self.light, self.haze, self.sky, self.floor, self.hall = thing, light, haze, sky, floor, hall
         self.glows, self.fires, self.shafts, self.cards = list(glows), list(fires), list(shafts), list(cards)
         self.role, self.width, self.pages, self.clouds, self.party, self.rim = role, width, pages, clouds, party, rim
@@ -425,7 +467,7 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     floor_page = out.picture(fresh.paint_file(whole, floors.MIPS))
     first = np.cumsum([0] + [len(q) for q, _, _ in shapes])
     flip = lambda uv: np.column_stack([uv[:, 0] / size[0], uv[:, 1] / size[1]])
-    out.add('Painted.Floor', np.concatenate([q for q, _, _ in shapes]), flip(np.concatenate([a for _, a, _ in shapes])),
+    out.add(f'Painted.Hearth.{stage.hearth}.floor' if stage.hearth else 'Painted.Floor', np.concatenate([q for q, _, _ in shapes]), flip(np.concatenate([a for _, a, _ in shapes])),
             np.concatenate([f + k for (_, _, f), k in zip(shapes, first)]), floor_page)
     clear = []                          # what one sees through, drawn from the farthest to the nearest
     if standing:
@@ -457,7 +499,13 @@ def bake(stage, packs, folder, name, page=4096, say=print):
         def add(name_, mine):
             used, back = np.unique(f[mine], return_inverse=True)
             return name_, p[used], uv[used], back.reshape(-1, 3), sheet
-        if (~thin).any():
+        if stage.hearth:
+            deep = p[f][:, :, 2].mean(1)
+            for name_, mine in ((f'Painted.Hearth.{stage.hearth}.{k}', ~thin & (deep < 9)), (f'Painted.Hearth.{stage.hearth // 3}.{k}', ~thin & (deep >= 9) & (deep < 20)),
+                                (f'Painted.Baked.{k}', ~thin & (deep >= 20))):
+                if mine.any():
+                    out.add(*add(name_, mine))
+        elif (~thin).any():
             out.add(*add(f'Painted.Baked.{k}', ~thin))
         for m in np.unique(mesh[thin]):
             mine = thin & (mesh == m)
@@ -466,6 +514,12 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     for n, group in enumerate(clusters(stage.fires)):
         fire = fire if fire is not None else out.picture(fresh.paint_file(gates.film(packs)))
         clear.append((float(np.mean([g.at[2] for g in group])), (f'Painted.Fire.{n}.8.8.64.30', *flames(group), fire, (group[0].bright,) * 3 + (1.,))))
+    for b in stage.borrowed:
+        sheet = out.known(b.file) if b.file else None
+        if b.blend:
+            clear.append((float(b.points[:, 2].mean()), (b.name, b.points, b.uv, b.faces, sheet, b.colour)))
+        else:
+            out.add(b.name, b.points, b.uv, b.faces, sheet, b.colour)
     for g in stage.glows:
         clear.append((g.at[2], ('Painted.Pool' if g.flat else 'Painted.Halo', *g.shape(), None, g.colour)))
     for g in stage.shafts:
@@ -475,7 +529,7 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     for _, one in sorted(clear, key=lambda pair: -pair[0]):
         out.add(*one, blend=True, both=True)
     out.write()
-    bytes_ = sum(os.path.getsize(os.path.join(folder, f)) for f in [i['uri'] for i in out.doc['images']] + [name + '.bin'])
+    bytes_ = sum(os.path.getsize(os.path.join(folder, f)) for f in [i['uri'] for i in out.doc['images']] + [name + '.bin'] if os.path.exists(os.path.join(folder, f)))
     say(f"  {name}: {len(out.doc['meshes'])} parts, {len(out.doc['images'])} pictures, {bytes_ / 1e6:.1f} MB")
     line = dict(file=name + '.gltf')
     if stage.hall:
@@ -523,6 +577,16 @@ def pack(module, packs, folder, region, names=()):
     json.dump(dict(version=1, scenes={k + '.gltf': v[1] for k, v in sorted(known.items())}), open(os.path.join(folder, 'light.json'), 'w'), separators=(',', ':'))
 
 
+def camp(module, packs, folder, region):
+    """Bakes a region's camp into the folder "camp"; .light.json there holds the light of every camp made so."""
+    folder = os.path.join(folder, 'camp')
+    os.makedirs(folder, exist_ok=True)
+    notes = os.path.join(folder, '.light.json')
+    known = json.load(open(notes)) if os.path.exists(notes) else {}
+    known[region + '.gltf'] = bake(module.CAMPS[region](packs), packs, folder, region)[1]
+    json.dump(known, open(notes, 'w'), separators=(',', ':'))
+
+
 def main(argv):
     if argv[0] == 'look':
         module = load(argv[1])
@@ -531,6 +595,8 @@ def main(argv):
              float(argv[5]) if len(argv) > 5 else .5)
     elif argv[0] == 'bake':
         pack(load(argv[1]), argv[2], argv[3], argv[4], argv[5:])
+    elif argv[0] == 'camp':
+        camp(load(argv[1]), argv[2], argv[3], argv[4])
 
 
 if __name__ == '__main__':
