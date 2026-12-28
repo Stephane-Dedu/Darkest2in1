@@ -27,7 +27,7 @@ public sealed class Hamlet
     /// <summary>A brand-new estate: DD1 starts you with two heroes, some gold, and the Ruins open.</summary>
     public static Estate NewEstate(int seed, Dd1Campaign dd1, Buildings buildings, IHeroCatalog catalog, CampingSkills camping = null)
     {
-        var estate = new Estate { Seed = seed, RegionLayoutVersion = CampaignRegions.LayoutVersion };
+        var estate = new Estate { Seed = seed, RegionLayoutVersion = CampaignRegions.LayoutVersion, LairPlan = LairLine.Version };
         CampaignJournal.Initialize(estate);
         // DD1's new game (scripts/starting_save): the opening's wallet (heirlooms, no gold) and heroes.
         var start = dd1.Install != null ? StartingSave.Load(dd1.Install) : null;
@@ -630,6 +630,7 @@ public sealed class Hamlet
         if (CampaignJournal.Initialize(Estate)) log.Add("activity log initialized from surviving town messages");
         if (CaretakerGoals.Sync(Estate)) log.Add("caretaker resolve goals recovered from roster and graveyard");
         if (CampaignRegions.Migrate(Estate, Dd1)) log.Add("campaign regions updated; existing progress retained");
+        if (LairLine.Migrate(Estate, Dd1)) log.Add("the regions' bosses follow the altars; " + (Estate.MountainOpen ? "the Darkest Dungeon stays open" : "the Darkest Dungeon waits for trophies"));
         Rng rng = null;
         Rng RepairRng() => rng ??= Estate.NextRng();
         if (!Estate.QuirksRepaired)

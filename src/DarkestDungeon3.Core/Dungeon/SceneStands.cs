@@ -152,6 +152,9 @@ public static class SceneStands
     // further off, toward the middle of its free side. Nothing reaches further left than the first hero's shoulder.
     private const float BeforeTheParty = 1040f, InTheRoom = 1180f, Shoulder = 905f, PointsPerUnit = 100f;
 
+    // An altar of the past stands further off and further back: the old boss rises before it, and it is seen over him.
+    private const float AltarAt = 1400f, AltarBehind = 1.5f;
+
     // The Old Road begins where the heir's coach broke down: behind the two who climbed out of it, on their left.
     private const string Coach = "old_road_coach";
     private const float CoachAt = -7.4f, CoachBehind = .9f;
@@ -196,7 +199,7 @@ public static class SceneStands
     public static int Mark(ExpeditionState exp)
     {
         if (exp?.Map == null) return 0;
-        if (exp.InRoom) return exp.RoomId * 4 + 1 + (exp.Map.Room(exp.RoomId).CurioTaken ? 2 : 0);
+        if (exp.InRoom) return exp.RoomId * 4 + 1 + (Used(exp.Map.Room(exp.RoomId)) ? 2 : 0);
         int mark = exp.CorridorId * 31 + exp.HeadingRoomId;
         foreach (var tile in exp.Map.Corridor(exp.CorridorId).Tiles)
             mark = mark * 31 + ((int)tile.Content * 8 + (tile.Resolved ? 1 : 0) + (tile.Scouted ? 2 : 0) + (tile.Sprung ? 4 : 0));
@@ -213,9 +216,13 @@ public static class SceneStands
         if (exp.Quest?.MapName == PlotMap.Opening && id == exp.Map.EntranceRoomId && props.TryGet(Coach, out var coach)
             && Path.GetFileNameWithoutExtension(look.Place.File) == SceneCast.OldRoadStart)
             into.Add(new SceneStand(look.Place, look.Turned, SceneStand.Scenery, Coach, used: false, look.Place.Start + CoachAt, CoachBehind - coach.Near));
-        if (room.CurioId != null && props.Curio(room.CurioId, spriteOf?.Invoke(room.CurioId)) is { } name)
-            Add(into, props, look.Place, look.Turned, -1, name, room.CurioTaken, look.Place.Start, InTheRoom);
+        if (room.CurioId == null || props.Curio(room.CurioId, spriteOf?.Invoke(room.CurioId)) is not { } name) return;
+        bool altar = room.CurioId == Altar.CurioId;
+        Add(into, props, look.Place, look.Turned, -1, name, Used(room), look.Place.Start, altar ? AltarAt : InTheRoom, altar ? AltarBehind : null);
     }
+
+    // An altar of the past goes on standing there while the old boss does. It breaks when he falls.
+    private static bool Used(Room room) => room.CurioId == Altar.CurioId ? room.Cleared : room.CurioTaken;
 
     private static void AddHall(List<SceneStand> into, ExpeditionState exp, SceneCast cast, ScenePropIndex props,
         Func<string, string> spriteOf, int id, int towards, bool unseen)
@@ -246,7 +253,7 @@ public static class SceneStands
     }
 
     private static void Add(List<SceneStand> into, ScenePropIndex props, ExpeditionViewPack.Scene place, bool mirrored, int spot,
-        string name, bool used, float square, float point)
+        string name, bool used, float square, float point, float? behind = null)
     {
         if (!props.TryGet(name, out var size)) return;
         point = Math.Max(point, Shoulder - size.Left * PointsPerUnit);
@@ -254,7 +261,7 @@ public static class SceneStands
         float z = size.Kind switch
         {
             ScenePropIndex.Kind.Hall => .3f - size.Near,
-            ScenePropIndex.Kind.Room => .8f - size.Near,
+            ScenePropIndex.Kind.Room => (behind ?? .8f) - size.Near,
             _ => 0f,
         };
         into.Add(new SceneStand(place, mirrored, spot, name, used, square + (point - place.AnchorX) * place.Width / 1920f, z));

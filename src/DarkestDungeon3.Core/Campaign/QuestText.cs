@@ -17,6 +17,7 @@ public static class QuestText
         ["dd2_city:cleanse3"] = "No more sermons. Clear every street, every cellar and every pulpit.",
         ["dd2_city:gather"] = "Relics of the Light lie in the ash, and the faithful would sooner burn them than share them. Bring them home.",
         ["dd2_city:activate"] = "They have turned the altars into kindling for their new god. Cleanse them before the last one burns.",
+        ["dd2_city:necromancer"] = "They dug something up beneath the gallows: an altar, older than the city, and since then the hanged do not stay hanged. Lay a hand on it and the past answers. You have buried this one before.",
         ["dd2_city:librarian"] = "Somewhere in the stacks the Librarian reads on while his books burn around him. Close the last chapter.",
         ["dd2_city:exemplar"] = "The Cult has raised something among the ruins that they call perfect. The faithful climb onto its altar singing. Break it before the song spreads.",
         ["dd2_farm:explore1"] = "The fields are ripe and nobody sane would touch them. Look around, touch nothing, come back.",

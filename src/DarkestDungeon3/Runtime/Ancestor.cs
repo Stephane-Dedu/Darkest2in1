@@ -66,7 +66,7 @@ internal static class Ancestor
     /// <summary>The way to a quest: a boss's story, or DD2's words about the region.</summary>
     public static void SetOut(QuestOffer quest)
     {
-        if (!Dd1Line(quest, "loading_screen_start", new[] { quest.PlotId })) RegionLine(quest.Dungeon, RegionNarration.SettingOut);
+        if (!Dd1Line(quest, "loading_screen_start", new[] { quest.Tale ?? quest.PlotId })) RegionLine(quest.Dungeon, RegionNarration.SettingOut);
     }
 
     /// <summary>The first sight of the place, and what the party has come to do there.</summary>
@@ -84,18 +84,22 @@ internal static class Ancestor
     /// DD1's wandering bosses.</summary>
     public static void Fight(QuestOffer quest, bool lair, string visitor = null)
     {
-        if (lair && ZoneBase.IsExtra(quest.Dungeon)) RegionLine(quest.Dungeon, RegionNarration.LairBattle, quest.BossId);
-        else Dd1Line(quest, "combat_start", Names(lair ? quest.BossId : visitor), waits: visitor != null);
+        if (lair && ZoneBase.IsExtra(quest.Dungeon) && quest.Tale == null) RegionLine(quest.Dungeon, RegionNarration.LairBattle, quest.BossId);
+        else Dd1Line(quest, "combat_start", Names(lair ? OldBoss(quest) ?? quest.BossId : visitor), waits: visitor != null || quest.Tale != null);
     }
 
     /// <summary>It is won. His word on a dead boss is worth waiting for, whatever DD2 says of the last blow.</summary>
     public static void Win(QuestOffer quest, bool lair, string visitor = null)
     {
-        string dead = !lair ? visitor : ZoneBase.IsExtra(quest.Dungeon) ? null : quest.BossId;
+        string dead = !lair ? visitor : ZoneBase.IsExtra(quest.Dungeon) ? OldBoss(quest) : quest.BossId;
         if (dead == null || !Dd1Line(quest, "kill_monster", Names(dead), waits: true)) Dd1Line(quest, "victory", None);
     }
 
     private static string[] Names(string boss) => boss == null ? None : new[] { Narration.BossClass(boss) };
+
+    /// <summary>Whom an altar of the past calls back, as DD1's own quest for him names him; null on any other quest.</summary>
+    private static string OldBoss(QuestOffer quest) => quest.Tale == null ? null : S?.Campaign?.Goals?.Plot.FirstOrDefault(p => p.Id == quest.Tale)
+        ?.GoalIds.Select(id => S.Campaign.Goals.Goals.TryGetValue(id, out var goal) ? goal.MonsterClasses.FirstOrDefault() : null).FirstOrDefault(m => m != null);
 
     /// <summary>The results of a quest.</summary>
     public static void Judge(QuestOffer quest, bool complete)
@@ -126,7 +130,7 @@ internal static class Ancestor
 
     /// <summary>DD1 has one word for both kinds of activating.</summary>
     private static string[] QuestTags(QuestOffer quest) =>
-        new[] { ZoneBase.Of(quest.Dungeon), quest.PlotId, quest.Type == "activate" ? "inventory_activate" : quest.Type };
+        new[] { ZoneBase.Of(quest.Dungeon), quest.Tale ?? quest.PlotId, quest.Type == "activate" ? "inventory_activate" : quest.Type };
 
     // ---------------- his lines ----------------
 
@@ -136,7 +140,7 @@ internal static class Ancestor
     {
         if (S?.Narration == null || Estate == null || !Plugin.Dd1AudioOn.Value) return false;
         var memory = new NarrationMemory(Expedition?.Narrated, Estate.NarratedThisVisit, Estate.Narrated);
-        var line = S.Narration.Pick(occasion, tags.Where(t => t != null).ToList(), quest?.PlotId, memory, Luck, l => l.Event == null
+        var line = S.Narration.Pick(occasion, tags.Where(t => t != null).ToList(), quest?.Tale ?? quest?.PlotId, memory, Luck, l => l.Event == null
             || Dd1Audio.CanSay(l.Event) && RegionNarration.Suits(quest?.Dungeon, l.Event)
             && Narration.InTime(l.Event, quest?.MapName == "@opening", Estate.Week));
         if (line == null) return false;

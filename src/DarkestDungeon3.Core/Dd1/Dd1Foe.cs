@@ -16,7 +16,33 @@ public sealed class Dd1FoeSkill
     /// <summary>It strikes a marked hero harder.</summary>
     public bool HarderOnTheMarked { get; internal set; }
     /// <summary>Its ids in DD2 and how often it is which: more than one only where chance decides what it does.</summary>
-    public IReadOnlyList<(string Id, float Share)> Ways { get; internal set; }
+    public IReadOnlyList<Dd1FoeWay> Ways { get; internal set; }
+    internal IReadOnlyList<Dd1Call> Calls = Array.Empty<Dd1Call>();
+
+    /// <summary>The way it goes this time.</summary>
+    internal string Way(IReadOnlyList<Dd1Fighter> fighters, Rng rng)
+    {
+        if (Calls.Count > 0)
+        {
+            var come = Calls.Select(c => c.Draw(family => fighters.Count(f => !f.Hero && f.Class == family), rng)).ToList();
+            return Ways.First(w => w.Come.SequenceEqual(come)).Id;
+        }
+        double at = rng.NextDouble() * Ways.Sum(w => w.Share);
+        foreach (var (id, share) in Ways)
+            if ((at -= share) < 0) return id;
+        return Ways[Ways.Count - 1].Id;
+    }
+}
+
+/// <summary>One of the ways a skill may go: its id in DD2 and how often it is this one while there is room for everybody.</summary>
+public sealed class Dd1FoeWay
+{
+    public string Id { get; internal set; }
+    public float Share { get; internal set; }
+    /// <summary>Who comes, by his number in each of the skill's calls (-1: nobody).</summary>
+    internal IReadOnlyList<int> Come = Array.Empty<int>();
+
+    public void Deconstruct(out string id, out float share) => (id, share) = (Id, Share);
 }
 
 /// <summary>
@@ -46,6 +72,8 @@ public sealed class Dd1Foe
     public string Rouses { get; private set; }
     /// <summary>DD1 monsters it may bring into the fight.</summary>
     public IReadOnlyCollection<string> Calls { get; private set; }
+    /// <summary>The DD1 monster it dies with, whether that one is there or not, or null.</summary>
+    public string LivesBy { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
     public IReadOnlyList<(string Kind, string Id, string Text)> Rules { get; private set; }
     /// <summary>Its words for DD2's pages, by DD2's keys.</summary>
@@ -106,17 +134,30 @@ public sealed class Dd1Foe
     {
         var deeds = rules.Of(skill);
         string id = Dd1SkillToDd2.GeneratedId(donor, Monster, skill.Id);
-        var ways = new List<(string Id, float Share)>();
-        if (deeds.Raises.Count == 0) { Write(id, null); ways.Add((id, 1f)); }
-        else for (int i = 0; i < deeds.Raises.Count; i++)
+        var ways = new List<Dd1FoeWay>();
+        string Next() => ways.Count == 0 ? id : id + "__" + (ways.Count + 1);
+        if (deeds.Raises.Count > 0)
+            foreach (var (effect, share) in deeds.Raises)
             {
-                string way = i == 0 ? id : id + "__" + (i + 1);
-                Write(way, deeds.Raises[i].Effect);
-                ways.Add((way, deeds.Raises[i].Share));
+                string way = Next();
+                Write(way, effect, Array.Empty<string>());
+                ways.Add(new Dd1FoeWay { Id = way, Share = share });
             }
-        return new Dd1FoeSkill { Dd1 = skill, Donor = donor, Torch = deeds.Torch, HarderOnTheMarked = deeds.Against.Count > 0, Ways = ways };
+        else
+            // Whoever may come with whom: DD2 knows an effect for each of them, but draws none itself.
+            foreach (var come in Choices(deeds.Calls))
+            {
+                string way = Next();
+                Write(way, null, come.Select((who, i) => who < 0 ? null : deeds.Calls[i].Who[who].Effect).Where(e => e != null).ToList());
+                ways.Add(new Dd1FoeWay
+                {
+                    Id = way, Come = come, Share = come.Select((who, i) => who < 0 ? 1f - deeds.Calls[i].Chance
+                        : deeds.Calls[i].Chance * deeds.Calls[i].Who[who].Weight / deeds.Calls[i].Who.Sum(w => w.Weight)).Aggregate(1f, (a, b) => a * b),
+                });
+            }
+        return new Dd1FoeSkill { Dd1 = skill, Donor = donor, Torch = deeds.Torch, HarderOnTheMarked = deeds.Against.Count > 0, Ways = ways, Calls = deeds.Calls };
 
-        void Write(string way, string raises)
+        void Write(string way, string raises, IReadOnlyList<string> calls)
         {
             if (skill.DamageMax > 0 && !skill.Friendly)
             {
@@ -127,11 +168,23 @@ public sealed class Dd1Foe
             var effects = new List<string>();
             if (raises != null) effects.Add("target_effects," + raises);
             else if (deeds.Target.Count > 0) effects.Add("target_effects," + string.Join(",", deeds.Target.Distinct()));
-            if (deeds.Self.Count > 0) effects.Add("performer_effects," + string.Join(",", deeds.Self.Distinct()));
+            if (deeds.Self.Count + calls.Count > 0) effects.Add("performer_effects," + string.Join(",", deeds.Self.Concat(calls).Distinct()));
             if (deeds.After.Count > 0) effects.Add("performer_after_target_effects," + string.Join(",", deeds.After.Distinct()));
             if (effects.Count > 0) rules.Add("ActorDataEffects", way, effects.ToArray());
             rules.Add("ActorDataSkill", way, Aim(skill, way, deeds, raises != null).ToArray());
         }
+    }
+
+    // Every choice there is among those who may be called: one number for each call, -1 for nobody.
+    private static IEnumerable<IReadOnlyList<int>> Choices(IReadOnlyList<Dd1Call> calls)
+    {
+        IEnumerable<IReadOnlyList<int>> all = new[] { Array.Empty<int>() };
+        foreach (var call in calls)
+        {
+            var who = Enumerable.Range(0, call.Who.Count).Concat(call.MayFail ? new[] { -1 } : Array.Empty<int>()).ToList();
+            all = all.SelectMany(_ => who, (before, one) => (IReadOnlyList<int>)before.Append(one).ToList()).ToList();
+        }
+        return all;
     }
 
     // Whom the skill may reach and from where, in DD2's words. DD1's own choice among its skills is made elsewhere (Dd1Brain):
@@ -193,6 +246,7 @@ public sealed class Dd1Foe
         var tags = new List<string> { "monster" };
         tags.AddRange(Tags(dd2("ActorDataClass", Body.Of)).Where(Creatures.Contains));
         if (Size > 1) tags.Add("large");
+        if (kit.Boss) tags.Add("boss");
         tags.AddRange(kit.Kinds.Select(k => "dd1_" + k));
         var kind = new List<string> { "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True" };
         if (kit.NeverStalls) kind.Add("m_IsStallInvalidating,True");
@@ -200,6 +254,7 @@ public sealed class Dd1Foe
         {
             kind.Add("m_DeathChainIds," + life);
             kind.Add("m_IsDeathChainDeathClassValid,False");
+            LivesBy = kit.LifeLinkBaseClass + "_" + kit.Tier;
         }
         rules.Add("ActorDataClass", Id, kind.ToArray());
     }
@@ -220,7 +275,7 @@ public sealed class Dd1Foe
         rules.Add("ActorDataStats", CorpseId, "key_map,health_max", "add_stats," + life, "sub_stat,resistance,stun,2", "sub_stat,resistance,debuff,2", "sub_stat,resistance,move,2");
         rules.Add("ActorDataClass", CorpseId, "m_Tags,corpse,monster", "m_IsBattleComplete,True", "m_ClearContainerTypes,BuffContainer,TokenContainer,DotContainer",
             "m_Size," + Size, "m_IgnoredSkillAttributeTypes,TOKEN_ADD,BUFF_ADD,QUIRK_ADD", "m_IsTickTriggerValid,False", "m_SkillBlockId,corpse", "m_DeathRound,3",
-            "m_TokenViewValid,False", "m_IsEffectsReasonValid,False");
+            "m_TokenViewValid,False", "m_IsEffectsReasonValid,False", "m_IsSummonReplacable,True");   // a newcomer takes its rank
     }
 
     private void Name(Dd1Lore lore, Dictionary<string, string> words)

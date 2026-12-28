@@ -119,6 +119,10 @@ internal static class Dd1FoeClasses
         var all = new List<Dd1Foe>();
         WithThoseItCalls(first, all);
         Mark();
+        // Some die with another who need not be here (the Necromancer's dead, long after him): DD2 only has to know his name.
+        foreach (string lord in all.Select(f => f.LivesBy).Where(l => l != null).Distinct().ToList())
+            if (Foes.Of(lord) is { } his && !all.Contains(his) && !OwnRules.Has("ActorDataClass", his.Id))
+                OwnRules.Add("ActorDataClass", his.Id, his.Rules.First(r => r.Kind == "ActorDataClass" && r.Id == his.Id).Text);
         // Some call each other: DD2 hears of every class before it learns an effect that names one.
         foreach (var foe in all)
             foreach (var (kind, id, text) in foe.Rules.Where(r => IsClass(foe, r.Id) && r.Kind != "ActorDataEffects")) OwnRules.Add(kind, id, text);

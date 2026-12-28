@@ -267,14 +267,17 @@ internal sealed partial class ExpeditionViewStage
             _propVeil = new MaterialPropertyBlock();
             _propLine = new MaterialPropertyBlock();
         }
-        var dark = Color.Lerp(Color.white, new Color(.4f, .33f, .62f), _void) * CloseLight;
+        var dark = Color.Lerp(Color.white, new Color(.4f, .33f, .62f), _void) * Color.Lerp(Color.white, PastShade, _past) * CloseLight;
         dark.a = 1f;
         foreach (var stand in _standing)
         {
             if (stand.Place != _choice || Mathf.Abs(stand.X - _viewAt) > _choice.Width * .5f + 4f || Painted(stand) is not { } prop)
                 continue;
             bool pointedAt = stand.Spot == _hoveredTile && !stand.Used && Time.frameCount - _hoveredFrame <= 1;
-            var tint = pointedAt ? dark * new Color(1.15f, 1.11f, 1.03f, 1f) : dark;
+            bool altar = IsAltar(stand);
+            var tint = altar ? Color.white * CloseLight : dark;      // its own light falls on it, whatever becomes of the place's
+            tint.a = 1f;
+            if (pointedAt) tint *= new Color(1.15f, 1.11f, 1.03f, 1f);
             var pose = space * Pose(stand);
             if (IsAtHand(stand))
             {
@@ -296,6 +299,7 @@ internal sealed partial class ExpeditionViewStage
                 _propVeil.SetColor("_Color", tint);
                 Draw(prop.Shape.Body, _propCut, 1, _propVeil);
             }
+            if (altar) DrawHalo(stand, space, cam);
             if (cam == PartyCamera && InReach(stand) && !Closing) DrawRim(stand, prop.Shape, space, cam, pointedAt);
 
             void Draw(Mesh mesh, Material paint, int part, MaterialPropertyBlock block) => Graphics.DrawMesh(mesh, pose, paint, Layer,

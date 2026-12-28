@@ -51,10 +51,10 @@ public class QuestGoalTests
     }
 
     [Fact]
-    public void DarkestDungeonOpensAtZoneLevelSixOnePartAtATime()
+    public void DarkestDungeonOpensOnePartAtATime()
     {
         var estate = new Estate { Seed = 2, QuestsCompleted = 9 };
-        estate.ZoneXp["dd2_forest"] = 32;  // level 6
+        estate.CompletedPlotQuests.UnionWith(new[] { "region_dd2_forest_boss_3", "region_dd2_city_boss_3" });   // two trophies
         var dd = QuestBoard.Generate(estate, Dd1).Where(q => q.Dungeon == QuestBoard.DarkestDungeon).ToList();
         Assert.Equal("plot_darkest_dungeon_1", Assert.Single(dd).PlotId);
         estate.CompletedPlotQuests.Add("plot_darkest_dungeon_1");

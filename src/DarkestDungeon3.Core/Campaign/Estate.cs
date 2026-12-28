@@ -48,6 +48,10 @@ public sealed class Estate
     public List<string> Trinkets = new();
     public List<string> WagonStock = new();
     public int RegionLayoutVersion;
+    /// <summary>The order of the regions' bosses this campaign knows (<see cref="LairLine"/>), and whether the Darkest Dungeon
+    /// stood open before it: then it stays so without trophies.</summary>
+    public int LairPlan;
+    public bool MountainOpen;
     /// <summary>Messages for the next town screen ("Dismas went missing", ...).</summary>
     public List<string> TownLog = new();
     /// <summary>Saved weekly chronicle. Null identifies an older save whose surviving TownLog needs importing.</summary>

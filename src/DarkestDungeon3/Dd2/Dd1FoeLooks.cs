@@ -15,7 +15,29 @@ namespace DarkestDungeon3.Dd2;
 /// </summary>
 internal static class Dd1FoeLooks
 {
+    private const float OutOfTheDark = 1.8f;
+
     private static readonly Dictionary<ActorBhv, Look> Worn = new();
+    private static bool _dark;
+    private static float _seen = -1f;
+
+    /// <summary>An altar of the past has called the ones of this fight: they stand there black at first, and then the light
+    /// of the altar finds them.</summary>
+    internal static void FromTheDark() => (_dark, _seen) = (true, -1f);
+
+    private static float Lit
+    {
+        get
+        {
+            if (!_dark) return 1f;
+            if (_seen < 0f)
+            {
+                if (Dd2Combat.InFight && Dd2Combat.CoverAlpha > .35f) return 0f;
+                _seen = Time.unscaledTime;
+            }
+            return Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - _seen) / OutOfTheDark);
+        }
+    }
 
     /// <summary>Every frame of a fight: DD2 brings figures in, takes them away and gives them another body as they fall.</summary>
     internal static void Tick(List<CombatActorBhv> fighters)
@@ -41,6 +63,7 @@ internal static class Dd1FoeLooks
     {
         foreach (var look in Worn) look.Value.Remove(look.Key);
         Worn.Clear();
+        _dark = false;
     }
 
     /// <summary>Body and colours of one figure.</summary>
@@ -69,11 +92,13 @@ internal static class Dd1FoeLooks
         {
             var size = _size * Body.Scale;
             if (figure.CharacterRoot.localScale != size) figure.CharacterRoot.localScale = size;
-            if (Body.Tint == null && Body.Saturation == 1f) return;
+            float lit = Lit;
+            if (Body.Tint == null && Body.Saturation == 1f && lit >= 1f && _blocks.Count == 0) return;
             if (!_blocks.SequenceEqual(figure.MaterialPropertyBlocks)) Wear(figure);
             if (_blocks.Find(b => b != null) is not { } block) return;
             var place = Theirs(block, _tint)?.Color ?? Color.white;
             var tint = Body.Tint == null ? place : new Color(place.r * Body.Tint[0], place.g * Body.Tint[1], place.b * Body.Tint[2], place.a);
+            tint = new Color(tint.r * lit, tint.g * lit, tint.b * lit, tint.a);
             if (_tint.Color != tint) _tint.Color = tint;
             float strength = Theirs(block, _strength)?.Float ?? 1f;
             if (_strength.Float != strength) _strength.Float = strength;

@@ -10,12 +10,6 @@ namespace DarkestDungeon3.Runtime;
 
 internal static class FadedMemoryController
 {
-    public static void Place(ExpeditionState state)
-    {
-        // Only the audited regional boss is exposed until the other adapters can finish their encounters.
-        if (ZoneBase.Of(state?.Quest?.Dungeon) == "crypts") FadedMemory.Place(state, "crypts", "necromancer_A", 1);
-    }
-
     public static Dictionary<uint, Dd1HeroArt> HeroArt(ExpeditionState state, Dd2Party party)
     {
         var result = new Dictionary<uint, Dd1HeroArt>();

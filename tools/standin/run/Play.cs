@@ -225,7 +225,7 @@ namespace Run
         static QuestOffer Lair(Estate e)
         {
             var his = DarkestDungeon3.Core.Dungeon.ZoneBase.BossesOf(zone).Single(b => b.Key == boss); e.ZoneXp[zone] = S.Campaign.ZoneLevelThresholds.Last();
-            for (int t = 1; t < tier; t++) e.CompletedPlotQuests.Add(his.QuestId(zone, t));
+            int at = his.Second ? 4 : Math.Max(tier, his.Tiers[0]); for (int t = 1; t < at; t++) e.CompletedPlotQuests.Add($"region_{zone}_boss_{t}");   // the line up to it is won
             return QuestBoard.PlotOffers(e, S.Campaign, new[] { zone }).Single(q => q.BossId == boss);
         }
         static void Embark()

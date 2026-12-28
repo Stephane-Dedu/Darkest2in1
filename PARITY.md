@@ -1429,11 +1429,24 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
      times as fine (MODLOG "Walls of our own"). Next by `coarse.py`: Foetor's barn, meat hills and farmhouse, the Sprawl's inns and lamp posts.
    - Four new regions of our own (the Knell, the Rime, the Errata, the Mercy) were asked for as an opinion only (28 Dec, 06:53): no work on them for now.
 9. [ ] The long goal: the Mountain's own places, its four quests played through.
-   - [?] A second boss in each region (28 Dec), as in DD1 with quests at the region's levels 3, 5 and 7 and a letter, name, reward and trinkets of its own: the Exemplar (Sprawl), the
+   - [?] A second boss in each region (28 Dec; since the boss plan below he has one quest), as in DD1 with quests at the region's levels 3, 5 and 7 and a letter, name, reward and trinkets of its own: the Exemplar (Sprawl), the
      Meat Hook (Foetor), the Mother of Threads (Tangle), the Archduke (Shroud). DD2's own creatures in the room where the party stands; measured on the bench at all three levels
      (MODLOG "A second boss in each region").
    - [?] Each of the eight bosses waits in the room of its region that suits it best, seen nowhere else on that quest (28 Dec): the Librarian in the library, the Mother under the marked tree.
    - [ ] Lairs built for them alone, from DD2's own arenas.
+
+### The owner's boss plan (28 December 2026, 15:42 and 15:48: DD1's bosses at an "altar of the past", levels 1, 3 and 5, trophies for the Mountain)
+- [?] One line of three boss quests for a region instead of two lines of three: level 1, 3 and 5 at the region's levels 2, 4 and 6, one after the other. DD1's old bosses at an altar hold the first two, the
+  region's master (DD2's own) the last. The boss beside the line (Exemplar, Meat Hook, Mother, Archduke) has one quest at level 5, after the master is dead. (`LairLine`, `lairs` in `data/zones.json`.)
+  - Altars that stand: Sprawl level 1, the Necromancer. To do: Prophet; Swine Prince, Flesh; Hag, Brigand cannon; Siren, Drowned Crew. Until then the region's master holds those steps too.
+- [?] The masters' trophies (DD2's own items) open the Mountain's four quests, each the next one, from whichever region. It was region level 6. DD1's own dungeons, if switched on, open it as in DD1.
+- [?] An old boss leaves DD1's best trinket for it, also at level 1; the bosses beside the line leave one of the Ancestor's own.
+- [?] Campaigns from before: every won quest counts (a master met at level 1 or 3 is that step), a master beaten at level 5 gives his trophy, an open Mountain stays open; this week's board gets the new quests.
+- [?] The altar itself: it stands in the last room and nobody else does; the party may leave it and come back, but not camp before it. Touched, it puts out every fire and lamp of the place, the
+  Ancestor speaks, and the old boss steps out of the dark before it; when he falls it breaks and the light returns. Who runs from him finds it as it was. Drawn in the stand-in.
+- [?] The Necromancer with DD1's life, three attacks and mind on one of the Cult's bodies; every attack calls one of his dead, into the rank of a fallen one if need be, and they fall with him. Bench: 16 fights
+  of a beginners' party, 10.6 rounds, half its life, one hero lost in ten fights.
+- The mirror of the October plan (Faded Memory) is no longer put into quests: the altar is what it was meant to be.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
 

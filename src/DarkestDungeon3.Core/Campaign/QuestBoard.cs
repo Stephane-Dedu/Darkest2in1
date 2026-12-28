@@ -59,7 +59,8 @@ public static class QuestBoard
 
     public const string DarkestDungeon = "darkestdungeon";
 
-    /// <summary>The level one region must have reached before the Darkest Dungeon's quests are offered.</summary>
+    /// <summary>The level one of DD1's own dungeons must have reached before the Darkest Dungeon's quests are offered. DD2's
+    /// regions open it with their masters' trophies (<see cref="LairLine"/>).</summary>
     public const int DarkestDungeonAt = 6;
 
     /// <summary>A DD1 plot quest as an offer on the board (its goal, boss, rewards, rules and hand-made map).</summary>
@@ -93,17 +94,13 @@ public static class QuestBoard
     }
 
     /// <summary>
-    /// DD1's boss quests appear when a zone reaches their level and stay until beaten. The Darkest Dungeon chain
-    /// opens once any zone reaches level 6 (champion bosses), one part at a time.
+    /// DD1's boss quests appear when a zone reaches their level and stay until beaten; so do the bosses of DD2's regions, in
+    /// the order of <see cref="LairLine"/>. The Darkest Dungeon's quests come one at a time.
     /// </summary>
     public static IEnumerable<QuestOffer> PlotOffers(Estate estate, Dd1Campaign dd1, IEnumerable<string> zones)
     {
         if (dd1.Goals == null) yield break;
         var open = new HashSet<string>(zones);
-        int bestZoneLevel = 0;
-        foreach (var z in open)
-            bestZoneLevel = Math.Max(bestZoneLevel, dd1.ZoneLevel(estate.ZoneXp.TryGetValue(z, out var x) ? x : 0));
-
         var nextDarkest = dd1.Goals.Plot.FirstOrDefault(p => p.Dungeon == DarkestDungeon && p.Progression && !estate.CompletedPlotQuests.Contains(p.Id));
         // Explore plot quests run on DD1's hand-made maps (the Ruins tutorial, tutorial_crypts.dm).
         foreach (var p in dd1.Goals.Plot.Where(p => p.Progression && (p.Type != "explore" || p.MapName != null)))
@@ -111,53 +108,52 @@ public static class QuestBoard
             if (estate.CompletedPlotQuests.Contains(p.Id)) continue;
             string destination = CampaignRegions.StoryRegion(estate, p);
             bool available = p.Dungeon == DarkestDungeon
-                ? p == nextDarkest && bestZoneLevel >= DarkestDungeonAt
-                : open.Contains(destination) && dd1.ZoneLevel(estate.ZoneXp.TryGetValue(destination, out var xp) ? xp : 0) >= p.ZoneLevel;
+                ? p == nextDarkest && LairLine.MountainReady(estate, dd1, open)
+                : open.Contains(destination) && LairLine.Level(estate, dd1, destination) >= p.ZoneLevel;
             if (!available) continue;
             yield return PlotOffer(estate, dd1, p);
         }
 
-        // Extra zones (DD2 regions): their two bosses, each one tier at a time, at the zone levels of DD1's bosses, paying
-        // what the borrowed DD1 zone's boss quest of that tier pays (its boss-only trinket is the lair boss's own).
         foreach (var zone in open.Where(Dungeon.ZoneBase.IsExtra))
         foreach (var boss in Dungeon.ZoneBase.BossesOf(zone))
-        {
-            int level = dd1.ZoneLevel(estate.ZoneXp.TryGetValue(zone, out var zx) ? zx : 0);
-            for (int tier = 1; tier <= 3; tier++)
-            {
-                string id = boss.QuestId(zone, tier);
-                if (estate.CompletedPlotQuests.Contains(id)) continue;
-                if (level < boss.ZoneLevel(tier)) break;
-                int difficulty = Difficulties[tier - 1];
-                string baseZone = Dungeon.ZoneBase.Of(zone);
-                var models = dd1.Goals.Plot.Where(p => p.Dungeon == baseZone && p.Type == "kill_boss" && p.Progression && p.Difficulty == difficulty)
-                    .OrderBy(p => p.ZoneLevel).ToList();
-                var model = models.Count == 0 ? null : models[Math.Min(boss.Second ? 1 : 0, models.Count - 1)];
-                int seed = estate.NextSeed();
-                var trophies = boss.Trophies;
-                yield return new QuestOffer
-                {
-                    Id = "plot:" + id,
-                    Dungeon = zone,
-                    Type = "kill_boss",
-                    Length = 2,
-                    Difficulty = difficulty,
-                    MapSeed = seed,
-                    IsPlot = true,
-                    PlotId = id,
-                    BossId = boss.Key,
-                    ResolveXp = model?.ResolveXp ?? 4 << (tier - 1),
-                    Rewards = model?.Rewards.Where(r => !IsTrophy(r) || trophies.Count > 0)
-                                  .Select(r => new Reward(r.Type, r.Amount, IsTrophy(r) ? new Rng(seed).Pick(trophies) : r.Id)).ToList()
-                              ?? new List<Reward> { new(Currency.Gold, 4500 * tier) },
-                };
-                break;
-            }
-        }
+            foreach (int tier in boss.Tiers.Where(t => !estate.CompletedPlotQuests.Contains(boss.QuestId(zone, t))).Take(1))
+                if (LairLine.Ready(estate, zone, boss, tier, LairLine.Level(estate, dd1, zone))) yield return LairOffer(estate, dd1, zone, boss, tier);
     }
 
+    // It pays what DD1's boss quest of that level pays in the borrowed dungeon: an old boss's own, the others' by their place.
+    private static QuestOffer LairOffer(Estate estate, Dd1Campaign dd1, string zone, Dungeon.LairBoss boss, int tier)
+    {
+        int difficulty = Difficulties[tier - 1], seed = estate.NextSeed();
+        var models = dd1.Goals.Plot.Where(p => p.Dungeon == Dungeon.ZoneBase.Of(zone) && p.Type == "kill_boss" && p.Progression).OrderBy(p => p.ZoneLevel).ToList();
+        var his = boss.Altar ? models.Where(p => IsAbout(dd1, p, boss.Monster)).ToList() : null;
+        var model = his?.FirstOrDefault(p => p.Difficulty == difficulty)
+            ?? models.Where(p => p.Difficulty == difficulty).Skip(boss.Second ? 1 : 0).FirstOrDefault() ?? models.LastOrDefault(p => p.Difficulty == difficulty);
+        var rewards = (model?.Rewards ?? new List<Reward> { new(Currency.Gold, 4500 * tier) }).Where(r => !IsBossTrinket(r))
+            .Select(r => new Reward(r.Type, r.Amount, r.Id)).ToList();
+        // DD1's bosses leave their own trinket at their strongest, and so do these. An altar's gives it whenever he falls.
+        if (boss.Trinkets.Count > 0 && (boss.Altar || tier == boss.Tiers.Max())) rewards.Add(new Reward("trinket", 1, new Rng(seed).Pick(boss.Trinkets)));
+        return new QuestOffer
+        {
+            Id = "plot:" + boss.QuestId(zone, tier),
+            Dungeon = zone,
+            Type = "kill_boss",
+            Length = 2,
+            Difficulty = difficulty,
+            MapSeed = seed,
+            IsPlot = true,
+            PlotId = boss.QuestId(zone, tier),
+            BossId = boss.Key,
+            Tale = his?.FirstOrDefault()?.Id,
+            ResolveXp = model?.ResolveXp ?? 4 << (tier - 1),
+            Rewards = rewards,
+        };
+    }
+
+    private static bool IsAbout(Dd1Campaign dd1, PlotQuest quest, string family) => quest.GoalIds.Any(id =>
+        dd1.Goals.Goals.TryGetValue(id, out var goal) && goal.MonsterClasses.Any(m => Expedition.Dd1Bestiary.Split(m).Family == family));
+
     /// <summary>The trinket only a DD1 boss leaves, at its strongest ("boss_necromancer").</summary>
-    private static bool IsTrophy(Reward reward) =>
+    private static bool IsBossTrinket(Reward reward) =>
         reward.Type == "trinket" && reward.Id?.StartsWith(Core.Expedition.FadedMemory.TrinketPrefix + "boss_", StringComparison.Ordinal) == true;
 
     public static QuestOffer Build(Estate estate, Dd1Campaign dd1, string zone, string type, int length, int difficulty, Rng rng,

@@ -81,10 +81,11 @@ public static class RegionNarration
         Enumerable.Range(first, last - first + 1).Select(n => $"{name}_{n:00}").ToArray();
 
     /// <summary>DD2's narration entries for a region and an occasion, none for a DD1 zone.</summary>
-    /// <param name="boss">Whose lair it is, where the occasion is one of a lair's: what is said of the first boss is not true of the second.</param>
+    /// <param name="boss">Whose lair it is, where the occasion is one of a lair's: what is said of the region's master is true of
+    /// nobody else. Of DD1's old bosses DD1's Ancestor speaks himself.</param>
     public static IReadOnlyList<string> Lines(string zone, string occasion, string boss = null)
     {
-        if (occasion is Lair or LairBattle && boss != null && Dungeon.ZoneBase.BossesOf(zone).Any(b => b.Second && b.Key == boss))
+        if (occasion is Lair or LairBattle && boss != null && Dungeon.ZoneBase.BossesOf(zone).Any(b => (b.Second || b.Altar) && b.Key == boss))
             return !Seconds.TryGetValue(boss, out var his) ? Array.Empty<string>() : occasion == Lair ? his.Arrival : his.Battle;
         return zone != null && occasion != null && Own.TryGetValue(zone, out var lines) && lines.TryGetValue(occasion, out var found) ? found : Array.Empty<string>();
     }

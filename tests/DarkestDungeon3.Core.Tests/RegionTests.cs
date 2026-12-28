@@ -36,7 +36,7 @@ public class RegionTests
     {
         Assert.Equal("table:fanatic_mashes_normal", Zones.Plan("dd2_city", 1, FightKind.Hall, new Rng(1)).Battle);
         Assert.Equal("table:swine_mashes_hard_champions", Zones.Plan("dd2_cave", 5, FightKind.Hall, new Rng(1)).Battle);
-        var boss = Zones.Plan("dd2_city", 3, FightKind.Boss, new Rng(1), ZoneBase.BossesOf("dd2_city")[0].Key);
+        var boss = Zones.Plan("dd2_city", 3, FightKind.Boss, new Rng(1), "librarian");
         Assert.Equal("config:city_dungeon_3_a", boss.Battle);
         Assert.Contains("combat_arena_city_dungeon_interior", boss.Arenas);
         Assert.True(boss.NativePresentation);
@@ -98,28 +98,5 @@ public class RegionTests
         Assert.True(added.Count >= 2);
         Assert.All(added, q => Assert.Equal("dd2_coast", q.Dungeon));
         Assert.All(added, q => Assert.NotEmpty(q.Rewards));
-    }
-
-    [Fact]
-    public void LairBossTiersOpenAtZoneLevelsTwoFourAndSix()
-    {
-        var estate = new Estate { Seed = 3 };
-        Assert.DoesNotContain(QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }), q => q.Dungeon == "dd2_city" && q.Type == "kill_boss");
-
-        estate.ZoneXp["dd2_city"] = Dd1.ZoneLevelThresholds[2];
-        var first = QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }).Single(q => q.Dungeon == "dd2_city" && q.Type == "kill_boss");
-        Assert.Equal("kill_boss", first.Type);
-        Assert.Equal("librarian", first.BossId);
-        Assert.Equal(1, first.Difficulty);
-        Assert.True(first.IsPlot);
-        Assert.Contains(first.Rewards, r => r.Type == Currency.Gold);
-        Assert.DoesNotContain(first.Rewards, r => r.Id != null && r.Id.StartsWith("boss_"));
-
-        // Beaten: the next tier waits for zone level 4.
-        estate.CompletedPlotQuests.Add(first.PlotId);
-        Assert.DoesNotContain(QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }), q => q.Dungeon == "dd2_city" && q.Type == "kill_boss");
-        estate.ZoneXp["dd2_city"] = Dd1.ZoneLevelThresholds[4];
-        var second = QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }).Single(q => q.Dungeon == "dd2_city" && q.BossId == "librarian");
-        Assert.Equal(3, second.Difficulty);
     }
 }

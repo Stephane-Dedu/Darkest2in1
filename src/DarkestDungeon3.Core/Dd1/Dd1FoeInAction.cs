@@ -71,21 +71,21 @@ public sealed class Dd1FoeInAction
         // DD1's minds know nothing of dead heroes: they see the living, and them alone.
         var standing = fighters.Where(f => !f.Fallen).ToList();
         var ready = open.Select(s => (s.Skill, Targets: s.Targets.Where(t => !t.Fallen).ToList())).Where(s => s.Targets.Count > 0).ToList();
-        if (ready.Count == 0) return Deed = AgainstTheFallen(open, rng);
+        if (ready.Count == 0) return Deed = AgainstTheFallen(open, fighters, rng);
         if (_mind.Choose(standing, ready.Select(s => (s.Skill.Dd1, (IReadOnlyList<Dd1Fighter>)s.Targets)).ToList(),
                 skill => ready.First(s => s.Skill.Dd1 == skill).Skill.HarderOnTheMarked, rng) is not { } choice) return null;
         var (chosen, targets) = ready.First(s => s.Skill.Dd1 == choice.Skill);
         // A blow at everybody strikes those who lie there with the others.
         if (chosen.Dd1.AllTargets) targets = open.First(s => s.Skill == chosen).Targets;
-        return Deed = new Dd1FoeDeed { Skill = chosen, Id = Way(chosen, rng), Targets = Struck(chosen.Dd1, choice.Target, targets, rng) };
+        return Deed = new Dd1FoeDeed { Skill = chosen, Id = chosen.Way(fighters, rng), Targets = Struck(chosen.Dd1, choice.Target, targets, rng) };
     }
 
     // Nobody it could strike is alive: it clears the way to those behind.
-    private static Dd1FoeDeed AgainstTheFallen(List<(Dd1FoeSkill Skill, List<Dd1Fighter> Targets)> open, Rng rng)
+    private static Dd1FoeDeed AgainstTheFallen(List<(Dd1FoeSkill Skill, List<Dd1Fighter> Targets)> open, IReadOnlyList<Dd1Fighter> fighters, Rng rng)
     {
         if (open.Where(s => s.Skill.Dd1.DamageMax > 0).ToList() is not { Count: > 0 } blows) return null;
         var (skill, bodies) = rng.Pick(blows);
-        return new Dd1FoeDeed { Skill = skill, Id = Way(skill, rng), Targets = Struck(skill.Dd1, rng.Pick(bodies), bodies, rng) };
+        return new Dd1FoeDeed { Skill = skill, Id = skill.Way(fighters, rng), Targets = Struck(skill.Dd1, rng.Pick(bodies), bodies, rng) };
     }
 
     /// <summary>It has done it: nothing that happens now changes its mind any more.</summary>
@@ -120,13 +120,5 @@ public sealed class Dd1FoeInAction
             struck.Add(another.Id);
         }
         return struck;
-    }
-
-    private static string Way(Dd1FoeSkill skill, Rng rng)
-    {
-        double at = rng.NextDouble() * skill.Ways.Sum(w => w.Share);
-        foreach (var (id, share) in skill.Ways)
-            if ((at -= share) < 0) return id;
-        return skill.Ways[skill.Ways.Count - 1].Id;
     }
 }

@@ -422,7 +422,6 @@ internal sealed partial class Driver : MonoBehaviour
         Arriving = true;
         _enteredAt = Time.unscaledTime;
         Say($"{(resuming ? "Returned to" : "Entered")} {S.Zones.ZoneName(Expedition.Quest.Dungeon)}.");
-        FadedMemoryController.Place(Expedition);
         if (FadedMemory.Active(Expedition)) { StartFight(FightKind.Room, false); return; }
         Handle(resuming ? Crawl.Resume() : Crawl.Begin());
     }
@@ -754,9 +753,10 @@ internal sealed partial class Driver : MonoBehaviour
                 Plugin.Log.LogInfo($"[combat] {(monsters == null ? "the region's natives" : "DD1 encounter [" + string.Join(", ", monsters) + "]" + (plan.Enemies == null ? ", which could not be made: natives" : ""))}");
             }
         }
-        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's.
+        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's
+        // and those an altar of the past calls back.
         else if (kind == FightKind.Boss && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null
-            && (Crawl.CurrentRoom?.MashName != null || quest.Dungeon == QuestBoard.DarkestDungeon)
+            && (Crawl.CurrentRoom?.MashName != null || quest.Dungeon == QuestBoard.DarkestDungeon || Altar.Boss(quest) != null)
             && Crawl.FightMonsters("boss") is var named && Dd1FoeClasses.HaveBodies(named))
         {
             plan.Enemies = Dd1FoeClasses.Group(named);
@@ -794,7 +794,9 @@ internal sealed partial class Driver : MonoBehaviour
             if (heroArt.Count > 0 && !Dd1MonsterView.PrepareHeroes(heroArt)) Plugin.Log.LogWarning("[dd1art] DD1 hero sprites could not be prepared");
             Phase = Phase.Fighting;
             _lair = kind == FightKind.Boss;
-            if (!memory) Ancestor.Fight(quest, _lair, visitor);
+            bool old = _lair && Altar.Boss(quest) != null;
+            if (old) Dd1FoeLooks.FromTheDark();
+            if (!memory && !old) Ancestor.Fight(quest, _lair, visitor);      // of an old boss he spoke when the altar was touched
             S.Persist();
         }
         else if (memory) RecoveryFailed("The memory could not open. Retry the saved expedition when the game is ready.");
@@ -883,6 +885,7 @@ internal sealed partial class Driver : MonoBehaviour
             StartFight(FightKind.Room, false);
             return null;
         }
+        if (Crawl?.CurioHere == Altar.CurioId) { TouchAltar(heroId, itemId); return null; }
         var report = Crawl.InteractCurio(heroId, itemId, out var overflow);
         if (report != null) Dd1Audio.Play("/props/curios/" + S.Content.Curios.SoundOf(report.CurioId), ("item_index", report.ItemNumber), ("result_category", report.Category(S.Catalog.IsPositive)));
         if (report?.Summoned != null && Crawl.FightWaiting)
@@ -912,6 +915,24 @@ internal sealed partial class Driver : MonoBehaviour
         }
         S.Persist();
         return report;
+    }
+
+    /// <summary>How long the old boss lets the party wait in the dark.</summary>
+    private const float AltarHolds = 2.8f;
+
+    /// <summary>A hand on the altar of the past: the light goes out, the Ancestor speaks, and the old boss is there.</summary>
+    private void TouchAltar(string heroId, string itemId)
+    {
+        if (Phase != Phase.Crawling) return;
+        if (itemId != null) { Say("The altar asks for no offering."); return; }
+        var events = Crawl.WakeAltar(heroId);
+        if (events.All(e => e.Type != CrawlEventType.Battle)) return;
+        StopWalking();
+        Dd1Audio.Play("/props/curios/eldritch_altar");
+        Dd1Audio.Play("/general/map/torch_out");
+        Ancestor.Fight(Expedition.Quest, lair: true);
+        _fightNotBefore = Time.unscaledTime + AltarHolds;
+        Handle(events);
     }
 
     private void ReturnFromMemory(bool victory)
@@ -1028,7 +1049,8 @@ internal sealed partial class Driver : MonoBehaviour
                     fight = room?.Content == Core.Dungeon.RoomContent.Boss ? FightKind.Boss : e.RoomId >= 0 ? FightKind.Room : FightKind.Hall;
                     surprised = e.HeroesSurprised;
                     monstersSurprised = e.MonstersSurprised;
-                    Announce(e.HeroesSurprised ? "Ambush! The heroes are surprised!" : e.MonstersSurprised ? "The enemy is caught unawares!" : "Enemies ahead!");
+                    Announce(e.HeroesSurprised ? "Ambush! The heroes are surprised!" : e.MonstersSurprised ? "The enemy is caught unawares!"
+                        : room?.CurioId == Altar.CurioId ? "The past answers!" : "Enemies ahead!");
                     break;
                 case CrawlEventType.Ambush:
                     fight = e.ContentId == "camp" ? FightKind.CampAmbush : FightKind.Hall;
@@ -1097,7 +1119,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
     {
-        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing)
+        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing && Time.unscaledTime >= _fightNotBefore)
         {
             StartFight(kind, heroesSurprised, monstersSurprised);
             return;

@@ -381,8 +381,14 @@ internal sealed partial class ExpeditionViewStage
         float now = Time.unscaledTime;
         var paint = space.determinant < 0f ? part.Turned : part.Paint;
         var pose = space * part.Local;
-        bool plain = _void <= 0f;
-        var (strength, light) = plain ? (1f, Color.white) : Swallowed(part);
+        bool plain = _void <= 0f && _past <= 0f;
+        var (strength, light) = _void <= 0f ? (1f, Color.white) : Swallowed(part);
+        if (_past > 0f)
+        {
+            var (left, shade) = Faded(part);
+            strength *= left;
+            light *= shade;
+        }
         if (Closing)
         {
             light *= CloseLight;

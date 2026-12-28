@@ -5,31 +5,42 @@ using System.Linq;
 namespace DarkestDungeon3.Core.Dungeon;
 
 /// <summary>
-/// One of the two bosses of an extra zone. As in DD1 each has three quests, for apprentices, veterans and champions: the
-/// first boss's come at the zone's levels 2, 4 and 6, the second's at 3, 5 and 7, whatever became of the first.
+/// A boss of an extra zone. A region has one line of three boss quests, for apprentices, veterans and champions, at its
+/// levels 2, 4 and 6 (<see cref="Campaign.LairLine"/>): DD1's old bosses, whom an altar of the past calls back, and last its
+/// own master. Beside the line stands one more, whose quest comes when that master is dead.
 /// </summary>
 public sealed class LairBoss
 {
     /// <summary>Its key in the zone's "bosses" (zones.json).</summary>
     public readonly string Key;
+    /// <summary>For one of DD1's: the family of monsters its group is known by (the Drowned Crew by its captain).</summary>
+    public readonly string Monster;
+    /// <summary>The steps of the line it holds, 1 to 3.</summary>
+    public readonly IReadOnlyList<int> Tiers;
+    /// <summary>One of DD1's: it is not there until somebody touches the altar in the last room.</summary>
+    public readonly bool Altar;
+    /// <summary>It stands beside the line.</summary>
     public readonly bool Second;
-    /// <summary>The trinkets it leaves to whoever beats it at its strongest, one of them, as DD1's bosses do (their
+    /// <summary>The trinkets it leaves to whoever beats it, one of them, as DD1's bosses do at their strongest (their
     /// "boss_necromancer" and so on). Empty when it has none of its own.</summary>
-    public readonly IReadOnlyList<string> Trophies;
+    public readonly IReadOnlyList<string> Trinkets;
+    /// <summary>What a region's master leaves at its strongest, and the Darkest Dungeon opens for (an item of DD2's), or null.</summary>
+    public readonly string Trophy;
     /// <summary>The painted place it waits in (a room's file without its ending); null: any made for a fight.</summary>
     public readonly string Place;
 
-    public LairBoss(string key, bool second, IReadOnlyList<string> trophies, string place = null)
+    public LairBoss(string key, IReadOnlyList<int> tiers, bool altar = false, bool second = false, IReadOnlyList<string> trinkets = null,
+        string place = null, string trophy = null, string monster = null)
     {
-        (Key, Second, Place) = (key, second, place);
-        Trophies = trophies ?? Array.Empty<string>();
+        (Key, Tiers, Altar, Second, Place, Trophy, Monster) = (key, tiers ?? new[] { 1, 2, 3 }, altar, second, place, trophy, monster ?? key);
+        Trinkets = trinkets ?? Array.Empty<string>();
     }
 
-    /// <summary>The zone's level that its quest of this tier (1 to 3) waits for.</summary>
-    public int ZoneLevel(int tier) => tier * 2 + (Second ? 1 : 0);
+    /// <summary>The zone's level that its quest of this tier waits for.</summary>
+    public int ZoneLevel(int tier) => tier * 2;
 
     /// <summary>What the estate remembers a won quest by.</summary>
-    public string QuestId(string zone, int tier) => $"region_{zone}_{(Second ? "second" : "boss")}_{tier}";
+    public string QuestId(string zone, int tier) => $"region_{zone}_{(Altar ? "altar" : Second ? "second" : "boss")}_{tier}";
 }
 
 /// <summary>
@@ -43,16 +54,13 @@ public static class ZoneBase
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Dd1Zone, IReadOnlyList<LairBoss> Bosses)> Extra = new(
         new Dictionary<string, (string, IReadOnlyList<LairBoss>)>
         {
-            ["dd2_city"] = ("crypts", Lairs("librarian", "exemplar")), ["dd2_farm"] = ("warrens", Lairs("harvest_child", "meat_hook")),
-            ["dd2_forest"] = ("weald", Lairs("dreaming_general", "mother_of_threads")), ["dd2_coast"] = ("cove", Lairs("leviathan", "archduke")),
-            ["dd2_cave"] = ("warrens", Lairs()),
+            ["dd2_city"] = ("crypts", null), ["dd2_farm"] = ("warrens", null), ["dd2_forest"] = ("weald", null), ["dd2_coast"] = ("cove", null),
+            ["dd2_cave"] = ("warrens", null),
         });
-
-    private static IReadOnlyList<LairBoss> Lairs(params string[] keys) => keys.Select((key, i) => new LairBoss(key, i > 0, null)).ToList();
 
     public static void Register(string zone, string dd1Zone, IReadOnlyList<LairBoss> bosses)
     {
-        if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, bosses ?? Lairs());
+        if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, bosses);
     }
 
     /// <summary>The Darkest Dungeon's four quests: each has places and sounds of its own, by these names.</summary>
@@ -70,8 +78,8 @@ public static class ZoneBase
     /// here. In DD1's own dungeons its monsters are drawn over them.</summary>
     public static bool OnDd2sStage(string zone) => IsExtra(zone) || Of(zone) == Campaign.QuestBoard.DarkestDungeon;
 
-    /// <summary>The bosses an extra zone's kill-boss quests lead to, the first one first; none for DD1's own zones.</summary>
-    public static IReadOnlyList<LairBoss> BossesOf(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Bosses : Array.Empty<LairBoss>();
+    /// <summary>The bosses an extra zone's kill-boss quests lead to, in the order they come; none for DD1's own zones.</summary>
+    public static IReadOnlyList<LairBoss> BossesOf(string zone) => zone != null && Extra.TryGetValue(zone, out var e) && e.Bosses != null ? e.Bosses : Array.Empty<LairBoss>();
 
     /// <summary>The boss a quest in an extra zone leads to, or null.</summary>
     public static LairBoss BossOf(Campaign.QuestOffer quest) => quest?.BossId == null ? null : BossesOf(quest.Dungeon).FirstOrDefault(b => b.Key == quest.BossId);

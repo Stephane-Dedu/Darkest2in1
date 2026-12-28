@@ -10,10 +10,14 @@
     "and 'star_field' when the place gives way to the stars while they are there.",
     "old_road is DD1's opening raid in DD2's Tangle: who waits on the road ('hall') and at its end ('room'), front first.",
     "dd2_* zones are the main destinations, with DD1 areas optional: 'dd1_zone' is the DD1 zone whose maps,",
-    "curios, quest tables and loot they borrow; 'lairs' are the two bosses their kill-boss quests send you to (the first at",
-    "zone levels 2, 4 and 6, the second at 3, 5 and 7) with the trinkets only they leave (one for the strongest quest, as",
-    "DD1's bosses do; dd3_dd1_* are DD1's own); 'place' is the painted room it waits in, seen nowhere else on that quest.",
-    "A boss's 'arena' with 'scenery' has nothing the fight needs."
+    "curios, quest tables and loot they borrow; 'lairs' are the bosses their kill-boss quests send you to. 'tiers' are the",
+    "steps of the region's line each of them holds: 1, 2 and 3 for apprentices, veterans and champions, at zone levels 2, 4",
+    "and 6, one after the other. 'altar': one of DD1's bosses, whom an altar of the past calls back in the last room (its",
+    "group from DD1's encounter tables on the bodies of foes.json; 'monster' is the family that group is known by, if it is",
+    "not the boss's own key). 'trophy': the region's master, whose trophy (a DD2 item) opens a quest of the Darkest Dungeon.",
+    "'beside': not in the line; its quest comes when the master is dead. 'trinkets': one of them only it leaves (a master at",
+    "its strongest, an altar's boss always; dd3_dd1_* are DD1's own); 'place' is the painted room it waits in, seen nowhere",
+    "else on that quest. A boss's 'arena' with 'scenery' has nothing the fight needs."
   ],
   "zones": {
     "crypts": {
@@ -101,11 +105,12 @@
     },
     "dd2_city": {
       "name": "The Sprawl",
-      "blurb": "Burning streets ruled by the Fanatics. Bosses: the Librarian and the Exemplar.",
+      "blurb": "Burning streets ruled by the Fanatics. Bosses: the Necromancer, the Librarian and the Exemplar.",
       "dd1_zone": "crypts",
       "lairs": [
-        { "boss": "librarian", "place": "room-library", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
-        { "boss": "exemplar", "place": "room-court", "trinkets": ["dd3_dd1_boss_prophet"] }
+        { "boss": "necromancer", "altar": true, "tiers": [1], "place": "room-gallows", "trinkets": ["dd3_dd1_boss_necromancer"] },
+        { "boss": "librarian", "tiers": [2, 3], "place": "room-library", "trophy": "trophy_fanatic_librarian", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
+        { "boss": "exemplar", "beside": true, "tiers": [3], "place": "room-court", "trinkets": ["dd3_dd1_ancestors_lantern", "dd3_dd1_ancestors_pen"] }
       ],
       "arenas": {
         "hall": ["combat_arena_city_dungeon_exterior"],
@@ -117,6 +122,7 @@
         "5": { "hall": ["table:fanatic_mashes_hard_champions"], "room": ["table:fanatic_mashes_brutal_champions"] }
       },
       "bosses": {
+        "necromancer": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" },
         "librarian": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" },
         "exemplar": { "battle": "config:cultist_guardian_biome_3_boss_1", "arena": "combat_arena_city_cultist", "scenery": true }
       }
@@ -126,8 +132,8 @@
       "blurb": "Rotting farmland stalked by Plague Eaters. Bosses: the Harvest Child and the Meat Hook.",
       "dd1_zone": "warrens",
       "lairs": [
-        { "boss": "harvest_child", "place": "room-feast", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
-        { "boss": "meat_hook", "place": "room-yard", "trinkets": ["dd3_dd1_boss_flesh", "dd3_dd1_boss_wilbur"] }
+        { "boss": "harvest_child", "tiers": [1, 2, 3], "place": "room-feast", "trophy": "trophy_plague_eater_harvest_table", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
+        { "boss": "meat_hook", "beside": true, "tiers": [3], "place": "room-yard", "trinkets": ["dd3_dd1_ancestors_pistol", "dd3_dd1_ancestors_musket_ball"] }
       ],
       "arenas": {
         "hall": ["combat_arena_farm_dungeon_exterior"],
@@ -148,8 +154,8 @@
       "blurb": "War-torn woods haunted by the Lost Battalion. Bosses: the Dreaming General and the Mother of Threads.",
       "dd1_zone": "weald",
       "lairs": [
-        { "boss": "dreaming_general", "place": "room-hollow", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
-        { "boss": "mother_of_threads", "place": "room-coven", "trinkets": ["dd3_dd1_boss_hag", "dd3_dd1_boss_cannon"] }
+        { "boss": "dreaming_general", "tiers": [1, 2, 3], "place": "room-hollow", "trophy": "trophy_lost_battalion_dreaming_general", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
+        { "boss": "mother_of_threads", "beside": true, "tiers": [3], "place": "room-coven", "trinkets": ["dd3_dd1_ancestors_coat", "dd3_dd1_ancestors_moustache_cream"] }
       ],
       "arenas": {
         "hall": ["combat_arena_forest_dungeon_exterior"],
@@ -189,8 +195,8 @@
       "blurb": "A fog-bound shore prowled by coastal crews. Bosses: the Leviathan and the Archduke.",
       "dd1_zone": "cove",
       "lairs": [
-        { "boss": "leviathan", "place": "room-stones", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
-        { "boss": "archduke", "place": "room-garden", "trinkets": ["dd3_dd1_boss_siren", "dd3_dd1_boss_crew"] }
+        { "boss": "leviathan", "tiers": [1, 2, 3], "place": "room-stones", "trophy": "trophy_coastal_boss_leviathan", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
+        { "boss": "archduke", "beside": true, "tiers": [3], "place": "room-garden", "trinkets": ["dd3_dd1_ancestors_signet_ring", "dd3_dd1_ancestors_handkerchief"] }
       ],
       "arenas": {
         "hall": ["combat_arena_coast_dungeon_exterior", "combat_arena_coast_faction"],

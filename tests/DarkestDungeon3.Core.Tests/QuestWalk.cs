@@ -103,6 +103,9 @@ internal sealed class QuestWalk
                     State.Pack.Add(Supply.Shovel, 1);
                     Take(_crawl.ClearObstacle());
                     break;
+                case CrawlEventType.Curio when _crawl.AltarHere:
+                    Take(_crawl.WakeAltar(State.Party[0]));
+                    break;
                 case CrawlEventType.Curio:
                     var report = _crawl.InteractCurio(State.Party[0], null, out _);
                     if (report == null) break;

@@ -241,26 +241,23 @@ public class TrinketPoolTests
     }
 
     [Fact]
-    public void ALairBossLeavesOneOfItsOwnAtItsStrongest()
+    public void ARegionsMasterLeavesOneOfItsOwnAtItsStrongest()
     {
         ZoneEncounters.Load(Path.GetFullPath(Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "zones.json")));
         var dd1 = Dd1Campaign.Load(Dd1TestInstall.Find());
         var known = new HashSet<string>(Trinkets.Select(t => t.Id));
         foreach (string zone in new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" })
         {
-            var trophies = ZoneBase.BossesOf(zone)[0].Trophies;
-            Assert.Equal(2, trophies.Count);
-            Assert.All(trophies, id => Assert.True(known.Contains(id) && TrinketPool.HasOwner(id), id));
+            var master = ZoneBase.BossesOf(zone).Single(b => b.Trophy != null);
+            Assert.Equal(2, master.Trinkets.Count);
+            Assert.All(master.Trinkets, id => Assert.True(known.Contains(id) && TrinketPool.HasOwner(id), id));
             var estate = new Estate { Seed = 3 };
             estate.ZoneXp[zone] = dd1.ZoneLevelThresholds.Last();
-            QuestOffer Lair() => QuestBoard.PlotOffers(estate, dd1, new[] { zone }).Single(q => q.Dungeon == zone && q.BossId == ZoneBase.BossesOf(zone)[0].Key);
-            var weakest = Lair();
-            Assert.DoesNotContain(weakest.Rewards, r => r.Id != null && trophies.Contains(r.Id));
-            estate.CompletedPlotQuests.Add(weakest.PlotId);
-            estate.CompletedPlotQuests.Add(Lair().PlotId);
-            var strongest = Lair();
+            estate.CompletedPlotQuests.Add($"region_{zone}_boss_1");
+            estate.CompletedPlotQuests.Add($"region_{zone}_boss_2");
+            var strongest = QuestBoard.PlotOffers(estate, dd1, new[] { zone }).Single(q => q.Dungeon == zone && q.BossId == master.Key);
             Assert.Equal(5, strongest.Difficulty);
-            Assert.Contains(Assert.Single(strongest.Rewards, r => r.Type == "trinket" && r.Id != null && r.Id.StartsWith("trinket_")).Id, trophies);
+            Assert.Contains(Assert.Single(strongest.Rewards, r => r.Type == "trinket" && r.Id != null && r.Id.StartsWith("trinket_")).Id, master.Trinkets);
         }
         Assert.Empty(ZoneBase.BossesOf("crypts"));
         Assert.Empty(ZoneBase.BossesOf(null));

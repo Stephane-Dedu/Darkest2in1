@@ -193,7 +193,8 @@ public sealed class BattleLoot
     {
         zone = Core.Dungeon.ZoneBase.Of(zone);
         if (zone == null || boss == null || !_mash.TryGetValue(zone, out var levels) || levels.Count == 0) return null;
-        return levels[Level(levels.Keys, difficulty)].TryGetValue("boss", out var list) ? list.Where(e => e.Monsters.Contains(boss)).ToList() : null;
+        return levels[Level(levels.Keys, difficulty)].TryGetValue("boss", out var list)
+            ? list.Where(e => e.Monsters.Any(m => m == boss || Dd1Bestiary.Split(m).Family == boss)).ToList() : null;
     }
 
     /// <summary>Everyone who waits somewhere on a hand-made map, the quest's boss among them.</summary>

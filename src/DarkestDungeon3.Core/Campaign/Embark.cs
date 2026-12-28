@@ -185,6 +185,7 @@ public static class Embark
             PlotMap.PlaceGoal(map, goal);
         }
         else map = MapGenerator.Generate(dd1.MapGen.Find(quest.Dungeon, quest.Size, quest.Type), quest.MapSeed, dd1.Props(quest.Dungeon), goal);
+        Altar.Place(map, quest);
 
         var state = new ExpeditionState
         {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using DarkestDungeon3.Core.Expedition;
 
 namespace DarkestDungeon3.Core.Dd1;
 
@@ -18,6 +19,38 @@ public sealed class Dd1FoeDeeds
     public int Torch { get; internal set; }
     /// <summary>Whom it raises from a corpse, and how often it is the one or the other.</summary>
     public List<(string Effect, float Share)> Raises { get; } = new();
+    /// <summary>Whom it calls to its side.</summary>
+    public List<Dd1Call> Calls { get; } = new();
+}
+
+/// <summary>One call for help: DD1 rolls whether anybody comes, then who it is. Of some no more than so many may stand there
+/// at once; they are left out of the draw.</summary>
+public sealed class Dd1Call
+{
+    /// <summary>Somebody who may come: his family, how likely he is against the others, how many of his kind may stand there
+    /// (0: as many as there is room for) and the effect that brings him.</summary>
+    public sealed class Caller
+    {
+        public string Family, Effect;
+        public float Weight;
+        public int Most;
+    }
+
+    public float Chance { get; internal set; } = 1f;
+    public IReadOnlyList<Caller> Who { get; internal set; }
+    /// <summary>Whether it can happen that nobody comes although there is room.</summary>
+    public bool MayFail => Chance < 1f || Who.All(w => w.Most > 0);
+
+    /// <summary>Who comes this time, by his number, or -1.</summary>
+    internal int Draw(Func<string, int> standing, Rng rng)
+    {
+        if (Chance < 1f && rng.NextDouble() >= Chance) return -1;
+        var free = Enumerable.Range(0, Who.Count).Where(i => Who[i].Most == 0 || standing(Who[i].Family) < Who[i].Most).ToList();
+        double at = rng.NextDouble() * free.Sum(i => Who[i].Weight);
+        foreach (int i in free)
+            if ((at -= Who[i].Weight) < 0) return i;
+        return free.Count > 0 ? free[free.Count - 1] : -1;
+    }
 }
 
 /// <summary>
@@ -109,7 +142,7 @@ public sealed class Dd1FoeRules
         if (e.Has("keyStatus")) { to.Against.Add(AgainstTheMarked(e.Float("damage_low_multiply"))); return true; }
         if (e.Int("torch_decrease") > 0) { to.Torch += e.Int("torch_decrease"); return true; }
         if (e.Int("kill") > 0) { to.After.Add("instant_kill"); return true; }
-        if (e.Int("summon_count") > 0) { Summon(e, to); return true; }
+        if (e.Int("summon_count") > 0) { Summon(e, to, chance); return true; }
 
         var on = e.Str("target", "target").StartsWith("performer", StringComparison.Ordinal) ? to.Self : to.Target;
         int before = on.Count + to.After.Count, turns = e.Has("duration") ? e.Int("duration") : Turns;
@@ -274,20 +307,31 @@ public sealed class Dd1FoeRules
         return Effect(id, chance, "buffs," + id);
     }
 
-    // DD1 either puts a newcomer at the front of the line or lets it rise where a corpse lies.
-    private void Summon(DarkestRecord e, Dd1FoeDeeds to)
+    // DD1 puts a newcomer at the front of the line unless it names a rank, or lets it rise where a corpse lies.
+    private void Summon(DarkestRecord e, Dd1FoeDeeds to, float chance)
     {
         var who = e.Values("summon_monsters");
         var weights = who.Select((_, i) => e.Float("summon_chances", i, 1f)).ToList();
         bool fromACorpse = string.Equals(e.Str("summon_rank_is_previous_monster_class"), "true", StringComparison.OrdinalIgnoreCase);
+        var ranks = e.Values("summon_ranks");
+        var some = new List<Dd1Call.Caller>();
         for (int i = 0; i < who.Count; i++)
         {
             string id = _foe(who[i]);
             if (id == null) { Unsaid.Add(e.Str("name", "summon") + ":" + who[i]); continue; }
             Called.Add(who[i]);
-            if (fromACorpse) to.Raises.Add((Effect("dd3_raise_" + id, 1f, "m_ChangeClassActorId," + id, "m_AddTurn,0", "all_conditions,target_is_corpse"), weights[i] / weights.Sum()));
-            else to.Self.Add(Effect("dd3_call_" + id, 1f, "m_SummonClassActorId," + id, "m_SummonLocationType,FRONT", "m_SummonIfRoom,True"));
+            if (fromACorpse) { to.Raises.Add((Effect("dd3_raise_" + id, 1f, "m_ChangeClassActorId," + id, "m_AddTurn,0", "all_conditions,target_is_corpse"), weights[i] / weights.Sum())); continue; }
+            // Some act in the round they come in.
+            bool behind = i < ranks.Count && ranks[i].All(c => c > '2'), atOnce = e.Float("summon_does_roll_initiatives", i) > 0;
+            var lines = new List<string> { "m_SummonClassActorId," + id, "m_SummonLocationType," + (behind ? "BACK" : "FRONT"), "m_SummonIfRoom,True" };
+            if (atOnce) lines.Add("m_SummonAddToTurnOrderAfterCurrentTurnIndex,1");
+            some.Add(new Dd1Call.Caller
+            {
+                Family = Dd1Bestiary.Split(who[i]).Family, Weight = weights[i], Most = (int)e.Float("summon_limits", i),
+                Effect = Effect("dd3_call_" + id + (behind ? "_behind" : "") + (atOnce ? "_at_once" : ""), 1f, lines.ToArray()),
+            });
         }
+        if (some.Count > 0) to.Calls.Add(new Dd1Call { Chance = chance, Who = some });
     }
 
     private string Effect(string id, float chance, params string[] lines)

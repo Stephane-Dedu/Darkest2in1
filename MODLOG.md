@@ -13864,3 +13864,19 @@ creatures, whole, with their skills, bodies and sounds:
   out, so that only its rim shows. The game leaves out what looks away, so ink needs no shader. `bake.py` knows ink: it takes no light and keeps none away.
 - A sheet must look outward (`_side`), or the game does not draw it: the first oyster came out as a lip and a pearl. `view.shot(strict=True)` leaves out what looks away, as the game does.
 - New objects can go to the PC as loose files in `props/` beside the volumes; `props.json` there must name all of them.
+
+## 2026-12-28 · The altar of the past, and one line of bosses for a region
+
+- The owner's plan of 15:42 and 15:48: DD1's bosses remade in DD2's 3D, called back by an altar in the last room; no flood of bosses (one at level 1, one at 3, DD2's at 5); trophies unlock the Mountain; DD1's bosses
+  drop their best trinket.
+- `Campaign/LairLine`: a region's line of three (`region_<zone>_altar_1`, `_altar_2`, `_boss_3`; the older `_boss_1` and `_boss_2` count as those steps), the one beside it (`_second_3`), `Trophies`,
+  `MountainReady`, and `Migrate` for older campaigns (`Estate.LairPlan`, `Estate.MountainOpen`). `LairBoss` in `ZoneBase` has `Tiers`, `Altar`, `Second` ("beside" in zones.json), `Trophy`, `Trinkets`, `Monster`.
+- `QuestOffer.Tale`: DD1's own quest for an old boss. The Ancestor tells its first part on the way, greets the boss and buries him with DD1's lines; the pay is that quest's.
+- `Expedition/Altar`: the boss room gets the curio `altar_of_the_past`. While it sleeps the room does not block (`Crawl.AltarHere`), and `WakeAltar` begins the fight. `Room.CurioTaken` is "awake" here; what is left of it
+  is shown when the room is cleared.
+- `ExpeditionViewStage.Past`: fires and lamps go out one after the other in 1.5 s, the paint sinks to a cold third, the altar has a light of its own (an additive halo) and the figures stand in it; the fight waits for that
+  (`_fightNotBefore`). `Dd1FoeLooks.FromTheDark`: whoever it called is black at first and gains his colours in 1.8 s.
+- **Summons**: DD1 draws one of several (`summon_chances`), rolls whether anybody comes (`chance`), allows some only so many at once (`summon_limits`) and puts them in front or behind (`summon_ranks`). DD2 has an effect
+  for each of them, so such a skill exists once for every choice (`Dd1Call`, `Dd1FoeWay`) and the foe draws one when it decides. DD1's corpses give up their rank to a newcomer (`m_IsSummonReplacable`).
+- `life_link`: DD1's dead of the Ruins fall with the Necromancer. DD2 checks such a name against its classes, so his class is made known (without his body) when one of them is.
+- The altar's model is ours (`tools/artkit/altar.py`): stone in relief, signs whose cuts shine, a glass turned on a lathe, bones for its frame; broken, it has lost a horn and its sand.

@@ -180,6 +180,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         var light = _choice.LightAt(_viewX, px, _mirrored);
         if (_atCamp) light = light.Burning(HeroLight.Flicker(Time.unscaledTime));
         if (_void > 0f) light = HeroLight.Mix(light, Starlight, _void);
+        if (_past > 0f) light = HeroLight.Mix(light, PastLight, _past);
         return light.Scaled(LightStrength);
     }
 
@@ -201,7 +202,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (driver.Phase == Phase.Fighting)
         {
             if (!Dd1Backdrop.ShowsPartyScene || !(Dd2Combat.CoverAlpha <= 0f)) return null;
-            return name + (_sky >= 1f ? "-stars" : "") + "-fight";
+            return name + (_sky >= 1f ? "-stars" : _past >= 1f ? "-past" : "") + "-fight";
         }
         if (driver.Phase != Phase.Crawling) return null;
         if (RunsThroughGate) return null;
@@ -212,6 +213,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
         if (!(TextureFor(exp) != null)) return null;
         if (_void > 0f) return _sky < 1f ? null : name + "-stars";
+        if (_past > 0f) return null;
         return name;
     }
 
@@ -265,6 +267,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         var exp = driver?.Expedition;
         TickFarewell(driver?.Phase);
         TickStars(driver, exp);
+        TickPast(driver);
         DrawFight(driver, exp);
         Shade = driver?.Phase is not (Phase.Crawling or Phase.Fighting) ? 0f : SceneComing(driver) ? 1f
             : Mathf.MoveTowards(Shade, _nightfall ? 1f : 0f,
@@ -430,8 +433,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             Mathf.Min(.1f, Time.unscaledDeltaTime) / .32f);
         _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
-        bool dark = _void > 0f;
-        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark
+        bool dark = _void > 0f || _past > 0f;
+        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark || AltarGlows
             || TickCloseUp();
         _gatesChanged = false;
         if (moved)
@@ -871,6 +874,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private void ResetCatalog()
     {
         ReleaseStars();
+        ReleaseHalo();
         ReleaseGates();
         ReleaseScene();
         ReleaseCamera();

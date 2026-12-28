@@ -31,7 +31,8 @@ public static class CaretakerGoals
             {
                 string id = boss.QuestId(zone, tier);
                 bool complete = estate.CompletedPlotQuests.Contains(id);
-                if (CampaignRegions.Enabled(estate, zone) || complete)
+                // Older campaigns have beaten some of them at levels they no longer come at.
+                if (complete || boss.Tiers.Contains(tier) && CampaignRegions.Enabled(estate, zone))
                     goals.Add(new CaretakerQuestGoal { Id = id, Region = zone, BossId = boss.Key, Tier = tier, Complete = complete });
             }
         foreach (var plot in dd1.Goals?.Plot ?? Enumerable.Empty<PlotQuest>())

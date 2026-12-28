@@ -44,7 +44,7 @@ public sealed class Crawl
         if (!CanNavigate || heroId == null || !_party.Alive.Contains(heroId)) return null;
         string curio = CurioHere;
         if (curio == null) return null;
-        if (curio == FadedMemory.CurioId) return null; // the encounter controller owns entry; supplies cannot consume it
+        if (curio is FadedMemory.CurioId or Altar.CurioId) return null; // the encounter controller owns entry; supplies cannot consume it
 
         bool isGoal = State.InRoom ? CurrentRoom.IsQuestGoal : CurrentTile.IsQuestGoal;
         if (isGoal && State.Goal?.CurioName != null)   // the opening raid's goal is a room, and the chest in it a chest
@@ -224,7 +224,7 @@ public sealed class Crawl
     public void SkipCurio()
     {
         if (!CanNavigate) return;
-        if (CurioHere == FadedMemory.CurioId) return;
+        if (CurioHere is FadedMemory.CurioId or Altar.CurioId) return;
         // A quest curio is never skipped for good: the quest needs it.
         if (State.InRoom) { if (CurrentRoom.CurioId != null && !CurrentRoom.IsQuestGoal) CurrentRoom.CurioTaken = true; }
         else if (CurrentTile is { Content: HallContent.Curio, IsQuestGoal: false } t) t.Resolved = true;
@@ -264,10 +264,23 @@ public sealed class Crawl
         return Flush();
     }
 
+    /// <summary>The altar of the past stands here, and nobody has touched it yet: whom it calls is not there.</summary>
+    public bool AltarHere => State.InRoom && Altar.Sleeps(CurrentRoom);
+
+    /// <summary>A hero lays a hand on it: the old boss stands before the party.</summary>
+    public List<CrawlEvent> WakeAltar(string heroId)
+    {
+        _events.Clear();
+        if (!CanNavigate || !AltarHere || heroId == null || !_party.Alive.Contains(heroId)) return Blocked();
+        CurrentRoom.CurioTaken = true;
+        EmitBattle(CrawlEventType.Battle, null, corridor: false, NextRng(), State.RoomId);
+        return Flush();
+    }
+
     /// <summary>A fight or obstacle the party has to deal with before it can go on.</summary>
     public bool IsBlocked =>
         State.InRoom
-            ? CurrentRoom.HasBattle && !CurrentRoom.Cleared
+            ? CurrentRoom.HasBattle && !CurrentRoom.Cleared && !AltarHere
             : CurrentTile != null && !CurrentTile.Resolved
               && (CurrentTile.Content is HallContent.Battle or HallContent.Obstacle
                   || (CurrentTile.Content == HallContent.Trap && CurrentTile.Scouted));   // DD1: a spotted trap stops the party until dealt with
@@ -308,7 +321,7 @@ public sealed class Crawl
         else if (State.Camp == null)
         {
             // Older saves have no surprise snapshot; don't invent or reroll one.
-            if (State.InRoom && CurrentRoom.HasBattle && !CurrentRoom.Cleared)
+            if (State.InRoom && IsBlocked)
                 Emit(CrawlEventType.Battle, roomId: State.RoomId);
             else if (!State.InRoom && CurrentTile is { Resolved: false } tile)
             {
@@ -461,6 +474,7 @@ public sealed class Crawl
             // the room's (a camp ambush) is simply over: otherwise the crawl would wait for ever on an encounter
             // that nothing on the map can restart.
             if (!wayBack && IsBlocked) return Flush();
+            if (CurrentRoom?.CurioId == Altar.CurioId) CurrentRoom.CurioTaken = false;   // he goes back to where he was called from
             if (wayBack)
             {
                 State.CorridorId = corridor.Id;
@@ -652,7 +666,7 @@ public sealed class Crawl
         int difficulty = State.Quest?.Difficulty ?? 1;
         State.FightMonsters = Visitor is { } visitor ? new List<string> { visitor }
             : (named != null ? _content?.Battles?.NamedEncounter(State.Quest?.Dungeon, difficulty, named, NextRng()) : null)
-              ?? (kind == "boss" ? _content?.Battles?.BossEncounter(State.Quest?.Dungeon, difficulty, State.Quest?.BossId, NextRng()) : null)
+              ?? (kind == "boss" ? _content?.Battles?.BossEncounter(State.Quest?.Dungeon, difficulty, Altar.Boss(State.Quest)?.Monster ?? State.Quest?.BossId, NextRng()) : null)
               ?? _content?.Battles?.RollEncounter(State.Quest?.Dungeon, difficulty, kind, NextRng()) ?? new List<string>();
         State.FightAt = FightSpot;
         return State.FightMonsters;
@@ -809,7 +823,7 @@ public sealed class Crawl
     // ---- camping ----
 
     /// <summary>DD1 camps need firewood and a safe (cleared) room.</summary>
-    public bool CanCamp => CanNavigate && State.InRoom && !IsBlocked && State.Pack.Count(Supply.Firewood) > 0;
+    public bool CanCamp => CanNavigate && State.InRoom && !IsBlocked && !AltarHere && State.Pack.Count(Supply.Firewood) > 0;
 
     /// <summary>Camp controls wait until the current result or encounter has finished.</summary>
     public bool CanContinueCamp => !State.Ended && State.Camp != null && !HasPendingEvent;
@@ -1060,9 +1074,10 @@ public sealed class Crawl
 
         if (firstVisit && !room.IsSecret) Scout(room, enteringDungeon);
 
-        if (room.HasBattle && !room.Cleared)
+        bool altar = Altar.Sleeps(room);
+        if (room.HasBattle && !room.Cleared && !altar)
             EmitBattle(CrawlEventType.Battle, null, corridor: false, NextRng(), room.Id);
-        else if (firstVisit && room.CurioId != null && room.Content is RoomContent.Curio or RoomContent.Treasure)
+        else if (firstVisit && room.CurioId != null && (altar || room.Content is RoomContent.Curio or RoomContent.Treasure))
             Emit(CrawlEventType.Curio, roomId: room.Id, contentId: room.CurioId);
 
         CheckQuest();

@@ -53,7 +53,7 @@ internal sealed partial class CrawlUi
 
     private static Texture2D Scroll(string file) => Art.Dd1("scrolls", file);
     private static string CurioWords(string id, string otherwise = null) => Dd1Text.Get("curios", id) ?? otherwise;
-    private static string CurioName(string curio) =>
+    private static string CurioName(string curio) => curio == Altar.CurioId ? "Altar of the Past" :
         (ExpeditionViewStage.HasProp(curio) ? null : NativeCurioArt.DisplayName(curio)) ?? CurioWords("str_curio_title_" + curio)
             ?? CurioWords("str_curio_title_" + Session.Current.Content.Curios.WordsOf(curio), HamletUi.Pretty(curio));
 
@@ -110,6 +110,18 @@ internal sealed partial class CrawlUi
             page.Say("A remnant of another age. Its horrors have not forgotten you. Enter the memory and face the horror within.");
             if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Confront the past.")) { _curioPanel = null; D.Investigate(D.SelectedHeroId, null); return; }
             if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Leave it")) _curioPanel = null;
+            return;
+        }
+        if (curio == Altar.CurioId)
+        {
+            page.Say("The dial on its face has stopped. The sand in its glass falls and never runs out. Somebody waits on the other side. Lay a hand on the stone, and the past is here.");
+            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Touch it", tip: $"{SelectedName} will do it, and whoever the altar holds will stand before the party.\nNobody can camp here as long as it waits."))
+            {
+                _curioPanel = null;
+                Investigate(D.SelectedHeroId, null);
+                return;
+            }
+            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Not yet")) _curioPanel = null;
             return;
         }
         bool quest = crawl.QuestItemNeededHere != null;

@@ -116,6 +116,7 @@ public class FoeTests
         foreach (var foe in Everyone())
         {
             var known = new HashSet<(string, string)>(Perch.Select(m => ("ActorDataClass", Dd1Foe.IdOf(m))));      // the nest names its bird
+            if (foe.LivesBy != null) known.Add(("ActorDataClass", Dd1Foe.IdOf(foe.LivesBy)));                      // DD2 is told his name first
             known.UnionWith(foe.Calls.Select(Foes.Of).Where(c => c != null).Select(c => ("ActorDataClass", c.Id)));
             foreach (var (kind, id, text) in foe.Rules)
             {
