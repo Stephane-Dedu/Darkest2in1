@@ -94,6 +94,7 @@ internal static class CombatAssetPrewarm
             var zones = Session.Current?.Zones;
             bool oldRoad = quest.MapName == Core.Dungeon.PlotMap.Opening && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon);
             var plans = zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, quest.BossId).ToList() ?? new List<FightPlan>();
+            var old = Altar.Boss(quest);
             QueueBeats();
             QueueScene("combat");
             _battles = new List<string>();
@@ -112,10 +113,15 @@ internal static class CombatAssetPrewarm
                 QueueArena(plan);
                 // Only the road's own bandits wait there.
                 if (oldRoad) _enemies.AddRange(zones.OldRoadEnemies(plan.Kind) ?? new List<string>());
+                else if (old != null && plan.Kind == FightKind.Boss) continue;      // whom the altar calls is one of DD1's groups
                 else _battles.Add(plan.Battle);
             }
             if (!oldRoad && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon) && Session.Current?.Content?.Battles is { } groups)
+            {
                 foreach (string monster in groups.Everyone(quest.Dungeon, quest.Difficulty)) Foes.Enqueue(monster);
+                if (old != null && expedition.Map is { } its)
+                    foreach (string monster in groups.OnMap(its, quest.Dungeon, quest.Difficulty, old.Monster)) Foes.Enqueue(monster);
+            }
             else if (quest.Dungeon == Core.Campaign.QuestBoard.DarkestDungeon && expedition.Map is { } map && Session.Current?.Content?.Battles is { } set)
                 foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, quest.BossId)) Foes.Enqueue(monster);
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");

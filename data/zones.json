@@ -122,7 +122,7 @@
         "5": { "hall": ["table:fanatic_mashes_hard_champions"], "room": ["table:fanatic_mashes_brutal_champions"] }
       },
       "bosses": {
-        "necromancer": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" },
+        "necromancer": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior", "scenery": true },
         "librarian": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" },
         "exemplar": { "battle": "config:cultist_guardian_biome_3_boss_1", "arena": "combat_arena_city_cultist", "scenery": true }
       }

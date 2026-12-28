@@ -1440,6 +1440,8 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
   region's master (DD2's own) the last. The boss beside the line (Exemplar, Meat Hook, Mother, Archduke) has one quest at level 5, after the master is dead. (`LairLine`, `lairs` in `data/zones.json`.)
   - Altars that stand: Sprawl level 1, the Necromancer. To do: Prophet; Swine Prince, Flesh; Hag, Brigand cannon; Siren, Drowned Crew. Until then the region's master holds those steps too.
 - [?] The masters' trophies (DD2's own items) open the Mountain's four quests, each the next one, from whichever region. It was region level 6. DD1's own dungeons, if switched on, open it as in DD1.
+  - [?] The trophy stands among the rewards on the letter and on the results page; the Mountain's page shows all four, whose the missing ones are, and what opens its next quest.
+- [?] DD1's trinkets against a kind of monster (Human, Beast, Unholy, Eldritch) act on DD2's enemies too, their boxes say who is meant, and DD2 names the kind under an enemy's name.
 - [?] An old boss leaves DD1's best trinket for it, also at level 1; the bosses beside the line leave one of the Ancestor's own.
 - [?] Campaigns from before: every won quest counts (a master met at level 1 or 3 is that step), a master beaten at level 5 gives his trophy, an open Mountain stays open; this week's board gets the new quests.
 - [?] The altar itself: it stands in the last room and nobody else does; the party may leave it and come back, but not camp before it. Touched, it puts out every fire and lamp of the place, the

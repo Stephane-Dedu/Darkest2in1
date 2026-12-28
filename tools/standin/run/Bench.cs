@@ -470,6 +470,10 @@ namespace Run
             Dd2Combat.InFight = true;
             Host.Fighting = true;           // else DD2 leaves out what its fighters do at the start and end of turns and rounds
             Dd1FoeFights.Begin();
+            MonsterMarks.Set();
+            // HUNTS=unholy: every hero strikes that kind of monster ten times as hard, which shows whether DD2 knows it for one
+            if (Environment.GetEnvironmentVariable("HUNTS") is { } hunted)
+                FightBuffs.Apply(heroes.Select(g => (g, new DarkestDungeon3.Core.Dd1.Dd1Buff { Id = "hunts_" + hunted, Stat = "combat_stat_multiply", Sub = "damage_low", Amount = 9f, Rule = "monsterType", RuleString = hunted })));
             string end = "no end";
             int rounds = 0;
             try

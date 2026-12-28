@@ -31,6 +31,10 @@ public static class LairLine
          where estate.CompletedPlotQuests.Contains(master.Boss.QuestId(master.Zone, Last))
          select (master.Zone, master.Boss.Trophy)).ToList();
 
+    /// <summary>The trophy that waits at the end of this quest, or null: a region's master leaves it at his strongest.</summary>
+    public static string TrophyOf(QuestOffer quest) =>
+        ZoneBase.BossOf(quest) is { Trophy: { } trophy } master && quest.PlotId == master.QuestId(quest.Dungeon, Last) ? trophy : null;
+
     /// <summary>The regions' masters, who leave a trophy at their strongest.</summary>
     public static IEnumerable<(string Zone, LairBoss Boss)> Masters() =>
         from zone in CampaignRegions.Primary

@@ -335,7 +335,8 @@ internal static class HeroSheet
             if (png != null) { GUI.DrawTexture(r, png, ScaleMode.ScaleToFit); return; }
         }
         var sprite = Dd2.ItemIcons.Get(id);
-        if (sprite != null) Art.DrawSprite(r, sprite);
+        // DD1's slots are twice as tall as wide and DD2's pictures are square: they hang in the middle.
+        if (sprite != null) Art.DrawSprite(r.height > r.width ? new Rect(r.x, r.center.y - r.width / 2f, r.width, r.width) : r, sprite);
         else if (Dd2.ItemIcons.HasNone(id))   // and not one that is still being read
         {
             Gui.Fill(r, new Color(0.1f, 0.08f, 0.06f, 0.9f));
@@ -361,7 +362,7 @@ internal static class HeroSheet
     /// <summary>DD2's type hierarchy around the campaign's native or DD1 trinket effects.</summary>
     internal sealed class TrinketDescription
     {
-        internal string Name, Rarity, Requirement, Effects;
+        internal string Name, Rarity, Requirement, Effects, Note;
         internal Color RarityColour;
     }
 
@@ -369,10 +370,11 @@ internal static class HeroSheet
     {
         if (Dd2.Dd1TrinketData.Get(id) is { } memory)
         {
-            return new TrinketDescription { Name = TrinketName(id), Rarity = HamletUi.Pretty(memory.Rarity),
+            // DD1 calls these trophies; here that word belongs to what the regions' masters leave.
+            return new TrinketDescription { Name = TrinketName(id), Rarity = memory.Rarity == "trophy" ? "Boss Relic" : HamletUi.Pretty(memory.Rarity),
                 RarityColour = Dd1Palette.Get(memory.Rarity, Gui.Dd1Class),
                 Requirement = memory.HeroClasses.Count == 0 ? null : string.Join(", ", memory.HeroClasses.Select(HamletUi.Pretty)) + " only",
-                Effects = Dd2.Dd1TrinketData.Description(id) };
+                Effects = Dd2.Dd1TrinketData.Description(id), Note = Dd2.Dd1TrinketData.Note(id) };
         }
         var t = Dd2.Dd2Catalog.Tables.Trinkets.TryGetValue(id, out var tr) ? tr : null;
         return new TrinketDescription { Name = TrinketName(id), Rarity = t == null ? "Trinket" : HamletUi.Pretty(t.Rarity),
@@ -383,7 +385,7 @@ internal static class HeroSheet
     public static void TrinketTip(string id, string hint = null, Rect? anchor = null)
     {
         var item = DescribeTrinket(id);
-        Gui.EquipmentTip(item.Name, item.Rarity, item.RarityColour, item.Requirement, item.Effects, hint, anchor);
+        Gui.EquipmentTip(item.Name, item.Rarity, item.RarityColour, item.Requirement, item.Effects, hint, anchor, item.Note);
     }
 
     /// <summary>DD2 rarity labels retain the installed palette; DD1 memories retain their own rarity tiers.</summary>

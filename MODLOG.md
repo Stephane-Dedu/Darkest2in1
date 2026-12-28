@@ -13880,3 +13880,18 @@ creatures, whole, with their skills, bodies and sounds:
   for each of them, so such a skill exists once for every choice (`Dd1Call`, `Dd1FoeWay`) and the foe draws one when it decides. DD1's corpses give up their rank to a newcomer (`m_IsSummonReplacable`).
 - `life_link`: DD1's dead of the Ruins fall with the Necromancer. DD2 checks such a name against its classes, so his class is made known (without his body) when one of them is.
 - The altar's model is ours (`tools/artkit/altar.py`): stone in relief, signs whose cuts shine, a glass turned on a lathe, bones for its frame; broken, it has lost a horn and its sand.
+
+## 2026-12-28 · Trophies to look at, and DD1's kinds of monsters on DD2's enemies
+
+- **Trophies**: `LairLine.TrophyOf(quest)` names what waits at the end of a master's last quest. `Ui/Trophies.cs` draws DD2's own pictures (`ItemIcons.Get("trophy_…")`): among the rewards on the quest's letter
+  and on the results page, and all four on the Mountain's page, those that are missing as shadows with whose they are. The page says how many of the four quests are done and what opens the next.
+- **DD1's kinds** (`Core/Dd1/MonsterKinds.cs`): man, beast, unholy, eldritch. DD1's own monsters name theirs (`enemy_type`). DD2's enemies get them from their tags (`Dd2/MonsterMarks.cs`, once, before the first
+  fight): cadaver, gaunt, ghoul and Death are unholy; coastal, cosmic, cultist eldritch as DD1's Cove; animals beasts; fanatics, brigands, soldiers, gentry, witches men; swine and beastmen both. Bloodsuckers
+  are none of these, as in DD1. DD1's rule `monsterType` is a condition on such a tag now, so the Slayer's Rings, the Necromancer's Collar and a dozen more act, and may be found. Before, "eldritch" meant
+  only cultists and the other three did nothing.
+  - DD2: `ConditionType.TAG` asks `ActorInstance.GetActiveTags`, which reads the class. `ActorDataClass.m_Tags` is a private list that may still be added to after the library is read. Under an enemy's
+    name DD2 writes every tag that has a word `tag_<tag>`, joined by " / "; the line is right-aligned and may run on to the left.
+  - Bench: `HUNTS=unholy ./go.sh play bench=…` gives every hero ten times the damage against that kind. Unholy: DD1's skeletons and the Tangle fall in 2 to 3 rounds instead of 4 to 5, brigands and the Shroud
+    do not notice; eldritch: the Shroud only; man: brigands only.
+- The quest map drew its box of words before the Ancestor's subtitle, which then lay over it. It uses the shared pass now. DD2's square trinket pictures hang in the middle of DD1's tall slots.
+- Stand-in: `won=<plot quests>` (they are behind the campaign, every region at its last level, a new board), `letter=@<region>` chooses a region without a quest (click its name to go there).

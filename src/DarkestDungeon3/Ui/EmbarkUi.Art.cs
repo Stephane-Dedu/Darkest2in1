@@ -78,19 +78,27 @@ internal sealed partial class EmbarkUi
     /// Shrieker's perch, stand in two rows without words.</summary>
     private static void DrawRewards(QuestOffer q)
     {
-        int count = Mathf.Min(q.Rewards.Count, 10);
+        string trophy = LairLine.TrophyOf(q);
+        int pieces = Mathf.Min(q.Rewards.Count, 10), count = pieces + (trophy == null ? 0 : 1);
         bool rows = count > 5;
         int across = rows ? (count + 1) / 2 : count;
         float step = Mathf.Min(82f, 336f / (float)Mathf.Max(1, across));
         float wide = rows ? 39f : Mathf.Min(58f, step - 6f);
+        int words = step < 75f ? 19 : 22;   // five words beside each other would run together
         for (int i = 0; i < count; i++)
         {
-            var reward = q.Rewards[i];
-            bool trinket = reward.Type == "trinket";
             int row = i / Mathf.Max(1, across);
             float left = 325f - step * (float)Mathf.Min(across, count - row * across) / 2f;
             var cell = new Rect(left + (float)(i % across) * step, rows ? 711f + 80f * row : 721f, step, rows ? 80f : 148f);
             var place = new Rect(cell.center.x - wide / 2f, cell.y + 1f, wide, wide * 2f);
+            if (i == pieces)
+            {
+                Trophies.Slot(place, q, trophy);
+                if (!rows) ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), "Trophy", words, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+                break;
+            }
+            var reward = q.Rewards[i];
+            bool trinket = reward.Type == "trinket";
             if (!trinket)
             {
                 var icon = Art.InventoryIcon(reward.Type, reward.Amount, reward.Type == "gold" ? 1750 : 99);
@@ -105,7 +113,7 @@ internal sealed partial class EmbarkUi
             }
             if (!rows)
                 ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), trinket ? "Trinket"
-                    : Gui.Num(reward.Amount, "#,0"), 22, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+                    : Gui.Num(reward.Amount, "#,0"), words, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
             if (trinket && reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id))
             {
                 if (cell.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(reward.Id);
@@ -131,13 +139,22 @@ internal sealed partial class EmbarkUi
         }
         var (heading, words) = NothingThere(_focusedZone);
         DrawStripHeading(heading, ExpeditionSkin.Ivory);
-        ExpeditionSkin.TextFit(new Rect(163f, 328f, 326f, 178f), words, 24, ExpeditionSkin.Ivory);
+        bool trophies = _focusedZone == QuestBoard.DarkestDungeon && !E.MountainOpen;
+        ExpeditionSkin.TextFit(new Rect(163f, trophies ? 320f : 328f, 326f, trophies ? 118f : 178f), words, 24, ExpeditionSkin.Ivory);
+        if (trophies) Trophies.Row(new Rect(163f, 444f, 326f, 72f));
     }
 
     private static (string Heading, string Words) NothingThere(string zone)
     {
-        if (zone == QuestBoard.DarkestDungeon && !E.ZoneXp.Values.Any(xp => S.Campaign.ZoneLevel(xp) >= QuestBoard.DarkestDungeonAt))
-            return ("Not yet", $"The mountain waits. Its first quest comes the week after one of your regions has reached level {QuestBoard.DarkestDungeonAt}.");
+        if (zone == QuestBoard.DarkestDungeon)
+        {
+            int behind = S.Campaign.Goals.Plot.Count(p => p.Dungeon == zone && p.Progression && E.CompletedPlotQuests.Contains(p.Id));
+            if (behind >= 4) return ("Silence", "Nothing is left to be done under the mountain.");
+            if (LairLine.MountainReady(E, S.Campaign, CampaignRegions.Open(E, S.Campaign)))
+                return ("The way is open", "Word of what waits there comes with the next week.");
+            return behind == 0 ? ("Not yet", "The mountain opens to a trophy: what the master of a region leaves to the champions who kill him.")
+                : ("Another trophy", $"{(behind == 1 ? "One of its four quests is" : behind == 2 ? "Two of its four quests are" : "Three of its four quests are")} behind you. The next waits for the trophy of another region's master.");
+        }
         if (zone != QuestBoard.DarkestDungeon && !CampaignRegions.Unlocked(E, S.Campaign, zone))
             return ("The road is closed", $"Word of this place comes after {CampaignRegions.UnlockAfter(S.Campaign, zone)} finished quests. "
                 + $"You have finished {E.QuestsCompleted}.");

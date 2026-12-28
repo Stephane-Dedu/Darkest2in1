@@ -141,14 +141,22 @@ internal sealed class ResultsUi
         DrawFrames("raid_results.items_frames", 230f);
         Gui.Text(new Rect(760, 241, 400, 42), Words("quest_inventory_title", "Quest Rewards"), 27, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
         if (report.Rewards.Count == 0) Gui.Text(new Rect(720, 330, 480, 100), "The quest was left undone.", 24, Gui.Dim, TextAnchor.MiddleCenter);
+        string trophy = report.Result == "complete" ? LairLine.TrophyOf(report.Quest) : null;
+        int tiles = report.Rewards.Count + (trophy == null ? 0 : 1);
         for (int i = 0; i < report.Rewards.Count; i++)
         {
             var reward = report.Rewards[i];
-            ItemArt.Stack(Tile(308f, i, report.Rewards.Count), reward.Type == "trinket" ? "trinket:" + reward.Id : reward.Type,
+            ItemArt.Stack(Tile(308f, i, tiles), reward.Type == "trinket" ? "trinket:" + reward.Id : reward.Type,
                 reward.Amount, S.Content.Items.StackLimit(reward.Type));
         }
+        if (trophy != null)
+        {
+            Trophies.Slot(Tile(308f, tiles - 1, tiles), report.Quest, trophy);
+            Gui.Text(new Rect(700, 460, 520, 27), S.Save.Estate.MountainOpen ? $"{HeroSheet.TrinketName(trophy)} hangs in the Hamlet now."
+                : $"{HeroSheet.TrinketName(trophy)} opens the next quest of the Mountain.", 21, Gui.Gold, TextAnchor.MiddleCenter);
+        }
 
-        if (report.Stolen > 0)
+        if (report.Stolen > 0 && trophy == null)
             Gui.Text(new Rect(700, report.Rewards.Count == 0 ? 408 : 460, 520, 27), report.Stolen == 1 ? "The Shrieker carried off a trinket."
                 : $"The Shrieker carried off {report.Stolen} trinkets.", 21, Gui.Blood, TextAnchor.MiddleCenter);
 

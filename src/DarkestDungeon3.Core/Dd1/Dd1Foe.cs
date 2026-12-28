@@ -118,7 +118,7 @@ public sealed class Dd1Foe
         var made = new Dd1Foe
         {
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
-            Nature = string.Join(" / ", kit.Kinds.Where(Natures.ContainsKey).Select(k => Natures[k])),
+            Nature = string.Join(" / ", kit.Kinds.Select(MonsterKinds.Name).Where(n => n != null)),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
         made.Skills = kit.Skills.Where(s => body.Skills.ContainsKey(s.Id)).Select(s => made.Teach(s, body.Skills[s.Id], rules, kit.Tier)).ToList();
@@ -247,7 +247,7 @@ public sealed class Dd1Foe
         tags.AddRange(Tags(dd2("ActorDataClass", Body.Of)).Where(Creatures.Contains));
         if (Size > 1) tags.Add("large");
         if (kit.Boss) tags.Add("boss");
-        tags.AddRange(kit.Kinds.Select(k => "dd1_" + k));
+        tags.AddRange(kit.Kinds.Select(MonsterKinds.Tag));
         var kind = new List<string> { "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True" };
         if (kit.NeverStalls) kind.Add("m_IsStallInvalidating,True");
         if (kit.LifeLinkBaseClass != null && foe(kit.LifeLinkBaseClass + "_" + kit.Tier) is { } life)
@@ -258,12 +258,6 @@ public sealed class Dd1Foe
         }
         rules.Add("ActorDataClass", Id, kind.ToArray());
     }
-
-    private static readonly Dictionary<string, string> Natures = new()
-    {
-        ["man"] = "Human", ["beast"] = "Beast", ["unholy"] = "Unholy", ["eldritch"] = "Eldritch", ["stonework"] = "Stonework",
-        ["thatchery"] = "Thatchery",
-    };
 
     private static readonly HashSet<string> Creatures = new() { "gaunt", "cadaver", "military", "fanatic", "pillager", "animal", "vermin", "coven", "swine",
         "beastmen", "coastal", "cosmic", "cultist", "gentry", "ghoul", "dog", "carrion" };

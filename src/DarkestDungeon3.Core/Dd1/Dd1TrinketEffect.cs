@@ -18,6 +18,9 @@ public sealed class Dd1TrinketEffect
     /// <summary>DD1 has it, the mod does not: the text says so, and nothing happens.</summary>
     public bool Idle;
 
+    /// <summary>The kind of monster it is meant for (<see cref="MonsterKinds"/>), or null.</summary>
+    public string Kind;
+
     /// <summary>What it changes, and under which circumstances (empty for always). <see cref="Flat"/> is a plain number.</summary>
     public string Label = "", When = "";
     public bool Flat;
@@ -35,6 +38,10 @@ public sealed class Dd1TrinketEffect
     /// <summary>The lines a tooltip shows: two buffs that change the same thing under the same circumstances are one line.</summary>
     public static IEnumerable<string> Lines(IEnumerable<Dd1TrinketEffect> effects) =>
         effects.GroupBy(e => (e.Label, e.When, e.Flat, e.Idle)).Select(same => same.First().Say(same.Sum(e => e.Amount)));
+
+    /// <summary>Who is meant by the kinds of monsters these speak of, a line each.</summary>
+    public static IEnumerable<string> Notes(IEnumerable<Dd1TrinketEffect> effects) =>
+        effects.Where(e => !e.Idle).Select(e => MonsterKinds.Note(e.Kind)).Where(n => n != null).Distinct();
 
     public static float Total(IEnumerable<Dd1Buff> buffs, string key) =>
         buffs.Select(Adapt).Where(e => e != null && e.Stats != null && e.Condition == null && e.Key == key)
@@ -131,12 +138,13 @@ public sealed class Dd1TrinketEffect
                     b.RuleNumber, below ? "LESS_THAN" : "GREATER_THAN"); break;
             case "has_buff" when b.RuleString == "riposte":
                 when("while Riposting", "token_amount", "PERFORMER", "riposte", 1, "GREATER_THAN_OR_EQUAL"); break;
-            // DD1's mark is DD2's Combo, and its eldritch monsters are DD2's cultists.
+            // DD1's mark is DD2's Combo. Its kinds of monsters are marked on DD2's enemies too.
             case "actorStatus" when b.RuleString == "tagged":
                 when("vs Combo", "token_amount", "TARGET", "combo", 1, "GREATER_THAN_OR_EQUAL"); break;
             case "at_deaths_door": when("Death's Door", "health_percent", "PERFORMER", "", 0, "LESS_THAN_OR_EQUAL"); break;
-            case "monsterType" when b.RuleString == "eldritch":
-                when("vs Cultists", "tag", "TARGET", "cultist", 1, "GREATER_THAN_OR_EQUAL"); break;
+            case "monsterType" when MonsterKinds.Hunted.Contains(b.RuleString):
+                when("vs " + MonsterKinds.Name(b.RuleString), "tag", "TARGET", MonsterKinds.Tag(b.RuleString), 1, "GREATER_THAN_OR_EQUAL");
+                result.Kind = b.RuleString; break;
             default: idle(b.Rule); break;
         }
         return result;

@@ -43,7 +43,6 @@ internal sealed partial class EmbarkUi
         EstateButtons.Trinkets(E);
         if (trinkets) RealmInventory.Draw(E.Hero(_sheetHeroId), () => HeroSheet.RealmOpen = false);
         if (_error != null) ExpeditionSkin.Text(new Rect(560, 1040, 900, 36), _error, 23, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
-        ExpeditionSkin.DrawTip();
     }
 
     /// <summary>Draw a page. Covered by another, it is only painted, and nothing on it answers to the mouse.</summary>

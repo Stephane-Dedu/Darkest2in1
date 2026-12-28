@@ -27,7 +27,7 @@ internal static partial class Gui
     private static float TooltipBodySize => SingletonMonoBehaviour<CommonUiBhv>.Instance?.UseLargeTooltips == true ? 30 : 24;
 
     /// <summary>DD2 item hierarchy: Dunkel title at120%, Alegreya text, an80% interaction hint.</summary>
-    public static void EquipmentTip(string name, string rarity, Color rarityColour, string requirement, string effects, string hint = null, Rect? anchor = null)
+    public static void EquipmentTip(string name, string rarity, Color rarityColour, string requirement, string effects, string hint = null, Rect? anchor = null, string note = null)
     {
         if (Event.current.type != EventType.Repaint) return;
         float size = TooltipBodySize;
@@ -39,19 +39,21 @@ internal static partial class Gui
         AddTipLines(rarity, size, rarityColour);
         AddTipLines(requirement, size, Dd2Palette.Get("path_verbose", Dim));   // and the hero it is made for is blue
         AddEffectLines(_tip, effects, size);
+        int from = _tip.Count;
+        AddTipLines(note, size * .85f, NoteColour);
+        if (_tip.Count > from) _tip[from].Gap = 14;
         AddTipLines(hint, size * .8f, Dd2Palette.Get("item_discardline", Dim));
         if (!string.IsNullOrEmpty(hint)) _tip[_tip.Count - 1].Gap = 10;
     }
 
+    private static readonly Color NoteColour = new(.72f, .68f, .59f);
+
     /// <summary>The same box for what a hero is rather than wears; under the effects what the words in them mean, then the tale.</summary>
     internal static void QuirkTip(string name, string kind, Color kindColour, string effects, string note, string story, Rect? anchor)
     {
-        EquipmentTip(name, kind, kindColour, null, effects, null, anchor);
+        EquipmentTip(name, kind, kindColour, null, effects, null, anchor, note);
         if (Event.current.type != EventType.Repaint) return;
         int from = _tip.Count;
-        AddTipLines(note, TooltipBodySize * .85f, new Color(.72f, .68f, .59f));
-        if (_tip.Count > from) _tip[from].Gap = 14;
-        from = _tip.Count;
         AddTipLines(story, TooltipBodySize * .85f, new Color(.56f, .52f, .46f));
         if (_tip.Count > from) _tip[from].Gap = 14;
     }
@@ -124,12 +126,13 @@ internal static partial class Gui
     }
 
     /// <summary>A fixed reading area using the same text and trigger hierarchy as item hover tips.</summary>
-    internal static void EffectDescription(Rect area, string requirement, string effects, ref Vector2 scroll)
+    internal static void EffectDescription(Rect area, string requirement, string effects, ref Vector2 scroll, string note = null)
     {
         var lines = new List<TipLine>();
         if (!string.IsNullOrEmpty(requirement))
             lines.Add(new TipLine { Text = requirement, Size = TooltipBodySize, Colour = Dd2Palette.Get("path_verbose", Dim), Gap = 4 });
         AddEffectLines(lines, string.IsNullOrWhiteSpace(effects) ? "Description loading…" : effects, TooltipBodySize);
+        if (note != null) lines.AddRange(note.Split('\n').Select((n, i) => new TipLine { Text = n, Size = TooltipBodySize * .85f, Colour = NoteColour, Gap = i == 0 ? 14 : 4 }));
         float height = MeasureLines(lines, area.width - 12);
         bool overflow = height > area.height;
         var viewport = new Rect(area.x, area.y, area.width - 12, area.height - (overflow ? 26 : 0));
@@ -169,7 +172,7 @@ internal static partial class Gui
         if (Event.current.type != EventType.Repaint) return;
         if (_tip == null)
         {
-            // Embark has a local tip pass followed by UiRoot's shared pass.
+            // The satchel in a fight has a pass of its own, and UiRoot's shared pass follows it.
             if (_tipDrawFrame != Time.frameCount) { _tipShownAt = -10; _tipKey = null; }
             return;
         }

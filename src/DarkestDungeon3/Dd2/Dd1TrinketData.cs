@@ -22,6 +22,8 @@ internal static class Dd1TrinketData
         ? t.BuffIds.Select(b => Dd1TrinketEffect.Adapt(Session.Current.Content.Buffs.Get(b))).Where(b => b != null)
         : Enumerable.Empty<Dd1TrinketEffect>();
     public static string Description(string id) => string.Join("\n", Dd1TrinketEffect.Lines(Effects(id)));
+    /// <summary>What a word in its description means here, or null.</summary>
+    public static string Note(string id) => string.Join("\n", Dd1TrinketEffect.Notes(Effects(id))) is { Length: > 0 } note ? note : null;
 
     public static bool Register(string id)
     {

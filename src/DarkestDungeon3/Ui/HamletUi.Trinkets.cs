@@ -72,7 +72,7 @@ internal sealed partial class HamletUi
         ExpeditionSkin.Rule(new Rect(frame.x + 20, frame.y + 151, frame.width - 40, 5));
         string key = selectedId + "\n" + details.Requirement + "\n" + details.Effects;
         if (_wagonDescriptionKey != key) { _wagonDescriptionKey = key; _wagonEffectScroll = Vector2.zero; }
-        Gui.EffectDescription(layout.Description, details.Requirement, details.Effects, ref _wagonEffectScroll);
+        Gui.EffectDescription(layout.Description, details.Requirement, details.Effects, ref _wagonEffectScroll, details.Note);
         int cost = hamlet.WagonPrice(selectedId), gold = E.Get(Currency.Gold);
         Gui.Text(layout.Status, gold >= cost ? Gui.Num(cost, "#,0") + " gold" : "Need " + Gui.Num(cost - gold, "#,0") + " more gold",
             24, gold >= cost ? CampaignPanelSkin.Brass : CampaignPanelSkin.Red, TextAnchor.MiddleCenter);

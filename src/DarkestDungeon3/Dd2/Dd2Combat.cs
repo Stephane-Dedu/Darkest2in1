@@ -291,6 +291,7 @@ internal static class Dd2Combat
         CombatSupplies.Begin();
         ExplorationDots.Begin();
         Dd1FoeFights.Begin();
+        MonsterMarks.Set();
         Retreated = false;
         _retreatTries = 0;
         _round = 0;
