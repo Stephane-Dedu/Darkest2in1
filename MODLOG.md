@@ -13501,3 +13501,15 @@ Missing until now: DD1's blessings and curses from curios, their light, their cu
 - `.torch_increase`/`.torch_decrease` of a "global" effect change the light, `.cure` ends that hero's bleeding and blight.
 - The words are `str_curio_<curio>[_<item>]_<nothing|loot|effect|quirk|disease|purge|scout>`; some effects have their own
   (`Core Expedition/CurioTelling.cs`).
+
+## 2026-12-28 · New signposts, and a painting on the loading page
+
+- **Signposts** (`gates.py`, `sign`): DD2's own posts and boards of the Foetor, with rubble, flesh, skulls or barnacles at the foot, lit like the gate
+  behind them. The pack's `<region>-board.gltf` holds four different boards; way i hangs on board i (`ExpeditionViewStage.Gates.cs`). An older
+  build would draw all four on each other: **this pack needs a build from this commit on.**
+- **Loading page.** It showed a 1074 pixel picture stretched to 1920. DD1 fills the page with a painting; DD2's regions now do it with their own
+  rooms, drawn large without gates and party: pack `loading`, 13 pictures of 2400 x 1352, 36 MB (`loading.py`). `Core LoadingPictures` picks one
+  by the quest's seed and never the same twice in a row. The picture is read beside the game's loading, comes out of the dark in .7 s and
+  draws slowly nearer. Without the pack the old band stays.
+
+Checked in the stand-in: the signposts in all four regions, the page for the Sprawl and the Shroud. Not seen in the game.

@@ -12,7 +12,7 @@ internal sealed partial class ExpeditionViewStage
 {
     private readonly List<SceneMesh> _gateMeshes = new();
     private readonly List<SceneMesh> _postMeshes = new();
-    private readonly List<SceneMesh> _boardMeshes = new();
+    private readonly List<SceneMesh> _boardMeshes = new();        // up to four different ones, a way each
     private Mesh _beyondMesh, _nearMesh;
     private Material _beyondPaint, _nearPaint;
     private (ExpeditionState, int, int) _waysFor;
@@ -129,8 +129,7 @@ internal sealed partial class ExpeditionViewStage
             if (!ahead || !SignStands(exp)) continue;
             var post = gate * Matrix4x4.Translate(new Vector3(PaintedGates.SignX, 0f, PaintedGates.SignZ));
             foreach (var postMesh in _postMeshes) DrawPart(postMesh, post, cam);
-            for (int i = 0; i < WaysOn(exp).Count; i++)
-                foreach (var boardMesh in _boardMeshes) DrawPart(boardMesh, gate * Board(i), cam);
+            for (int i = 0; i < WaysOn(exp).Count; i++) DrawPart(_boardMeshes[i % _boardMeshes.Count], gate * Board(i), cam);
         }
     }
 

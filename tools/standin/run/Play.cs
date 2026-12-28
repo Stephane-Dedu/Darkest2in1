@@ -96,6 +96,18 @@ namespace Run
                     case "heads": { int n = I(a[0]); int gap = a.Length > 1 ? I(a[1]) : 1; var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; for (int i = 0; i < n; i++) { if (a.Length > 2) Stage.Film(gap); else Stage.Step(gap); var line = $"heads {i * gap,3}:"; foreach (var h in (System.Collections.IEnumerable)typeof(HeroStage).GetField("_heroes", bf).GetValue(HeroStage.Instance)) { var slot = (Transform)h.GetType().GetField("Item2").GetValue(h); var act = (Assets.Code.Actor.ActorBhv)h.GetType().GetField("Item3").GetValue(h); if (slot == null || act == null) continue; var t = act.GetComponentsInChildren<Transform>(); Transform B(string q) => t.FirstOrDefault(z => z.name.EndsWith(q, StringComparison.Ordinal)); var r = B("ROOTSHJnt"); var hd = B("Head_TopSHJnt"); var l = B("l_Leg_AnkleSHJnt"); var q2 = B("r_Leg_AnkleSHJnt"); float cm = 100f; line += $"  y{slot.localEulerAngles.y:0} pelvis {(r.position.y - slot.position.y) * cm:0} head {(hd.position.y - slot.position.y) * cm:0} feet {(l.position.y - slot.position.y) * cm:0}/{(q2.position.y - slot.position.y) * cm:0} at {(l.position.x - slot.position.x) * cm:0}/{(q2.position.x - slot.position.x) * cm:0}"; } Console.WriteLine(line); } break; }
                     case "tell": Ancestor.On(a[0], a.Skip(1).ToArray()); break;
                     case "ask": Console.WriteLine($"ancestor: speaking {Ancestor.Speaking} part {Dd1Audio.SpeechPart} says \"{Ancestor.Subtitle}\""); break;
+                    // look=<part of a place's file name>[,*]: the room or hall the party stands in becomes that place (*: turned round)
+                    case "look": {
+                        const System.Reflection.BindingFlags any = (System.Reflection.BindingFlags)60;
+                        var stage = ExpeditionViewStage.Instance; var pack = (ExpeditionViewPack)typeof(ExpeditionViewStage).GetField("_catalog", any).GetValue(stage); var x = D.Expedition; var deal = pack.Cast(x.Map, x.Seed);
+                        var looks = (SceneCast.Look[])typeof(SceneCast).GetField(x.InRoom ? "_rooms" : "_halls", any).GetValue(deal); int at = x.InRoom ? x.RoomId : x.CorridorId;
+                        var all = (x.InRoom ? ((System.Collections.IDictionary)typeof(ExpeditionViewPack).GetField("_rooms", any).GetValue(pack)).Values.Cast<ExpeditionViewPack.Scene[]>().SelectMany(q => q) : pack.Halls).ToList();
+                        var place = all.FirstOrDefault(q => q.File.Contains(a[0])); if (place == null) { Console.WriteLine("no place like " + a[0] + " among " + string.Join(", ", all.Select(q => System.IO.Path.GetFileNameWithoutExtension(q.File)))); break; }
+                        looks[at] = new SceneCast.Look(place, a.Length > 1); { var f = typeof(ExpeditionViewStage).GetField("_aroundFor", any); f.SetValue(stage, Activator.CreateInstance(f.FieldType)); }
+                        Stage.Film(1); for (int n = 0; n < 400 && (n < 20 || stage.TextureFor(x) == null); n++) { Stage.Step(1); System.Threading.Thread.Sleep(10); } Stage.Film(12); break; }
+                    // loading[=0]: the loading page over everything, as on the way to this quest
+                    case "loading": { var was = UnityEngine.Object.FindObjectOfType<LoadingOver>(); if (v == "0") { if (was != null) UnityEngine.Object.Destroy(was.gameObject); } else if (was == null) new GameObject("loading over").AddComponent<LoadingOver>(); break; }
+                    case "nogate": foreach (var name in new[] { "_gateMeshes", "_postMeshes", "_boardMeshes" }) ((System.Collections.IList)typeof(ExpeditionViewStage).GetField(name, (System.Reflection.BindingFlags)60).GetValue(ExpeditionViewStage.Instance)).Clear(); break;   // the places without their gates
                     // bag=holy_water:2,torch: what the party carries besides
                     case "bag": foreach (var w in a) { var q = w.Split(':'); D.Expedition.Pack.Add(q[0], q.Length > 1 ? I(q[1]) : 1); } break;
                     // hands=hand|<item>|clear|shovel|disarm: the page's own way of doing it, with the camera on the hero
@@ -183,3 +195,8 @@ namespace Run
     }
 }
 
+/// <summary>Order "loading".</summary>
+internal sealed class LoadingOver : MonoBehaviour
+{
+    private void OnGUI() { GUI.depth = -5000; DarkestDungeon3.Ui.Gui.Begin(); DarkestDungeon3.Ui.LoadingPage.SettingOut(DarkestDungeon3.Runtime.Driver.Instance.Expedition?.Quest); }
+}

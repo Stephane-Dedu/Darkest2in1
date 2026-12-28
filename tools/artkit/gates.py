@@ -318,8 +318,85 @@ def build(packs, folder, region):
     return out
 
 
+# ---- the signpost before the gate ----
+
+SIGN, BOARD, STEP, TILTS = (-4.4, 0., 1.), (3.42, .84), .68, (1.6, -2.1, 1.1, -1.3)       # as Core's PaintedGates has them
+
+
+def rolled(thing, degrees):
+    """Turned like the hand of a clock that runs backwards, seen from the viewer."""
+    a = np.radians(degrees)
+    return thing.by(np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]], np.float32))
+
+
+def boards():
+    """Four boards of DD2's signposts that nothing is written on, each 2.05 wide and .56 high about the point it hangs from."""
+    made = []
+    for name, number, roll, turned in (('signpost_03', 0, 0., True), ('signpost_03', 1, 1.5, False), ('signpost_02', 0, -15.5, False),
+                                       ('signpost_03', 3, 2., False)):
+        board = take('farm', name).islands(1)[number]
+        if turned:
+            board = board.by(MIRROR)
+        low, high = board.box
+        board = rolled(board.at(*(-(low + high) / 2)), roll)
+        low, high = board.box
+        board = board.at(*(-(low + high) / 2)).size(2.05 / (high[0] - low[0]), .58 / (high[1] - low[1]), .2 / (high[2] - low[2]))
+        made.append(board.at(z=-.04))
+    return made
+
+
+def post(region):
+    """What the boards hang from, and what grows or lies at its foot."""
+    kind = {'dd2_farm': 'signpost_meat_02', 'dd2_forest': 'signpost_03'}.get(region, 'signpost_01')
+    whole = take('farm', kind)
+    low, high = whole.box
+    whole = whole.at(y=-low[1]).size(4.6 / (high[1] - low[1]))
+    keep = [i for i in whole.islands(1) if i.box[0][1] < .3 or 'meat' in i.meshes[0].name or i.box[0][1] > 3.78 and i.box[1][1] < 4]
+    if region == 'dd2_farm':
+        keep = [i for i in whole.islands(1) if i.box[0][1] < 1.]
+    pole = Thing([m for i in keep for m in i.meshes])
+    low, high = pole.box
+    at = [m.points[m.points[:, 1] > 2.] for m in pole.meshes]
+    pole = pole.at(x=-np.concatenate(at)[:, 0].mean(), z=.1 - np.concatenate(at)[:, 2].mean())
+    if region == 'dd2_city':
+        heap = take('city', 'city_rubble_02')
+        heap = heap.cut((0, 1, 0), heap.box[0][1] + .62 * (heap.box[1][0] - heap.box[0][0]) / 3)[0]
+        return pole + middle(heap).size(.62, .8, .62).at(z=-.12, y=-.04)
+    if region == 'dd2_forest':
+        return pole + middle(take('forest', 'forest_skull_pile_07')).size(.3).at(x=-.36, z=-.1, y=-.04)
+    if region == 'dd2_coast':
+        rock = middle(take('coast', 'coast_rock_01'))
+        return pole + rock.size(1.35 / (rock.box[1][0] - rock.box[0][0])).at(z=-.1, y=-.05)
+    return pole
+
+
+def sign(folder, region):
+    gate = GATES[region]()
+    walls = gate.front + gate.hall
+    pole = post(region).at(*SIGN)
+    hung = [rolled(b, TILTS[i]).at(SIGN[0], BOARD[0] - STEP * i, BOARD[1]) for i, b in enumerate(boards())]
+    for name, things, blocks in (('post', [pole], [walls]), ('board', hung, [walls, pole])):
+        whole = Thing([m for t in things for m in t.meshes])
+        baked = fresh.bake(whole, EYES, gate.light, page=512, detail=1.9, blocks=blocks)
+        out = fresh.Glb(folder, f'{region}-{name}')
+        page = out.picture(fresh.paint_file(baked['picture']))
+        first = 0
+        for i, thing in enumerate(things):
+            mine = (baked['mesh'] >= first) & (baked['mesh'] < first + len(thing.meshes))
+            first += len(thing.meshes)
+            used, back = np.unique(baked['faces'][mine], return_inverse=True)
+            p = baked['points'][used] - np.array(SIGN if name == 'post' else (SIGN[0], BOARD[0] - STEP * i, BOARD[1]), np.float32)
+            if name == 'board':         # the mod hangs it at its own angle
+                a = np.radians(-TILTS[i])
+                p = p @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]], np.float32).T
+            out.add('Painted.Baked.0', p, baked['uv'][used], back.reshape(-1, 3), page)
+        out.write()
+
+
 if __name__ == '__main__':
     packs, folder = sys.argv[1:3]
-    for region in sys.argv[3:] or GATES:
+    for region in [r for r in sys.argv[3:] if r != 'signs'] or GATES:
         print(region)
-        build(packs, folder, region)
+        if 'signs' not in sys.argv:
+            build(packs, folder, region)
+        sign(folder, region)

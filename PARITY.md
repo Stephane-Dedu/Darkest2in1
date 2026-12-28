@@ -1384,6 +1384,7 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 8. [ ] More places per region; the Sluice.
    - [?] "each little detail is high quality, in every regions" (27 Dec, 21:24): every room, corridor, camp, gate and object painted again
      from DD2's own paint (28 Dec). Looked at one by one in the viewer, not in the game.
+   - [?] The signposts anew from DD2's own, four different boards; a full painting of the region on the loading page (28 Dec).
 9. [ ] The long goal: second bosses, the Mountain's own places, its four quests played through.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)

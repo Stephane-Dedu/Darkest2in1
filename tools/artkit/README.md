@@ -10,7 +10,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `soft.c`, `soft.py` | A small renderer (triangles into pictures, rays for light and shadow), built with gcc on first use |
 | `props.py` | The expedition's objects: for every curio, obstacle and trap a recipe of DD2's models, before and after use |
 | `bake.py` | Lights the objects, paints sky, lamps and own glow into small maps, writes one `.prop` file each and `props.json` (`out-folder [id… \| missing \| index]`) |
-| `gates.py` | Builds the regions' gates from DD2's own (`<packs> <out> [region…]`), as loose files for the folder `gates` |
+| `gates.py` | Builds the regions' gates and their signposts from DD2's own (`<packs> <out> [region…] [signs]`, `signs`: only those), for the pack `gates` |
 | `fresh.py` | Bakes things sharp: DD2's own paint islands, only what an eye can see, light without grain; writes glTF, `.bin` and `.dd3t` |
 | `origins.py` | Finds the DD2 model, triangle and paint behind every triangle of a baked place |
 | `again.py` | Paints a baked place again from DD2's own paint under its old light (`<packs> <traces> <out> <pack> [file.gltf…]`); shapes and triangles stay |
@@ -19,6 +19,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `wall_audit.py` | Ranks visible upright surfaces by how far a texel stretches across the screen |
 | `walls.py` | Restores the city wall's finer ink and shades the posters under the gate arch |
 | `ground.py` | Paints floors: finds a place's level ground and the light on it, then draws dirt, sand or forest floor under that light |
+| `loading.py` | Cuts the loading pages' pictures out of large drawings of the regions' rooms (`<drawings> <out>`), pack `loading` |
 | `floors.py` | Writes the floors of all places in its table (`packs out-folder [pack/place… \| index]`) and `floors.json` |
 | `skillicons.py` | Draws the icons of Sir Vilhelm's own skills from points (`<folder>`); they are in the repo's `data/ui` |
 | `portraits.py` | Cuts a hero's six portraits for DD2's sheets out of drawn pictures (`head.png front.png bust.png folder`) |

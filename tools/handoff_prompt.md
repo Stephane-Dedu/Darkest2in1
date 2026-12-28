@@ -7,7 +7,7 @@ is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are in 
 The owner, 27 December evening: "this is still too low quality" (the Sprawl's gate), "you can also iterate so each little detail is high
 quality, in every regions", "can you auto continue, when limits hits then resets? also show me the whole list of the rest of what need to be
 implem". So carry on without asking, commit and push often, and show them pictures drawn at the game's real quality (`DRAFT=1 LEAN=0`).
-1. **Installed 28 December, 03:20:** build `8690e4a` and all the new art (packs `dd2_city`, `dd2_farm`, `dd2_forest`, `dd2_coast`, `camp`, `gates`,
+1. **Installed 28 December, 03:05:** build `8690e4a` and all the new art (packs `dd2_city`, `dd2_farm`, `dd2_forest`, `dd2_coast`, `camp`, `gates`,
    `props`). Nobody has played it yet. Back: `rollback-307d155` in the scenery folder and `*.307d155-rollback` beside the plugin, always both.
 2. New in it: sharp places, camps, gates and objects; heroes who speak (road, fire, fights, Hamlet, stagecoach); close-ups; what a curio gives.
 3. Then the list below from "Sharper loading page" downwards.
