@@ -20,7 +20,7 @@ namespace Run
             {
                 int e = o.IndexOf('='); string k = e < 0 ? o : o.Substring(0, e), v = e < 0 ? "" : o.Substring(e + 1); var a = v.Split(','); if (Environment.GetEnvironmentVariable("MARK") != null) Console.WriteLine($"{(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalSeconds:0.00}s order {o}"); switch (k)
                 {
-                    case "zone": zone = a[0]; if (a.Length > 1) length = I(a[1]); if (a.Length > 2) seed = I(a[2]); break; case "quest": type = a[0]; goal = a[1]; break; case "party": party = a; break; case "light": light = F(v); if (D.Expedition != null && D.Phase == Phase.Crawling) { D.Expedition.Light = light; Dd2Api.Torch = light; } break;
+                    case "zone": zone = a[0]; if (a.Length > 1) length = I(a[1]); if (a.Length > 2) seed = I(a[2]); break; case "quest": type = a[0]; goal = a[1]; break; case "boss": boss = a[0]; if (a.Length > 1) tier = I(a[1]); break; case "party": party = a; break; case "light": light = F(v); if (D.Expedition != null && D.Phase == Phase.Crawling) { D.Expedition.Light = light; Dd2Api.Torch = light; } break;
                     case "home": Scenes.Home(v == "town"); home = true; break;
                     case "go": if (!home) Scenes.Home(false); Embark(); break;
                     case "opening": if (!home) Scenes.Home(false); Session.Current.Save.Estate.OpeningRaidPending = true; Stage.Step(3); if (!string.IsNullOrEmpty(v)) Stage.Shot(v); Stage.Until(() => D.Phase == Phase.Crawling && !D.Arriving, 30, "the Old Road"); Console.WriteLine($"old road in {D.Expedition?.Quest?.Dungeon}: " + string.Join(" ", D.Expedition?.Map.Corridors[0].Tiles.Select(t => t.Content + ":" + (t.MashName ?? t.ContentId)) ?? Array.Empty<string>())); break;
@@ -46,9 +46,9 @@ namespace Run
                     case "scout": { var x = D.Expedition; Console.WriteLine("scouted " + x.Map.ScoutFrom(x.InRoom ? x.RoomId : x.Map.Corridor(x.CorridorId).RoomA, I(a[0]), revealSecrets: true)); break; }
                     case "valley": Valley(a); break;
                     case "gold": { var purse = Session.Current.Save.Estate; purse.Add(DarkestDungeon3.Core.Campaign.Currency.Gold, I(v) - purse.Get(DarkestDungeon3.Core.Campaign.Currency.Gold)); break; }
-                    case "calm": Session.Current.Save.Estate.TownEventId = null; break; case "drag": Mouse(F(a[0]), F(a[1])); Stage.Step(1); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDown }); Stage.Step(1); Mouse(F(a[2]), F(a[3])); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDrag }); Stage.Step(2); if (a.Length < 5) { Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseUp }); Stage.Step(2); } break; case "rich": Rich(string.IsNullOrEmpty(v) ? 8 : I(v)); break; case "raw": Stage.Film(1); foreach (var (n, t) in new[] { ("scene", ExpeditionViewStage.Instance.TextureFor(D.Expedition)), ("party", ExpeditionViewStage.Instance.PartyTextureFor(D.Expedition)) }) if (t != null) Stage.Shot(v + "-" + n, Reg.Need<STex>(t)); break;
+                    case "calm": Session.Current.Save.Estate.TownEventId = null; break; case "drag": Mouse(F(a[0]), F(a[1])); Stage.Step(1); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDown }); Stage.Step(1); Mouse(F(a[2]), F(a[3])); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDrag }); Stage.Step(2); if (a.Length < 5) { Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseUp }); Stage.Step(2); } break; case "rich": Rich(string.IsNullOrEmpty(v) ? 8 : I(a[0]), a.Length > 1 ? I(a[1]) : 8); break; case "raw": Stage.Film(1); foreach (var (n, t) in new[] { ("scene", ExpeditionViewStage.Instance.TextureFor(D.Expedition)), ("party", ExpeditionViewStage.Instance.PartyTextureFor(D.Expedition)) }) if (t != null) Stage.Shot(v + "-" + n, Reg.Need<STex>(t)); break;
                     case "results": Results(v); break;
-                    case "stand": { var x = D.Expedition; x.CorridorId = -1; x.RoomId = I(a[0]); x.TileIndex = 0; var r = x.Map.Rooms.First(q => q.Id == x.RoomId); Console.WriteLine($"room {r.Id}: {r.Content} {r.CurioId}"); break; }
+                    case "stand": { var x = D.Expedition; x.CorridorId = -1; x.RoomId = a[0] == "boss" ? x.Map.BossRoomId : I(a[0]); x.TileIndex = 0; var r = x.Map.Rooms.First(q => q.Id == x.RoomId); Console.WriteLine($"room {r.Id}: {r.Content} {r.CurioId}"); break; }
                     case "rooms": Console.WriteLine("rooms: " + string.Join(", ", D.Expedition.Map.Rooms.Select(r => $"{r.Id} {r.Content} {r.CurioId}"))); break;
                     case "narrator": Sim.Narrator.Subtitle = t => typeof(Ancestor).GetField("_dd2Text", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, t); Sim.Narrator.Make(); break;
                     case "scale": DarkestDungeon3.Plugin.HeroModelScale.Value = F(v); HeroStage.HeroScale = F(v); break;
@@ -206,11 +206,11 @@ namespace Run
             Stage.Film(2); Stage.Shot(a[0], Reg.Need<STex>((Texture)Own(stage, "_texture")));
         }
 
-        static void Rich(int weeks)
+        static void Rich(int weeks, int regionXp)
         {
             var s = Session.Current; var e = s.Save.Estate; var rng = new DarkestDungeon3.Core.Rng(23); e.QuestsCompleted = 14; foreach (var u in new[] { "stage_coach.rostersize:a", "stage_coach.rostersize:b", "stage_coach.numrecruits:a", "blacksmith.weapon:a", "blacksmith.armour:a", "guild.skill_levels:a", "tavern.bar.slots:a" }) e.Upgrades.Add(u);
             int n = 0; foreach (var c in new[] { "grave_robber", "hellion", "jester", "leper", "occultist", "plague_doctor", "vestal", "runaway", "flagellant" }.Concat(Sim.Flags.Vilhelm ? new[] { "sir_vilhelm" } : new string[0])) { var h = s.Hamlet.MakeHero(c, rng, level: n % 4); h.Stress = n * 3 % 14; h.WeaponRank = Math.Min(4, h.ResolveLevel); h.ArmorRank = Math.Min(4, h.ResolveLevel / 2); e.Roster.Add(h); n++; }
-            foreach (var z in new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast", "crypts", "warrens", "weald", "cove" }) e.ZoneXp[z] = 8; for (int w = 0; w < weeks; w++) { s.Hamlet.EndWeek(); s.Hamlet.RefreshWeek(); }
+            foreach (var z in new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast", "crypts", "warrens", "weald", "cove" }) e.ZoneXp[z] = regionXp; for (int w = 0; w < weeks; w++) { s.Hamlet.EndWeek(); s.Hamlet.RefreshWeek(); }
             var dead = s.Hamlet.MakeHero("highwayman", rng, 2); dead.IsDead = true; dead.CauseOfDeath = "a swine skiver in the Foetor"; dead.WeekDied = 3; e.Graveyard.Add(dead); foreach (var t in e.WagonStock.Take(5).ToArray()) e.Trinkets.Add(t); e.Add(Currency.Gold, 24500); foreach (var c in Currency.Heirlooms) e.Add(c, 60); e.Quests = QuestBoard.Generate(e, s.Campaign, s.Hamlet.ToggledZones(), s.Hamlet.AnyTrinket);
             Console.WriteLine($"week {e.Week}, {e.Roster.Count} heroes, {e.Recruits.Count} recruits, {e.Quests.Count} quests: " + string.Join(", ", e.Quests.Select(q => q.Dungeon + " " + q.Type + " " + q.Length + (q.IsPlot ? " plot" : ""))) + "; event " + e.TownEventId);
         }
@@ -218,9 +218,17 @@ namespace Run
         public static void Click(float x, float y, int button = 0) { Mouse(x, y); Stage.Step(2); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDown, button = button }); Stage.Step(1); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseUp, button = button }); Stage.Step(2); }
         public static void Drag(float x, float y, float a, float b) { Mouse(x, y); Stage.Step(1); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDown }); Stage.Step(1); Mouse((x + a) / 2, (y + b) / 2); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDrag }); Stage.Step(2); Mouse(a, b); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDrag }); Stage.Step(2); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseUp }); Stage.Step(2); }
         static void Say() { var x = D.Expedition; Console.WriteLine($"== phase {D.Phase} room {x?.RoomId} hall {x?.CorridorId}#{x?.TileIndex} to {x?.HeadingRoomId} light {x?.Light} rooms {x?.Map.Rooms.Count}: " + string.Join(" ", x?.Map.Corridors.Select(c => $"{c.Id}:{c.RoomA}-{c.RoomB}[{string.Join("", c.Tiles.Select(t => t.Content.ToString()[0]))}]") ?? Array.Empty<string>())); }
+        // boss=<key>[,tier]: the quest that leads to this boss of the region, as the estate's board would have it.
+        static string boss; static int tier = 1;
+        static QuestOffer Lair(Estate e)
+        {
+            var his = DarkestDungeon3.Core.Dungeon.ZoneBase.BossesOf(zone).Single(b => b.Key == boss); e.ZoneXp[zone] = S.Campaign.ZoneLevelThresholds.Last();
+            for (int t = 1; t < tier; t++) e.CompletedPlotQuests.Add(his.QuestId(zone, t));
+            return QuestBoard.PlotOffers(e, S.Campaign, new[] { zone }).Single(q => q.BossId == boss);
+        }
         static void Embark()
         {
-            var e = S.Save.Estate; var q = (type == "perch" ? e.Quests.FirstOrDefault(o => o.Stolen.Count > 0) : null) ?? e.Quests.FirstOrDefault(o => o.Dungeon == zone && !o.IsPlot && o.Length == length && type == "explore") ?? new QuestOffer { Id = "sim-" + zone, Dungeon = zone, Type = type, Length = length, Difficulty = 1, MapSeed = seed, GoalId = goal }; q.MapSeed = seed; var bag = new Inventory(); bag.Add("food", 8); bag.Add("torch", 6); bag.Add("shovel", 2); bag.Add("firewood", 2); e.Add(Currency.Gold, 9000);
+            var e = S.Save.Estate; var q = (type == "perch" ? e.Quests.FirstOrDefault(o => o.Stolen.Count > 0) : null) ?? (boss == null ? null : Lair(e)) ?? e.Quests.FirstOrDefault(o => o.Dungeon == zone && !o.IsPlot && o.Length == length && type == "explore") ?? new QuestOffer { Id = "sim-" + zone, Dungeon = zone, Type = type, Length = length, Difficulty = 1, MapSeed = seed, GoalId = goal }; q.MapSeed = seed; var bag = new Inventory(); bag.Add("food", 8); bag.Add("torch", 6); bag.Add("shovel", 2); bag.Add("firewood", 2); e.Add(Currency.Gold, 9000);
             var why = D.Embark(q, Scenes.Four(party), bag); if (why != null) throw new Exception("embark: " + why); if (way != null) { Stage.Step(40); Stage.Shot(way); way = null; } Stage.Until(() => D.Phase != Phase.Embarking, 25, "the road"); if (light >= 0) { D.Expedition.Light = light; Dd2Api.Torch = light; } Console.WriteLine($"phase {D.Phase} {D.RecoveryMessage}"); Stage.Until(() => !D.Arriving, 12, "first sight"); Stage.Step(18); Say();
         }
     }

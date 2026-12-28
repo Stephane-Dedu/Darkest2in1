@@ -13808,3 +13808,6 @@ creatures, whole, with their skills, bodies and sounds:
 
   The Archduke is won or lost by whether his guests are kept down.
 - Drawn in the stand-in, one room of each region: all four stand on their ranks and fit into the picture (it knows how many ranks DD2's own creatures take now).
+- **Each of the eight waits in a place that suits it** (`place` in `lairs`, `SceneCast`), which that quest shows nowhere else: the Librarian among his shelves, the Exemplar under the red windows, the
+  Harvest Child in the field of flesh, the Meat Hook in the farmyard, the General among graves and roots, the Mother under the marked tree, the Leviathan between the standing stones, the Archduke
+  in the garden of red blooms. Before, any of the two rooms made for fights would do. All eight looked at in the stand-in (`boss=<key>` and `stand=boss` in its README).

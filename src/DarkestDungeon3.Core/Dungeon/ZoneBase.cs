@@ -16,10 +16,12 @@ public sealed class LairBoss
     /// <summary>The trinkets it leaves to whoever beats it at its strongest, one of them, as DD1's bosses do (their
     /// "boss_necromancer" and so on). Empty when it has none of its own.</summary>
     public readonly IReadOnlyList<string> Trophies;
+    /// <summary>The painted place it waits in (a room's file without its ending); null: any made for a fight.</summary>
+    public readonly string Place;
 
-    public LairBoss(string key, bool second, IReadOnlyList<string> trophies)
+    public LairBoss(string key, bool second, IReadOnlyList<string> trophies, string place = null)
     {
-        (Key, Second) = (key, second);
+        (Key, Second, Place) = (key, second, place);
         Trophies = trophies ?? Array.Empty<string>();
     }
 
@@ -61,6 +63,9 @@ public static class ZoneBase
 
     /// <summary>The bosses an extra zone's kill-boss quests lead to, the first one first; none for DD1's own zones.</summary>
     public static IReadOnlyList<LairBoss> BossesOf(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Bosses : Array.Empty<LairBoss>();
+
+    /// <summary>The boss a quest in an extra zone leads to, or null.</summary>
+    public static LairBoss BossOf(Campaign.QuestOffer quest) => quest?.BossId == null ? null : BossesOf(quest.Dungeon).FirstOrDefault(b => b.Key == quest.BossId);
 
     public static IEnumerable<string> ExtraZones => Extra.Keys;
 }

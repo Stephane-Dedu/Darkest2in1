@@ -1,6 +1,7 @@
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
+using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Tests;
 
@@ -117,6 +118,27 @@ public class SceneCastTests
             Assert.True(map.Rooms.Count(room => cast.Room(room.Id).Place == cast.Room(boss.Id).Place) == 1, $"seed {seed}");
         }
         Assert.True(lairs > 0);
+    }
+
+    [Fact]
+    public void ABossWithAPlaceOfItsOwnWaitsThereAndThePartyHasNotSeenItBefore()
+    {
+        foreach (var (key, place) in new[] { ("harvest_child", "room-feast"), ("meat_hook", "room-yard") })
+        {
+            // As zones.json has it.
+            var boss = Assert.Single(JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "zones.json")))
+                ["zones"]!["dd2_farm"]!["lairs"]!, lair => (string?)lair["boss"] == key);
+            Assert.Equal(place, (string?)boss["place"]);
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var map = MapGenerator.Generate(Dd1.MapGen.Find("warrens", "medium", "kill_boss"), seed, Dd1.Props("warrens"));
+                var cast = Pack().Cast(map, seed, lair: place);
+                Assert.Equal(place, Name(cast.Room(map.BossRoomId)));
+                Assert.Equal(1, map.Rooms.Count(room => cast.Room(room.Id).Place == cast.Room(map.BossRoomId).Place));
+                // A place this region does not have (another pack): any made for a fight.
+                Assert.Equal("battle", Pack().Cast(map, seed, lair: "room-moon").Room(map.BossRoomId).Place.Role);
+            }
+        }
     }
 
     [Fact]

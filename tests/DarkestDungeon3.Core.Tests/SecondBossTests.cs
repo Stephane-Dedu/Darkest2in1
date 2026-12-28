@@ -105,9 +105,12 @@ public class SecondBossTests
         {
             var bosses = ZoneBase.BossesOf(zone);
             Assert.Equal(2, bosses.Count);
+            Assert.NotEqual(bosses[0].Place, bosses[1].Place);
             foreach (var boss in bosses)
             {
                 var quest = new QuestOffer { Dungeon = zone, Type = "kill_boss", IsPlot = true, PlotId = boss.QuestId(zone, 1), BossId = boss.Key };
+                Assert.StartsWith("room-", boss.Place);
+                Assert.Same(ZoneBase.BossOf(quest), boss);
                 Assert.StartsWith("Kill the ", QuestText.Name(quest, none));
                 Assert.True(letters.Add(QuestText.Description(quest, none)));
                 Assert.DoesNotContain("_", QuestText.Boss(boss.Key));

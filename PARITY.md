@@ -1426,7 +1426,8 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
    - [?] A second boss in each region (28 Dec), as in DD1 with quests at the region's levels 3, 5 and 7 and a letter, name, reward and trinkets of its own: the Exemplar (Sprawl), the
      Meat Hook (Foetor), the Mother of Threads (Tangle), the Archduke (Shroud). DD2's own creatures in the room where the party stands; measured on the bench at all three levels
      (MODLOG "A second boss in each region").
-   - [ ] A lair of its own for each of the eight, made from DD2's own arenas: today the boss waits in one of the region's two battle rooms.
+   - [?] Each of the eight bosses waits in the room of its region that suits it best, seen nowhere else on that quest (28 Dec): the Librarian in the library, the Mother under the marked tree.
+   - [ ] Lairs built for them alone, from DD2's own arenas.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
 

@@ -39,13 +39,15 @@ public sealed class SceneCast
     private readonly DungeonMap _map;
     private readonly int _seed;
     private readonly bool _oldRoad;
+    private readonly string _lair;
     private readonly Look[] _rooms, _halls;
 
-    internal SceneCast(ExpeditionViewPack pack, DungeonMap map, int seed, bool oldRoad)
+    internal SceneCast(ExpeditionViewPack pack, DungeonMap map, int seed, bool oldRoad, string lair)
     {
         _map = map;
         _seed = seed;
         _oldRoad = oldRoad;
+        _lair = lair;
         _rooms = new Look[map.Rooms.Count];
         _halls = new Look[map.Corridors.Count];
         var doors = Doors(map);
@@ -69,7 +71,8 @@ public sealed class SceneCast
                      .ThenBy(room => room.IsSecret).ThenBy(room => entrance < 0 || entrance >= steps.Length
                          ? 0 : steps[entrance][room.Id]).ThenBy(room => room.Id))
         {
-            if (_oldRoad && pack.RoomNamed(room.Id == entrance ? OldRoadStart : OldRoadEnd) is { } own)
+            string set = _oldRoad ? room.Id == entrance ? OldRoadStart : OldRoadEnd : room.Content == RoomContent.Boss ? _lair : null;
+            if (set != null && pack.RoomNamed(set) is { } own)
             {
                 _rooms[room.Id] = new Look(own, turned: false);
                 continue;

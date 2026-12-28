@@ -50,7 +50,7 @@ public sealed class ZoneEncounters
         foreach (var p in (z._root["zones"] as JObject)?.Properties() ?? Enumerable.Empty<JProperty>())
         {
             Core.Dungeon.ZoneBase.Register(p.Name, (string)p.Value["dd1_zone"], (p.Value["lairs"] as JArray)?.Select((lair, i) =>
-                new Core.Dungeon.LairBoss((string)lair["boss"], i > 0, (lair["trinkets"] as JArray)?.Select(t => (string)t).ToList())).ToList());
+                new Core.Dungeon.LairBoss((string)lair["boss"], i > 0, (lair["trinkets"] as JArray)?.Select(t => (string)t).ToList(), (string)lair["place"])).ToList());
         }
         return z;
     }
