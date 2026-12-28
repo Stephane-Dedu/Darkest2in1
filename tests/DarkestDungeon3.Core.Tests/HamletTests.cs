@@ -26,6 +26,7 @@ public class FakeCatalog : IHeroCatalog
     public bool IsPositive(string q) => q.StartsWith("pos_");
     public virtual string RandomTrinket(string rarity, Rng rng, string forClass = null) => rarity + "_trinket_" + rng.Next(3);
     public int TrinketPrice(string trinketId) => 1000;
+    public string TrinketRarity(string trinketId) => trinketId.Contains("_trinket_") ? trinketId.Substring(0, trinketId.IndexOf("_trinket_")) : "common";
 }
 
 public class HamletTests

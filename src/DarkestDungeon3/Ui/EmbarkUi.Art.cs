@@ -65,7 +65,8 @@ internal sealed partial class EmbarkUi
         string who = Homecoming.MinResolveFor(q.Difficulty) > 0
             ? $"Only heroes of resolve {Homecoming.MinResolveFor(q.Difficulty)} or higher dare go."
             : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join. The experienced scorn easy work.";
-        string price = !q.CanRetreat ? "There is no way back."
+        string price = q.RetreatEnds ? "To run from this fight is to go home."
+            : !q.CanRetreat ? "There is no way back."
             : (q.RetreatKillCount > 0 ? "A retreat costs a hero's life." : null);
         ExpeditionSkin.TextFit(new Rect(163f, 880f, 326f, price == null ? 74 : 48), who, 21, ExpeditionSkin.Muted,
             TextAnchor.UpperCenter);
@@ -73,17 +74,22 @@ internal sealed partial class EmbarkUi
             ExpeditionSkin.Text(new Rect(163f, 930f, 326f, 28f), price, 21f, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
     }
 
+    /// <summary>What the quest pays: up to five pieces in a row, each with its amount or kind below it. More of them, as on the
+    /// Shrieker's perch, stand in two rows without words.</summary>
     private static void DrawRewards(QuestOffer q)
     {
-        int count = Mathf.Min(q.Rewards.Count, 8);
-        float step = Mathf.Min(82f, 336f / (float)Mathf.Max(1, count));
-        float wide = Mathf.Min(58f, step - 6f);
-        float left = 325f - step * (float)count / 2f;
+        int count = Mathf.Min(q.Rewards.Count, 10);
+        bool rows = count > 5;
+        int across = rows ? (count + 1) / 2 : count;
+        float step = Mathf.Min(82f, 336f / (float)Mathf.Max(1, across));
+        float wide = rows ? 39f : Mathf.Min(58f, step - 6f);
         for (int i = 0; i < count; i++)
         {
             var reward = q.Rewards[i];
             bool trinket = reward.Type == "trinket";
-            var cell = new Rect(left + (float)i * step, 721f, step, 148f);
+            int row = i / Mathf.Max(1, across);
+            float left = 325f - step * (float)Mathf.Min(across, count - row * across) / 2f;
+            var cell = new Rect(left + (float)(i % across) * step, rows ? 711f + 80f * row : 721f, step, rows ? 80f : 148f);
             var place = new Rect(cell.center.x - wide / 2f, cell.y + 1f, wide, wide * 2f);
             if (!trinket)
             {
@@ -95,10 +101,11 @@ internal sealed partial class EmbarkUi
             {
                 var frame = Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + reward.Id + ".png");
                 if (frame is not null) GUI.DrawTexture(place, frame, ScaleMode.ScaleToFit);
-                ExpeditionSkin.Text(place, "?", 40f, ExpeditionSkin.Muted, TextAnchor.MiddleCenter, heading: true);
+                ExpeditionSkin.Text(place, "?", rows ? 28f : 40f, ExpeditionSkin.Muted, TextAnchor.MiddleCenter, heading: true);
             }
-            ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), trinket ? "Trinket"
-                : Gui.Num(reward.Amount, "#,0"), count > 5 ? 17 : 22, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
+            if (!rows)
+                ExpeditionSkin.Text(new Rect(cell.x - 4f, 839f, step + 8f, 28f), trinket ? "Trinket"
+                    : Gui.Num(reward.Amount, "#,0"), 22, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
             if (trinket && reward.Id != null && !LootDrop.IsTrinketRarity(reward.Id))
             {
                 if (cell.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(reward.Id);

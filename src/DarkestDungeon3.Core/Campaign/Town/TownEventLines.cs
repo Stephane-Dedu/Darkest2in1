@@ -60,6 +60,8 @@ public static class TownEventLines
                 return Buff(buffs?.Get(id), text, place) is { } what ? Say(what) : null;
             case "plot_quest":
                 return Say(quest(id));
+            case "trinket_retention_add_from_storage":
+                return Say(number);
             // DD1 shows these two as the heroes themselves; here they step out of the Stage Coach.
             case "bonus_recruit":
                 return hero(id) is { } recruit ? $"{(int)number} {Many(recruit)} wait at the Stage Coach" : null;

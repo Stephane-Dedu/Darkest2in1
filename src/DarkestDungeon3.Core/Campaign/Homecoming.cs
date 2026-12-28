@@ -157,6 +157,31 @@ public static class Homecoming
             if (zoneXp > 0) estate.ZoneXp[quest.Dungeon] = (estate.ZoneXp.TryGetValue(quest.Dungeon, out var z) ? z : 0) + zoneXp;
             if (quest.IsPlot && quest.PlotId != null) estate.CompletedPlotQuests.Add(quest.PlotId);
         }
+        else if (!wiped && quest.Stolen.Count > 0)
+        {
+            // DD1: whoever comes back from the Shrieker's perch has the lost trinkets with him, even if the bird still lives.
+            estate.Trinkets.AddRange(quest.Stolen);
+            report.Trinkets.AddRange(quest.Stolen);
+            report.Rewards.AddRange(quest.Stolen.Select(t => new Reward("trinket", 1, t)));
+            log.Add($"Brought {quest.Stolen.Count} lost trinkets back from the Shrieker's perch.");
+        }
+
+        // What the dead leave on the road is the bird's: what nobody took off them, what was left lying, a lost party's pack.
+        var prey = new List<string>(expedition.LeftTrinkets);
+        foreach (var o in outcomeList.Where(o => o.Died && !expedition.Stripped.Contains(o.HeroId)))
+            prey.AddRange((o.Trinkets ?? estate.Hero(o.HeroId)?.Trinkets ?? new List<string>()).Where(t => !string.IsNullOrEmpty(t)));
+        if (wiped)
+        {
+            prey.AddRange(quest.Stolen);
+            foreach (var kv in expedition.Pack.Items.Where(kv => kv.Key.StartsWith("trinket:", StringComparison.Ordinal)))
+                for (int i = 0; i < kv.Value; i++)
+                    if ((LootDrop.IsTrinketRarity(kv.Key.Substring(8)) ? trinketOfRarity?.Invoke(kv.Key.Substring(8)) : kv.Key.Substring(8)) is { } lost) prey.Add(lost);
+        }
+        estate.Nest.AddRange(prey);
+        report.Stolen = prey.Count;
+        if (prey.Count > 0)
+            log.Add($"The Shrieker carried off {prey.Count} trinket{(prey.Count == 1 ? "" : "s")}. {estate.Nest.Count} lie in its nest.");
+        var plot = quest.IsPlot ? dd1?.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId) : null;
 
         foreach (var o in outcomeList)
         {
@@ -171,6 +196,7 @@ public static class Homecoming
                 result.Died = true;
                 result.Cause = o.CauseOfDeath;
                 hero.IsDead = true;
+                hero.Trinkets.Clear();          // the Shrieker's or the survivors' now
                 hero.CauseOfDeath = o.CauseOfDeath;
                 hero.WeekDied = estate.Week;
                 estate.Roster.Remove(hero);
@@ -196,6 +222,9 @@ public static class Homecoming
                 foreach (string quirk in dd1.AfterQuest.Gains(hero, o, success, hero.ResolveLevel, catalog, rng))
                     dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, catalog.IsPositive, catalog.IsDisease, rng, out _);
             }
+            if (catalog != null && plot != null && Mark(success ? plot.MarksWon : plot.MarksLost, estate) is { } corvid)
+                foreach (string quirk in corvid.Select(catalog.MapDd1Quirk).Where(q => q != null))
+                    dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, catalog.IsPositive, catalog.IsDisease, estate.NextRng(), out _);
             result.Stress = hero.Stress;
             result.NewQuirks = hero.Quirks.Except(quirksBefore).ToList();
             result.LostQuirks = quirksBefore.Except(hero.Quirks).ToList();
@@ -233,10 +262,22 @@ public static class Homecoming
             log.Add("The survivors' tales steel the Hamlet's heroes for their next quest.");
         }
 
+        Shrieker.TakeBack(estate, estate.Quests.Where(q => q.Id == quest.Id && q != quest));
         estate.Quests.RemoveAll(q => q.Id == quest.Id);
+        if (catalog != null && dd1 != null) Shrieker.Show(estate, dd1, catalog.TrinketRarity, CampaignRegions.Open(estate, dd1));
         log.Add(success ? $"Quest complete: {quest}." : expedition.Retreated ? $"The party retreated from {quest}." : $"Quest failed: {quest}.");
         CampaignJournal.Return(estate, report);
         return report;
+    }
+
+    /// <summary>One of a plot quest's marks, by weight.</summary>
+    private static List<string> Mark(List<(List<string> Quirks, float Weight)> marks, Estate estate)
+    {
+        if (marks.Count == 0) return null;
+        float at = (float)estate.NextRng().NextDouble() * marks.Sum(m => m.Weight);
+        foreach (var (quirks, weight) in marks)
+            if (weight > 0f && (at -= weight) < 0f) return quirks;
+        return null;
     }
 }
 
@@ -250,6 +291,8 @@ public sealed class HomecomingReport
     public Dictionary<string, int> Gems = new();
     public int GemGold;
     public List<string> Trinkets = new();
+    /// <summary>How many the Shrieker carried off.</summary>
+    public int Stolen;
     public List<int> JournalPages = new();
     public List<Reward> Rewards = new();
     public List<string> Log = new();

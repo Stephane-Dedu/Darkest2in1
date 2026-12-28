@@ -148,6 +148,10 @@ internal sealed class ResultsUi
                 reward.Amount, S.Content.Items.StackLimit(reward.Type));
         }
 
+        if (report.Stolen > 0)
+            Gui.Text(new Rect(700, report.Rewards.Count == 0 ? 408 : 460, 520, 27), report.Stolen == 1 ? "The Shrieker carried off a trinket."
+                : $"The Shrieker carried off {report.Stolen} trinkets.", 21, Gui.Blood, TextAnchor.MiddleCenter);
+
         Gui.Text(new Rect(710, 489, 330, 40), Words("party_gold_inventory_title", "Collected Treasure"), 25, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
         DrawRow(_tally.Treasure, 538f, seconds, "treasure_glow");
         DrawTotal(_tally.GoldAt(seconds), 488f, Art.Dd1("shared", "estate", "currency.gold.icon.png"), _tally.Treasure, seconds, 1.1f);

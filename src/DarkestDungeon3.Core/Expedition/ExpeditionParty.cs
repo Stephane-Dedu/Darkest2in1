@@ -62,6 +62,27 @@ public static class ExpeditionParty
         Outcome = CopyOutcome(snapshot.Outcome, snapshot.Stress, snapshot.Resolve), MonarchOath = snapshot.MonarchOath?.Copy(), Resolve = snapshot.Resolve?.Copy()
     };
 
+    /// <summary>Who stood when this fight began and has fallen in it.</summary>
+    public static List<string> Fallen(ExpeditionState state)
+    {
+        static bool Died(Dictionary<string, ExpeditionHeroState> party, string id) =>
+            party != null && party.TryGetValue(id, out var hero) && hero?.Outcome?.Died == true;
+        return state.Party.Where(id => Died(state.PartyStates, id) && !Died(state.FightCheckpoint?.PartyStates, id)).ToList();
+    }
+
+    /// <summary>Take from these dead what they wore, from each of them once.</summary>
+    public static List<string> Strip(ExpeditionState state, Estate estate, IEnumerable<string> dead)
+    {
+        var taken = new List<string>();
+        foreach (string id in dead.Where(id => !state.Stripped.Contains(id)).ToList())
+        {
+            state.Stripped.Add(id);
+            var worn = (state.PartyStates.TryGetValue(id, out var saved) ? saved.Outcome?.Trinkets : null) ?? estate.Hero(id)?.Trinkets;
+            taken.AddRange((worn ?? new List<string>()).Where(t => !string.IsNullOrEmpty(t)));
+        }
+        return taken;
+    }
+
     /// <summary>Use recorded condition for recovery/results; older saves retain only their estate evidence.</summary>
     public static List<HeroOutcome> Outcomes(ExpeditionState state, Estate estate) => state.Party.Select(id =>
         state.PartyStates.TryGetValue(id, out var saved) ? CopyOutcome(saved.Outcome, saved.Stress, saved.Resolve)

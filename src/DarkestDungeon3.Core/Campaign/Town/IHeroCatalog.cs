@@ -31,6 +31,9 @@ public interface IHeroCatalog
 
     int TrinketPrice(string trinketId);
 
+    /// <summary>DD1's rarity of a trinket of either game.</summary>
+    string TrinketRarity(string trinketId);
+
     /// <summary>Can a hero of this class wear the trinket (DD2's hero-only trinkets fit one class)?</summary>
     bool TrinketFits(string trinketId, string classId);
     /// <summary>Maximum identical copies worn by one hero, zero for unlimited.</summary>

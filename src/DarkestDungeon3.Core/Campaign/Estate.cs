@@ -43,6 +43,8 @@ public sealed class Estate
     public List<HeroRecord> Recruits = new();
     public List<HeroRecord> Graveyard = new();
     public List<QuestOffer> Quests = new();
+    /// <summary>The trinkets the Shrieker has carried off (<see cref="Shrieker"/>).</summary>
+    public List<string> Nest = new();
     public List<string> Trinkets = new();
     public List<string> WagonStock = new();
     public int RegionLayoutVersion;

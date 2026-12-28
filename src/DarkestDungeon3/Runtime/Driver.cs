@@ -810,12 +810,14 @@ internal sealed partial class Driver : MonoBehaviour
             Announce("The party retreats!");
             Phase = Phase.Crawling;
             Ancestor.On("battle_retreat");
-            S.Persist();
+            if (Expedition.Ended) FinishExpedition();       // from the Shrieker's perch there is only the way home
+            else S.Persist();
             return;
         }
         if (FadedMemory.Active(Expedition)) { ReturnFromMemory(true); return; }
         string visitor = Crawl.Visitor;
-        Handle(Crawl.ResolveBattle());
+        CapturePartyState();
+        Handle(Crawl.ResolveBattle(ExpeditionParty.Strip(Expedition, S.Save.Estate, ExpeditionParty.Fallen(Expedition))));
         Dd1Audio.Play("/general/combat/victory");
         if (Crawl.LastSpoils is { } spoils)
             Plugin.Log.LogInfo($"[loot] {spoils.Kind} fight ({string.Join(" ", spoils.Dd1Monsters)}): " +

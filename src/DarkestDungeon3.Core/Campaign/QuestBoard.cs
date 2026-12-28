@@ -15,6 +15,7 @@ public static class QuestBoard
     public static List<QuestOffer> Generate(Estate estate, Dd1Campaign dd1, IEnumerable<string> extraZones = null,
                                             Func<string, Rng, string> trinket = null)
     {
+        Shrieker.TakeBack(estate, estate.Quests);
         var rng = estate.NextRng();
         int progress = Math.Max(0, estate.QuestsCompleted);
 
@@ -81,6 +82,7 @@ public static class QuestBoard
             Rewards = p.Rewards.Select(r => new Reward(r.Type, r.Amount, r.Id)).ToList(),
             CanRetreat = p.CanRetreat,
             RetreatKillCount = p.RetreatKillCount,
+            RetreatEnds = p.RetreatEnds,
             SurpriseEnabled = p.SurpriseEnabled,
             ScoutingEnabled = p.ScoutingEnabled,
             ClearsRosterStress = p.ClearsRosterStress,

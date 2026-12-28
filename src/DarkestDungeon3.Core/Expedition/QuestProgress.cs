@@ -33,6 +33,7 @@ public static class QuestProgress
     {
         string Say(string id, string otherwise, params object[] values) =>
             Dd1Format.Fill(text("town_quest_goal_start_" + id) is { Length: > 0 } dd1 ? dd1 : otherwise, values);
+        if (Shrieker.IsPerch(quest?.PlotId) && text("town_quest_progress_" + quest.PlotId) is { Length: > 0 } perch) return perch;
         if (goal?.Type == "tutorial_room") return Say("plural_tutorial_room", "Find your way to the Hamlet...");
         switch (quest?.Type)
         {

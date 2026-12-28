@@ -346,7 +346,7 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] Trinket Inventory: DD1 window (sort, unequip all, shift-sell at 15%, grid, tooltips with effects).
 - [?] Equip on the hero sheet: two persistent slots, class/copy restrictions and validated swaps (round 54); native mouse interactions pending.
 - [?] Trinket slot identity after an expedition, round 62: Homecoming reconciles DD2's compact occupied-item list with the original left/right layout. Surviving items keep their slots; losses leave gaps and new items fill vacancies, preserving duplicate counts. DD1 CharEquipmentPanel has distinct left/right event handlers; DD2 ItemInventory.GetItemIds omits empty slots. Release + 187 Core + 13 bridge/input tests pass, including real Homecoming.Apply with right-only equipment and loss/new/duplicate count cases. Deployed and both plugin/Core DLL hashes verified. In game: embark with only the right trinket, win/retreat, return and reopen details; it must stay on the right without adding a stash copy.
-- [blocked] Owner-deferred. Trinket retention on a party wipe, owner decision 2026-10-10: follow DD1's direction, where carried trinkets lost in a total party wipe are won back through the crow (bird) plot quest (DD1 option "keep_battle_quest_fail_trinkets", plot_quest_crow_trinket, crow_map1). Build a custom DD2 version of that recovery quest later, only when the owner says the time is right.
+- [?] Built on 28 December (gap 5 of the work list; MODLOG "The Shrieker"). A custom DD2 version still waits for the owner's word. Trinket retention on a party wipe, owner decision 2026-10-10: follow DD1's direction, where carried trinkets lost in a total party wipe are won back through the crow (bird) plot quest (DD1 option "keep_battle_quest_fail_trinkets", plot_quest_crow_trinket, crow_map1). Build a custom DD2 version of that recovery quest later, only when the owner says the time is right.
 - [?] Trinket-equip warning before embarking: DD1 asks "Your party is not fully outfitted with trinkets. Really embark?" (`town_provision_no_trinkets_equipped`) when under `trinkets_equipped_warning_min_percent` 0.5 of the trinket slots are filled on quests of difficulty ≥ 3. Was: no warning. Now Embark.TrinketWarning + the provisioner's confirm (QuestGoalTests.TrinketWarningOnHarderQuestsWithFewTrinkets); the low-food warning uses DD1's `town_provision_not_enough_food_confirm_format` too. In game: a veteran quest with few trinkets asks before embarking.
 
 ## Quest board
@@ -1378,7 +1378,10 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 4. [?] More different fights: DD1's own groups hold two of three fights in DD2's regions (31 to 36 more groups a region for
    beginners), with DD1's skills, stress and minds on DD2's bodies ("DD1 skills on DD2 bodies first", 27 December 09:29). Whole
    fights played on the bench by DD2's rules, every group looked at in its place (MODLOG 2026-12-27, 15:30).
-5. [ ] A way back after a wipe: the Shrieker's quest gives lost trinkets back.
+5. [?] A way back after a wipe (28 Dec): the Shrieker carries off what the dead leave on the road; with eight in its nest its quest is on the board
+   and whoever returns alive brings the eight rarest home. A fallen hero's trinkets lie among the spoils while others live. Tests and
+   drawings, never in the game.
+   - [ ] The fight itself: a carrion eater stands in for the bird, the same one at every level. DD1's Shrieker flies off after some rounds.
 6. [ ] Money that forces a choice, checked by play.
 7. [?] Pages that read at a glance: the lettering (installed 27 December, 15:56).
 8. [ ] More places per region; the Sluice.

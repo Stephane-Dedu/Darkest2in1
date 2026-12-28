@@ -36,6 +36,8 @@ public sealed class Dd1Campaign
     /// <summary>DD1's quirk limits (quirks_max_*), with replacement over the cap.</summary>
     public QuirkLimits QuirkLimits { get; private set; } = new();
     public AfterQuest AfterQuest { get; private set; } = new();
+    /// <summary>DD1's trinket rarities, the rarest first.</summary>
+    public List<string> TrinketRarities { get; } = new();
     /// <summary>DD1 stress (of 100) every hero takes when a quest is abandoned (quest.exit_penalty.json fail_penalty).</summary>
     public float AbandonStressDd1 { get; private set; } = 20f;
     public QuestGoals Goals { get; private set; }
@@ -93,6 +95,8 @@ public sealed class Dd1Campaign
         if (File.Exists(exitPenalty)) c.AbandonStressDd1 = (float?)ReadJson(exitPenalty)["fail_penalty"]?["stress_damage"] ?? c.AbandonStressDd1;
         c.Goals = QuestGoals.Load(dd1);
         c.AfterQuest = AfterQuest.FromDd1(c.Rules, c.Goals);
+        string rarities = dd1.PathOf("trinkets", "base.rarities.trinkets.json");
+        if (File.Exists(rarities)) c.TrinketRarities.AddRange((ReadJson(rarities)["rarities"] ?? new JArray()).Select(r => (string)r["id"]));
         c.HeroUpgrades = Town.HeroUpgrades.Load(dd1);
         c.PartyNames = Town.PartyNames.Load(dd1);
         c.TownEvents = Town.TownEvents.Load(dd1);

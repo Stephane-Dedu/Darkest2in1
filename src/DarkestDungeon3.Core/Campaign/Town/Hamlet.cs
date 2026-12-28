@@ -597,6 +597,7 @@ public sealed class Hamlet
         RestockWagon(rng);
 
         Estate.Quests = QuestBoard.Generate(Estate, Dd1, ToggledZones(), AnyTrinket);
+        ShowShrieker();
         RollTownEvent(rng);
     }
 
@@ -704,6 +705,17 @@ public sealed class Hamlet
             var plot = Dd1.Goals?.Plot.FirstOrDefault(p => p.Id == plotId);
             if (plot == null || (!plot.Repeatable && Estate.CompletedPlotQuests.Contains(plot.Id)) || Estate.Quests.Any(q => q.PlotId == plot.Id)) continue;
             Estate.Quests.Add(QuestBoard.PlotOffer(Estate, Dd1, plot));
+        }
+        // DD1's "A Thief in the Night": the Shrieker helps himself in the estate's store, and shows himself for it.
+        foreach (var (_, count) in EventData("trinket_retention_add_from_storage"))
+        {
+            for (int i = 0; i < (int)count && Estate.Trinkets.Count > 0; i++)
+            {
+                string taken = rng.Pick(Estate.Trinkets);
+                Estate.Trinkets.Remove(taken);
+                Estate.Nest.Add(taken);
+            }
+            ShowShrieker();
         }
         // DD1 "From Beyond": a few fallen heroes wait at the stagecoach; only one can be brought back.
         foreach (var (_, count) in EventData("dead_recruit"))
@@ -844,10 +856,14 @@ public sealed class Hamlet
     {
         if (!CampaignRegions.Options.Contains(zone) || CampaignRegions.Enabled(Estate, zone) == on) return;
         Estate.Toggles["zone." + zone] = on;
+        Shrieker.TakeBack(Estate, Estate.Quests.Where(q => q.Dungeon == zone));
         Estate.Quests.RemoveAll(q => q.Dungeon == zone);
         if (on) Estate.Quests.AddRange(QuestBoard.OffersFor(Estate, Dd1, zone, trinket: AnyTrinket)
             .Where(q => q.PlotId == null || !Estate.Quests.Any(old => old.PlotId == q.PlotId)));
+        ShowShrieker();
     }
+
+    private void ShowShrieker() => Shrieker.Show(Estate, Dd1, Catalog.TrinketRarity, CampaignRegions.Open(Estate, Dd1));
 
     public IEnumerable<string> ToggledZones() =>
         CampaignRegions.Options.Where(z => CampaignRegions.Enabled(Estate, z));

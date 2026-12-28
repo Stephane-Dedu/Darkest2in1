@@ -33,10 +33,17 @@ public sealed class PlotQuest
     public int ResolveXp;
     public List<Reward> Rewards = new();
     public bool Repeatable, Progression;
+    /// <summary>The Shrieker's perch: how many lost trinkets it gives back, and how rare the best of them must be.</summary>
+    public int KeepsTrinkets;
+    public string KeepsFrom;
+    /// <summary>What such a quest can leave on everybody who comes back from it, by weight, won or lost.</summary>
+    public List<(List<string> Quirks, float Weight)> MarksWon = new(), MarksLost = new();
     /// <summary>DD1: whether the quest can be abandoned, and how many random heroes die covering the retreat
     /// (the Darkest Dungeon: 1; its last part can't be abandoned).</summary>
     public bool CanRetreat = true;
     public int RetreatKillCount;
+    /// <summary>DD1 retreat_always_from_raid: whoever runs from a fight there has left the quest (the Shrieker's perch).</summary>
+    public bool RetreatEnds;
     /// <summary>DD1: no surprise / no scouting in the quest (the Darkest Dungeon), and a win clears the roster's stress.</summary>
     public bool SurpriseEnabled = true, ScoutingEnabled = true, ClearsRosterStress;
     /// <summary>DD1 completion_dungeon_xp: whether finishing it adds dungeon XP (only the tutorial among the base plot quests).</summary>
@@ -103,6 +110,7 @@ public sealed class QuestGoals
                 Progression = (bool?)p["is_progression"] ?? false,
                 CanRetreat = (bool?)p["can_retreat"] ?? true,
                 RetreatKillCount = (int?)p["retreat_party_kill_count"] ?? 0,
+                RetreatEnds = (bool?)p["retreat_always_from_raid"] ?? false,
                 SurpriseEnabled = (bool?)p["is_surprise_enabled"] ?? true,
                 ScoutingEnabled = (bool?)p["is_scouting_enabled"] ?? true,
                 ClearsRosterStress = (bool?)p["is_roster_stress_cleared_on_completion"] ?? false,
@@ -110,6 +118,10 @@ public sealed class QuestGoals
                 RosterBuffsOnFailure = (p["roster_buffs_to_apply_on_failure"] as JArray ?? new JArray()).Select(x => (string)x).ToList(),
                 RosterBuffMinResolve = (int?)p["roster_buff_on_failure_minimum_party_resolve_level"] ?? 0,
                 MapName = string.IsNullOrEmpty((string)quest["map_name"]) ? null : (string)quest["map_name"],
+                KeepsTrinkets = (int?)p["trinket_retention_count"] ?? 0,
+                KeepsFrom = (string)p["trinket_retention_minimum_rarity"],
+                MarksWon = Marks(p["party_quirks_to_apply_on_completion"]),
+                MarksLost = Marks(p["party_quirks_to_apply_on_failure"]),
             };
             foreach (var item in (quest["completion_reward"]?["items_definition"]?["items"] as JObject)?.Properties().Select(x => x.Value) ?? Enumerable.Empty<JToken>())
             {
@@ -124,6 +136,9 @@ public sealed class QuestGoals
         }
         return q;
     }
+
+    private static List<(List<string>, float)> Marks(JToken rows) => (rows as JArray ?? new JArray())
+        .Select(r => ((r["quirk_ids"] as JArray ?? new JArray()).Select(q => (string)q).ToList(), (float?)r["chance"] ?? 0f)).ToList();
 
     /// <summary>The goal a quest of this type uses in this zone (zone-specific first, then "all").</summary>
     public QuestGoal For(string questType, string zone)

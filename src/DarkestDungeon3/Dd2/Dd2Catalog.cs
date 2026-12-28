@@ -122,6 +122,11 @@ internal sealed class Dd2Catalog : IHeroCatalog
             .Where(t => t.Limit <= 0 || owned[Core.Expedition.FadedMemory.TrinketPrefix + t.Id].Count() < t.Limit).ToList();
     }
 
+    /// <summary>DD2's own by DD1's scale: what lies about on its roads counts as uncommon.</summary>
+    public string TrinketRarity(string trinketId) => Dd1TrinketData.Get(trinketId) is { } memory ? memory.Rarity
+        : !Tables.Trinkets.TryGetValue(trinketId ?? "", out var t) ? "uncommon"
+        : t.Rarity switch { "ancestral" => "ancestral", "epic" or "cultist" => "very_rare", "rare" => "rare", _ => "uncommon" };
+
     public bool TrinketFits(string trinketId, string classId) =>
         Dd1TrinketData.Get(trinketId) is { } memory ? memory.HeroClasses.Count == 0
             || memory.HeroClasses.Contains(Runtime.Session.Current.Campaign.HeroUpgrades.Dd1Class(classId))

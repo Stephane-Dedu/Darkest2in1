@@ -14,7 +14,7 @@ public sealed class TownEvent
     public int Cooldown;
     public bool Unique;
     public string Tone;                                   // good, bad, neutral
-    public int MinimumWeek, DeadHeroes;
+    public int MinimumWeek, DeadHeroes, StoredTrinkets;
     public List<string> RequiredUpgrades = new();         // "treeId:code"
     public List<(int Level, int Count)> HeroLevelCounts = new();
     public List<(string Type, string Str, float Num)> Data = new();
@@ -29,12 +29,13 @@ public sealed class TownEvents
     public List<TownEvent> Events { get; } = new();
     public List<float> ChanceByMisses { get; } = new() { 0.33f, 0.67f, 0.75f, 1f };
 
-    /// <summary>Effects with no DD2-hero meaning yet (plot invasion, trinket retention, arena) are not rolled.</summary>
+    /// <summary>Effects with no DD2-hero meaning yet (plot invasion, arena) are not rolled.</summary>
     private static readonly HashSet<string> Supported = new()
     {
         "free_activity", "activity_cost_change", "activity_lock", "in_activity_buff", "idle_buff", "embark_party_buff",
         "bonus_recruit", "idle_resolve_level", "provision_item_type_cost_change", "provision_item_type_amount_change",
         "upgrade_tag_discount", "upgrade_tag_free", "remove_quest_hero_level_restriction", "dead_recruit", "plot_quest",
+        "trinket_retention_add_from_storage",
     };
 
     // Plot quests an event can bring that the mod has no dungeon for (the town invasion's `town`).
@@ -68,6 +69,7 @@ public sealed class TownEvents
                     Tone = (string)e["tone"] ?? "neutral",
                     MinimumWeek = (int?)req["minimum_week"] ?? 0,
                     DeadHeroes = (int?)req["dead_heroes"] ?? 0,
+                    StoredTrinkets = (int?)req["trinket_storage_count"] ?? 0,
                     RequiredUpgrades = (req["upgrades_purchased"] ?? new JArray()).Select(u => (string)u["tree_id"] + ":" + (string)u["requirement_code"]).ToList(),
                     HeroLevelCounts = (req["hero_level_counts"] ?? new JArray()).Select(h => ((int)h["level"], (int)h["count"])).ToList(),
                     Data = (e["data"] ?? new JArray()).Select(d => ((string)d["type"], (string)d["string_data"] ?? "", (float?)d["number_data"] ?? 0f)).ToList(),
@@ -97,7 +99,7 @@ public sealed class TownEvents
     {
         var classes = e.Data.Where(d => d.Type is "bonus_recruit" or "idle_resolve_level").Select(d => d.Str).ToList();
         if (joins != null && classes.Count > 0 && !classes.Any(joins)) return false;
-        if (estate.Week < e.MinimumWeek || estate.Graveyard.Count < e.DeadHeroes) return false;
+        if (estate.Week < e.MinimumWeek || estate.Graveyard.Count < e.DeadHeroes || estate.Trinkets.Count < e.StoredTrinkets) return false;
         if (e.Unique && estate.TownEventLastWeek.ContainsKey(e.Id)) return false;
         if (estate.TownEventLastWeek.TryGetValue(e.Id, out int last) && estate.Week - last <= e.Cooldown) return false;
         if (!e.RequiredUpgrades.All(estate.Upgrades.Contains)) return false;

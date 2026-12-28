@@ -72,6 +72,8 @@ public sealed class ExpeditionState
 
     public int StepsTaken;
     public int BattlesWon;
+    /// <summary>The dead whose trinkets the others have taken up, and the trinkets left lying on the road.</summary>
+    public List<string> Stripped = new(), LeftTrinkets = new();
     /// <summary>How often the Ancestor has said each of his lines on this expedition.</summary>
     public Dictionary<string, int> Narrated = new();
     public bool QuestComplete;

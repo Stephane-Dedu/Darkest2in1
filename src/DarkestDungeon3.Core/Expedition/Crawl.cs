@@ -116,9 +116,14 @@ public sealed class Crawl
     public bool DismissCurio(CurioReport report)
     {
         if (State.Ended || report == null || report != LastCurio || !CanLeave(report.LeftBehind)) return false;
+        LeaveTrinkets(report.LeftBehind);
         State.PendingCurio = null;
         return true;
     }
+
+    /// <summary>Somebody picks up what the party leaves lying (<see cref="Shrieker"/>).</summary>
+    private void LeaveTrinkets(IEnumerable<LootDrop> left) =>
+        State.LeftTrinkets.AddRange(left.Where(d => d.Type == "trinket" && !LootDrop.IsTrinketRarity(d.Id)).Select(d => d.Id));
 
     /// <summary>DD1's loot scroll: take as much of a waiting drop as fits, retaining its remainder.</summary>
     public bool TakeLeftBehind(List<LootDrop> leftBehind, int index, List<LootDrop> taken = null)
@@ -425,6 +430,14 @@ public sealed class Crawl
         _events.Clear();
         if (State.Ended) return Blocked();
         State.ProvisionsConsumed.Clear();
+        if (State.Quest?.RetreatEnds == true)
+        {
+            State.PendingEncounter = null;
+            State.FightCheckpoint = null;
+            State.Ended = State.Retreated = true;
+            Emit(CrawlEventType.Retreated);
+            return Flush();
+        }
         if (CurrentTile is { Content: not HallContent.Battle, Visitor: not null } altar)
         {
             // Somebody a curio called up does not wait on the map: once the party has got away, he is gone.
@@ -485,11 +498,13 @@ public sealed class Crawl
     public bool DismissSpoils(BattleSpoils report)
     {
         if (State.Ended || report == null || report != LastSpoils || !CanLeave(report.LeftBehind)) return false;
+        LeaveTrinkets(report.LeftBehind);
         State.PendingSpoils = null;
         return true;
     }
 
-    public List<CrawlEvent> ResolveBattle()
+    /// <param name="fallen">What heroes wore who fell in this fight. DD1 lays it among the spoils.</param>
+    public List<CrawlEvent> ResolveBattle(IEnumerable<string> fallen = null)
     {
         _events.Clear();
         if (State.Ended) return Blocked();
@@ -498,6 +513,12 @@ public sealed class Crawl
         State.BattlesWon++;
         State.ProvisionsConsumed.Clear();
         LastSpoils = TakeSpoils(State.InRoom ? (CurrentRoom.Content == RoomContent.Boss ? "boss" : "room") : "hall");
+        foreach (string trinket in fallen ?? Enumerable.Empty<string>())
+        {
+            var drop = new LootDrop { Type = "trinket", Id = trinket, Amount = 1 };
+            if (_content?.Items != null && State.Pack.TryTake(drop, _content.Items)) LastSpoils.Taken.Add(drop);
+            else LastSpoils.LeftBehind.Add(drop);
+        }
         CountDownBuffs();
         if (State.InRoom)
         {

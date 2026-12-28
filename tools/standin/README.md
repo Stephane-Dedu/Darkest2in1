@@ -59,6 +59,8 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   `hands=hand|<item>|clear|shovel|disarm` (the page's own way of doing it, with the close-up), `gesture=<animator state>` (everybody on the road)
 - places: `look=<part of a room's or hall's file name>[,*]` (the party stands there now, `*` turned round), `nogate`, `raw=name` (the place's own picture,
   without party and pages), `loading[=0]` (the loading page over everything)
+- the Shrieker: `nest=rare:6,very_rare:3` (so many trinkets of these rarities lie in its nest, and a new board is out), `letter=<part of a quest's plot id,
+  type or region>` (the quest map with that letter open), `quest=perch,x` before `go` (the party sets out for its perch)
 - packs: `readall=<file with lines pack/name.gltf>` (the mod's loader reads each place), `lightall` (reads and lights every object); both print times
 - pages: `click=x,y`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)

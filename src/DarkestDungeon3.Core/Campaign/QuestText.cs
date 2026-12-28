@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
 
 namespace DarkestDungeon3.Core.Campaign;
 
@@ -72,6 +73,8 @@ public static class QuestText
     {
         string dd1 = text("town_quest_description_" + Id(quest));
         bool dd1Plot = quest.IsPlot && quest.PlotId?.StartsWith("region_", StringComparison.Ordinal) != true;
+        if (quest.Stolen.Count > 0)
+            dd1 = $"{dd1}\n\n{Dd1Format.Fill(text("town_quest_trinket_retention_description_format"), quest.Stolen.Count)}".Trim();
         if (dd1Plot || !ZoneBase.IsExtra(quest.Dungeon)) return string.IsNullOrEmpty(dd1) ? null : dd1;
         string kind = quest.Type is "explore" or "cleanse" ? quest.Type + Math.Max(1, Math.Min(3, quest.Length))
             : quest.Type == "inventory_activate" ? "activate" : quest.Type;

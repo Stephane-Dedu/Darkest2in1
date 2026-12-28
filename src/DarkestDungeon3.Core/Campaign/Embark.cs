@@ -91,6 +91,7 @@ public static class Embark
                         if (!list.Contains(buff)) list.Add(buff);
                     }
             save.Expedition = exp;
+            save.Estate.Quests.Remove(quest);      // before the new board, on which nobody may wait for what this party goes to fetch
             if (opening) save.Estate.OpeningRaidPending = false;
             else hamlet.EndWeek(exp.Party);
             CampaignJournal.Embark(save.Estate, quest, party);

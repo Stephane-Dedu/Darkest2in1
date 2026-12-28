@@ -13534,3 +13534,28 @@ Checked: tests with DD1's and DD2's real tables; the results page in the stand-i
   player's choice comes as `EventSelectActor` to `BattleStateMachine.HandleEventSelectActor`; a prefix there asks the friend (`block_move`) and drops the
   order. No target is set, so the turn goes on (`ResolveRefuseToMove` in `Dd1Stress.Acts.cs`).
 - **Dimming the torch**: `Crawl.SnuffTorch` had been there without a way to reach it. `TorchBar` and T with Shift call it now.
+
+## 2026-12-28 · The Shrieker: a way back after a wipe (gap 5)
+
+DD1's rules, from its data (`quest.plot_quests.json`, `base.rarities.trinkets.json`, `town_events`) and the private code map; `Core Campaign/Shrieker.cs`:
+- One nest for the whole campaign (`Estate.Nest`). Into it go: what the dead still wear at a quest's end, a wiped party's trinkets with those in the
+  pack, trinkets left lying in a loot window (`ExpeditionState.LeftTrinkets`), and eight out of the store by the town event "A Thief in the Night"
+  (week 42, eight trinkets stored; it was never rolled before).
+- Eight in the nest bring it out: `plot_trinket_retention_0/1/2`, at most one on the board, in the Weald's place (the Tangle by default). The rarest piece
+  decides: uncommon = Apprentice, rare = Veteran, very rare or better = Champion; eight common ones bring nobody. The eight rarest go with the
+  quest and are its rewards; a new board puts them back first, so nothing is lost while nobody goes.
+- Whoever comes back alive has them with him, **won or not** (the code hands them out on a flag of their own). Only a wipe feeds the nest again.
+- To run from that fight is to go home (`retreat_always_from_raid`, `QuestOffer.RetreatEnds`). Until now the party would have been held there for ever;
+  that was true of the older "Shrieker's Prize" too.
+- Every survivor of a crow quest gets one corvid quirk, by weight, mostly good after a win and mostly bad after a loss. DD2 has none of the six, so
+  `MapDd1Quirk` picks one of the same kind.
+- **A hero who falls while others live**: DD1 lays his trinkets among that fight's spoils. Ours were lost with him. `ExpeditionParty.Fallen/Strip`; a full pack
+  leaves them behind and the bird has them. A hero raised by "From Beyond" therefore comes back without trinkets.
+- The dead keep in the record what they wore when they were last seen alive, whatever DD2 does with their inventory (`Dd2Heroes.TryCapture`).
+- DD2's rarities on DD1's scale: common = uncommon (its commons are worth something), rare, epic = very rare, ancestral.
+
+Stand-in: `nest=rare:6,very_rare:3` (after `rich`) fills the nest and makes a new board, `letter=retention` opens that quest's letter, `quest=perch,x` goes there.
+A prefab's `Image` was never found there ("UnityEngine.UI" lost its end as if it were ".dll"), so DD2's trinkets had no pictures **in the stand-in**. The
+three "trinkets without a picture" of the old list were this and nothing else.
+
+Checked: 16 tests; the letter, the place, the results after a retreat and after a wipe drawn in the stand-in. Not seen in the game.

@@ -29,7 +29,7 @@ public class FallenConditionTests
     }
 
     [Fact]
-    public void RecordedQuirksReachTheGraveAndExistingFromBeyondWithoutChangingLoadoutPolicy()
+    public void RecordedQuirksReachTheGraveAndFromBeyondAndHisTrinketsTheShrieker()
     {
         var install = Dd1TestInstall.Find(); var dd1 = Dd1Campaign.Load(install); var buildings = Buildings.Load(install);
         var estate = new Estate { Seed = 51, Week = 19 };
@@ -53,7 +53,8 @@ public class FallenConditionTests
         outcome.Quirks.Clear();
         var fallen = Assert.Single(estate.Graveyard);
         Assert.Equal(new[] { "changed", "disease_new", "locked" }, fallen.Quirks);
-        Assert.Equal(new string[] { null, "original_ring" }, fallen.Trinkets); // unchanged existing dead-trinket policy
+        Assert.Empty(fallen.Trinkets);
+        Assert.Equal(new[] { "different_ring" }, estate.Nest);          // what he wore when he fell (DD1's trinket retention)
         var loaded = SaveFile.FromJson(new SaveFile { Estate = estate }.ToJson()).Estate;
         for (int i = 0; i < 2; i++) loaded.Graveyard.Add(new HeroRecord { Id = "other" + i, ClassId = "highwayman", IsDead = true });
         var eventData = dd1.TownEvents.Get("dead_recruit");
@@ -67,7 +68,7 @@ public class FallenConditionTests
         Assert.Equal(3, returned.ResolveLevel); Assert.Equal(18, returned.ResolveXp);
         Assert.Equal(2, returned.WeaponRank); Assert.Equal(3, returned.ArmorRank);
         Assert.Equal(new[] { "pistol_shot" }, returned.EquippedSkills); Assert.Equal(new[] { "locked" }, returned.LockedQuirks);
-        Assert.Equal(new string[] { null, "original_ring" }, returned.Trinkets);
+        Assert.Empty(returned.Trinkets);
     }
 
     [Theory]
