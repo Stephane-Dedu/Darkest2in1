@@ -1396,6 +1396,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
    - [?] "each little detail is high quality, in every regions" (27 Dec, 21:24): every room, corridor, camp, gate and object painted again
      from DD2's own paint (28 Dec). Looked at one by one in the viewer, not in the game.
    - [?] The signposts anew from DD2's own, four different boards; a full painting of the region on the loading page (28 Dec).
+   - [?] "low quality" (28 Dec, 06:40, the wall with the posters): that front and those of the statue square and the pyre are drawn by us now, two to three
+     times as fine (MODLOG "Walls of our own"). Next by `coarse.py`: Foetor's barn, meat hills and farmhouse, the Sprawl's inns and lamp posts.
+   - Four new regions of our own (the Knell, the Rime, the Errata, the Mercy) were asked for as an opinion only (28 Dec, 06:53): no work on them for now.
 9. [ ] The long goal: second bosses, the Mountain's own places, its four quests played through.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)

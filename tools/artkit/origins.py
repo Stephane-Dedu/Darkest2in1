@@ -125,6 +125,33 @@ def library(*names, skip=('CombinedM', 'COLLISION')):
     return models
 
 
+def finest(*names):
+    """DD2 ships some of its paint twice, and its materials name the smaller: {paint: the largest of its name and drawing}."""
+    file = os.path.join(CACHE, 'finest-' + '+'.join(names) + '.pkl')
+    if os.path.exists(file):
+        with open(file, 'rb') as f:
+            return pickle.load(f)
+    found = {}
+    for name in names:
+        same = {}
+        for t in bundles.Bundles(name).env.objects:
+            if t.type.name == 'Texture2D':
+                same.setdefault((id(t.assets_file), t.peek_name()), []).append(t)
+        for paints in same.values():
+            if len(paints) < 2:
+                continue
+            size = [t.read_typetree()['m_Width'] for t in paints]
+            tones = [cv2.resize(np.asarray(t.read().image.convert('L')), (256, 256), interpolation=cv2.INTER_AREA).ravel() for t in paints]
+            best = int(np.argmax(size))
+            for k, t in enumerate(paints):
+                both = (tones[k] > 24) & (tones[best] > 24)
+                if size[k] < size[best] and both.sum() > 500 and np.corrcoef(tones[k][both], tones[best][both])[0, 1] > .6:
+                    found[Sheet(t)] = Sheet(paints[best])
+    with open(file, 'wb') as f:
+        pickle.dump(found, f)
+    return found
+
+
 def _library(names, skip):
     models, known = [], set()
     for name in names:

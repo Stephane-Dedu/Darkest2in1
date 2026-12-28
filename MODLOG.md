@@ -13642,3 +13642,18 @@ The owner, 06:24: "the "brought" ui in the guild isnt intuitive, remove it so yo
 
 Checked: tests; on the bench a pretend player clicks through the skills of eleven classes at four levels of training (`bench=kits`): 1,760 clicks, and after each
 one DD2's own hero has what our page shows. Drawn: Guild, hero's page, road before and after a change. Not seen in the real game.
+
+## 2026-12-28 · Walls of our own in the Sprawl
+
+The owner, 06:40, on a cut from the wall with the posters: "low quality". The wall was as sharp as DD2 has it: DD2 paints that whole house front
+on 2,048 pixels and means it to be passed in a coach. At our distance that is 0.74 pixels of paint for one of the screen, in the statue square 0.51, behind the
+pyre of books 0.54.
+- **`tools/artkit/masonry.py`** draws a front in its place: courses of stone under old plaster that has come off in sheets, nailed notices (a candle, a key,
+  a face, a moth, lines of writing), the Sprawl's red daub, soot at the foot. Ink, flat shades and a few strokes, as DD2 paints. All of it is ours.
+- `again.py` lays it on the flat fronts a place's table names (`FRONTS`), under the light that was baked there, now smooth. Some fronts stand up to
+  0.04 askew: a triangle counts as part of a front by its normal (within 10 degrees) and its distance.
+- Where DD2 has a larger edition of a paint (`origins.finest`: same name, larger picture in another bundle), it is used: in the Sprawl for 153 tiles.
+- `coarse.py` measures what is left. Worst so far: Foetor's lane (the big barn at 1.08, meat hills 0.72, the farmhouse 0.96) and the Sprawl's street (inn
+  fronts 0.93 to 1.09, lamp posts 0.68). The other regions wait for their turn.
+
+Three rooms changed (gatehouse, statue square, pyre), as loose files in `dd2_city`. Looked at in the viewer; the gatehouse also with the party in it.

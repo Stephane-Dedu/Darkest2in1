@@ -13,7 +13,9 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `gates.py` | Builds the regions' gates and their signposts from DD2's own (`<packs> <out> [region…] [signs]`, `signs`: only those), for the pack `gates` |
 | `fresh.py` | Bakes things sharp: DD2's own paint islands, only what an eye can see, light without grain; writes glTF, `.bin` and `.dd3t` |
 | `origins.py` | Finds the DD2 model, triangle and paint behind every triangle of a baked place |
-| `again.py` | Paints a baked place again from DD2's own paint under its old light (`<packs> <traces> <out> <pack> [file.gltf…]`); shapes and triangles stay |
+| `again.py` | Paints a baked place again from DD2's own paint under its old light (`<packs> <traces> <out> <pack> [file.gltf…]`); shapes and triangles stay. Where DD2 has a larger edition of a paint it takes that one |
+| `masonry.py` | Draws house walls of our own (stone, old plaster, notices, soot), where DD2 only has a coarse one; `FRONTS` says which walls of which places, `again.py` lays them there |
+| `coarse.py` | Ranks what is still too coarse for the screen, by paint and place (`<packs> <traces> <pack>`), and says whether DD2 has a larger edition |
 | `finer.py` | Doubles a picture's size with small networks (`ncnn`, on the CPU), for what cannot be traced |
 | `place.py` | Reads a painted place from its pack and draws what the expedition's camera sees of it (`packs pack file.gltf out.png [x] [scale]`) |
 | `wall_audit.py` | Ranks visible upright surfaces by how far a texel stretches across the screen |

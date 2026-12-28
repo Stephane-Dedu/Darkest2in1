@@ -22,6 +22,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import fresh
+import masonry
 import origins
 import soft
 from fresh import linear, shown
@@ -87,8 +88,8 @@ class Tiles:
 
 
 class Again:
-    def __init__(self, packs, traces, pack, file, models, say=print):
-        self.pack, self.file, self.say, self.models = pack, file, say, models
+    def __init__(self, packs, traces, pack, file, models, finest=None, say=print):
+        self.pack, self.file, self.say, self.models, self.larger = pack, file, say, models, finest or {}
         self.place = Place(packs, pack, file)
         self.points, self.faces, self.uv, self.part = origins.solids(self.place)
         with open(f'{traces}/{pack}-{file[:-5]}.pkl', 'rb') as f:
@@ -98,7 +99,66 @@ class Again:
         self.cut = np.array(['cut' in p.name.split('.') for p in parts])[self.part]
         w, h = self.place.paint(parts[self.part[0]].image).shape[1::-1]
         self.old = self.uv[self.faces] * [w, h]             # corners in texels of the old picture, rows from the top
-        self.replaced, self.calmed = self._floors(packs), {}
+        self.replaced, self.calmed, self.finer = self._floors(packs), {}, False
+        self._fronts()
+
+    def _fronts(self):
+        """The plain house fronts that get a wall of our own (masonry.py): DD2 paints them for a road far away."""
+        self.front, self.walls, self.painting = np.full(len(self.faces), -1), masonry.FRONTS.get((self.pack, self.file), ()), False
+        way = np.cross(self.corner[:, 1] - self.corner[:, 0], self.corner[:, 2] - self.corner[:, 0])
+        flat = np.abs(way[:, 2]) > .985 * np.linalg.norm(way, axis=1)       # some stand a little askew
+        for k, one in enumerate(self.walls):
+            of = np.array([m.prefab == one.prefab for m in self.models])[self.trace['model']] & (self.trace['model'] >= 0)
+            x, z = self.corner[:, :, 0], self.corner[:, :, 2].mean(1)
+            self.front[of & flat & (np.abs(z - one.z) < .04) & (x.min(1) > one.left - .3) & (x.max(1) < one.right + .3)] = k
+        self.wall_steps, self.wall_light = {}, {}
+
+    def _wall_lit(self, f, bary):
+        """The old light on our own walls, and the haze before them. It is smooth: what was drawn on the old front must not show
+        through, and where the front was all ink nothing is known, so the light goes on from what lies beside."""
+        out = np.zeros((len(f), 9), np.float32)
+        for k in np.unique(self.front[f]):
+            one, mine, cells = self.walls[k], np.flatnonzero(self.front[f] == k), 4
+            if k not in self.wall_light:
+                c = self.cells
+                c = c[(np.abs(c[:, 3] - one.z) < one.askew) & (np.abs(c[:, 6]) > .9) & (c[:, 1] > one.left) & (c[:, 1] < one.right) & (c[:, 2] < one.top)]
+                haze = np.minimum(self.haze(np.array([[(one.left + one.right) / 2, 3., one.z]]))[0], np.quantile(c[:, 10:13] / c[:, :1], .02, axis=0))
+                c = c[c[:, 7:10].mean(1) > .02 * c[:, 0]]
+                size = int(one.top * cells) + 1, int((one.right - one.left) * cells) + 1
+                sums = np.zeros((*size, 6), np.float32)
+                np.add.at(sums, ((c[:, 2] * cells).astype(int), ((c[:, 1] - one.left) * cells).astype(int)),
+                          np.column_stack([c[:, 7:10], np.maximum(c[:, 10:13] - c[:, :1] * haze, 0)]))
+                near, far = (cv2.GaussianBlur(sums, (0, 0), wide * cells, borderType=cv2.BORDER_REPLICATE) for wide in (.75, 3.5))
+                both = near + far * .02
+                self.wall_light[k] = both[..., 3:] / np.maximum(both[..., :3], 1e-9), haze
+            light, haze = self.wall_light[k]
+            q = (self.corner[f[mine]] * bary[mine][:, :, None]).sum(1)
+            x, y = ((q[:, 0] - one.left) * cells - .5).astype(np.float32), (q[:, 1] * cells - .5).astype(np.float32)
+            for top in range(0, len(mine), 32000):          # cv2 takes no longer rows
+                part = slice(top, top + 32000)
+                out[mine[part], :3] = cv2.remap(light, x[None, part], y[None, part], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[0]
+            out[mine, 3:6], out[mine, 6:] = haze, 9.
+        return out
+
+    def _wall(self, f, bary, out):
+        """Our own walls, where one of these triangles is part of such a front."""
+        for k in np.unique(self.front[f]):
+            if k < 0:
+                continue
+            one, mine = self.walls[k], np.flatnonzero(self.front[f] == k)
+            if k not in self.wall_steps:
+                steps = [one.picture()]
+                while min(steps[-1].shape[:2]) > 64:
+                    steps.append(cv2.resize(steps[-1], (steps[-1].shape[1] // 2, steps[-1].shape[0] // 2), interpolation=cv2.INTER_AREA))
+                self.wall_steps[k] = steps
+            steps = self.wall_steps[k]
+            q = (self.corner[f[mine]] * bary[mine][:, :, None]).sum(1)
+            u, v = (q[:, 0] - one.left) / (one.right - one.left), np.clip(q[:, 1] / one.top, 0, .9995)
+            level = np.clip(np.floor(np.log2(np.maximum(256 * self.reach[f[mine]] / 1.25, 1))), 0, len(steps) - 1).astype(int)
+            for n in np.unique(level):
+                here = level == n
+                out[mine[here], :3] = linear(soft.sample(steps[n], np.clip(u[here], 0, .9995), v[here])[:, :3] / 255)
+                out[mine[here], 3] = 1
 
     def _floors(self, packs):
         """The triangles a floor drawn anew takes the place of: they need no paint."""
@@ -206,7 +266,7 @@ class Again:
         """Islands of the old paint, one for every model they came from, and how large each should be painted now."""
         self.known = self.trace['placement'].copy()
         self.known[self.trace['model'] < 0] = -1
-        self.known[np.isin(self.known, self.doubted())] = -1
+        self.known[np.isin(self.known, self.doubted()) & (self.front < 0)] = -1
         self.known[self.replaced] = -1
         self.island = groups(self.faces, self.part, self.known, np.where(self.seen, 0, 1))
         count = self.island.max() + 1
@@ -228,8 +288,10 @@ class Again:
         d = np.stack([e[k], g[k]], 2)
         ok = np.abs(np.linalg.det(d)) > 1e-9
         k, d = k[ok], np.linalg.inv(d[ok])
-        size = np.array([self.paint_size(m) for m in range(len(self.models))])[model[k]]
+        size = np.array([self.paint_size(m, finer=True) for m in range(len(self.models))])[model[k]]
         q = self.trace['uv'][k] * size[:, None]
+        own = self.front[k] >= 0
+        q[own] = self.corner[k[own]][:, :, :2] * 128        # may be laid on in twice that
         j = np.stack([q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]], 2) @ d
         paint[k] = np.einsum('nki,nkj->nij', j, j)
         native = mean(paint, self.area + 1e-9, 1)
@@ -318,7 +380,7 @@ class Again:
     def sources(self):
         """Reads DD2's paints this place needs, each no larger than it will be looked at, and only the piece that is used."""
         sheets = {}
-        self.sheet = np.array([sheets.setdefault((m.paint[1].name, m.paint[1].path_id), len(sheets)) for m in self.models])
+        self.sheet = np.array([sheets.setdefault((t.name, t.path_id), len(sheets)) for t in map(self.reader, self.models)])
         f = np.flatnonzero((self.known >= 0) & self.seen)
         model = self.trace['model'][f]
         ratio = np.sqrt(self.area / np.maximum(self.new_area(), 1e-6))       # old texels to a new one
@@ -331,7 +393,7 @@ class Again:
         for k in np.unique(self.sheet[model]):
             mine = self.sheet[model] == k
             m = self.models[model[mine][0]]
-            t = np.asarray(m.paint[1].read().image.convert('RGBA'))
+            t = np.asarray(self.reader(m).read().image.convert('RGBA'))
             sx, sy, ox, oy = m.paint[3]
             uv = self.trace['uv'][f[mine]].reshape(-1, 2) * [sx, sy] + [ox, oy]
             first = int(level[mine].min())
@@ -363,7 +425,7 @@ class Again:
     def _doubled(self, m, t, corner, uv, size, tile=256):
         """A paint in twice its size where these triangles use it, by finer.py; done tiles are kept in $KIT_CACHE."""
         global _finer
-        reader = m.paint[1]
+        reader = self.reader(m)
         folder = os.path.join(os.environ.get('KIT_CACHE', '/tmp'), 'finer')
         os.makedirs(folder, exist_ok=True)
         x = np.clip(np.stack([uv[..., 0].min(1) * size[0], uv[..., 0].max(1) * size[0]], 1) - corner[0], 0, t.shape[1] - 1).astype(int) // tile
@@ -408,6 +470,8 @@ class Again:
             u, v = (uv[:, 0] * sx + ox - x0) * wide, (uv[:, 1] * sy + oy - y0) * tall
             c = (t.sample(u, v) if isinstance(t, Tiles) else soft.sample(t, u, v)) / 255
             out[mine, :3], out[mine, 3] = linear(c[:, :3]), c[:, 3]
+        if self.painting:
+            self._wall(f, bary, out)
         return out
 
     def light(self, cell=3):
@@ -692,6 +756,7 @@ class Again:
         self.own[k] = self.gather(self.corner[k].mean(1), self.normal[k])
         whole = np.linalg.norm(np.cross(self.corner[:, 1] - self.corner[:, 0], self.corner[:, 2] - self.corner[:, 0]), axis=1) / 2
         self.reach = np.sqrt(whole / np.maximum(self.new_area(), 1e-6))         # how wide a new texel is in the place
+        self.painting = True
         for k, parts in enumerate(self.pages):
             w, h = self.width[k], self.height[k]
             mine = np.flatnonzero(np.isin(self.part, parts) & self.seen)
@@ -726,6 +791,9 @@ class Again:
                         u = f[~t]
                         c = np.empty((len(f), 3), np.float32)
                         lit = _within(light, island, self.island[f[t]], (y[t] + .5) / low - .5, (x[t] + .5) / low - .5, self.own[f[t]])
+                        own = np.flatnonzero(self.front[f[t]] >= 0)
+                        if len(own):
+                            lit[own] = self._wall_lit(f[t][own], bary[t][own])
                         paint = self.dd2(f[t], bary[t], self.native[f[t]] * self.ratio[f[t]])
                         c[t] = np.clip(paint[:, :3] * lit[:, :3] + lit[:, 3:6], 0, lit[:, 6:] * 1.1)
                         c[~t] = self.before(u, bary[~t])
@@ -899,9 +967,22 @@ class Again:
         e, g = self.new[:, 1] - self.new[:, 0], self.new[:, 2] - self.new[:, 0]
         return np.abs(e[:, 0] * g[:, 1] - e[:, 1] * g[:, 0]) / 2
 
-    def paint_size(self, m):
+    def reader(self, m, finer=None):
+        """The picture a model wears. The old bake used the one its material names; it is painted anew from the finest one there is."""
+        return self.larger.get(m.paint[1], m.paint[1]) if (self.finer if finer is None else finer) else m.paint[1]
+
+    def from_the_finest(self):
+        """After the light has been measured on the old paint: is there finer paint for something here? Then it is read now."""
+        used = np.unique(self.trace['model'][(self.known >= 0) & self.seen])
+        better = {m.paint[0] for m in (self.models[k] for k in used) if m.paint[1] in self.larger}
+        if better:
+            self.finer = True
+            self.sources()
+        return sorted(better)
+
+    def paint_size(self, m, finer=None):
         paint = self.models[m].paint
-        t = paint[1]
+        t = self.reader(self.models[m], finer)
         key = (t.name, t.path_id)
         if key not in _sizes:
             tree = t.read()
@@ -992,8 +1073,8 @@ if __name__ == '__main__':
     packs, traces, out, pack, *files = sys.argv[1:]
     for file in files:
         began = time.time()
-        models = origins.library(*origins.bundles_of(pack, file))
-        a = Again(packs, traces, pack, file, models)
+        names = origins.bundles_of(pack, file)
+        a = Again(packs, traces, pack, file, origins.library(*names), origins.finest(*names))
         print(_memory(), 'read')
         a.look()
         print(_memory(), 'looked')
@@ -1011,6 +1092,7 @@ if __name__ == '__main__':
         a.edges()
         print(_memory(), 'edges', round(time.time() - t), 's', [len(i[1]) for i in a.inks or ()])
         t = time.time()
+        print(_memory(), 'finer paint for', a.from_the_finest())
         a.paint()
         print(_memory(), 'paint', round(time.time() - t), 's')
         t = time.time()
