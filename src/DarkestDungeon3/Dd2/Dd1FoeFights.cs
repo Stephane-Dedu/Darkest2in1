@@ -38,7 +38,8 @@ internal static class Dd1FoeFights
     private static readonly Dictionary<uint, string> Caught = new();   // heroes an anchor holds, and the trait they had when it caught them
     private static string _lastSkill;                           // DD1's name of the skill a monster has used in it
     private static Rng _rng = new(1);
-    private static bool _reported;
+    private static bool _reported, _spent;
+    private static int _rounds;
 
     /// <summary>A new fight: nobody in it has made up its mind.</summary>
     internal static void Begin()
@@ -50,7 +51,8 @@ internal static class Dd1FoeFights
         Ui.AimSign.Forget(anotherFight: true);
         _lastSkill = null;
         _rng = new Rng(Environment.TickCount);
-        _reported = false;
+        _reported = _spent = false;
+        _rounds = 0;
     }
 
     /// <summary>A round begins: whoever drives the others on does so.</summary>
@@ -244,6 +246,8 @@ internal static class Dd1FoeFights
             if (Captive is { } held && Dd1FoeClasses.Of(held.Pot.ActorDataId) is { } pot) DrawnFoes.Simmers(pot);
             Anchors(___m_BattleTeams);
             Companions(___m_BattleTeams);
+            if (_spent && Foes(___m_BattleTeams).FirstOrDefault(f => f.Foe.Foe.SharesLife) is { Actor: { } last }) Give("instant_kill", last, "dd3_one_life");
+            _spent = false;
             if (Singer != null || !OwnRules.Has("Effect", Dd1FoeRules.Awaken)) return;
             // Her song has ended, and whoever was under it wakes.
             foreach (var hero in Present(___m_BattleTeams).Where(a => a.TokenContainer.GetNumberOfInstancesWithId(Dd1FoeRules.Enthralled) > 0))
@@ -255,6 +259,14 @@ internal static class Dd1FoeFights
     [HarmonyPatch(typeof(BattleTurnOrder), "RollTurnOrder")]
     private static class RoundOpens
     {
+        // Another shape is quicker or slower: DD2 rolls for what they are now.
+        private static void Prefix(BattleTeams ___m_BattleTeams)
+        {
+            if (!Dd2Combat.InFight || _rounds++ == 0) return;
+            foreach (var (actor, foe) in Foes(___m_BattleTeams).Where(f => f.Foe.Foe.Shapes.Count > 0))
+                if (foe.Foe.Shifts(actor.GetFrontRank() + 1, _rng) is { } shape) Give(shape, actor, "dd3_shape");
+        }
+
         private static void Postfix(BattleTeams ___m_BattleTeams, List<BattleTurnOrderElement> ___m_TurnOrder)
         {
             if (!Dd2Combat.InFight) return;
@@ -320,6 +332,37 @@ internal static class Dd1FoeFights
             bool has = actor.BuffContainer.GetInstances().Any(b => b.Definition.Id == help.Buff);
             if (with != has) Give(with ? help.Gives : help.Takes, actor, "dd3_companion");
             if (with && foe.Foe.CompanionHeals > 0f && Dd2Api.HpFraction(actor) < 1f) actor.ApplyHealthHeal(actor.CurrentHpMax * foe.Foe.CompanionHeals, false, SourceType.STATUS, false);
+        }
+    }
+
+    // ---- One life for several (DD1's `shared_health`: the Flesh) ----
+
+    private static readonly AccessTools.FieldRef<ActorInstance, float> Life = AccessTools.FieldRefAccess<ActorInstance, float>("m_Hp");
+
+    [HarmonyPatch(typeof(EventActorHealthDamage), nameof(EventActorHealthDamage.Trigger))]
+    private static class AllAreHurt
+    {
+        private static void Postfix(uint actorGuid, ActorHealthDamageCalculation healthDamageCalculation) => Share(actorGuid, healthDamageCalculation?.m_IsKill == true);
+    }
+
+    [HarmonyPatch(typeof(EventActorHealthHeal), nameof(EventActorHealthHeal.Trigger))]
+    private static class AllAreHealed
+    {
+        private static void Postfix(uint actorGuid, float healthChange) { if (healthChange > 0f) Share(actorGuid, false); }
+    }
+
+    // What one of them has now, all of them have. DD2 has worked out beforehand what a skill that strikes two of them does to each: where only both
+    // blows together are the end of them, nobody is told to die, and that is made up for when the turn is over (_spent).
+    private static void Share(uint guid, bool dies)
+    {
+        if (!Dd2Combat.InFight || FightState.Teams is not { } teams || Of(Dd2Api.Actor(guid)) is not { Foe.SharesLife: true }) return;
+        var one = Dd2Api.Actor(guid);
+        _spent |= Life(one) <= 0f && !dies;
+        if (_spent) Life(one) = .01f;
+        foreach (var (other, foe) in Foes(teams).Where(f => f.Foe.Foe.SharesLife && f.Actor != one && f.Actor.TeamIndex == one.TeamIndex))
+        {
+            Life(other) = Math.Max(.01f, Life(one));
+            EventActorHealthHeal.Trigger(other.ActorGuid, other.TeamIndex, 0f, 0f, false, SourceType.STATUS, true);     // its bar goes down with the struck one's
         }
     }
 

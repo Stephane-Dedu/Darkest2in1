@@ -39,7 +39,7 @@ internal static class DrawnFoes
         public Vector3 Feet;
         public SpineFigure.Film Film;
         public string Pose = "combat", Clip = "combat", Skill, Class;
-        public float Since, Came, NextLook, Seen, Reach, Size;
+        public float Since, Came, NextLook, Seen, Reach, Size, Turns;
         public bool Loop = true, There, Called, Falls, Flies;
         public bool Lies, Rests;             // DD2 has made a corpse of it; DD1's picture of that is shown
 
@@ -110,6 +110,7 @@ internal static class DrawnFoes
                     Fall(known, dies: false);                        // it lets go first, and is the other one after that
                     if (known.Age < TipSeconds) { known.Actor = fighter; continue; }
                 }
+                string was = known != null && known.Foe.Shapes.Any(shape => shape.Monster == foe.Monster) ? known.Foe.Family : null;
                 if (known != null) Leave(guid, known);               // a corpse that was raised is somebody new
                 char tier = Core.Expedition.Dd1Bestiary.Split(foe.Monster).Tier;
                 if (Dd1MonsterArt.Read(Session.Current?.Dd1, foe.Family, tier) is not { } art || Pose(foe.Family, "combat") is not { } film) continue;
@@ -118,6 +119,7 @@ internal static class DrawnFoes
                 Plugin.Log.LogInfo($"[drawn] {foe.Monster} stands as DD1 drew it");
                 Listen();
                 Expect(foe, art);
+                if (was != null) Mutate(Standing[guid], known, was);
             }
             foreach (var one in Standing.Values)
                 if (one.Actor != null && fighters.Contains(one.Actor)) Undress(one);
@@ -126,6 +128,21 @@ internal static class DrawnFoes
         }
         catch (Exception e) { Fail(e); }
     }
+
+    // The Flesh becomes something else before a round. DD1 has a picture of its own for each of the twelve ways.
+    private static void Mutate(One one, One before, string was)
+    {
+        (one.Called, one.There, one.Seen, one.Feet, one.Light, one.Came) = (true, true, 1f, before.Feet, before.Light, before.Came);
+        if (Mutation() is not { Skeleton: { } bones } film || bones.Animations.FirstOrDefault(a => a.Name == was + "_to_" + one.Foe.Family) is not { } way) return;
+        (one.Film, one.Pose, one.Clip, one.Loop, one.Since, one.Turns) = (film, "mutate", way.Name, false, Time.unscaledTime, way.Duration);
+        Dd1Audio.Play(Dd1Cries.Event("_shared/formless_shared", "mutate"));
+        Dd1Audio.Play(Dd1Cries.Event(was, "mutate_from"));
+    }
+
+    private static SpineFigure.Film Mutation() => Dd1MonsterArt.Burst(Session.Current?.Dd1, "formless", "formless_mutate") is { } file ? SpineFigure.Of(file.Folder, file.Stem) : null;
+
+    /// <summary>Some of them are becoming others. Nobody acts before that has been seen.</summary>
+    internal static bool Changing => Standing.Count > 0 && Standing.Values.Any(one => one.Pose == "mutate" && one.Age < one.Turns);
 
     private static void Leave(uint guid, One one)
     {
@@ -182,6 +199,7 @@ internal static class DrawnFoes
         foreach (string burst in deeds.SelectMany(deed => new[] { deed.Burst, deed.Strike }).Append(art.Death).Distinct())
             if (Dd1MonsterArt.Burst(Session.Current.Dd1, foe.Family, burst) is { } file) Ahead.Enqueue(file);
         Dd1Audio.Expect(foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }).Select(sound => Dd1Cries.Event(foe.Family, sound)));
+        if (foe.Shapes.Count > 0 && Dd1MonsterArt.Burst(Session.Current.Dd1, "formless", "formless_mutate") is { } mutation) Ahead.Enqueue(mutation);
         if (foe.Full == null) return;
         string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
         foreach (string pose in new[] { "combat", "defend", "release" }) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, full, pose));
@@ -378,7 +396,7 @@ internal static class DrawnFoes
         if (one.Actor != null && (!one.Falls || one.Rests)) one.Feet = one.Actor.transform.position;
         float age = one.Age, lit = _asTheyWere ? Dd1FoeLooks.Lit * ByTheAltar : 1f;
         if (one.Flies && !one.Falls && age > CrySeconds + FlightSeconds + 3f) one.Flies = false;      // DD2 has kept it: it is back
-        if (!one.Falls && !one.Flies && !one.Loop && age > (one.Pose == "defend" ? HurtSeconds : StrikeSeconds)) Show(one, "combat", loop: true);
+        if (!one.Falls && !one.Flies && !one.Loop && age > (one.Pose == "defend" ? HurtSeconds : one.Pose == "mutate" ? one.Turns : StrikeSeconds)) Show(one, "combat", loop: true);
         if (one.Flies && age > CrySeconds + FlightSeconds) return;
         if (one.Falls && !one.Rests && !one.Flies && age > FallSeconds)
         {
@@ -401,7 +419,7 @@ internal static class DrawnFoes
             float flight = Mathf.Clamp01((age - CrySeconds) / FlightSeconds);
             return Shiver(age, CrySeconds, .025f) + Vector3.up * (7f * flight * flight) + right * (2.6f * flight);
         }
-        if (one.Falls || one.Loop) return Vector3.zero;
+        if (one.Falls || one.Loop || one.Pose == "mutate") return Vector3.zero;
         if (one.Pose == "defend") return right * (.12f * Mathf.Exp(-age * 6f)) + Shiver(age, .25f, .03f);
         float reach = Mathf.Max(one.Reach, .08f);
         float lunge = age < .1f ? age / .1f : Mathf.Clamp01(1f - (age - .1f) / (StrikeSeconds - .1f));

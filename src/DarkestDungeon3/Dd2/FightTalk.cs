@@ -36,7 +36,7 @@ internal static class FightTalk
     {
         private static bool Prefix(CombatBhv __instance, ref BattleState __result)
         {
-            if (!Talk.Holds(__instance.CurrentBattleState)) return true;
+            if (!Talk.Holds(__instance.CurrentBattleState) && !DrawnFoes.Changing) return true;
             __result = __instance.CurrentBattleState;
             return false;
         }

@@ -14015,3 +14015,14 @@ creatures, whole, with their skills, bodies and sounds:
   He has 78 % of DD1's life for level 3 and 135 % of its harm, his men 75 % of their life.
 - Not done: DD1's sound that goes on while somebody is held (`capture_loop`); only its beginning and its end are heard.
 - Stand-in: `holds=<foe>,<hero>` and `holds=none,<hero>`.
+
+## 2026-12-28 · The Flesh
+
+- Level 3 of the Foetor, in the kitchen. The Harvest Child has level 5 alone now. With it every step of the plan of 28 December has its boss: DD1's at the altars for levels 1 and 3, DD2's for level 5.
+- **Four parts, one life** (`shared_health`). DD2 has nothing of the kind: every part has the whole of it (four times DD1's 38), and what one loses or gets back the others do too (`Dd1FoeFights.Share`, on DD2's own events for it).
+  DD2 works out beforehand what a skill does to each of its targets, so two blows that only together are the end would kill nobody; that is made up for when the turn is over. They die together by DD2's death chain, which names all four.
+- **Another shape before every round** (`shape_shifter`): DD1's chances and ranks, drawn when DD2 rolls the order of a new round, so that the new speed counts. `m_ActorChangeClassHealType,MAX_HP_DELTA` keeps the life. All four have the same DD2
+  body: DD2 then builds no new one (it looks for the art by its prefab). Their armour is a part of the class here and not three tokens for the first blows.
+- What is seen: DD1 has a picture for each of the twelve ways (`fx/formless_mutate`, 1.9 s). The fight waits for it (`DrawnFoes.Changing`, with the heroes' talk in `CombatBhv.MoveNext`).
+- Bench, 24 fights each, veterans, with 70 % of DD1's life and harm: who strikes where it is soft loses 49 % of the party's life and always wins (6 rounds); who strikes whatever is nearest 71 % and 3 fights; who strikes the ribs loses.
+- DD1's Flesh does no stress at all; that is so here.

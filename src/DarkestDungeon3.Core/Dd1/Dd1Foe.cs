@@ -89,6 +89,21 @@ public sealed class Dd1Foe
     public string Companion { get; private set; }
     public (string Buff, string Gives, string Takes) CompanionHelp { get; private set; }
     public float CompanionHeals { get; private set; }
+    /// <summary>It has one life with the others of its kind: what one of them loses or gets back, all of them do.</summary>
+    public bool SharesLife { get; private set; }
+    /// <summary>What it may be in the next round: the DD1 monster, the effect that makes it that one (null for itself), how likely it is
+    /// against the others, and the ranks where it can be one.</summary>
+    public IReadOnlyList<(string Monster, string Effect, int Weight, IReadOnlyList<int> Ranks)> Shapes { get; private set; }
+
+    /// <summary>The effect of the shape it takes for the next round, or null where it stays what it is.</summary>
+    public string Shifts(int rank, Rng rng)
+    {
+        var open = Shapes.Where(s => s.Ranks.Contains(rank)).ToList();
+        int at = open.Count == 0 ? 0 : rng.Next(open.Sum(s => s.Weight));
+        foreach (var shape in open)
+            if ((at -= shape.Weight) < 0) return shape.Effect;
+        return null;
+    }
     /// <summary>What a turn under its song costs a hero in DD1's stress; 0 for those who do not sing.</summary>
     public int StressOfTheEnthralled { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
@@ -137,7 +152,7 @@ public sealed class Dd1Foe
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
             StressOfTheEnthralled = kit.StressOfTheEnthralled,
             Full = kit.FullClass, Empty = kit.EmptyClass, Simmers = kit.Simmers, LetsGoAtDeathsDoor = kit.LetsGoAtDeathsDoor, Weighs = kit.Weighs,
-            Companion = kit.Companion, CompanionHeals = kit.CompanionHeals,
+            Companion = kit.Companion, CompanionHeals = kit.CompanionHeals, SharesLife = kit.SharesLife,
             Nature = string.Join(" / ", kit.Kinds.Select(MonsterKinds.Name).Where(n => n != null)),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
@@ -146,6 +161,7 @@ public sealed class Dd1Foe
         if (made.Full != null) made.Fills = rules.Becomes(made.Full);
         if (made.Empty != null) made.Empties = rules.Becomes(made.Empty);
         if (made.Companion != null) made.CompanionHelp = rules.With(made.Companion, kit.CompanionBuffs);
+        made.Shapes = kit.Shapes.Select(s => (s.Monster, s.Monster == kit.Id ? null : rules.Becomes(s.Monster), s.Weight, s.Ranks)).ToList();
         if (made.CorpseId != null) made.Lie(kit, dd2, rules);
         made.Stand(kit, dd2, rules, foe);
         made.Name(lore, rules.Words);
@@ -245,11 +261,15 @@ public sealed class Dd1Foe
     private void Stand(Dd1EnemyKit kit, Func<string, string, string> dd2, Dd1FoeRules rules, Func<string, string> foe)
     {
         var growth = Growth(kit.Tier);
+        int hp = kit.SharesLife ? kit.Hp * 4 / Size : kit.Hp;      // a line full of them has it together, and each shows all of it
         var stats = new List<string>
         {
             "key_map,health_max,speed,speed_number_of_turns",
-            $"add_stats,{Math.Max(1, Round(kit.Hp * Tougher(kit.Tier) * Body.Life))},{(kit.Speed < 0 ? kit.Speed / 2 : Math.Max(0, kit.Speed - (growth.Speed + 1) / 2))},{kit.Turns}",
+            $"add_stats,{Math.Max(1, Round(hp * Tougher(kit.Tier) * Body.Life))},{(kit.Speed < 0 ? kit.Speed / 2 : Math.Max(0, kit.Speed - (growth.Speed + 1) / 2))},{kit.Turns}",
         };
+        // Whoever is another in every round has no use for tokens that only its first shape would get.
+        bool shifts = kit.Shapes.Count > 0;
+        if (shifts) (stats[0], stats[1]) = (stats[0] + ",health_damage_received_percent", stats[1] + "," + Dd1FoeRules.Number(0f - kit.Protection));
         foreach (var (dd1, type) in new[] { ("stun", "stun"), ("blight", "blight"), ("bleed", "bleed"), ("move", "move"), ("debuff", "debuff") })
             stats.Add($"sub_stat,resistance,{type}," + Dd1FoeRules.Number(Math.Max(0f, (kit.Resists.TryGetValue(dd1, out float r) ? r : 0f) - growth.Resistance / 2)));
         stats.AddRange(Lines(dd2("ActorDataStats", Body.Of)).Where(l => l.StartsWith("sub_stat,resistance,burn,") || l.StartsWith("sub_stat,resistance,disease,")));
@@ -258,7 +278,7 @@ public sealed class Dd1Foe
 
         // DD1's armour takes a part off every blow, its dodge lets some go wide: DD2's tokens for the first blows.
         var start = new List<string>();
-        if (kit.Protection >= .1f) start.Add(kit.Protection > .34f ? "add_3_block" : kit.Protection > .2f ? "add_2_block" : "add_1_block");
+        if (kit.Protection >= .1f && !shifts) start.Add(kit.Protection > .34f ? "add_3_block" : kit.Protection > .2f ? "add_2_block" : "add_1_block");
         float dodge = kit.Dodge - growth.Dodge;
         if (dodge >= .145f) start.Add(dodge >= .245f ? "add_2_dodge" : "add_1_dodge");
         start.AddRange(rules.AtItsStart(kit.SpawnEffects));
@@ -281,6 +301,12 @@ public sealed class Dd1Foe
             kind.Add("m_DeathChainIds," + life);
             kind.Add("m_IsDeathChainDeathClassValid,False");
             LivesBy = kit.LifeLinkBaseClass + "_" + kit.Tier;
+        }
+        if (shifts) kind.Add("m_ActorChangeClassHealType,MAX_HP_DELTA");      // another shape, the same life
+        if (kit.SharesLife)
+        {
+            kind.Add("m_DeathChainIds," + string.Join(",", kit.Brood.Select(foe).Where(f => f != null)));
+            kind.Add("m_IsDeathChainDeathClassValid,False");
         }
         rules.Add("ActorDataClass", Id, kind.ToArray());
     }

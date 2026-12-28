@@ -40,6 +40,12 @@ public sealed class Dd1EnemyKit
     public string Companion { get; private set; }
     public IReadOnlyList<string> CompanionBuffs { get; private set; }
     public float CompanionHeals { get; private set; }
+    /// <summary>It has one life with the others who say the same (`shared_health`).</summary>
+    public bool SharesLife { get; private set; }
+    /// <summary>What it may be in the next round, how likely each is against the others, and the ranks where it can be one (`shape_shifter`).</summary>
+    public IReadOnlyList<(string Monster, int Weight, IReadOnlyList<int> Ranks)> Shapes { get; private set; }
+    /// <summary>All it may be by and by, itself among them.</summary>
+    public IReadOnlyList<string> Brood { get; private set; }
     /// <summary>No blow hurts it.</summary>
     public bool Untouchable { get; private set; }
     /// <summary>Nobody is blamed for a long fight while it lives.</summary>
@@ -99,6 +105,9 @@ public sealed class Dd1EnemyKit
             Companion = records.FirstOrDefault(r => r.Type == "companion")?.Str("monster_class"),
             CompanionBuffs = records.FirstOrDefault(r => r.Type == "companion")?.Values("buffs").ToList() ?? new List<string>(),
             CompanionHeals = records.FirstOrDefault(r => r.Type == "companion")?.Float("heal_per_turn_percent") ?? 0f,
+            SharesLife = records.Any(r => r.Type == "shared_health"),
+            Shapes = ShapesIn(records),
+            Brood = BroodOf(dd1, id, records),
             Untouchable = Said(records, "battle_modifier", "can_be_damaged_directly", "false"),
             NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),
@@ -107,6 +116,26 @@ public sealed class Dd1EnemyKit
             BuffsForOthers = records.Where(r => r.Type == "battle_modifier").SelectMany(r => r.Values("living_other_enemy_buffs")).ToList(),
             Resists = new System.Collections.ObjectModel.ReadOnlyDictionary<string, float>(resists),
         };
+    }
+
+    private static List<(string Monster, int Weight, IReadOnlyList<int> Ranks)> ShapesIn(IEnumerable<DarkestRecord> records)
+    {
+        if (records.FirstOrDefault(r => r.Type == "shape_shifter") is not { } shifts) return new();
+        var ranks = shifts.Values("monster_class_valid_ranks");
+        return shifts.Values("monster_class_ids").Select((monster, i) => (monster, shifts.Int("monster_class_chances", i, 1),
+            (IReadOnlyList<int>)(i < ranks.Count ? ranks[i] : "1234").Where(char.IsDigit).Select(c => c - '0').ToList())).ToList();
+    }
+
+    private static List<string> BroodOf(Dd1Install dd1, string monster, List<DarkestRecord> records)
+    {
+        var brood = new List<string> { monster };
+        for (int i = 0; i < brood.Count; i++)
+        {
+            string file = dd1.PathOf("monsters", brood[i].Substring(0, brood[i].Length - 2), brood[i], brood[i] + ".info.darkest");
+            foreach (var (next, _, _) in ShapesIn(i == 0 ? records : File.Exists(file) ? DarkestFile.Load(file) : new()))
+                if (!brood.Contains(next)) brood.Add(next);
+        }
+        return brood;
     }
 
     public string ActorClassText(string lifeLinkActorId = null) => Corpse

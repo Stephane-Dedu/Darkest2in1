@@ -578,6 +578,41 @@ public class FoeTests
         Assert.Null(First("drowned_anchored_B", "drowned_captain_B"));
     }
 
+    /// <summary>DD1's Flesh is four parts with one life. Before every round each of them becomes another, and what it is then says how well it is
+    /// armoured, whom it reaches and where it can stand.</summary>
+    [Fact]
+    public void TheFleshHasOneLifeAndManyShapes()
+    {
+        var parts = new[] { "melee", "guard", "weak", "ranged" }.Select(shape => Foes.Of($"formless_{shape}_B")).ToList();
+        string Of(Dd1Foe foe, string kind) => foe.Rules.Single(r => r.Kind == kind && r.Id == foe.Id).Text;
+        Assert.All(parts, part => Assert.Empty(part.Unsaid));
+        Assert.All(parts, part => Assert.True(part.SharesLife));
+        Assert.Single(parts.Select(part => part.Body.Of).Distinct());                 // DD2 builds no new body for another shape of the same
+        Assert.Single(parts.Select(part => Of(part, "ActorDataStats").Split("add_stats,")[1].Split(',')[0]).Distinct());
+        foreach (var part in parts)
+        {
+            var chain = Of(part, "ActorDataClass").Split('\n').Single(l => l.StartsWith("m_DeathChainIds,")).Split(',').Skip(1);
+            Assert.Equal(parts.Select(p => p.Id).OrderBy(id => id), chain.OrderBy(id => id));                       // they die together
+            Assert.Contains("m_ActorChangeClassHealType,MAX_HP_DELTA\n", Of(part, "ActorDataClass"));
+            foreach (var (monster, effect, _, _) in part.Shapes)
+                if (effect == null) Assert.Equal(part.Monster, monster);
+                else Assert.Contains("m_ChangeClassActorId," + Dd1Foe.IdOf(monster) + "\n", part.Rules.Single(r => r.Kind == "Effect" && r.Id == effect).Text);
+        }
+        var (melee, guard, weak) = (parts[0], parts[1], parts[2]);
+        Assert.Contains("health_damage_received_percent\nadd_stats,", Of(guard, "ActorDataStats"));
+        Assert.EndsWith(",-0.8", Of(guard, "ActorDataStats").Split('\n')[1]);
+        Assert.EndsWith(",0", Of(weak, "ActorDataStats").Split('\n')[1]);
+        Assert.DoesNotContain("spawn_effects", Of(guard, "ActorDataEffects"));
+
+        var rng = new Rng(7);
+        List<string> Next(Dd1Foe part, int rank) => Enumerable.Range(0, 2000).Select(_ => part.Shifts(rank, rng)).Select(e => part.Shapes.First(s => s.Effect == e).Monster).ToList();
+        var front = Next(melee, 1);
+        Assert.InRange(front.Count(m => m == "formless_melee_B"), 900, 1100);           // half of the time it stays what it is
+        Assert.Equal(new[] { "formless_guard_B", "formless_melee_B", "formless_weak_B" }, front.Distinct().OrderBy(m => m));
+        Assert.DoesNotContain("formless_melee_B", Next(guard, 3));                      // its teeth reach from the first two ranks only
+        Assert.DoesNotContain("formless_ranged_B", Next(guard, 2));
+    }
+
     /// <summary>DD1's Prophet aims at one or two ranks before a round, and at its end stone comes down on whoever stands in them then.</summary>
     [Fact]
     public void TheProphetsStonesFallOnTheRanksHeAimedAt()

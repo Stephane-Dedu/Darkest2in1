@@ -30,6 +30,7 @@ public static class QuestText
         ["dd2_farm:gather"] = "A little clean grain is left in the lofts. Take it before the rot does, or the Hamlet will starve.",
         ["dd2_farm:activate"] = "They pray to their hunger at shrines of bone and fat. Knock them down.",
         ["dd2_farm:swine_prince"] = "The ploughs struck black stone behind the barricades, and now the pigs kneel to it at night. Lay a hand on it and the lord of the sties comes back, with a squealing herald at his heels. He is fond of the little one. Remember that.",
+        ["dd2_farm:formless_flesh"] = "The kitchens have been nailed shut since the last harvest. What was left on the tables has grown together, and it has not finished growing. The black stone stands under the hooks. Whatever answers it has many mouths and a single life, and every time you look it has made itself anew. Strike where it is soft.",
         ["dd2_farm:harvest_child"] = "A child sits in the middle of the harvest, and everyone who looks at it grows hungry. Do not look for long.",
         ["dd2_farm:meat_hook"] = "Someone keeps a butcher's yard behind the barns, and the meat on its posts is fresh. Follow the drag marks. Mind the chain.",
         ["dd2_forest:explore1"] = "The old battlefield has grown over, and the roots have kept the dead. Go in a little way. Come out again.",
