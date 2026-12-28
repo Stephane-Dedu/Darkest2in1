@@ -58,8 +58,6 @@ internal static class DrawnFoes
 
     internal static bool Has(uint guid) => Standing.ContainsKey(guid);
 
-    private static string Voice(string family, string what) => $"/char/enemy/{family}_{what}";
-
     /// <summary>Every frame of a fight: whoever has come steps out of DD2's body.</summary>
     internal static void Tick(List<CombatActorBhv> fighters)
     {
@@ -137,7 +135,7 @@ internal static class DrawnFoes
             if (pose != null) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, foe.Family, pose));
         foreach (string burst in deeds.SelectMany(deed => new[] { deed.Burst, deed.Strike }).Append(art.Death).Distinct())
             if (Dd1MonsterArt.Burst(Session.Current.Dd1, foe.Family, burst) is { } file) Ahead.Enqueue(file);
-        Dd1Audio.Expect(foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }).Select(sound => Voice(foe.Family, sound)));
+        Dd1Audio.Expect(foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }).Select(sound => Dd1Cries.Event(foe.Family, sound)));
     }
 
     private static void Fail(Exception e)
@@ -163,7 +161,7 @@ internal static class DrawnFoes
             one.Hidden[part] = part.forceRenderingOff;
             part.forceRenderingOff = true;
         }
-        if (there && !one.There && one.Seen == 0f) Dd1Audio.Play(Voice(one.Foe.Family, "vo_aggro"));
+        if (there && !one.There && one.Seen == 0f) Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_aggro"));
         one.There = there;
     }
 
@@ -181,7 +179,7 @@ internal static class DrawnFoes
         Show(one, deed?.Pose ?? "combat", loop: false);
         one.Flies = skill.Dd1.Id == "escape";
         bool missed = data.SkillResults is { Count: > 0 } results && results.All(result => result is { IsHit: false });
-        Dd1Audio.Play(Voice(one.Foe.Family, missed ? one.Skill + "_miss" : one.Skill));
+        Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, missed ? one.Skill + "_miss" : one.Skill));
         Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet);
     }
 
@@ -192,7 +190,7 @@ internal static class DrawnFoes
             Blow(one.Foe.Family, deed.Strike, e.m_Actor, e.m_Actor.transform.position, deed.Height * HeroHeight);
         if (Of(e.m_Actor) is not { Falls: false, Flies: false } struck || struck.Actor.GetActorGuid() == e.m_PerformerGuid) return;
         Show(struck, "defend", loop: false);
-        if (hit) Dd1Audio.Play(Voice(struck.Foe.Family, "vo_hurt"));
+        if (hit) Dd1Audio.Play(Dd1Cries.Event(struck.Foe.Family, "vo_hurt"));
     }
 
     private static void OnDeath(EventCombatActorDeath e)
@@ -201,7 +199,7 @@ internal static class DrawnFoes
         one.Falls = true;
         if (one.Flies) return;                                    // it is not dead, it has had enough
         Show(one, "defend", loop: false, clip: "death");
-        Dd1Audio.Play(Voice(one.Foe.Family, "vo_death"));
+        Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_death"));
         Blow(one.Foe.Family, one.Art.Death, null, one.Feet);
     }
 

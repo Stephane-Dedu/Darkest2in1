@@ -13895,3 +13895,7 @@ creatures, whole, with their skills, bodies and sounds:
     do not notice; eldritch: the Shroud only; man: brigands only.
 - The quest map drew its box of words before the Ancestor's subtitle, which then lay over it. It uses the shared pass now. DD2's square trinket pictures hang in the middle of DD1's tall slots.
 - Stand-in: `won=<plot quests>` (they are behind the campaign, every region at its last level, a new board), `letter=@<region>` chooses a region without a quest (click its name to go there).
+- **Old bosses cry out with DD1's voice** (`"voice": true` in `data/foes.json`, `Dd2/Dd1Cries.cs`). DD2 asks `AudioPathUtils.MakeActorEventRef(guid, "vo_hurt" | "vo_crit" | "vo_death…")` in the moment it
+  plays a cry; it gets nothing, and DD1's `/char/enemy/<family>_vo_*` is played. Their blows keep the body's own sounds: DD2 has one event a skill, timed to the gesture. The call when he comes
+  (`vo_aggro`) follows DD1's `/general/char/summon_enemy`, which is heard as he starts to show out of the dark. `FmodEvents.Wanted` reads the monsters' banks of all four regions now (42 banks, 1360 events).
+- Seen in the stand-in: the dark after the hand on the altar, the black shape before the shining stone, his colours coming back. The pretend player did the whole altar quest (13 fights, the altar, home).

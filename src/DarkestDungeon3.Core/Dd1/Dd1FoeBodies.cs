@@ -20,6 +20,8 @@ public sealed class Dd1FoeBody
     public string Corpse { get; private set; }
     /// <summary>DD2 has nothing like it: DD1's own drawing stands in the fight, and the body moves unseen and unheard.</summary>
     public bool Drawn { get; private set; }
+    /// <summary>It cries out with the voice DD1 gave it. Its blows keep the body's sounds, which fit the body's gestures.</summary>
+    public bool Voice { get; private set; }
     /// <summary>How far behind its place the drawing stands, in DD2's units: DD1 drew some wider than DD2's ranks.</summary>
     public float Back { get; private set; }
     /// <summary>DD2's enemy is the monster already: it is used as it is, with DD2's numbers.</summary>
@@ -35,6 +37,7 @@ public sealed class Dd1FoeBody
             Of = own ?? (string)entry["body"],
             AsItIs = own != null,
             Drawn = (bool?)entry["drawn"] ?? false,
+            Voice = (bool?)entry["voice"] ?? false,
             Back = (float?)entry["back"] ?? 0f,
             Corpse = (string)entry["corpse"],
             Scale = (float?)entry["scale"] ?? 1f,

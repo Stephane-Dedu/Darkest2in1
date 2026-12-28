@@ -1448,6 +1448,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
   Ancestor speaks, and the old boss steps out of the dark before it; when he falls it breaks and the light returns. Who runs from him finds it as it was. Drawn in the stand-in.
 - [?] The Necromancer with DD1's life, three attacks and mind on one of the Cult's bodies; every attack calls one of his dead, into the rank of a fallen one if need be, and they fall with him. Bench: 16 fights
   of a beginners' party, 10.6 rounds, half its life, one hero lost in ten fights.
+- [?] An old boss calls, cries out and dies with the voice DD1 gave him.
 - The mirror of the October plan (Faded Memory) is no longer put into quests: the altar is what it was meant to be.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)

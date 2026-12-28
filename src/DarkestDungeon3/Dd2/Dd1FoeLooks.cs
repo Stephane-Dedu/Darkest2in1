@@ -34,6 +34,7 @@ internal static class Dd1FoeLooks
             {
                 if (Dd2Combat.InFight && Dd2Combat.CoverAlpha > .35f) return 0f;
                 _seen = Time.unscaledTime;
+                Dd1Audio.Play("/general/char/summon_enemy");
             }
             return Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - _seen) / OutOfTheDark);
         }
@@ -46,15 +47,15 @@ internal static class Dd1FoeLooks
         {
             var figure = fighter.CachedActorBhv;
             if (figure == null || figure.CharacterRoot == null) continue;
-            var body = figure.GetActorGuid() == 0 ? null : Dd1FoeClasses.Of(figure.ActorInstance?.ActorDataId)?.Body;
-            if (Worn.TryGetValue(figure, out var look) && look.Body != body)
+            var foe = figure.GetActorGuid() == 0 ? null : Dd1FoeClasses.Of(figure.ActorInstance?.ActorDataId);
+            if (Worn.TryGetValue(figure, out var look) && look.Foe != foe)
             {
                 look.Remove(figure);
                 Worn.Remove(figure);
                 look = null;
             }
-            if (body == null) continue;
-            if (look == null) Worn[figure] = look = new Look(figure, body);
+            if (foe == null) continue;
+            if (look == null) Worn[figure] = look = new Look(figure, foe);
             look.Keep(figure);
         }
     }
@@ -75,15 +76,19 @@ internal static class Dd1FoeLooks
         private readonly MaterialPropertyOverride _strength = new("_ColorTintIntensity", 1f), _whole = new("_ColorTintOpacity", 1f), _saturation;
         private readonly List<MaterialPropertyBhv> _blocks = new();
         private readonly Vector3 _size;
+        private bool _called;
 
-        internal Look(ActorBhv figure, Dd1FoeBody body)
+        internal Look(ActorBhv figure, Dd1Foe foe)
         {
-            Body = body;
+            Foe = foe;
             _size = figure.CharacterRoot.localScale;
-            _saturation = new MaterialPropertyOverride("_Saturation", body.Saturation);
+            _saturation = new MaterialPropertyOverride("_Saturation", Body.Saturation);
+            _called = !Body.Voice || Body.Drawn;    // a drawing calls by itself
+            if (!_called) Dd1Cries.Expect(foe);
         }
 
-        internal Dd1FoeBody Body { get; }
+        internal Dd1Foe Foe { get; }
+        private Dd1FoeBody Body => Foe.Body;
 
         private static Object Source => Driver.Instance;
         private IEnumerable<MaterialPropertyOverride> All => new[] { _tint, _strength, _whole, _saturation };
@@ -93,6 +98,11 @@ internal static class Dd1FoeLooks
             var size = _size * Body.Scale;
             if (figure.CharacterRoot.localScale != size) figure.CharacterRoot.localScale = size;
             float lit = Lit;
+            if (!_called && (_dark ? lit > .1f : Dd2Combat.CoverAlpha <= .35f))
+            {
+                _called = true;
+                Dd1Cries.Comes(Foe);
+            }
             if (Body.Tint == null && Body.Saturation == 1f && lit >= 1f && _blocks.Count == 0) return;
             if (!_blocks.SequenceEqual(figure.MaterialPropertyBlocks)) Wear(figure);
             if (_blocks.Find(b => b != null) is not { } block) return;

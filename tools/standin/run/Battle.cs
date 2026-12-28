@@ -44,7 +44,7 @@ namespace Run
                 int size = System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : SizeInDd2(id);
                 var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
                 a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
-                if (body is { AsItIs: false }) looks.Add((a, new Dd1FoeLooks.Look(a, body)));
+                if (body is { AsItIs: false } && Dd1FoeClasses.Of(Dd1FoeClasses.ClassOf(id)) is { } made) looks.Add((a, new Dd1FoeLooks.Look(a, made)));
             }
         }
         static readonly List<ActorBhv> against = new();
