@@ -238,6 +238,7 @@ internal static class Dd2Combat
         var fighters = Dd2Figures.InFight;
         Dd1FoeLooks.Tick(fighters);
         DrawnFoes.Tick(fighters);
+        Blows.Tick();
         HandBack();
         if (!_returnPending || !FightTransition.ReturnDone(_clock - _returnClock)) return;
         _returnPending = false;
@@ -365,6 +366,7 @@ internal static class Dd2Combat
         FightBuffs.Remove(_buffed);
         Dd1FoeLooks.End();
         DrawnFoes.End();
+        Blows.End();
         Dd1MonsterView.Clear();
         Dd1Backdrop.End();
     }

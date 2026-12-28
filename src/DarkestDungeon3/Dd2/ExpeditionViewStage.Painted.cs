@@ -136,9 +136,9 @@ internal sealed partial class ExpeditionViewStage
             var gate = PaintedGates.Load(PaintedRoot, region);
             if (gate != null)
             {
-                return new GateData { Gate = ReadPainted(gate.Gate), Post = gate.Post != null ? ReadPainted(gate.Post)
+                return WithSolids(new GateData { Gate = ReadPainted(gate.Gate), Post = gate.Post != null ? ReadPainted(gate.Post)
                     : null, Board = gate.Board != null ? ReadPainted(gate.Board) : null, Passing = gate.Passing != null
-                    ? ReadPainted(gate.Passing) : null };
+                    ? ReadPainted(gate.Passing) : null });
             }
         }
         catch (Exception ex)

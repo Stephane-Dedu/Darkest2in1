@@ -121,6 +121,18 @@ _Avoid_: Donor model, skin
 A foe Darkest Dungeon II has nothing like: Darkest Dungeon 1's own drawing stands in the fight, over a body nobody sees or hears.
 _Avoid_: Sprite enemy, billboard
 
+**Blow**:
+What is seen of a skill's hit: the way of the weapon, the breath in which both stand still, the throw, what flies about.
+_Avoid_: Impact, hit effect
+
+**Mark**:
+What a blow leaves on a body until the fight ends: a cut, a stab, a bullet hole, a burn, blight.
+_Avoid_: Decal, wound texture
+
+**Scar**:
+What a shot that missed leaves on a wall of the place until the fight ends.
+_Avoid_: Chip decal, bullet hole (that is a mark)
+
 ## Working without the game
 
 **Stand-in**:
@@ -130,3 +142,7 @@ _Avoid_: Simulator, emulator, mock
 **Bench**:
 The part of the stand-in that plays whole fights by Darkest Dungeon II's own rules and tells what they cost, without pictures.
 _Avoid_: Combat simulator, auto battler
+
+**Practice figure**:
+One of two bodies of our own (a wooden fighter, a hooded brute) that stand in for hero and foe in films of the fights. Never part of the mod.
+_Avoid_: Dummy hero, new model

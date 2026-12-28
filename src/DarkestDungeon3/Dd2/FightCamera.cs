@@ -42,7 +42,11 @@ internal static class FightCamera
         _own = 0f;
     }
 
-    internal static void End() => _camera = null;
+    internal static void End()
+    {
+        _camera = null;
+        _size = Vector2.zero;
+    }
 
     /// <summary>Once DD2 has moved its camera, and before anything follows it.</summary>
     internal static void Settle()
@@ -55,6 +59,23 @@ internal static class FightCamera
         var view = _camera.transform;
         view.SetPositionAndRotation(Vector3.Lerp(_eye, view.position, t), Quaternion.Slerp(_gaze, view.rotation, t));
         _camera.fieldOfView = Mathf.Lerp(_angle, _camera.fieldOfView, t);
+    }
+
+    /// <summary>Which point of the page (0 to 1 from the left and from the bottom) is seen behind a point of the fight.</summary>
+    internal static Vector2? PageBehind(Camera camera, Vector3 point)
+    {
+        Vector3 eye = camera.transform.position, ahead = _gaze * Vector3.forward, way = point - eye;
+        float goes = Vector3.Dot(way, ahead);
+        if (_size.x <= 0f || goes < .01f) return null;
+        var on = Quaternion.Inverse(_gaze) * (eye + way * (Vector3.Dot(_row - eye, ahead) / goes) - _row);
+        return new Vector2(on.x / _size.x + .5f, on.y / _size.y + .5f);
+    }
+
+    /// <summary>The point of the fight that is seen before a point of the page, so many times as far away as the fighters.</summary>
+    internal static Vector3 BeforePage(Camera camera, Vector2 page, float away)
+    {
+        var eye = camera.transform.position;
+        return eye + (_row + _gaze * new Vector3((page.x - .5f) * _size.x, (page.y - .5f) * _size.y, 0f) - eye) * away;
     }
 
     /// <summary>Hang the scene behind the fighters for this camera: their row's picture, pushed back along the lines of
@@ -86,8 +107,13 @@ internal sealed class FightScene : MonoBehaviour
     {
         RoadAmbient.Tick();
         if (Driver.Instance is not { Phase: Phase.Fighting }) return;
+        Blows.Pose();
         Dd1Backdrop.Tick();
-        if (!Dd1Backdrop.Ready && Camera.main is { } camera) DrawnFoes.Draw(camera, LayerMask.NameToLayer("Characters"));
+        if (!Dd1Backdrop.Ready && Camera.main is { } camera)
+        {
+            DrawnFoes.Draw(camera, LayerMask.NameToLayer("Characters"));
+            Blows.Draw(camera, LayerMask.NameToLayer("Characters"));
+        }
         Dd1MonsterView.Render();
     }
 }

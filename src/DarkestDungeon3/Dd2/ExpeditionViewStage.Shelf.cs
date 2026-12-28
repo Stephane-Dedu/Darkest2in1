@@ -25,6 +25,7 @@ internal sealed partial class ExpeditionViewStage
         public GameObject Geometry;
         public readonly List<UnityEngine.Object> Owned = new();
         public readonly List<SceneMesh> Meshes = new();
+        public SceneSolids Solids;
         public long Size;
         public int Parts, Order;
     }
@@ -32,7 +33,7 @@ internal sealed partial class ExpeditionViewStage
     private static Task<Place> ReadPlace(ExpeditionViewPack.Scene scene) => Load(delegate 
     {
         var sceneBytes = ReadPainted(scene.File);
-        return new Place { Content = sceneBytes, Size = sceneBytes.OwnBytes };
+        return new Place { Content = sceneBytes, Size = sceneBytes.OwnBytes, Solids = SolidsOf(sceneBytes) };
     }, Path.GetFileName(scene.File));
 
     private bool Make(Place place)
@@ -117,6 +118,7 @@ internal sealed partial class ExpeditionViewStage
         _geometry = place.Geometry;
         _geometry.SetActive(true);
         _sceneMeshes = place.Meshes;
+        _solids = place.Solids;
         _hasLandscape = true;
         return true;
     }
@@ -127,6 +129,7 @@ internal sealed partial class ExpeditionViewStage
         {
             _geometry = null;
             _sceneMeshes = new List<SceneMesh>();
+            _solids = null;
             _shelved = false;
         }
         _shelf?.Clear();

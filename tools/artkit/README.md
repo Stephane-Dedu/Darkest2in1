@@ -28,6 +28,8 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `valley.py` | Takes the haze out of the quest map's painted valley and closes the hole behind the Sprawl (`<packs> <folder> [half]`) |
 | `letters.py` | Traces DD1's heading letters into a font file and fits both faces to the measures of DD2's (`<DD1 folder> <Ubuntu folder> <out>`) |
 | `pack.py` | Writes, lists and reads the packs the mod loads (`write folder name`, `list name [word]`, `read name file`) |
+| `blows.py` | Draws what the mod's blows leave and throw about: cuts, holes, burns, sparks, smoke, chips (`<folder>`, for `data/blows`) |
+| `practice.py` | Models the two practice figures for films of the fights (`<file>`, read by the stand-in's `run/Practice.cs`); needs `scikit-image` |
 | `look.py`, `inside.py`, `view.py` | Contact sheets of models, of the parts of big prefabs, and of things as the expedition's camera sees them |
 
 Environment: `DD2_BUNDLES` (folder with the game's `*.bundle` files), `KIT_CACHE` (where the renderer is built).

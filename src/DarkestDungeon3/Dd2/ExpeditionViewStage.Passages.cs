@@ -16,6 +16,8 @@ internal sealed partial class ExpeditionViewStage
     private sealed class GateData
     {
         internal SceneBytes Frame, Leaf, Horizon, Lanterns, Threshold, Trail, Road, Gate, Post, Board, Passing;
+        internal SceneSolids GateSolids, PostSolids;
+        internal List<SceneSolids> BoardSolids;
 
         /// <summary>Nobody builds it any more: the pages it was read for go back.</summary>
         internal void GiveBack()

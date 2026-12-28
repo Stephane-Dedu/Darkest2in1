@@ -98,4 +98,16 @@ public class HeroLightTests
         Assert.True(HeroLight.Campfire(1f, 1f, night: true).R < near.R, "darker at night");
         Assert.InRange(Math.Abs(HeroLight.Flicker(3.3f) - 1f), 0f, .1f);
     }
+
+    [Fact]
+    public void ASmallThingInAStrongLightKeepsTheColourOfThatLight()
+    {
+        var fire = new HeroLight(3f, 1.5f, .6f, new HeroLight.Lamp(2f, 1f, .4f, 1f, 0f, 0f), new HeroLight.Lamp(0f, 0f, 0f, -1f, 0f, 0f));
+
+        var (r, g, b) = fire.Even(.5f, .25f, 0f, 1f);
+
+        Assert.Equal((1f, .5f, .2f), (r, (float)Math.Round(g, 3), (float)Math.Round(b, 3)));
+        Assert.Equal((.5f, .5f, .5f), HeroLight.None.Even(.5f, .25f, 0f, 1f));             // a weak one is left as it is
+        Assert.Equal((.1f, .1f, .1f), HeroLight.None.Dimmed(0f).Even(1f, 1f, .1f, 1f));    // and nothing is quite black
+    }
 }

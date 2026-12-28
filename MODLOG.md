@@ -13657,3 +13657,43 @@ pyre of books 0.54.
   fronts 0.93 to 1.09, lamp posts 0.68). The other regions wait for their turn.
 
 Three rooms changed (gatehouse, statue square, pyre), as loose files in `dd2_city`. Looked at in the viewer; the gatehouse also with the party in it.
+
+## 2026-12-28 · The Highwayman's pilot: a blow that is seen to land
+
+The owner, 07:06, with a pilot written by another agent ("some directives like the timings and too precise details you can ignore, but main idea is ... "dynamic
+combat" like you can see the blow of the spells and its effect on the ennemy"), and 07:09: "The blow: a tiny freeze at contact, and the body thrown the way the
+weapon goes. The shot: a ball you can see fly from the pistol to the target. Marks that stay: cuts, bullet holes, burns and blight on the body where it was hit,
+until the fight ends. Different results: sparks on a shield when blocked, a chip out of the wall when missed".
+
+**What DD2 does.** `ActivateSkill` goes through the results of a skill in one frame: for each target first its hurt or dying pose (`StartHitReaction`, `StartKill`), at
+once and whole, then `EventCombatPresentationSkillTarget`; after them the hero's own movement begins, at last `EventCombatSkillPresentation` (a signal of the
+timeline holds that one back for some skills). In the same frame the camera and the layout of the teams jump to the close-up. So in the first picture of a blow the target is
+already hurt while the hero still winds up. `HealthDamagePercent` is a share from 0 to 1. Fire and blight: `EffectDefinition.m_DotAddId` holds "burn" or "blight", `DotAddAmount` over 0.
+
+**The blow** (`Dd2/Blows.cs`, times and strengths in Core's `BlowRules`):
+- A Harmony prefix on `StartHitReaction` and `StartKill` takes in how the target stood just before (`Dd2/Stand.cs`). In `LateUpdate`, after DD2's animators, we show our pose; the
+  next `Update` gives DD2 its own back before it moves anybody.
+- A blade takes .06 s to its target. Its point's way is measured by posing the hero ten times between both of DD2's poses; it touches where it comes nearest to the
+  body, and what is missing is a step forward (.45 units at most). Then both stand still for .07 s (a shot .035, a critical or killing blow 1.7 times that), and the body goes
+  the way the weapon went and comes back; farther for a heavier blow.
+- The pistol comes up for .045 s, then fires. The ball flies at 34 units a second (.05 to .12 s), larger than life, with a streak, a flash and smoke
+  that stays where the muzzle was. The pistol kicks. Grapeshot has five balls, Point Blank Shot three.
+- Blocked: sparks where the weapon meets the shield, if the target carries a part named so (`Carries("shield")`: DD2's Man-at-Arms and its allied peasants do, none of the
+  enemies does), else on the body; it leaves no mark. Missed: the ball goes on.
+- Whatever fails switches all of it off for that fight, with one line `[blows]` in the log. `[Look] Blows = false` switches it off for good.
+
+**Marks that stay** (`BodySkin`, `SeenBody`, `BodyMarks`). A mark is a piece of the body's own surface, cut out where the weapon was seen to touch, painted with a picture of ours and moved
+by the same bones, so it stays on that patch of skin through every movement. DD2's meshes are closed to reading, but bodies are skinned on the CPU (`gpuSkinning` is off in the player
+settings) and `BakeMesh` works. An unseen double of the body with one bone moved at a time tells the points at rest and which bones pull each of them (off by at most .00005
+units and .009 of a share against the true data). DD2's body shader draws every point `_DepthOffset` units nearer to the camera, .6 for each rank; the marks take the same
+step. Nine on a body at most, the oldest goes. They fade when the body dies. Burns glow and shed embers. Burn and blight show whoever caused them, not only the Highwayman.
+
+**A chip out of the wall** (Core's `SceneSolids`, `ExpeditionViewStage.Walls.cs`). While the pistol comes up some places behind the target are looked at in every frame; the best is wall all round.
+Ground, signposts, poles, edges and whatever stands more than 1.75 times as far as the party are no wall. The scar lies on the surface itself, under flames and light, in the light of the place without
+its colour, and goes when the fight is over. The solids are sorted into boxes of 48 triangles where the place is read, off the main thread; a look takes .07 ms here.
+
+**The pictures** (`data/blows`, 28 of them, 883 KB) are drawn by `tools/artkit/blows.py`.
+
+Checked: tests of the rules, the rays and the light; the patches hold on DD2's libraries; every kind of mark, block and miss looked at on two of DD2's own bodies in the stand-in. Its film
+uses two figures of our own (`tools/artkit/practice.py`, a wooden fighter and a hooded brute); they are no part of the mod. Not seen in the real game, where DD2's own camera cuts, sounds and
+effects are added. To judge there: the freeze, the throw, the ball, whether marks can be read at the normal distance, and the time of the first hit on each new body (its double is made then).

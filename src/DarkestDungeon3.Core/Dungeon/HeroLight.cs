@@ -27,6 +27,15 @@ public readonly struct HeroLight
         Left = left;
     }
 
+    /// <summary>The light on something small that is lit from all sides alike: so much of the air's light and of the lamps'.
+    /// Where it would be brighter than "most" it is less bright, not of another colour.</summary>
+    public (float R, float G, float B) Even(float air, float lamps, float least, float most)
+    {
+        float r = R * air + (Right.R + Left.R) * lamps, g = G * air + (Right.G + Left.G) * lamps, b = B * air + (Right.B + Left.B) * lamps;
+        float part = most / Math.Max(most, Math.Max(r, Math.Max(g, b)));
+        return (Math.Max(least, r * part), Math.Max(least, g * part), Math.Max(least, b * part));
+    }
+
     public readonly struct Lamp
     {
         public readonly float R, G, B, X, Y, Z;

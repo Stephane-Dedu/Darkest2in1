@@ -1367,6 +1367,14 @@ pictures of the mod's own code (`tools/standin`) and by tests.
   - [?] Every page of paint once on the graphics card instead of seven times (271 MB less in the Sprawl), no depth copy for our own cameras; the next
     log names whose coroutine held a long frame up (28 Dec, MODLOG "Every page of paint once").
 
+### The Highwayman's pilot (owner, 28 December 2026, 07:06 and 07:09: "dynamic combat")
+All of it is built for the Highwayman only, drawn in the stand-in, never seen in the game (MODLOG "The Highwayman's pilot"). The other heroes follow if he likes it.
+- [?] The blow: both stand still for a breath at the touch, and the body is thrown the way the weapon goes.
+- [?] The shot: a ball that is seen to fly from the pistol to the target; the pistol kicks.
+- [?] Marks that stay until the fight ends: cuts, stabs, bullet holes; burns and blight from whoever caused them.
+- [?] Different results: sparks on a shield when blocked, a chip out of the wall when missed; critical and killing blows stand longer.
+- [ ] A short video of it with practice figures of our own.
+
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at
    camp and in a fight (there in DD2's own pause). Drawn in the stand-in; Vilhelm and the Shieldbreaker have no gesture for it yet.

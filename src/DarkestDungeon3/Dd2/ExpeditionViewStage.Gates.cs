@@ -32,6 +32,7 @@ internal sealed partial class ExpeditionViewStage
         Build(data.Post, _postMeshes);
         Build(data.Board, _boardMeshes);
         Build(data.Passing, _shapeMeshes);
+        (_gateSolids, _postSolids, _boardSolids) = (data.GateSolids, data.PostSolids, data.BoardSolids);
         foreach (var shapeMesh in _shapeMeshes) shapeMesh.Paint.renderQueue = 3301;
         _beyondPaint = new Material(_paintShader) { name = "Beyond the gate" };
         _beyondPaint.SetColor("_BaseColor", Color.black);
@@ -86,6 +87,8 @@ internal sealed partial class ExpeditionViewStage
         _postMeshes.Clear();
         _boardMeshes.Clear();
         _shapeMeshes.Clear();
+        _gateSolids = _postSolids = null;
+        _boardSolids = null;
         _beyondMesh = _nearMesh = null;
         _beyondPaint = _nearPaint = null;
         _waysFor = default;

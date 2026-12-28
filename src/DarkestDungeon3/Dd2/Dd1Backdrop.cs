@@ -328,6 +328,7 @@ internal static class Dd1Backdrop
                 }
                 FightCamera.Hang(cam, quad.transform);
                 DrawnFoes.Draw(cam, _quadLayer);
+                Blows.Draw(cam, _quadLayer);
                 FightDark.Draw(cam, _quadLayer);
             }
         }

@@ -20,8 +20,10 @@ namespace Run
             scene = new GameObject("Arena"); var wall = new GameObject("wall"); wall.AddComponent<MeshFilter>().sharedMesh = Dd1Backdrop.SharedQuad; wall.AddComponent<MeshRenderer>(); wall.layer = 7; wall.transform.SetParent(scene.transform, false); wall.transform.localPosition = new Vector3(0, 0, 6); wall.transform.localScale = Vector3.one * 30;
             menu = GameObject.Find("Main Camera"); var cam = menu.GetComponent<Camera>(); eye = (menu.transform.position, cam.fieldOfView, cam.cullingMask, cam.depth); menu.transform.position = new Vector3(0, .74f, -8.3f); menu.transform.rotation = Quaternion.identity; cam.fieldOfView = 38f; cam.nearClipPlane = .3f; cam.farClipPlane = 200f; cam.cullingMask = 1 << 7 | 1 << 10 | 1; cam.allowHDR = true;
             var team = new GameObject("Team 0").transform; team.SetParent(scene.transform, false); team.localRotation = Quaternion.Euler(0, 90, 0); int n = 0;
+            if (Practice.On) { var foes = new GameObject("Team 1").transform; foes.SetParent(scene.transform, false); foes.localRotation = Quaternion.Euler(0, 90, 0); foes.localScale = new Vector3(1, 1, -1); Practice.Enter(team, foes); }
+            else {
             foreach (var g in D.Party.Guids.Where(g => g != 0)) { var a = Figures.Make(g, team, 10, null); a.transform.localPosition = new Vector3(0, 0, Ranks[Math.Min(n++, 3)]); a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = g; shown.Add(a); }
-            Oppose();
+            Oppose(); }
             scene.AddComponent<Director>().film = cam; Director.Goal = null;
             Dd2Combat._revealedAt = Time.unscaledTime; Plugin.Log.LogInfo("[sim] DD2 entered its fight");
         }
