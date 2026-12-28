@@ -7,22 +7,17 @@ is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are in 
 The owner, 27 December evening: "this is still too low quality" (the Sprawl's gate), "you can also iterate so each little detail is high
 quality, in every regions", "can you auto continue, when limits hits then resets? also show me the whole list of the rest of what need to be
 implem". So carry on without asking, commit and push often, and show them pictures drawn at the game's real quality (`DRAFT=1 LEAN=0`).
-1. **Install** (only while the game is closed): the new art from `/home/user/art/new` (packs `dd2_city`, `dd2_farm`, `dd2_forest`, `dd2_coast`,
-   `camp`, `gates`, `props`) **together with** a build from this commit or later: the signpost and the gates moved. Old volumes and the two loose
-   wall textures go to a rollback folder first; the loose `light.json` files stay.
-2. Done since the last build: sharp places, camps, gates and objects; heroes who speak (road, fire, fights, Hamlet, stagecoach); close-ups;
-   what a curio gives. All `[?]`: nobody has seen them in the game.
+1. **Installed 28 December, 03:20:** build `8690e4a` and all the new art (packs `dd2_city`, `dd2_farm`, `dd2_forest`, `dd2_coast`, `camp`, `gates`,
+   `props`). Nobody has played it yet. Back: `rollback-307d155` in the scenery folder and `*.307d155-rollback` beside the plugin, always both.
+2. New in it: sharp places, camps, gates and objects; heroes who speak (road, fire, fights, Hamlet, stagecoach); close-ups; what a curio gives.
 3. Then the list below from "Sharper loading page" downwards.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
 - **Source**: `main`, which holds Codex's branch `codex/expedition-continuation` too. Leave the old `mod` checkout on the PC and its local
   changes intact.
-- **Installed on the owner's PC:** build `307d155`, 27 December 15:56. The owner played it from 18:25 (MODLOG). The build before it (`0f3fe7b`) lies beside
-  it as `*.0f3fe7b-rollback`.
-- Windows passed 1,828 Core tests, 270 UI tests and 10 art checks. The two loose Sprawl wall textures are installed
-  over the packed art. The plugin remains at `307d155`. See MODLOG for the offline checks and rollback paths.
-  The previous Linux hooks check reported 107 fitting patches and 14 that cannot be checked under Mono.
+- **Installed on the owner's PC:** build `8690e4a` with the new art, see "Now". The last one the owner played is `307d155` (27 December, from 18:25).
+- Last checks, in the cloud: Core 1,868 of 1,868, Ui 269 of 270 (one needs Windows), 113 hooks fit and the same 14 cannot be checked under Mono.
 - `[?]` in PARITY means built and checked on drawn pictures, not yet confirmed by the owner. Most of December is `[?]`.
 
 ## The owner's words that rule now
