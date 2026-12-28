@@ -67,7 +67,7 @@ public sealed class Dd1EnemyKit
         int hp = stats.Int("hp"), turns = records.FirstOrDefault(r => r.Type == "initiative")?.Int("number_of_turns_per_round", fallback: 1) ?? 1;
         bool corpse = records.Any(r => r.Type == "enemy_type" && r.Str("id") == "corpse");
         string bound = records.FirstOrDefault(r => r.Type == "life_link")?.Str("base_class");
-        if (hp <= 0 || size < 1 || size > 4 || turns < 0 || (!corpse && bound == null && (turns == 0 || skills.Count == 0))
+        if (hp <= 0 || size < 1 || size > 4 || turns < 0 || (!corpse && bound == null && skills.Count == 0)
             || skills.Any(s => string.IsNullOrEmpty(s.Id)) || skills.Select(s => s.Id).Distinct().Count() != skills.Count) return null;
         var resists = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (var pair in new[] { ("stun", "stun"), ("poison", "blight"), ("bleed", "bleed"), ("debuff", "debuff"), ("move", "move") })

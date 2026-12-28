@@ -13976,3 +13976,14 @@ creatures, whole, with their skills, bodies and sounds:
 - **The bench was wrong about captives**: the figure takes a captured hero out of the line (`CombatActorBhv.RemoveFromCombat`), and the bench has no figures, so he stayed, came back a second time and fought twice. It
   sends the event itself now. The Leviathan measured again: 56 % at level 3, 66 % and one of 16 lost at level 5, which is still what a boss should cost.
 - Stand-in: `foeis=<index>,<monster>` (DD2 has made it another one), `captive=<hero>,<foe>,<life>` and `captive=none`; bench `TELL=1` tells every round of every fight.
+
+## 2026-12-28 · The Brigand cannon
+
+- Level 3 of the Tangle, at the old checkpoint, with the four DD1 gives him: a cutthroat, the cannon, the man with the match, a fusilier. The General has level 5 alone now, for his trophy.
+- The cannon has no turn of its own (`Dd1EnemyKit` refused such a monster unless it dies with another). It calls men before a round while there is room for one, and acts once more right after `light_fuse`: seven times of ten
+  everybody is hit, otherwise it misfires and the party breathes again (`healstress`, new rule `dd3_relief_…`). `CannonArmor`: a quarter less from every blow for the whole fight (`dd3_armour_25`).
+- **Who comes when** (`summon_does_roll_initiatives`): DD2 lets somebody called into a round act next. DD1 rolls for him. `Dd1FoeFights.WaitsHisTurn` puts him after everybody who is quicker, and the man with the match (speed
+  -19) at the very end, in every round: there is time to stop him.
+- `foes.json` has `life` and `harm` now: the share of DD1's a monster keeps. One good blow of a DD1 hero kills the man with the match, DD2's heroes needed two; he keeps 60 %, the cannon 88 %.
+- Bench, 48 fights of veterans who go for the match first: 62 % of their life, one fight lost, 8 rounds. Who does not go for him loses every fight.
+- Bench: `FIRST=<family>` strikes that one before all others.

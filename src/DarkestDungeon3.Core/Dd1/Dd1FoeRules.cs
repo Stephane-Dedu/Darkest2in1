@@ -125,8 +125,18 @@ public sealed class Dd1FoeRules
         var start = new List<string>();
         foreach (string name in effects)
             if (_effects(name) is { } effect && effect.Int("stealth") > 0) start.Add(effect.Int("duration") > 1 ? "add_2_stealth" : "add_1_stealth");
+            else if (_effects(name)?.Values("buff_ids").Select(_buffs).FirstOrDefault(b => b?.Stat == "damage_received_percent") is { } armour) start.Add(Armour(armour.Amount));
             else Unsaid.Add(name);
         return start;
+    }
+
+    // All blows do this much less (-0.25) as long as the fight lasts.
+    private string Armour(float amount)
+    {
+        string id = (amount < 0 ? "dd3_armour_" : "dd3_soft_") + Percent(Math.Abs(amount));
+        Add("ActorDataStats", id, "key_map,health_damage_received_percent", "add_stats," + Number(amount));
+        Add("Buff", id, "m_DurationType,combat_end", "m_DurationAmount,1", "m_Tags," + (amount < 0 ? "buff" : "debuff"));
+        return Effect(id, 1f, "buffs," + id, "m_IsVisible,False");
     }
 
     /// <summary>An effect that lets everyone it is given strike harder for the rest of the round, or null.</summary>
@@ -165,6 +175,7 @@ public sealed class Dd1FoeRules
         if (e.Int("dotPoison") > 0) on.Add(Wound("blight", e.Int("dotPoison"), turns, chance));
         if (e.Int("dotStress") > 0) on.Add(Horror(e.Int("dotStress"), turns, chance));
         if (e.Int("stress") > 0) on.Add(Stress(e.Int("stress"), chance));
+        if (e.Int("healstress") > 0) on.Add(Relief(e.Int("healstress"), chance));
         if (e.Int("stun") > 0) on.Add(Token("stun", chance));
         if (e.Int("push") > 0) on.Add(Move("move_knockback_", e.Int("push"), chance));
         if (e.Int("pull") > 0) on.Add(Move("move_pull_", -e.Int("pull"), chance));
@@ -252,6 +263,14 @@ public sealed class Dd1FoeRules
     {
         string id = Effect("dd3_stress_" + points, chance, "m_StressDamage," + Number(points / 10f));
         Words["effect_skill_" + id + "_override"] = $"<color=#{{debuff}}>+{points}</color> <sprite name=\"token_stress\">" + (chance < 1f ? $" ({Percent(chance)}%)" : "");
+        return id;
+    }
+
+    // The same the other way.
+    private string Relief(int points, float chance)
+    {
+        string id = Effect("dd3_relief_" + points, chance, "m_StressHeal," + Number(points / 10f));
+        Words["effect_skill_" + id + "_override"] = $"<color=#{{buff}}>-{points}</color> <sprite name=\"token_stress\">" + (chance < 1f ? $" ({Percent(chance)}%)" : "");
         return id;
     }
 

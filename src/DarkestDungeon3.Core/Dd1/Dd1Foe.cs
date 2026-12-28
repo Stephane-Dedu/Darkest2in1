@@ -175,7 +175,7 @@ public sealed class Dd1Foe
         {
             if (skill.DamageMax > 0 && !skill.Friendly)
             {
-                int least = Math.Max(1, Round(skill.DamageMin * Harder(tier))), most = Math.Max(least, Round(skill.DamageMax * Harder(tier)));
+                int least = Math.Max(1, Round(skill.DamageMin * Harder(tier) * Body.Harm)), most = Math.Max(least, Round(skill.DamageMax * Harder(tier) * Body.Harm));
                 rules.Add("ActorDataStats", way, "key_map,health_damage,health_damage_range,crit_chance",
                     $"add_stats,{least},{most - least}," + Dd1FoeRules.Number(skill.CritValid ? skill.Crit : 0f));
             }
@@ -238,7 +238,7 @@ public sealed class Dd1Foe
         var stats = new List<string>
         {
             "key_map,health_max,speed,speed_number_of_turns",
-            $"add_stats,{Math.Max(1, Round(kit.Hp * Tougher(kit.Tier)))},{Math.Max(0, kit.Speed - (growth.Speed + 1) / 2)},{kit.Turns}",
+            $"add_stats,{Math.Max(1, Round(kit.Hp * Tougher(kit.Tier) * Body.Life))},{(kit.Speed < 0 ? kit.Speed / 2 : Math.Max(0, kit.Speed - (growth.Speed + 1) / 2))},{kit.Turns}",
         };
         foreach (var (dd1, type) in new[] { ("stun", "stun"), ("blight", "blight"), ("bleed", "bleed"), ("move", "move"), ("debuff", "debuff") })
             stats.Add($"sub_stat,resistance,{type}," + Dd1FoeRules.Number(Math.Max(0f, (kit.Resists.TryGetValue(dd1, out float r) ? r : 0f) - growth.Resistance / 2)));

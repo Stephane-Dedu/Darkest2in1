@@ -514,6 +514,43 @@ public class FoeTests
         Assert.True(empty.Skills.Count == 0 && full.Skills.Count == 0);
     }
 
+    /// <summary>DD1's Brigand cannon has no turn of its own: it calls men at a round's start and fires when one of them has lit the fuse.</summary>
+    [Fact]
+    public void TheCannonFiresWhenTheFuseIsLit()
+    {
+        var cannon = Foes.Of("brigand_cannon_B");
+        var match = Foes.Of("brigand_fuseman_B");
+        string Rule(Dd1Foe foe, string kind) => foe.Rules.Single(r => r.Kind == kind && r.Id == foe.Id).Text;
+        Assert.Empty(cannon.Unsaid);
+        Assert.Empty(match.Unsaid);
+        Assert.Matches("add_stats,\\d+,\\d+,0\\n", Rule(cannon, "ActorDataStats"));
+        Assert.Matches("add_stats,\\d+,-9,1\\n", Rule(match, "ActorDataStats"));                     // after everybody else
+        Assert.Contains("dd3_armour_25", Rule(cannon, "ActorDataEffects"));
+        Assert.Contains(cannon.Rules, r => r.Kind == "ActorDataStats" && r.Id == "dd3_armour_25" && r.Text.Contains("health_damage_received_percent\nadd_stats,-0.25"));
+        Assert.Contains(cannon.Rules, r => r.Id == "dd3_relief_10" && r.Text.Contains("m_StressHeal,1\n"));       // whoever laughs last
+        Assert.Contains("brigand_fuseman_B", cannon.Calls);
+        Assert.Contains("m_DeathChainIds," + cannon.Id + "\n", Rule(match, "ActorDataClass"));
+
+        var line = Line(new[] { "brigand_cutthroat_B", "brigand_cannon_B" });
+        Assert.Equal("cannon_summon", new Dd1Mind(Brains["cannon_B"]).Extra(Dd1Moment.RoundStarts, line[1], line, null, Array.Empty<int>()).Skill);
+        var full = Line(new[] { "brigand_cutthroat_B", "brigand_cannon_B", "brigand_fuseman_B", "brigand_fusilier_B" });
+        Assert.Null(new Dd1Mind(Brains["cannon_B"]).Extra(Dd1Moment.RoundStarts, full[1], full, null, Array.Empty<int>()));
+        Assert.Equal(1000, Habits("brigand_fuseman_B", Party(), full)["light_fuse"]);
+        Assert.Equal(1000, Habits("brigand_fuseman_B", Party(), Line(new[] { "brigand_cutthroat_B", "brigand_fuseman_B" }))["hot_shot"]);
+        var fires = Habits("brigand_cannon_B", Party(), full);
+        Assert.InRange(fires["cannon_boom"], 640, 760);
+        Assert.Equal(1000, fires["cannon_boom"] + fires["cannon_misfire"]);
+    }
+
+    /// <summary>`life` and `harm` in foes.json: a share of DD1's.</summary>
+    [Fact]
+    public void ABodyMayKeepLessLifeAndHarm()
+    {
+        var bodies = Dd1FoeBodies.Parse("{ 'foes': { 'a': { 'body': 'x' }, 'b': { 'body': 'x', 'life': 0.5, 'harm': 0.25 } } }");
+        Assert.Equal((1f, 1f), (bodies.Of("a").Life, bodies.Of("a").Harm));
+        Assert.Equal((.5f, .25f), (bodies.Of("b").Life, bodies.Of("b").Harm));
+    }
+
     [Fact]
     public void TheBearersLastTurnComesOnceARoundAndIsForTheDead()
     {

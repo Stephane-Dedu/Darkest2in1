@@ -40,6 +40,7 @@ public static class QuestText
         ["dd2_forest:gather"] = "The army's medicine never reached the front. Find it before the roots do.",
         ["dd2_forest:activate"] = "The fallen lie where they fell, and sickness grows on them like moss. Treat the bodies before it spreads.",
         ["dd2_forest:hag"] = "Smoke stands over the coven's old hearth, though nobody has lit a fire there since the war. A black stone has come up through the ashes. Lay a hand on it and she is back at her pot, with room in it for one of you. She cooks slowly. Knock the pot over before your friend is done.",
+        ["dd2_forest:brigand_cannon"] = "Deserters hold the old checkpoint, and they have dragged a black stone up to the barricade. Whoever touched it remembered a cannon, and now it stands there again with its mouth on the road. It fires when the man with the match reaches it. See that he does not.",
         ["dd2_forest:dreaming_general"] = "The General sleeps beneath the roots, and the forest dreams of war. Wake him.",
         ["dd2_forest:mother_of_threads"] = "Two sisters share one body where the roots are thickest. One breeds spiders, the other breeds mould, and both are sewing shrouds. Cut the thread.",
         ["dd2_coast:explore1"] = "The fog came in with the tide and never left. Walk the piers as far as you can see, which is not far.",

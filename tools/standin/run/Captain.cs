@@ -23,6 +23,8 @@ namespace Run
         private static uint _target;
         // SPARES=swine_piglet: a captain who knows whom better not to strike
         private static readonly string Spares = Environment.GetEnvironmentVariable("SPARES");
+        // FIRST=brigand_fuseman: whom he strikes before all others
+        private static readonly string First = Environment.GetEnvironmentVariable("FIRST");
 
         internal static void Begin(int seed) => _rng = new Rng(seed);
 
@@ -73,6 +75,7 @@ namespace Run
                 if (Left(foe) <= 0 || foe.ActorDataClass.ContainsTag("corpse")) continue;
                 if (Spares != null && foe.ActorDataId.Contains(Spares)) { worth -= 9f; continue; }
                 float blow = (low + high) / 2f;
+                if (First != null && blow > 0 && foe.ActorDataId.Contains(First)) worth += 30f;
                 worth += Math.Min(blow, foe.HpRaw) + (blow > 0 && low >= foe.HpRaw ? 6f : 0f) + (1f - Left(foe));
                 if (effects.Contains("skill_dot") || effects.Contains("add_1_stun")) worth += 3f;
                 if (blow > 0 && foe.ActorDataClass.ContainsTag("boss") && !foe.ActorDataClass.m_IsHealthless) worth += 4f;     // whoever he calls falls with him or is called again

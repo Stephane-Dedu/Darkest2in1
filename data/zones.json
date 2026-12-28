@@ -153,11 +153,12 @@
     },
     "dd2_forest": {
       "name": "The Tangle",
-      "blurb": "War-torn woods haunted by the Lost Battalion. Bosses: the Hag, the Dreaming General and the Mother of Threads.",
+      "blurb": "War-torn woods haunted by the Lost Battalion. Bosses: the Hag, the Brigand cannon, the Dreaming General and the Mother of Threads.",
       "dd1_zone": "weald",
       "lairs": [
         { "boss": "hag", "altar": true, "tiers": [1], "place": "room-coven", "trinkets": ["dd3_dd1_boss_hag"] },
-        { "boss": "dreaming_general", "tiers": [2, 3], "place": "room-hollow", "trophy": "trophy_lost_battalion_dreaming_general", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
+        { "boss": "brigand_cannon", "altar": true, "tiers": [2], "place": "room-checkpoint", "trinkets": ["dd3_dd1_boss_cannon"] },
+        { "boss": "dreaming_general", "tiers": [3], "place": "room-hollow", "trophy": "trophy_lost_battalion_dreaming_general", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
         { "boss": "mother_of_threads", "beside": true, "tiers": [3], "place": "room-coven", "trinkets": ["dd3_dd1_ancestors_coat", "dd3_dd1_ancestors_moustache_cream"] }
       ],
       "arenas": {
@@ -171,6 +172,7 @@
       },
       "bosses": {
         "hag": { "battle": "config:forest_dungeon_3", "arena": "combat_arena_forest_dungeon_interior", "scenery": true },
+        "brigand_cannon": { "battle": "config:forest_dungeon_3", "arena": "combat_arena_forest_dungeon_interior", "scenery": true },
         "dreaming_general": { "battle": "config:forest_dungeon_3", "arena": "combat_arena_forest_dungeon_interior" },
         "mother_of_threads": { "battle": "config:coven_boss", "arena": "combat_arena_forest_boss_coven", "scenery": true },
         "crow": { "battle": "config:carrion_my_wayward_son_c", "arena": "combat_arena_forest_dungeon_exterior" }

@@ -24,6 +24,9 @@ public sealed class Dd1FoeBody
     public bool Voice { get; private set; }
     /// <summary>How far behind its place the drawing stands, in DD2's units: DD1 drew some wider than DD2's ranks.</summary>
     public float Back { get; private set; }
+    /// <summary>How much of DD1's life and of the harm its blows do it keeps: DD2's heroes are not DD1's in everything.</summary>
+    public float Life { get; private set; }
+    public float Harm { get; private set; }
     /// <summary>DD2's enemy is the monster already: it is used as it is, with DD2's numbers.</summary>
     public bool AsItIs { get; private set; }
     /// <summary>DD1 skill → the DD2 skill whose gesture, camera and sounds it has.</summary>
@@ -39,6 +42,8 @@ public sealed class Dd1FoeBody
             Drawn = (bool?)entry["drawn"] ?? false,
             Voice = (bool?)entry["voice"] ?? false,
             Back = (float?)entry["back"] ?? 0f,
+            Life = (float?)entry["life"] ?? 1f,
+            Harm = (float?)entry["harm"] ?? 1f,
             Corpse = (string)entry["corpse"],
             Scale = (float?)entry["scale"] ?? 1f,
             Tint = entry["tint"]?.Select(v => (float)v).ToList(),

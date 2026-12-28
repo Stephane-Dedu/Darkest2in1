@@ -250,8 +250,34 @@ internal static class Dd1FoeFights
         {
             if (!Dd2Combat.InFight) return;
             foreach (var (_, foe) in Foes(___m_BattleTeams)) foe.RoundStarts();
+            foreach (var late in ___m_TurnOrder.Where(turn => Speed(turn) < Slowest).ToList())
+            {
+                ___m_TurnOrder.Remove(late);
+                ___m_TurnOrder.Add(late);
+            }
             foreach (uint one in Next(Dd1Moment.RoundStarts, ___m_BattleTeams))
                 ___m_TurnOrder.Insert(0, new BattleTurnOrderElement(one, BattleTurnType.DYNAMIC));
+        }
+    }
+
+    private const float Slowest = -4f;      // DD1's man with the match is so slow that everybody else comes before him, whatever luck they have
+
+    private static float Speed(BattleTurnOrderElement turn) => Dd2Api.Actor(turn.m_ActorGuid)?.GetUnclampedStatValue(ActorStatType.SPEED) ?? 0f;
+
+    /// <summary>DD2 lets somebody who is called into a round act at once. DD1 rolls for him like for everybody: he acts after whoever is quicker.</summary>
+    [HarmonyPatch(typeof(BattleTurnOrder), "HandleEventCreateActor")]
+    private static class WaitsHisTurn
+    {
+        private static void Postfix(EventCreateActor __0, List<BattleTurnOrderElement> ___m_TurnOrder, int ___m_CurrentTurn)
+        {
+            if (!Dd2Combat.InFight || !__0.IsAddToTurnOrder || Dd1FoeClasses.Of(Dd2Api.Actor(__0.m_CreatedActorGuid)?.ActorDataId) == null) return;
+            int at = ___m_TurnOrder.FindIndex(Math.Max(0, ___m_CurrentTurn), turn => turn.m_ActorGuid == __0.m_CreatedActorGuid);
+            if (at < 0) return;
+            var his = ___m_TurnOrder[at];
+            ___m_TurnOrder.RemoveAt(at);
+            float speed = Speed(his);
+            while (at < ___m_TurnOrder.Count && Speed(___m_TurnOrder[at]) >= speed) at++;
+            ___m_TurnOrder.Insert(at, his);
         }
     }
 
