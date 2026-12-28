@@ -136,6 +136,7 @@ namespace Run
             Stands<Assets.Code.Profile.PlayerCollectionMgr>();
             Stands<Assets.Code.Map.MapMgrBhv>();
             Stands<Assets.Code.Management.MonoBehaviourRunner>();
+            Stands<Assets.Code.Bark.BarkSpawnerSingleton>().m_SpawnedBarks = new() { null };       // somebody is always talking: nobody else starts
             var profile = Profile();
             profiles.m_Profiles = new() { profile };
             profiles.m_ProfileGuidInfo = new() { m_CurrentGuid = profile.ProfileGuid };
@@ -466,6 +467,7 @@ namespace Run
             EventManager.AddListener<EventActorDeath>(Dies, false, 0);
             Gone.Clear();
             Dd2Combat.InFight = true;
+            Host.Fighting = true;           // else DD2 leaves out what its fighters do at the start and end of turns and rounds
             Dd1FoeFights.Begin();
             string end = "no end";
             int rounds = 0;
@@ -496,7 +498,7 @@ namespace Run
                 Console.WriteLine($"bench: act outs {Singleton<GameTypeMgr>.Instance.ActOutManager != null}, " + string.Join("; ", heroes.Concat(foes).Select(library.GetLibraryElement).Select(a => $"{a?.ActorDataId} {a?.m_ActorController?.GetType().Name} {a?.m_CurrentBattleTurnType}")));
                 end = "broken";
             }
-            Dd2Combat.InFight = false;
+            Dd2Combat.InFight = Host.Fighting = false;
             EventManager.RemoveListener<EventCreateActor>(Create);
             EventManager.RemoveListener<EventActorDeath>(Dies);
             var party = heroes.Select(library.GetLibraryElement).ToList();

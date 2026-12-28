@@ -13737,17 +13737,20 @@ of actors a hall fight may weaken. On the bench he beat a rested party of beginn
 - `data/zones.json` has a table `strength` now: what each of these battles keeps of DD2's health and damage in an apprentice's, a veteran's and a champion's quest. The shortfall of the party's
   resolve still takes a tenth for each level. It holds for the whole fight, whoever is called later (the Collector's heads, the Shambler's tentacles, the burning Librarian), and for the same
   bosses in DD1's own regions. More than DD2's own strength is possible now (up to twice), as DD1's champions have twice the life of its apprentices.
-- What 16 fights each cost now (life of the party; fights lost), by a pretend player who is no master and has no trinkets:
+- What 16 to 24 fights each cost now (life of the party; fights lost), by a pretend player who goes for the boss, is no master otherwise and has no trinkets:
 
 | | apprentice | veteran | champion |
 |---|---|---|---|
-| Librarian | 78 %, 2 | 68 %, 0 | 78 %, 1 |
-| Harvest Child | 71 %, 1 | 61 %, 0 | 63 %, 0 |
-| Dreaming General | 68 %, 0 | 66 %, 0 | 64 %, 0 |
-| Leviathan | 62 %, 0 | 66 %, 2 | 78 %, 3 |
-| Shambler | 56 %, 1 | 67 %, 4 | 50 %, 1 |
-| Collector | 54 %, 0 | 38 %, 0 | 26 %, 0 |
+| Librarian | 65 %, 0 | 61 %, 0 | 57 %, 0 |
+| Harvest Child | 66 %, 0 | 61 %, 0 | 59 %, 0 |
+| Dreaming General | 63 %, 0 | 57 %, 0 | 58 %, 0 |
+| Leviathan | 61 %, 0 | 58 %, 0 | 61 %, 0 |
+| Shambler | 55 %, 0 | 51 %, 0 | 54 %, 0 |
+| Collector | 45 %, 0 | 41 %, 1 of 24 | 34 %, 2 of 24 |
 
+- **Measured twice**: the first figures of this day came from a bench that left out whatever DD2's fighters do at the start and end of a turn or round (`ActorInstance.ApplyCombatEventEffects`
+  asks for the game mode, and the stand-in answered "main menu"). With it the Collector calls his heads again and again, as he should, and beat beginners in 14 of 16 fights with the
+  first figures. Ordinary groups cost what they cost before.
 A veteran's or champion's quest comes with skills of the third and fifth level and better steel. The Collector finds a party that is worn already: his pack is full near the end of a quest.
 
 ## 2026-12-28 · Sir Vilhelm, lighter

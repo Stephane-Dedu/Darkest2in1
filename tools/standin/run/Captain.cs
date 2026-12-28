@@ -72,6 +72,7 @@ namespace Run
                 float blow = (low + high) / 2f;
                 worth += Math.Min(blow, foe.HpRaw) + (blow > 0 && low >= foe.HpRaw ? 6f : 0f) + (1f - Left(foe));
                 if (effects.Contains("skill_dot") || effects.Contains("add_1_stun")) worth += 3f;
+                if (blow > 0 && foe.ActorDataClass.ContainsTag("boss") && !foe.ActorDataClass.m_IsHealthless) worth += 4f;     // whoever he calls falls with him or is called again
             }
             return worth;
         }
