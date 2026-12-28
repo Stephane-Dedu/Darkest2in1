@@ -21,6 +21,9 @@ public sealed class Dd1FoeDeeds
     public List<(string Effect, float Share)> Raises { get; } = new();
     /// <summary>It takes whom it strikes out of the party (`capture`).</summary>
     public bool Captures { get; internal set; }
+    /// <summary>It aims at ranks, or strikes at those that were aimed at.</summary>
+    public bool Aims { get; internal set; }
+    public bool StrikesTheAimed { get; internal set; }
     /// <summary>Whom it calls to its side.</summary>
     public List<Dd1Call> Calls { get; } = new();
 }
@@ -166,6 +169,8 @@ public sealed class Dd1FoeRules
         float chance = e.Has("chance") ? Math.Min(1f, e.Float("chance")) : 1f;
         if (e.Has("keyStatus")) { to.Against.Add(AgainstTheMarked(e.Float("damage_low_multiply"))); return true; }
         if (e.Int("torch_decrease") > 0) { to.Torch += e.Int("torch_decrease"); return true; }
+        if (e.Has("performer_rank_target")) return to.Aims = true;
+        if (e.Has("clear_rank_target")) return to.StrikesTheAimed = true;
         if (e.Int("kill") > 0) { to.After.Add("instant_kill"); return true; }
         if (e.Int("summon_count") > 0) { Summon(e, to, chance); return true; }
 

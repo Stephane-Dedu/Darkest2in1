@@ -110,6 +110,8 @@ public sealed class Dd1FoeInAction
         // one of the two draws every blow to himself.
         if (known.Count > 0 && !skill.Dd1.AllTargets && skill.Dd1.ExtraTargets > 0 && !fighters.Any(f => f.Taunting && known.Contains(f.Id)))
             known.UnionWith(fighters.Where(f => f.Hero && !f.Fallen && !f.Hidden && skill.Dd1.TargetRanks.Contains(f.Rank)).Select(f => f.Id));
+        // What was aimed at a rank falls there, whoever has gone to stand in it: nobody can draw it to himself. An empty one is struck for nothing.
+        if (skill.Dd1.StrikesTheAimed) return known.Count == 0 ? new List<Dd1Fighter>() : fighters.Where(f => f.Hero && !f.Fallen && f.Aimed).ToList();
         var open = fighters.Where(f => known.Contains(f.Id)).ToList();
         // Whom a song has taken is one of them, as long as there is anybody else to strike.
         return open.Any(f => f.Hero && !f.Enthralled) ? open.Where(f => !f.Enthralled).ToList() : open;
@@ -117,7 +119,7 @@ public sealed class Dd1FoeInAction
 
     private static List<uint> Struck(SkillShape skill, Dd1Fighter meant, List<Dd1Fighter> targets, Rng rng)
     {
-        if (skill.AllTargets) return targets.Select(t => t.Id).ToList();
+        if (skill.AllTargets || skill.StrikesTheAimed) return targets.Select(t => t.Id).ToList();
         var struck = new List<uint> { meant.Id };
         var others = targets.Where(t => t != meant).ToList();
         for (int i = 0; i < skill.ExtraTargets && others.Count > 0 && rng.NextDouble() < skill.ExtraTargetsChance; i++)

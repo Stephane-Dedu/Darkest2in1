@@ -22,6 +22,8 @@ public sealed class Dd1Fighter
     public bool Marked, Stunned, Guarded, Guarding, Hidden, Taunting, Afflicted, Virtuous, AtDeathsDoor;
     /// <summary>A hero whom a song has taken. DD1 leads them over to the monsters while it lasts, where they take up a rank.</summary>
     public bool Enthralled;
+    /// <summary>A hero in a rank somebody has aimed at.</summary>
+    public bool Aimed;
     /// <summary>A pot with nobody in it.</summary>
     public bool CanHold;
     /// <summary>Somebody's blow hurt it in the turn that has just passed.</summary>
@@ -213,6 +215,7 @@ public sealed class Dd1Brain
         {
             case "random_target": return reachable.Where(f => Same(w, "is_guarded", f.Guarded) && Same(w, "is_guarding", f.Guarding));
             case "marked_target": return reachable.Where(f => f.Marked);
+            case "rank_target": return reachable.Where(f => f.Aimed);
             case "fill_ally_captor_empty_target": return open;
             case "stunned_target": return reachable.Where(f => f.Stunned);
             case "resistance_target": string kind = (string)w["resistance_type_id"]; return Best(f => f.Resists(kind));

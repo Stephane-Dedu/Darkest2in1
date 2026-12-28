@@ -39,6 +39,11 @@
       "accusation": "pillager_antiquarian_vapor_attack_2", "doomsay": "pillager_antiquarian_vapor_attack_1" } },
     "necromancer": { "body": "cultist_evangelist", "voice": true, "scale": 1.12, "tint": [1.30, 1.45, 1.12], "saturation": 0.38, "skills": {
       "unholy_smite": "evangelist_rush_judgement", "unholy_judgement": "evangelist_nocturne_commune", "unholy_curse": "evangelist_worship" } },
+    "prophet": { "body": "fanatic_blind_shaman", "voice": true, "life": 0.65, "harm": 0.6, "scale": 1.18, "tint": [1.1, 1.0, 0.92], "skills": {
+      "prophet_mark": "blind_shaman_close_your_eyes", "prophet_attack": "blind_shaman_burning_beads", "eye_on_you": "blind_shaman_close_your_eyes", "fulminate": "blind_shaman_burning_beads" } },
+    "pew_small": { "body": "fanatic_librarian_stack_s", "life": 0.7, "corpse": "" },
+    "pew_medium": { "body": "fanatic_librarian_stack_m", "life": 0.7, "corpse": "" },
+    "pew_large": { "body": "fanatic_librarian_stack_l", "life": 0.7, "corpse": "" },
     "swine_prince": { "body": "cave_swine_brute_b", "voice": true, "scale": 1.26, "tint": [1.12, 1.0, 0.96], "skills": {
       "obliterate_marked_one": "swine_brute_b_obliterate_body", "obliterate_marked_two": "swine_brute_b_obliterate_masses",
       "obliterate_enraged": "swine_brute_b_shattering_squeal", "obliterate_blind": "swine_brute_b_savage_gore" } },

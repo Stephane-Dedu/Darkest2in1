@@ -56,6 +56,8 @@ namespace Run
             Assets.Code.Combat.Events.EventCombatSkillPresentation.Trigger(new Assets.Code.Combat.Presentation.SkillPresentationData(self, 0, id, null, default));
             if (hero >= 0) Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(self.GetActorGuid(), Fighter(shown[hero]), default);
         }
+        /// <summary>aim=hero,…: the ranks something will come down on; aim=none: it has.</summary>
+        public static void Aim(int[] heroes) { DarkestDungeon3.Ui.AimSign.Forget(); foreach (int h in heroes) DarkestDungeon3.Ui.AimSign.Over(Fighter(shown[h])); }
         public static readonly List<string> Also = new();
         /// <summary>foeis=index,monster: DD2 has made it another one (a pot with somebody in it, a pot knocked over).</summary>
         public static void Is(int foe, string monster) { var it = Troupe.Get(Fighter(against[foe]).GetActorGuid()); it.cls = Dd1FoeClasses.ClassOf(monster); System.Console.WriteLine($"{it.cls} stands there now"); }

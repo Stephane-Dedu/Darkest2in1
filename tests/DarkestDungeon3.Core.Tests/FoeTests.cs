@@ -542,6 +542,59 @@ public class FoeTests
         Assert.Equal(1000, fires["cannon_boom"] + fires["cannon_misfire"]);
     }
 
+    /// <summary>DD1's Prophet aims at one or two ranks before a round, and at its end stone comes down on whoever stands in them then.</summary>
+    [Fact]
+    public void TheProphetsStonesFallOnTheRanksHeAimedAt()
+    {
+        var prophet = Foes.Of("prophet_B");
+        Assert.Empty(prophet.Unsaid);
+        Assert.True(prophet.Skills.Single(s => s.Dd1.Id == "prophet_mark").Dd1.Aims);
+        Assert.True(prophet.Skills.Single(s => s.Dd1.Id == "prophet_attack").Dd1.StrikesTheAimed);
+        var line = Line(new[] { "pew_small_B", "pew_medium_B", "pew_large_B", "prophet_B" });
+        var self = line[3];
+        var party = Party();
+        var all = party.Concat(line).ToList();
+        var reach = Dd2Reach(prophet, self, party, line);
+        var rng = new Rng(6);
+        int two = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            foreach (var hero in party) { hero.Aimed = hero.Taunting = false; }
+            var acting = Foes.Enter(prophet);
+            acting.RoundStarts();
+            Assert.True(acting.TakesATurn(Dd1Moment.RoundStarts, self, all));
+            acting.TurnStarts();
+            var aim = acting.Decide(all, reach, rng);
+            Assert.Equal("prophet_mark", aim.Skill.Dd1.Id);
+            acting.Acts();
+            acting.TurnEnds();
+            if (aim.Targets.Count == 2) two++;
+            var ranks = party.Where(h => aim.Targets.Contains(h.Id)).Select(h => h.Rank).ToList();
+
+            acting.TurnStarts();
+            Assert.Contains(acting.Decide(all, reach, rng).Skill.Dd1.Id, new[] { "eye_on_you", "fulminate" });      // his own turn
+            acting.Acts();
+            acting.TurnEnds();
+
+            (party[0].Rank, party[1].Rank) = (party[1].Rank, party[0].Rank);                                         // two of them change places
+            foreach (var hero in party) hero.Aimed = ranks.Contains(hero.Rank);
+            party[3].Taunting = true;                                                                                // and nobody can draw stones
+            Assert.True(acting.TakesATurn(Dd1Moment.RoundOver, self, all));
+            acting.TurnStarts();
+            var fall = acting.Decide(all, reach, rng);
+            Assert.Equal("prophet_attack", fall.Skill.Dd1.Id);
+            Assert.Equal(party.Where(h => ranks.Contains(h.Rank)).Select(h => h.Id).OrderBy(id => id), fall.Targets.OrderBy(id => id));
+        }
+        Assert.InRange(two, 180, 260);
+
+        foreach (var hero in party) hero.Aimed = false;                                                              // whoever stood there is gone
+        var nobody = Foes.Enter(prophet);
+        nobody.RoundStarts();
+        Assert.True(nobody.TakesATurn(Dd1Moment.RoundOver, self, all));
+        nobody.TurnStarts();
+        Assert.Null(nobody.Decide(all, reach, rng));
+    }
+
     /// <summary>`life` and `harm` in foes.json: a share of DD1's.</summary>
     [Fact]
     public void ABodyMayKeepLessLifeAndHarm()

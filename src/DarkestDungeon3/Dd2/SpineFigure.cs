@@ -118,10 +118,12 @@ internal sealed class SpineFigure
     /// <param name="size">World units for one of DD1's.</param>
     /// <param name="seen">1 is all of it, 0 nothing.</param>
     /// <param name="nearer">Which is over which where two meet: the higher number.</param>
-    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0)
+    /// <param name="stays">DD1 hides some figures while its camera is on whom they strike (the Prophet's stones). Here they stay in sight, as they are when the clip ends.</param>
+    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false)
     {
         if (film?.Paint == null || seen <= .004f) return;
         var posed = film.At(clip, seconds, loop);
+        if (posed.Faces.Length == 0 && stays) posed = film.At(clip, Length(film, clip), loop: false);
         if (posed.Faces.Length == 0) return;
         if (_sheet == null || posed != _posed || !light.Near(_light)) Pose(posed, light);
         // Unity draws what is see-through from the far to the near, by the middle of its box: the box is moved, the sheet is not.

@@ -34,6 +34,7 @@ internal static class Dd1FoeFights
 {
     private static readonly Dictionary<uint, Dd1FoeInAction> Acting = new();
     private static readonly HashSet<uint> JustHurt = new();     // whom a blow has hurt in this turn
+    private static readonly HashSet<int> Aimed = new();         // the ranks something will come down on
     private static string _lastSkill;                           // DD1's name of the skill a monster has used in it
     private static Rng _rng = new(1);
     private static bool _reported;
@@ -43,6 +44,8 @@ internal static class Dd1FoeFights
     {
         Acting.Clear();
         JustHurt.Clear();
+        Aimed.Clear();
+        Ui.AimSign.Forget(anotherFight: true);
         _lastSkill = null;
         _rng = new Rng(Environment.TickCount);
         _reported = false;
@@ -143,7 +146,7 @@ internal static class Dd1FoeFights
             Size = actor.Size,
             Life = Dd2Api.HpFraction(actor),
             Stress = hero ? ResolveStress.Dd1(actor.Stress) : 0f,
-            Marked = Has(Dd1FoeRules.Mark), Enthralled = hero && Has(Dd1FoeRules.Enthralled), Stunned = Has("stun"), Guarded = Has("guard"), Guarding = guarding, Hidden = Has("stealth"), Taunting = Has("taunt"),
+            Marked = Has(Dd1FoeRules.Mark), Aimed = hero && Aimed.Contains(actor.GetFrontRank() + 1), Enthralled = hero && Has(Dd1FoeRules.Enthralled), Stunned = Has("stun"), Guarded = Has("guard"), Guarding = guarding, Hidden = Has("stealth"), Taunting = Has("taunt"),
             Afflicted = afflicted, Virtuous = !afflicted && Dd1Stress.Trait(actor) != null,
             AtDeathsDoor = actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
             JustHurt = JustHurt.Contains(actor.ActorGuid),
@@ -218,6 +221,8 @@ internal static class Dd1FoeFights
             if (Of(Dd2Api.Actor(skillResult.m_PerformerActorGuid)) is not { Deed: { } deed } foe || deed.Id != skillResult.m_SkillId) return;
             _lastSkill = deed.Skill.Dd1.Id;
             foe.Acts();
+            if (deed.Skill.Dd1.Aims) AimAt(deed.Targets);
+            else if (deed.Skill.Dd1.StrikesTheAimed) Lower();
             if (deed.Skill.Torch > 0 && skillResult.ActorResults.Any(r => r.IsHit)) Driver.Instance?.Darken(deed.Skill.Torch);
         }
     }
@@ -250,6 +255,7 @@ internal static class Dd1FoeFights
         {
             if (!Dd2Combat.InFight) return;
             foreach (var (_, foe) in Foes(___m_BattleTeams)) foe.RoundStarts();
+            if (Aimed.Count > 0) Lower();
             foreach (var late in ___m_TurnOrder.Where(turn => Speed(turn) < Slowest).ToList())
             {
                 ___m_TurnOrder.Remove(late);
@@ -279,6 +285,20 @@ internal static class Dd1FoeFights
             while (at < ___m_TurnOrder.Count && Speed(___m_TurnOrder[at]) >= speed) at++;
             ___m_TurnOrder.Insert(at, his);
         }
+    }
+
+    // It is the place that is aimed at. Whoever leaves it is safe, and whoever steps into it is not.
+    private static void AimAt(IEnumerable<uint> targets)
+    {
+        foreach (uint guid in targets)
+            if (Dd2Api.Actor(guid) is { } hero && Aimed.Add(hero.GetFrontRank() + 1)) Ui.AimSign.Over(Dd2Figures.Fighting.FirstOrDefault(f => f != null && f.GetActorGuid() == guid));
+        Plugin.Log.LogInfo("[aim] at rank " + string.Join(" and ", Aimed.OrderBy(rank => rank)));
+    }
+
+    private static void Lower()
+    {
+        Aimed.Clear();
+        Ui.AimSign.Forget();
     }
 
     // Who acts at this moment besides the turns of his speed.

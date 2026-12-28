@@ -13987,3 +13987,15 @@ creatures, whole, with their skills, bodies and sounds:
 - `foes.json` has `life` and `harm` now: the share of DD1's a monster keeps. One good blow of a DD1 hero kills the man with the match, DD2's heroes needed two; he keeps 60 %, the cannon 88 %.
 - Bench, 48 fights of veterans who go for the match first: 62 % of their life, one fight lost, 8 rounds. Who does not go for him loses every fight.
 - Bench: `FIRST=<family>` strikes that one before all others.
+
+## 2026-12-28 · The Prophet
+
+- Level 3 of the Sprawl, before the great pyre, behind his three pews (DD1's `pew_small`, `_medium`, `_large`: they do nothing, block the way and fall with him). The Librarian has level 5 alone now.
+- **He aims at ranks, not at heroes** (`performer_rank_target`, `clear_rank_target`, the wish `rank_target`): before a round at one or two of them, and as the last thing in it stone comes down on whoever stands
+  there then. `Dd1FoeFights.Aimed` keeps the ranks, `Dd1Fighter.Aimed` says who stands in one, `SkillShape.StrikesTheAimed` makes the blow go there and nowhere else: a taunt does not draw it, and an empty rank is struck for nothing.
+- What is seen: DD1's red shaft of light (`overlays/rank_target_enemy.png`), twice as strong because the Sprawl is red itself, with a ring on the ground (`Ui/AimSign`). It stands on the place where the hero stood, also when he
+  has left it. The first time in a fight a line says what it means.
+- DD1 hides the Prophet while its camera is on the stones (his clip is see-through until 1.3 s). `SpineFigure.Draw(stays: true)` shows such a figure as it is when the clip ends.
+- Bench: with DD1's numbers no veteran party had a chance. He keeps 65 % of his life and 60 % of his harm, the pews 70 %. 24 fights each: who strikes over the pews at him loses 61 % of the party's life
+  and always wins (7 rounds); who breaks the pews first loses 77 % and one fight (10 rounds). The pretend player never steps out of the light; a real one can choose who takes the stone.
+- Stand-in: `aim=<hero>,…` and `aim=none`.

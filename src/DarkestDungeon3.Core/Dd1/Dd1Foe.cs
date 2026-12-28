@@ -146,7 +146,7 @@ public sealed class Dd1Foe
     private Dd1FoeSkill Teach(SkillShape skill, string donor, Dd1FoeRules rules, char tier)
     {
         var deeds = rules.Of(skill);
-        skill.Captures = deeds.Captures;
+        (skill.Captures, skill.Aims, skill.StrikesTheAimed) = (deeds.Captures, deeds.Aims, deeds.StrikesTheAimed);
         string id = Dd1SkillToDd2.GeneratedId(donor, Monster, skill.Id);
         var ways = new List<Dd1FoeWay>();
         string Next() => ways.Count == 0 ? id : id + "__" + (ways.Count + 1);

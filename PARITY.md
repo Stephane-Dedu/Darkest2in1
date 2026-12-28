@@ -1438,7 +1438,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 ### The owner's boss plan (28 December 2026, 15:42 and 15:48: DD1's bosses at an "altar of the past", levels 1, 3 and 5, trophies for the Mountain)
 - [?] One line of three boss quests for a region instead of two lines of three: level 1, 3 and 5 at the region's levels 2, 4 and 6, one after the other. DD1's old bosses at an altar hold the first two, the
   region's master (DD2's own) the last. The boss beside the line (Exemplar, Meat Hook, Mother, Archduke) has one quest at level 5, after the master is dead. (`LairLine`, `lairs` in `data/zones.json`.)
-  - Altars that stand: Sprawl level 1, the Necromancer; Foetor level 1, the Swine Prince; Tangle level 1, the Hag; Shroud level 1, the Siren. Tangle level 3, the Brigand cannon. To do, all of level 3: Prophet, Flesh, Drowned Crew. Until then the region's master holds those steps too.
+  - Altars that stand: Sprawl level 1, the Necromancer; Foetor level 1, the Swine Prince; Tangle level 1, the Hag; Shroud level 1, the Siren. Sprawl level 3, the Prophet; Tangle level 3, the Brigand cannon. To do, both of level 3: Flesh, Drowned Crew. Until then the region's master holds those steps too.
 - [?] At an altar everybody is DD1's own drawing with DD1's poses, bursts and sounds, corpses too (owner, 28 Dec, 21:24: "ok for raw"; no 3D copies of them, no switch).
 - [?] The masters' trophies (DD2's own items) open the Mountain's four quests, each the next one, from whichever region. It was region level 6. DD1's own dungeons, if switched on, open it as in DD1.
   - [?] The trophy stands among the rewards on the letter and on the results page; the Mountain's page shows all four, whose the missing ones are, and what opens its next quest.
@@ -1457,6 +1457,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
   party's life. In DD1 the taken hero walks over to her side; here they stay in their rank.
 - [?] The Hag with DD1's life, blows and mind, and her pot: a hero thrown into it is gone from the line and loses 8.75 % of their life after every turn, whoever's it is, until the pot is knocked over, they are at Death's
   Door, or she dies. Their head and life show over the rim. Bench: half a beginners' party's life if the pot is left alone.
+- [?] The Prophet behind his pews: a red light stands on the ranks he aims at, and stone comes down there at the end of the round on whoever stands in it. Bench: 61 % of a veteran party's life.
 - [?] The Brigand cannon with its men: it calls new ones every round and fires only when the man with the match has reached it, who always comes last. Bench: 62 % of a veteran party's life if they stop him, no chance if not.
 - [?] DD1's extra turns for monsters: at a round's start, after a turn in which a friend was hurt or a certain skill was used, at its end (for the Swine Prince, the Prophet, the cannon, the Drowned Crew).
 - The mirror of the October plan (Faded Memory) is no longer put into quests: the altar is what it was meant to be.

@@ -327,7 +327,7 @@ internal static class DrawnFoes
             one.Light = HeroLight.Mix(one.Light, place.LightOnFigure(FightLight.ScreenX(one.Feet)), Mathf.Min(1f, Time.unscaledDeltaTime * 6f));
         var way = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
         one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, one.Feet + way * one.Foe.Body.Back + Stirs(one, way), one.Size,
-            lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, layer, nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1);
+            lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, layer, nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
     }
 
     // DD1 holds a pose while its camera is close. Here the camera sees the whole fight, so the pose has some life of its own.

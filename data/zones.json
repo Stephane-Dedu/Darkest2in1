@@ -105,11 +105,12 @@
     },
     "dd2_city": {
       "name": "The Sprawl",
-      "blurb": "Burning streets ruled by the Fanatics. Bosses: the Necromancer, the Librarian and the Exemplar.",
+      "blurb": "Burning streets ruled by the Fanatics. Bosses: the Necromancer, the Prophet, the Librarian and the Exemplar.",
       "dd1_zone": "crypts",
       "lairs": [
         { "boss": "necromancer", "altar": true, "tiers": [1], "place": "room-gallows", "trinkets": ["dd3_dd1_boss_necromancer"] },
-        { "boss": "librarian", "tiers": [2, 3], "place": "room-library", "trophy": "trophy_fanatic_librarian", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
+        { "boss": "prophet", "altar": true, "tiers": [2], "place": "room-pyre", "trinkets": ["dd3_dd1_boss_prophet"] },
+        { "boss": "librarian", "tiers": [3], "place": "room-library", "trophy": "trophy_fanatic_librarian", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
         { "boss": "exemplar", "beside": true, "tiers": [3], "place": "room-court", "trinkets": ["dd3_dd1_ancestors_lantern", "dd3_dd1_ancestors_pen"] }
       ],
       "arenas": {
@@ -123,6 +124,7 @@
       },
       "bosses": {
         "necromancer": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior", "scenery": true },
+        "prophet": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior", "scenery": true },
         "librarian": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" },
         "exemplar": { "battle": "config:cultist_guardian_biome_3_boss_1", "arena": "combat_arena_city_cultist", "scenery": true }
       }
