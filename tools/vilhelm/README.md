@@ -110,3 +110,10 @@ imported pose every frame. Reviewed native recordings/captures cover that moveme
 The native planted-foot error bound measures the DD2 rigs, not the imported bones.
 Death/corpse presentation and saved recruitment/homecoming transactions still need
 native acceptance; cloth/audio and balance remain unfinished.
+
+## A lighter edition
+
+The export has 65,946 triangles, and since all of its materials are two-sided the mod drew 131,892 of them, skinned on the processor.
+`tools/artkit/lighten.py sir_vilhelm.gltf sir_vilhelm_light.gltf 17000` writes one with 21,643 (backs included), 20,820 points and 10 parts instead of
+21, with the same bones, movements and pictures. Put `sir_vilhelm_light.gltf` and `.bin` beside the export: the mod takes them where they are.
+Delete both to go back. Like the export they never go into Git.

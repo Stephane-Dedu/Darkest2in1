@@ -24,7 +24,8 @@ internal static class SoulsHeroClasses
     private static readonly List<ResourceSkillBase> OwnedSkills=new();
     private static Sprite _portrait;
     internal static string Folder => Path.Combine(Plugin.HeroModelPath?.Value ?? "",ExperimentalHeroes.Vilhelm);
-    internal static string ModelPath => Path.Combine(Folder,"sir_vilhelm.gltf");
+    /// <summary>His lighter edition (<c>tools/artkit/lighten.py</c>) where there is one, else the export itself.</summary>
+    internal static string ModelPath => Path.Combine(Folder,"sir_vilhelm_light.gltf") is var light && File.Exists(light) ? light : Path.Combine(Folder,"sir_vilhelm.gltf");
     internal static readonly bool Checking = Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check");
     internal static bool Available => (Plugin.VilhelmHero?.Value == true || Checking) && File.Exists(ModelPath);
     internal static bool IsVilhelm(ActorBhv actor) => actor != null

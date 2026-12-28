@@ -1385,6 +1385,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 - [?] The Flayer takes marks too: it hides its bones and took none.
 - [?] The Collector killed three of four beginners in the morning: bosses, Collector and Shambler have a strength of their own for each level of quest now
   (`strength` in `data/zones.json`), measured in whole fights by DD2's rules. DD2's lair bosses could hardly be won by a region's first party.
+- [?] Sir Vilhelm costs a quarter of what he did: a lighter edition of his file (21,643 triangles drawn instead of 131,892), the same to look at. Waits for the owner's eye on the picture.
 - [ ] Frames of 145 to 576 ms inside the camera that draws the place behind a fight, one to three in a fight: cause unknown, the next log splits them up.
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")

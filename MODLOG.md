@@ -13749,3 +13749,14 @@ of actors a hall fight may weaken. On the bench he beat a rested party of beginn
 | Collector | 54 %, 0 | 38 %, 0 | 26 %, 0 |
 
 A veteran's or champion's quest comes with skills of the third and fifth level and better steel. The Collector finds a party that is worn already: his pack is full near the end of a quest.
+
+## 2026-12-28 · Sir Vilhelm, lighter
+
+He took 2.5 to 3 ms of every frame of a fight (the owner's `speed.txt`: 9.6 ms a frame with him, a screen of 120 pictures leaves 8.3). His file has 65,946 triangles, all of
+them two-sided, so 131,892 were skinned on the processor, 90,000 points in 21 parts.
+- `tools/artkit/lighten.py`: every triangle is looked at from 56 directions in 27 poses out of his 13 movements. 4,480 are never seen from anywhere, only 9,500 ever from behind.
+  Parts that wear one picture are joined (21 to 10). `meshoptimizer` thins everything to one measure (4 mm), buckles and toggles to a finer one: at first the toggles on
+  the mail cape sank into it. Then each triangle whose back can be seen gets one.
+- 21,643 triangles, 20,820 points. Beside the full model, enlarged two and a half times, only small folds differ; at the game's size nothing (portraits, three poses of a fight in the stand-in).
+- `SoulsHeroClasses.ModelPath` takes `sir_vilhelm_light.gltf` where it lies beside the export. What it saves is for the next session's `speed.txt` to say.
+

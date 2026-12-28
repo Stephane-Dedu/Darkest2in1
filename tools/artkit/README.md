@@ -30,6 +30,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `pack.py` | Writes, lists and reads the packs the mod loads (`write folder name`, `list name [word]`, `read name file`) |
 | `blows.py` | Draws what the mod's blows leave and throw about: cuts, holes, burns, sparks, smoke, chips (`<folder>`, for `data/blows`) |
 | `practice.py` | Models the two practice figures for films of the fights (`<file>`, read by the stand-in's `run/Practice.cs`); needs `scikit-image` |
+| `lighten.py` | Makes a lighter edition of a figure with bones (`<figure.gltf> <lighter.gltf> [triangles]`): leaves out what no pose ever shows, joins what wears one picture, thins the rest, and draws a back only where one can be seen; needs `embreex`, `meshoptimizer` |
 | `look.py`, `inside.py`, `view.py` | Contact sheets of models, of the parts of big prefabs, and of things as the expedition's camera sees them |
 
 Environment: `DD2_BUNDLES` (folder with the game's `*.bundle` files), `KIT_CACHE` (where the renderer is built).
