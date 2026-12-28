@@ -104,12 +104,20 @@ internal static class FightTalk
         foreach (var fighter in Dd2Figures.Fighting)
             if (fighter != null && fighter.GetActorGuid() == actor && ActorHeads.Of(fighter.CachedActorBhv) is { } head)
             {
-                var at = camera.WorldToScreenPoint(head);
-                if (at.z <= 0f) return null;
-                float page = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
-                return new Vector2((at.x - (Screen.width - 1920f * page) / 2f) / page, (Screen.height - at.y - (Screen.height - 1080f * page) / 2f) / page);
+                return OnPage(camera, head);
             }
         return null;
+    }
+
+    /// <summary>Where a place in the fight is on our page, or null while DD2 does not show it.</summary>
+    internal static Vector2? OnPage(Vector3 place) => Dd1Backdrop.Ready && Dd1Backdrop.SceneCamera is { } camera && camera != null ? OnPage(camera, place) : null;
+
+    private static Vector2? OnPage(Camera camera, Vector3 place)
+    {
+        var at = camera.WorldToScreenPoint(place);
+        if (at.z <= 0f) return null;
+        float page = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
+        return new Vector2((at.x - (Screen.width - 1920f * page) / 2f) / page, (Screen.height - at.y - (Screen.height - 1080f * page) / 2f) / page);
     }
 }
 

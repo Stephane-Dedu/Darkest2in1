@@ -13958,3 +13958,21 @@ creatures, whole, with their skills, bodies and sounds:
   counted as one (`monsters`), so that is how `Dd1Brain.Holds` counts. First in every round she sings while nobody is hers; alone she calls a jellyfish, a harpooner or an octotank.
 - Bench, 16 fights of a beginners' party: all won, 6.8 rounds, 40 % of its life, 35 stress each. She is the shortest of the old bosses: nothing shields her.
 - The owner sent a 3D figure for the Swine Prince (28 Dec, 21:46). It is DD1's own Prince in three dimensions, so it is not painted, rigged or put into the mod by us; his drawing stays at the altar.
+
+## 2026-12-28 · The Hag and her pot
+
+- She waits where the coven cooked, in the Tangle (level 1): the pot in the first two ranks, she behind it. DD2's custode and cauldron carry them unseen. The General has levels 3 and 5 now.
+- **DD1's captors** (`captor_empty`, `captor_full`, effect `capture`) are DD2's own business with the Leviathan's hand: `m_Capture` takes a hero off the roster's party, DD2 counts the turns he is gone
+  (`EVERY_TURN_END`, whosever they are), and gives him back in the first rank when the captor dies, less `on_release_per_turn_captured_effects` for every one of them. DD1 says the same: 8.75 % of
+  all the life a hero can have, after anybody's turn (`per_turn_damage_percent`).
+- DD2 lets the one who seizes keep the captive. `Dd1FoeFights.IntoThePot` makes the pot the captor instead, and another monster at that moment (`m_ChangeClassActorId`: `cauldron_empty` to `cauldron_full`,
+  14 life). Its death class is the empty pot, which cannot be aimed at (`m_IsTargetable,False`; DD1 calls it immune). At Death's Door the pot tips over by itself: DD2 only settles the account at the
+  release, so `Dd1FoeFights.Captive` works out what is left, and at the start of the next turn the pot is killed.
+- Her mind: `fill_ally_captor_empty_skill` and `_target` (first thing in a round, never the last hero, nobody at Death's Door). Nobody flees while a friend sits in the pot: DD2 takes a captive for dead when
+  the fight ends without him.
+- What is seen: DD1's `cauldron_full` with the hands in it, `release` while it tips over (1.75 s, then the empty one stands there), the grab's burst round the hero. DD2 takes a captive's bars away, so his head and his life
+  are over the rim (`Ui/CaptiveSign`), with DD1's sound for every turn inside.
+- Bench, 32 fights of a beginners' party: who leaves the pot alone and strikes her loses 49 % of its life and always wins (9 rounds); who hacks at the pot each time loses 66 % and one fight in 32 (14 rounds). As in DD1.
+- **The bench was wrong about captives**: the figure takes a captured hero out of the line (`CombatActorBhv.RemoveFromCombat`), and the bench has no figures, so he stayed, came back a second time and fought twice. It
+  sends the event itself now. The Leviathan measured again: 56 % at level 3, 66 % and one of 16 lost at level 5, which is still what a boss should cost.
+- Stand-in: `foeis=<index>,<monster>` (DD2 has made it another one), `captive=<hero>,<foe>,<life>` and `captive=none`; bench `TELL=1` tells every round of every fight.

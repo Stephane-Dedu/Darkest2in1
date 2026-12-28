@@ -74,6 +74,13 @@ public sealed class Dd1Foe
     public IReadOnlyCollection<string> Calls { get; private set; }
     /// <summary>The DD1 monster it dies with, whether that one is there or not, or null.</summary>
     public string LivesBy { get; private set; }
+    /// <summary>It can hold a hero: the DD1 monster it is with somebody inside, and the effect that makes it that one.</summary>
+    public string Full { get; private set; }
+    public string Fills { get; private set; }
+    /// <summary>It holds one: the DD1 monster it is again without them, and the part of their life every turn in there takes.</summary>
+    public string Empty { get; private set; }
+    public float Simmers { get; private set; }
+    public bool LetsGoAtDeathsDoor { get; private set; }
     /// <summary>What a turn under its song costs a hero in DD1's stress; 0 for those who do not sing.</summary>
     public int StressOfTheEnthralled { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
@@ -121,11 +128,14 @@ public sealed class Dd1Foe
         {
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
             StressOfTheEnthralled = kit.StressOfTheEnthralled,
+            Full = kit.FullClass, Empty = kit.EmptyClass, Simmers = kit.Simmers, LetsGoAtDeathsDoor = kit.LetsGoAtDeathsDoor,
             Nature = string.Join(" / ", kit.Kinds.Select(MonsterKinds.Name).Where(n => n != null)),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
         made.Skills = kit.Skills.Where(s => body.Skills.ContainsKey(s.Id)).Select(s => made.Teach(s, body.Skills[s.Id], rules, kit.Tier)).ToList();
         made.Rouses = rules.Rouse(kit.BuffsForOthers);
+        if (made.Full != null) made.Fills = rules.Becomes(made.Full);
+        if (made.Empty != null) rules.Called.Add(made.Empty);
         if (made.CorpseId != null) made.Lie(kit, dd2, rules);
         made.Stand(kit, dd2, rules, foe);
         made.Name(lore, rules.Words);
@@ -136,6 +146,7 @@ public sealed class Dd1Foe
     private Dd1FoeSkill Teach(SkillShape skill, string donor, Dd1FoeRules rules, char tier)
     {
         var deeds = rules.Of(skill);
+        skill.Captures = deeds.Captures;
         string id = Dd1SkillToDd2.GeneratedId(donor, Monster, skill.Id);
         var ways = new List<Dd1FoeWay>();
         string Next() => ways.Count == 0 ? id : id + "__" + (ways.Count + 1);
@@ -243,6 +254,7 @@ public sealed class Dd1Foe
         start.AddRange(rules.AtItsStart(kit.SpawnEffects));
         var effects = new List<string> { "turn_skip_effects,stun_temp_resist_buff_e" };
         if (start.Count > 0) effects.Insert(0, "spawn_effects," + string.Join(",", start));
+        if (Simmers > 0) effects.Add("on_release_per_turn_captured_effects," + rules.Simmer(Simmers));   // DD2 settles it when they come out
         if (dodge >= .35f) effects.Add("turn_start_effects,add_1_dodge");   // a bird is hard to hit all through the fight
         rules.Add("ActorDataEffects", Id, effects.ToArray());
 
@@ -253,6 +265,7 @@ public sealed class Dd1Foe
         tags.AddRange(kit.Kinds.Select(MonsterKinds.Tag));
         var kind = new List<string> { "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True" };
         if (kit.NeverStalls) kind.Add("m_IsStallInvalidating,True");
+        if (kit.Untouchable) kind.Add("m_IsTargetable,False");
         if (kit.LifeLinkBaseClass != null && foe(kit.LifeLinkBaseClass + "_" + kit.Tier) is { } life)
         {
             kind.Add("m_DeathChainIds," + life);

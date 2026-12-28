@@ -26,6 +26,15 @@ public sealed class Dd1EnemyKit
     public string LifeLinkBaseClass { get; private set; }
     /// <summary>What a turn under its song costs a hero in DD1's stress (`controller`).</summary>
     public int StressOfTheEnthralled { get; private set; }
+    /// <summary>It can hold a hero (`captor_empty`): the monster it is with somebody inside.</summary>
+    public string FullClass { get; private set; }
+    /// <summary>It holds one (`captor_full`): the monster it is again without them, what part of their life every turn in
+    /// there takes, and whether it lets them go at Death's Door.</summary>
+    public string EmptyClass { get; private set; }
+    public float Simmers { get; private set; }
+    public bool LetsGoAtDeathsDoor { get; private set; }
+    /// <summary>No blow hurts it.</summary>
+    public bool Untouchable { get; private set; }
     /// <summary>Nobody is blamed for a long fight while it lives.</summary>
     public bool NeverStalls { get; private set; }
     public IReadOnlyList<SkillShape> Skills { get; private set; }
@@ -38,6 +47,9 @@ public sealed class Dd1EnemyKit
     public IReadOnlyList<string> SpawnEffects { get; private set; }
     /// <summary>DD1 buffs its whole side has while it lives.</summary>
     public IReadOnlyList<string> BuffsForOthers { get; private set; }
+
+    private static bool Said(IEnumerable<DarkestRecord> records, string type, string key, string word) =>
+        string.Equals(records.FirstOrDefault(r => r.Type == type)?.Str(key), word, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Exact tier only. Another tier's stats/skills must never silently stand in for a missing boss.</summary>
     public static Dd1EnemyKit Read(Dd1Install dd1, string family, char tier)
@@ -72,6 +84,11 @@ public sealed class Dd1EnemyKit
             Brain = records.FirstOrDefault(r => r.Type == "monster_brain")?.Str("id"),
             LifeLinkBaseClass = bound,
             StressOfTheEnthralled = records.FirstOrDefault(r => r.Type == "controller")?.Int("stress_per_controlled_turn") ?? 0,
+            FullClass = records.FirstOrDefault(r => r.Type == "captor_empty")?.Str("captor_full_monster_class"),
+            EmptyClass = records.FirstOrDefault(r => r.Type == "captor_full")?.Str("captor_empty_monster_class"),
+            Simmers = records.FirstOrDefault(r => r.Type == "captor_full")?.Float("per_turn_damage_percent") ?? 0f,
+            LetsGoAtDeathsDoor = Said(records, "captor_full", "release_on_prisoner_at_deaths_door", "true"),
+            Untouchable = Said(records, "battle_modifier", "can_be_damaged_directly", "false"),
             NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),
             Kinds = records.Where(r => r.Type == "enemy_type").Select(r => r.Str("id")).Where(k => k != null && k != "corpse").Distinct().ToList(),

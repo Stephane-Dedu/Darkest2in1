@@ -19,6 +19,8 @@ public sealed class Dd1FoeDeeds
     public int Torch { get; internal set; }
     /// <summary>Whom it raises from a corpse, and how often it is the one or the other.</summary>
     public List<(string Effect, float Share)> Raises { get; } = new();
+    /// <summary>It takes whom it strikes out of the party (`capture`).</summary>
+    public bool Captures { get; internal set; }
     /// <summary>Whom it calls to its side.</summary>
     public List<Dd1Call> Calls { get; } = new();
 }
@@ -138,6 +140,17 @@ public sealed class Dd1FoeRules
         return Effect(id, 1f, "buffs," + id, "m_IsVisible,False");
     }
 
+    /// <summary>The effect that makes a monster another one, which then has to be known too.</summary>
+    internal string Becomes(string monster)
+    {
+        if (_foe(monster) is not { } id) return null;
+        Called.Add(monster);
+        return Effect("dd3_becomes_" + id, 1f, "m_ChangeClassActorId," + id, "m_AddTurn,0", "m_IsVisible,False");
+    }
+
+    /// <summary>What a turn inside a pot costs, as a part of all the life they can have.</summary>
+    internal string Simmer(float part) => Effect("dd3_simmer_" + Number(part * 10000), 1f, "m_HealthDamagePercent," + part.ToString("0.####", CultureInfo.InvariantCulture));
+
     private bool Say(DarkestRecord e, Dd1FoeDeeds to)
     {
         float chance = e.Has("chance") ? Math.Min(1f, e.Float("chance")) : 1f;
@@ -159,6 +172,8 @@ public sealed class Dd1FoeRules
         if (e.Has("disease")) on.Add(Disease(e.Str("disease"), chance));
         if (e.Int("tag") > 0) on.Add(MarkIt(chance));
         if (e.Int("control") > 0) on.Add(Enthral(e.Int("control"), chance));
+        if (e.Int("capture") > 0) { to.Captures = true; on.Add(Effect("dd3_capture", chance, "m_Capture,True", "m_IgnoreResist,True")); }
+        if (e.Int("heal") > 0) on.Add(Heal(e.Int("heal") * _tougher));
         if (e.Int("untag") > 0)
         {
             TheMark();

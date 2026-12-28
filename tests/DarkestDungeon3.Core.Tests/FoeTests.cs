@@ -466,6 +466,54 @@ public class FoeTests
         Assert.NotEmpty(nobody.Decide(party.Concat(line).ToList(), reach, rng).Targets);
     }
 
+    /// <summary>DD1's Hag: whoever stands in her reach goes into the pot at the start of a round, while there is nobody in it.</summary>
+    [Fact]
+    public void TheHagFillsHerPotFirst()
+    {
+        var hag = Foes.Of("hag_A");
+        var empty = Foes.Of("cauldron_empty_A");
+        var full = Foes.Of("cauldron_full_A");
+        string Rule(Dd1Foe foe, string kind) => foe.Rules.Single(r => r.Kind == kind && r.Id == foe.Id).Text;
+        var line = Line(new[] { "cauldron_empty_A", "hag_A" });
+        line[0].CanHold = true;
+        Assert.True(Habits("hag_A", Party(), line)["hag_grab"] > 950);
+        var second = Habits("hag_A", Party(), line, 2);                                              // only as the first thing in a round
+        Assert.Equal(1000, second["hag_tenderize"]);
+
+        var alone = Party();
+        foreach (var hero in alone.Skip(1)) hero.Fallen = true;
+        Assert.False(Habits("hag_A", alone, line).ContainsKey("hag_grab"));                         // the last one stays
+        var dying = Party();
+        foreach (var hero in dying.Skip(1)) hero.AtDeathsDoor = true;
+        var grab = hag.Skills.Single(s => s.Dd1.Id == "hag_grab").Dd1;
+        for (int i = 0; i < 50; i++) Assert.Same(dying[0], Brains["hag_A"].Target(grab, dying, new Rng(i)));
+        foreach (var hero in dying) hero.AtDeathsDoor = true;
+        Assert.False(Habits("hag_A", dying, line).ContainsKey("hag_grab"));
+
+        var cooking = Line(new[] { "cauldron_full_A", "hag_A" });
+        var then = Habits("hag_A", Party(), cooking);
+        Assert.False(then.ContainsKey("hag_grab"));
+        Assert.InRange(then["hag_season"], 400, 600);
+        Assert.InRange(then["hag_tenderize"], 400, 600);
+        Assert.Empty(hag.Unsaid);
+        Assert.True(grab.Captures);
+
+        Assert.Equal("cauldron_full_A", empty.Full);
+        Assert.Contains("m_IsTargetable,False\n", Rule(empty, "ActorDataClass"));
+        Assert.Contains("m_DeathChainIds," + hag.Id + "\n", Rule(empty, "ActorDataClass"));
+        Assert.Contains(empty.Rules, r => r.Id == empty.Fills && r.Text.Contains("m_ChangeClassActorId," + full.Id));
+        Assert.Contains("cauldron_full_A", empty.Calls);
+        Assert.Equal("cauldron_empty_A", full.Empty);
+        Assert.Contains("cauldron_empty_A", full.Calls);
+        Assert.Equal(.0875f, full.Simmers, 4);
+        Assert.True(full.LetsGoAtDeathsDoor);
+        Assert.DoesNotContain("m_IsTargetable", Rule(full, "ActorDataClass"));
+        Assert.Contains("on_release_per_turn_captured_effects,dd3_simmer_875\n", Rule(full, "ActorDataEffects"));
+        Assert.Contains(full.Rules, r => r.Id == "dd3_simmer_875" && r.Text.Contains("m_HealthDamagePercent,0.0875\n"));
+        Assert.Null(full.CorpseId);
+        Assert.True(empty.Skills.Count == 0 && full.Skills.Count == 0);
+    }
+
     [Fact]
     public void TheBearersLastTurnComesOnceARoundAndIsForTheDead()
     {

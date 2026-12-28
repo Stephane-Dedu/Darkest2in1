@@ -105,6 +105,7 @@ namespace Run
                     // battles: what the mod asks DD2 for is fought, by the very enemies it asks for
                     case "battles": Ring.Begin = plan => { if (plan.Enemies != null) { Battle.Foes.Clear(); Battle.Foes.AddRange(plan.Enemies.Select(c => Dd1FoeClasses.Of(c)?.Monster ?? c)); Battle.Foes.AddRange(Battle.Also); } Battle.Begin(); }; break;
                     case "also": Battle.Also.Clear(); Battle.Also.AddRange(a); break;   // who has been called to a boss already
+                    case "foeis": Battle.Is(I(a[0]), a[1]); break; case "captive": if (v == "none") Battle.Captive(-1, 0, 0); else Battle.Captive(I(a[0]), I(a[1]), F(a[2])); break;
                     case "foedo": Battle.Does(I(a[0]), a[1], a.Length > 2 ? I(a[2]) : -1); break; case "foehurt": Battle.Hurt(I(v)); break; case "foedies": Battle.Falls(I(v)); break; case "foelies": Battle.Lies(I(v)); break;
                     case "fight": if (v != "") Battle.Load = F(v); Battle.Begin(true); break; case "fightend": Battle.End(); break; case "cam": Director.Goal = v == "" ? null : a.Select(F).ToArray(); break;
                     case "turn": if (float.IsNaN(turned)) { var before = Loop.Animate; Loop.Animate = dt => { before?.Invoke(dt); if (!float.IsNaN(turned)) HeroStage.Instance?.SetBattleBlend(null, 0f, turned); }; } turned = F(v); break;

@@ -351,7 +351,7 @@ namespace Run
         {
             var rng = new Rng(seed);
             var battles = Session.Current.Content.Battles;
-            _tell = count == 1;
+            _tell = count == 1 || Environment.GetEnvironmentVariable("TELL") != null;
             Troupe.Hosting = true;
             EventManager.AddListener<Assets.Code.Skill.Events.EventSkillFinalizeResults>(Note);
             var won = new List<(string Group, int Rounds, float Life, float Stress, int Dead, string End)>();
@@ -465,6 +465,7 @@ namespace Run
             var combat = Pipe.Bare<CombatBhv>("combat");
             SingletonMonoBehaviour<CombatBhv>.s_instance = combat;
             EventManager.AddListener<EventCreateActor>(Create, false, 1000);
+            EventManager.AddListener<EventActorCapture>(Taken);
             EventManager.AddListener<EventActorDeath>(Dies, false, 0);
             Gone.Clear();
             Dd2Combat.InFight = true;
@@ -505,6 +506,7 @@ namespace Run
             }
             Dd2Combat.InFight = Host.Fighting = false;
             EventManager.RemoveListener<EventCreateActor>(Create);
+            EventManager.RemoveListener<EventActorCapture>(Taken);
             EventManager.RemoveListener<EventActorDeath>(Dies);
             var party = heroes.Select(library.GetLibraryElement).ToList();
             // A dead hero is his corpse now, and has lost everything.
@@ -533,6 +535,9 @@ namespace Run
         // CombatBhv makes the actor, and only then the teams take it in.
         private static void Create(EventCreateActor e) =>
             e.m_CreatedActorGuid = e.ReuseExistingActor ? e.m_ExistingActorGuid : LibraryActors.LibraryActorsInstance.CreateActor(e.m_NewActorClassId);
+
+        // The figure of whoever is seized leaves the fight at once, but is not lost.
+        private static void Taken(EventActorCapture e) => EventActorRemove.Trigger(e.m_CapturedActorGuid, false);
 
         // Who leaves no corpse goes when DD2 has shown the death.
         private static void Dies(EventActorDeath e)

@@ -29,6 +29,9 @@ public sealed class SkillShape
     public float ExtraTargetsChance;
     public bool CanBeRiposted = true, SelfTargetValid = true;
 
+    /// <summary>It takes a hero out of the party and puts them into a friend that can hold them (`capture`).</summary>
+    public bool Captures;
+
     /// <summary>"friendly", "ranged" or "melee".</summary>
     public string Kind => Friendly ? "friendly" : Ranged ? "ranged" : "melee";
 

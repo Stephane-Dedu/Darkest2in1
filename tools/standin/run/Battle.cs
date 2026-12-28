@@ -57,6 +57,15 @@ namespace Run
             if (hero >= 0) Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(self.GetActorGuid(), Fighter(shown[hero]), default);
         }
         public static readonly List<string> Also = new();
+        /// <summary>foeis=index,monster: DD2 has made it another one (a pot with somebody in it, a pot knocked over).</summary>
+        public static void Is(int foe, string monster) { var it = Troupe.Get(Fighter(against[foe]).GetActorGuid()); it.cls = Dd1FoeClasses.ClassOf(monster); System.Console.WriteLine($"{it.cls} stands there now"); }
+        /// <summary>captive=hero,foe,life: who sits in it and how much of him is left; captive=none: he is back.</summary>
+        public static void Captive(int hero, int foe, float life)
+        {
+            for (int i = 0; i < shown.Count; i++) if (against.IndexOf(shown[i]) < 0) shown[i].gameObject.SetActive(i != hero);
+            if (hero < 0) { Sim.Flags.Captive = null; return; }
+            var it = Dd2Api.Actor(Fighter(shown[hero]).GetActorGuid()); var pot = Fighter(against[foe]).ActorInstance; Sim.Flags.Captive = () => (it, life, true, pot);
+        }
         /// <summary>foelies=index: DD2 has made a corpse of it: its class is another now.</summary>
         public static void Lies(int foe)
         {

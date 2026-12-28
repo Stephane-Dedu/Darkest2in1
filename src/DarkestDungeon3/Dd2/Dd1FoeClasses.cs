@@ -134,6 +134,8 @@ internal static class Dd1FoeClasses
             OwnWords.Add(foe.Words);
             Embody(foe);
         }
+        // A pot that is struck down is a pot with nobody in it, not a corpse.
+        foreach (var pot in all.Where(f => f.Empty != null)) Made[pot.Id].m_DeathClassResource = Made[Foes.ClassOf(pot.Empty)];
         if (!_sings && OwnRules.Has("Token", Dd1FoeRules.Enthralled)) OwnTokens.Add(Dd1FoeRules.Enthralled, "daze");
         _sings = OwnRules.Has("Token", Dd1FoeRules.Enthralled);
     }

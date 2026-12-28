@@ -21,6 +21,7 @@ namespace DarkestDungeon3.Dd2;
 internal static class DrawnFoes
 {
     private const float StrikeSeconds = 1.25f, HurtSeconds = .85f, FallSeconds = 1.8f;
+    private const float TipSeconds = 1.75f;                          // a pot that is knocked over lies there for as long
     private const float CrySeconds = .95f, FlightSeconds = 1.1f;     // the Shrieker's farewell
     private const float NativeEffects = .8f;                         // what the body brings along itself is there by then
     private const float HeroHeight = 1.9f, Lunge = .55f;             // how far a blow carries whoever strikes
@@ -89,6 +90,11 @@ internal static class DrawnFoes
                     known.Falls = known.Rests = false;
                     Show(known, "combat", loop: true);
                     continue;
+                }
+                if (known != null && known.Foe.Empty == foe.Monster)
+                {
+                    Fall(known);                                     // it is knocked over first, and stands there empty after that
+                    if (known.Age < TipSeconds) { known.Actor = fighter; continue; }
                 }
                 if (known != null) Leave(guid, known);               // a corpse that was raised is somebody new
                 char tier = Core.Expedition.Dd1Bestiary.Split(foe.Monster).Tier;
@@ -161,6 +167,10 @@ internal static class DrawnFoes
         foreach (string burst in deeds.SelectMany(deed => new[] { deed.Burst, deed.Strike }).Append(art.Death).Distinct())
             if (Dd1MonsterArt.Burst(Session.Current.Dd1, foe.Family, burst) is { } file) Ahead.Enqueue(file);
         Dd1Audio.Expect(foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }).Select(sound => Dd1Cries.Event(foe.Family, sound)));
+        if (foe.Full == null) return;
+        string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
+        foreach (string pose in new[] { "combat", "defend", "release" }) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, full, pose));
+        Dd1Audio.Expect(new[] { "vo_hurt", "vo_death", "vo_aggro", Inside }.Select(sound => Dd1Cries.Event(full, sound)));
     }
 
     private static void Fail(Exception e)
@@ -191,6 +201,14 @@ internal static class DrawnFoes
         one.Called = true;
         Dd1Cries.Comes(one.Foe);
     }
+
+    private const string Inside = "captor_full_action";
+
+    /// <summary>A turn has gone by for whoever sits in there.</summary>
+    internal static void Simmers(Dd1Foe pot) => Dd1Audio.Play(Dd1Cries.Event(pot.Family, Inside));
+
+    /// <summary>The middle of a figure's upper edge, or null where DD1's drawing does not stand.</summary>
+    internal static Vector3? Top(uint guid) => Standing.TryGetValue(guid, out var one) && one.Film != null ? one.Feet + Vector3.up * (one.Film.High * one.Size) : null;
 
     // ---- What DD2's fight tells ----
 
@@ -233,6 +251,12 @@ internal static class DrawnFoes
         if (one.Falls) return;
         one.Falls = true;
         if (one.Flies) return;                                    // it is not dead, it has had enough
+        if (one.Foe.Empty != null)
+        {
+            Show(one, "release", loop: false);
+            Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_death"));
+            return;
+        }
         Show(one, "defend", loop: false, clip: "death");
         Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_death"));
         Blow(one.Foe.Family, one.Art.Death, null, one.Feet, one.Size);

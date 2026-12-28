@@ -22,6 +22,8 @@ public sealed class Dd1Fighter
     public bool Marked, Stunned, Guarded, Guarding, Hidden, Taunting, Afflicted, Virtuous, AtDeathsDoor;
     /// <summary>A hero whom a song has taken. DD1 leads them over to the monsters while it lasts, where they take up a rank.</summary>
     public bool Enthralled;
+    /// <summary>A pot with nobody in it.</summary>
+    public bool CanHold;
     /// <summary>Somebody's blow hurt it in the turn that has just passed.</summary>
     public bool JustHurt;
     /// <summary>A hero's body. DD1 leaves none; DD2 lets it lie for some rounds, and it takes up its rank.</summary>
@@ -189,6 +191,10 @@ public sealed class Dd1Brain
             "effect_key_status_skill" => (string)w["effect_key_status"] == "tagged" && harderOnTheMarked(skill)
                 && fighters.Any(f => f.Hero && f.Marked && skill.TargetRanks.Contains(f.Rank)),
             "random_skill" => true,
+            // Its friend can hold a hero and holds none: a wish for the skill that puts one there, while there is somebody to put.
+            "fill_ally_captor_empty_skill" => skill.Captures && fighters.Any(f => f.CanHold)
+                && (Flag(w, "can_target_last_hero", true) || fighters.Count(f => f.Hero && !f.Fallen) > 1)
+                && fighters.Any(f => f.Hero && !f.Fallen && (Flag(w, "can_target_deaths_door", true) || !f.AtDeathsDoor)),
             _ => false,
         };
     }
@@ -207,6 +213,7 @@ public sealed class Dd1Brain
         {
             case "random_target": return reachable.Where(f => Same(w, "is_guarded", f.Guarded) && Same(w, "is_guarding", f.Guarding));
             case "marked_target": return reachable.Where(f => f.Marked);
+            case "fill_ally_captor_empty_target": return open;
             case "stunned_target": return reachable.Where(f => f.Stunned);
             case "resistance_target": string kind = (string)w["resistance_type_id"]; return Best(f => f.Resists(kind));
             case "stress_target": return Best(f => f.Stress);

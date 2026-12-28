@@ -1,22 +1,28 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Assets.Code.Actor;
 using Assets.Code.Actor.ActorController;
 using Assets.Code.Actor.Events;
 using Assets.Code.Combat;
 using Assets.Code.Combat.Events;
 using Assets.Code.Data;
+using Assets.Code.Duration;
 using Assets.Code.Effect;
+using Assets.Code.Game;
+using Assets.Code.Roster;
 using Assets.Code.Skill;
 using Assets.Code.Skill.Events;
 using Assets.Code.Source;
 using Assets.Code.UI;
+using Assets.Code.Utils;
 using DarkestDungeon3.Core;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
+using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -77,7 +83,41 @@ internal static class Dd1FoeFights
     internal static (ActorInstance Actor, Dd1Foe Foe)? Singer => FightState.Teams is { } teams
         && Foes(teams).FirstOrDefault(f => f.Foe.Foe.StressOfTheEnthralled > 0 && f.Actor.IsLiving) is { Actor: not null } one ? (one.Actor, one.Foe.Foe) : null;
 
+    /// <summary>The hero who sits in a pot, what is left of their life by now (0 to 1), and the pot. DD2 keeps count of the turns
+    /// a captive has been gone, and only settles it when they come back.</summary>
+    internal static (ActorInstance Hero, float Life, bool LetsGo, ActorInstance Pot)? Captive
+    {
+        get
+        {
+            if (!Dd2Combat.InFight || FightState.Teams is not { } teams || Singleton<GameTypeMgr>.Instance?.RosterManager is not { } roster) return null;
+            foreach (var (pot, foe) in Foes(teams).Where(f => f.Foe.Foe.Simmers > 0f))
+                foreach (var entry in roster.GetReadOnlyRosterEntriesBySourceGuid(pot.ActorGuid))
+                    if (entry.GetRosterStatus() == RosterStatusType.CAPTURED && Dd2Api.Actor(entry.ActorGuid) is { } hero)
+                    {
+                        int turns = 0;
+                        (entry as RosterEntry)?.RosterStatusDurationCount.TryGetValue(DurationType.EVERY_TURN_END, out turns);
+                        return (hero, Mathf.Max(0f, Dd2Api.HpFraction(hero) - turns * foe.Foe.Simmers), foe.Foe.LetsGoAtDeathsDoor, pot);
+                    }
+            return null;
+        }
+    }
+
     private static bool IsCorpse(ActorInstance actor) => actor.ActorDataClass?.ContainsTag("corpse") == true;
+
+    /// <summary>DD2 has the one who seizes a hero keep them. DD1's Hag throws them into her pot, which is another pot from then on.</summary>
+    [HarmonyPatch]
+    private static class IntoThePot
+    {
+        private static MethodBase TargetMethod() => AccessTools.Method("Assets.Code.Actor.Events.EventActorCapture:Trigger");
+
+        private static void Prefix(uint capturedActorGuid, ref uint performerActorGuid)
+        {
+            if (FightState.Teams is not { } teams || Of(Dd2Api.Actor(performerActorGuid)) == null || Foes(teams).FirstOrDefault(f => f.Foe.Foe.Fills != null) is not { Actor: not null } pot) return;
+            EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[] { OwnRules.Get<EffectDefinition>(pot.Foe.Foe.Fills) }, pot.Actor), SourceType.STATUS, "dd3_pot");
+            performerActorGuid = pot.Actor.ActorGuid;
+            Ui.CaptiveSign.IntoIt(Dd1Stress.NameOf(capturedActorGuid));
+        }
+    }
 
     // ---- What a brain sees ----
 
@@ -107,6 +147,7 @@ internal static class Dd1FoeFights
             Afflicted = afflicted, Virtuous = !afflicted && Dd1Stress.Trait(actor) != null,
             AtDeathsDoor = actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
             JustHurt = JustHurt.Contains(actor.ActorGuid),
+            CanHold = !hero && Dd1FoeClasses.Of(actor.ActorDataId) is { Fills: not null } pot && pot.Id == actor.ActorDataId,
             Resists = harm => actor.GetUnclampedStatValue(ActorStatType.RESISTANCE, harm == "poison" ? "blight" : harm),
         };
     }
@@ -149,7 +190,14 @@ internal static class Dd1FoeFights
     [HarmonyPatch(typeof(ActorControllerBase), nameof(ActorControllerBase.OnStartTurn))]
     private static class TurnStarts
     {
-        private static void Postfix(ActorInstance ___m_PerformerActor) => Of(___m_PerformerActor)?.TurnStarts();
+        private static void Postfix(ActorInstance ___m_PerformerActor)
+        {
+            Of(___m_PerformerActor)?.TurnStarts();
+            // At Death's Door the pot lets go: DD2 frees whom it held and takes from them what every turn inside has cost.
+            if (Captive is not { Life: <= 0f, LetsGo: true } held) return;
+            Plugin.Log.LogInfo($"[pot] {held.Hero.ActorDataId} is done: it tips over");
+            EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[] { OwnRules.Get<EffectDefinition>("instant_kill") }, held.Pot), SourceType.STATUS, "dd3_pot");
+        }
     }
 
     [HarmonyPatch(typeof(ActorControllerBase), nameof(ActorControllerBase.OnEndTurn))]
@@ -186,6 +234,7 @@ internal static class Dd1FoeFights
                 EventBattleAddTurn.Trigger(one, 1, isEndRound: false, isValidOnExtraTurn: true);
             JustHurt.Clear();
             _lastSkill = null;
+            if (Captive is { } held && Dd1FoeClasses.Of(held.Pot.ActorDataId) is { } pot) DrawnFoes.Simmers(pot);
             if (Singer != null || !OwnRules.Has("Effect", Dd1FoeRules.Awaken)) return;
             // Her song has ended, and whoever was under it wakes.
             foreach (var hero in Present(___m_BattleTeams).Where(a => a.TokenContainer.GetNumberOfInstancesWithId(Dd1FoeRules.Enthralled) > 0))

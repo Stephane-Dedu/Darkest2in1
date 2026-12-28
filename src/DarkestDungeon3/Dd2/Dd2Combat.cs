@@ -47,6 +47,8 @@ internal static class Dd2Combat
         var combat = SingletonMonoBehaviour<CombatBhv>.Instance;
         if (combat == null || combat.IsRetreatInvalid) return "No escape from this fight";
         if (_triedRound == _round) return "Already tried this round";
+        // DD2 takes a captive for dead once the others are gone.
+        if (Dd1FoeFights.Captive is { } held) return Dd1Stress.NameOf(held.Hero.ActorGuid) + " is still in the pot";
         return null;
     }
 

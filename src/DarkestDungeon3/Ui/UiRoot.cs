@@ -180,6 +180,7 @@ internal sealed class UiRoot : MonoBehaviour
                         Dd1MonsterView.Draw();
                         _crawl.DrawFightCorner(1f - Dd2Combat.CoverAlpha);
                         PassHint.Draw();
+                        CaptiveSign.Draw();
                     }
                     _crawl.DrawTalkInFight();
                     Gui.DrawAnnouncement();
