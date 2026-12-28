@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DarkestDungeon3.Core.Campaign;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -12,6 +13,8 @@ public sealed class RegionalScenery
     public readonly uint Ambient;
     public readonly IReadOnlyList<SceneryLayer> Layers;
     public readonly IReadOnlyList<string> RoomBackgrounds;
+    /// <summary>There is no earlier edition of these places: without the painted pack DD1's own paintings stand there.</summary>
+    public bool PaintedOnly => Layers.Count == 0;
     public IEnumerable<string> AssetKeys => Layers.Select(layer => layer.AssetKey).Distinct();
 
     private RegionalScenery(string region, string arrivalName, uint ambient, params SceneryLayer[] layers)
@@ -62,7 +65,20 @@ public sealed class RegionalScenery
             new(Textures + "Coast/Skirt/coast_skirt_cliffs_01.tif", 120, 530, 2120, 0.2f),
             new(Textures + "Coast/Skirt/coast_skirt_cliffs_01.tif", 410, 240, 960, 0.52f),
             new(Roads + "coast_road_sand_01.tif", 610, 110, 720, 1, ground: true, tint: 0x748992)),
+        // The Darkest Dungeon's four quests, each in places of its own.
+        ["darkestdungeon_1"] = new("darkestdungeon_1", "Threshold", 0x2A1218),
+        ["darkestdungeon_2"] = new("darkestdungeon_2", "Threshold", 0x2A1218),
+        ["darkestdungeon_3"] = new("darkestdungeon_3", "Maw", 0x2B1420),
+        ["darkestdungeon_4"] = new("darkestdungeon_4", "Edge", 0x15131F),
     };
+
+    /// <summary>Whose places a quest leads through: its region's, and in the Darkest Dungeon those of its own part.</summary>
+    public static string Of(QuestOffer quest)
+    {
+        if (quest?.Dungeon != QuestBoard.DarkestDungeon) return quest?.Dungeon;
+        int part = string.IsNullOrEmpty(quest.PlotId) ? 0 : quest.PlotId[quest.PlotId.Length - 1] - '1';
+        return ZoneBase.DarkestParts[part >= 0 && part < ZoneBase.DarkestParts.Count ? part : 0];
+    }
 
     public static RegionalScenery For(string region) => region != null && Plans.TryGetValue(region, out var plan) ? plan : null;
 }

@@ -228,12 +228,15 @@ internal sealed class HeroStage : MonoBehaviour
         var ambient = StageAmbient;
         if (expedition)
         {
-            ambient *= Runtime.Driver.Instance?.Expedition?.Quest?.Dungeon switch
+            ambient *= Core.Dungeon.RegionalScenery.Of(Runtime.Driver.Instance?.Expedition?.Quest) switch
             {
                 "dd2_city" => new Color(1.34f, 1.18f, 1.12f),
                 "dd2_farm" => new Color(1.27f, 1.22f, 1.12f),
                 "dd2_forest" => new Color(1.14f, 1.25f, 1.40f),
                 "dd2_coast" => new Color(1.12f, 1.24f, 1.33f),
+                "darkestdungeon_1" or "darkestdungeon_2" => new Color(1.32f, 1.16f, 1.24f),
+                "darkestdungeon_3" => new Color(1.32f, 1.12f, 1.2f),
+                "darkestdungeon_4" => new Color(1.14f, 1.18f, 1.38f),
                 _ => Color.white
             };
         }

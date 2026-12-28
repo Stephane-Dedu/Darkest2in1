@@ -9,13 +9,13 @@ internal sealed partial class ExpeditionViewStage
     private bool _roused;
 
     internal bool ShowsCamp(ExpeditionState exp) =>
-        _atCamp && _choice != null && _choice == _catalog?.Camp && exp?.Quest?.Dungeon == _region;
+        _atCamp && _choice != null && _choice == _catalog?.Camp && Scenery(exp?.Quest) == _region;
 
     internal bool LightsCamp(ExpeditionState exp) => ShowsCamp(exp) && _geometry != null && _choice.HasLight;
 
     internal bool PaintsCamp(ExpeditionState exp)
     {
-        if (_catalog?.Camp != null && exp?.Quest?.Dungeon == _region)
+        if (_catalog?.Camp != null && Scenery(exp?.Quest) == _region)
         {
             if (_atCamp) return !_plateFailed;
             return true;
@@ -28,7 +28,7 @@ internal sealed partial class ExpeditionViewStage
     internal static bool Seated(ExpeditionState exp)
     {
         ExpeditionViewStage view = Instance;
-        if (view?._catalog?.Camp != null && !(exp?.Quest?.Dungeon != view._region))
+        if (view?._catalog?.Camp != null && !(Scenery(exp?.Quest) != view._region))
         {
             if (view._atCamp) return !view._roused;
             return false;

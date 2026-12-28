@@ -55,8 +55,13 @@ public static class ZoneBase
         if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, bosses ?? Lairs());
     }
 
+    /// <summary>The Darkest Dungeon's four quests: each has places and sounds of its own, by these names.</summary>
+    public static readonly IReadOnlyList<string> DarkestParts =
+        Enumerable.Range(1, 4).Select(part => Campaign.QuestBoard.DarkestDungeon + "_" + part).ToArray();
+
     /// <summary>The DD1 zone whose data this zone uses (itself for DD1's own zones).</summary>
-    public static string Of(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Dd1Zone : zone;
+    public static string Of(string zone) => zone == null ? null : Extra.TryGetValue(zone, out var e) ? e.Dd1Zone
+        : DarkestParts.Contains(zone) ? Campaign.QuestBoard.DarkestDungeon : zone;
 
     /// <summary>One of the extra zones (DD2 regions): fights there are DD2's own, among them groups of DD1's monsters.</summary>
     public static bool IsExtra(string zone) => zone != null && Extra.ContainsKey(zone);

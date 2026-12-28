@@ -98,6 +98,12 @@ public sealed class Soundscape
             "amb_dun_town_os_dark_A", "amb_dun_town_os_dark_B", "amb_dun_town_os_dark_E"),
         ["darkestdungeon"] = Halls("darkest_1", -11, new[] { "amb_dun_darkest_1_os_c", "amb_dun_darkest_1_os_d", "amb_dun_darkest_1_os_e" },
             "amb_dun_darkest_1_os_dark_b", "amb_dun_darkest_1_os_a"),
+        // The other three of its quests. DD1 recorded the second louder still, and the last almost silent.
+        ["darkestdungeon_2"] = Halls("darkest_2", -12, new[] { "amb_dun_darkest_2_os_base_a", "amb_dun_darkest_2_os_base_b" }, "amb_dun_darkest_2_os_dark_a"),
+        ["darkestdungeon_3"] = Halls("darkest_3", -5, new[] { "amb_dun_darkest_3_os_base_a", "amb_dun_darkest_3_os_base_b",
+            "amb_dun_darkest_3_os_base_c", "amb_dun_darkest_3_os_base_d", "amb_dun_darkest_3_os_base_e" }, "amb_dun_darkest_3_os_dark_a", "amb_dun_darkest_3_os_dark_b"),
+        ["darkestdungeon_4"] = new Soundscape(9, 24, new[] { new Bed("amb_dun_darkest_4_base", Torch.Any, 11), new Bed("amb_dun_darkest_4_superlow", Torch.Any, -8) },
+            new[] { new Family("amb_dun_darkest_4_med", 1) }),
         [Perch] = Dd1("amb_perch_base", 2, 6, 15, new[] { "amb_town_graveyard_os" }, "amb_perch_dark"),
     };
 
@@ -253,6 +259,7 @@ public sealed class Soundscape
     {
         ["weald"] = "dirt", ["cove"] = "dirt", ["dd2_farm"] = "dirt", ["dd2_forest"] = "dirt", ["dd2_coast"] = "dirt",
         ["dd2_farm/hall-shambles"] = "mud", ["dd2_farm/room-kitchen"] = "stone",
+        ["darkestdungeon_3"] = "mud",
         ["dd2_forest/room-hollow"] = "grass", ["dd2_forest/room-coven"] = "grass", ["dd2_forest/room-aqueduct"] = "wet",
         ["dd2_coast/hall-shore"] = "wet", ["dd2_coast/room-strand"] = "wet",
         // Planks: DD1 has no steps on wood, and those on stone come nearest.

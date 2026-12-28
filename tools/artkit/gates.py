@@ -226,7 +226,40 @@ def coast():
                 pools=[((-3.4, .05, .5), 2.4, (1., .55, .22, .18))])
 
 
-GATES = {'dd2_city': city, 'dd2_farm': farm, 'dd2_forest': forest, 'dd2_coast': coast}
+def church(ruin=0.):
+    """The Darkest Dungeon: a side door of the black church, iron thorns over it, and red light in the passage behind."""
+    size = .43
+    whole = middle(take('mountain', 'cathedral_entrance'))
+    low, high = whole.box
+    face = whole.cut((0, 0, 1), low[2] + 5.2)[0].cut((0, 1, 0), 25.)[0]
+    face = face.turn(180)                                       # its front looks at us, the others' away
+    face = face.at(z=-face.box[1][2]).size(size)
+    e = 2.72
+    front = stand(strip(face, -e, e), -2.2, .35, 36.)
+    pillar = middle(take('mountain', 'cathedral_pillar'))
+    front += pillar.size(.24, .36, .24).turn(-20).at(x=-4.55, z=3.0)
+    front += pillar.size(.27, .40, .27).turn(12).at(x=-1.75, z=-7.2)
+    front += box((-.62, 0), (0, 14), (-8., -2.3)) + box((-2.3, 0), (-4, 16), (-19.7, -7.9))
+    # behind the door: the church's wall, the cult's sign, candles
+    row = pillar.size(.21, .34, .21)
+    hall = row.at(x=-3.3, z=4.7) + row.turn(4).at(x=-1.75, z=4.5) + row.turn(-3).at(x=-.2, z=4.6)
+    hall += box((-4.7, 0), (0, 14), (5.4, 5.6))
+    icon = middle(take('mountain', 'mountain_cultist_icon_02')).size(.47)
+    hall += icon.lean(-3).at(x=-.82, z=2.7)
+    r, tops = np.random.default_rng(3), []
+    for i, (x, z) in enumerate(((-2.2, 2.35), (-1.95, 2.05), (-1.5, 2.2), (-1.2, 2.45), (-2.5, 2.6))):
+        candle = middle(take('common', f'altar_candle_{(2, 5, 8, 10, 1)[i]:02d}')).size(r.uniform(.8, 1.25)).turn(r.uniform(-40, 40)).at(x=x, z=z)
+        hall += candle
+        low, high = candle.box
+        tops.append(((low[0] + high[0]) / 2 + .02, high[1] - .07, (low[2] + high[2]) / 2 - .02))
+    light = Light(night((.50, .58, .86), (1.5, .30, .25), (.66, .66, .82), (.72, .5, .62)),
+                  [Lamp((-1.85, 1.0, 2.0), (8.6, 3.9, 1.2), 1.8, .24), Lamp((-.5, 2.6, 2.6), (15., 1.9, 1.4), 2.8, .5)], ground=(.12, .07, .09))
+    return Gate(front, hall, light, fires=[(t, .34) for t in tops],
+                halos=[((-1.85, .95, 1.9), 1.5, WARM), ((-1.85, .85, 1.88), .6, HOT), ((-1.3, 2.9, 2.9), 2.6, (1., .15, .10, .26))],
+                pools=[((-1.9, .05, 1.3), 1.9, (1., .48, .16, .20)), ((-1.5, .05, .4), 2.6, (1., .14, .10, .16))])
+
+
+GATES = {'dd2_city': city, 'dd2_farm': farm, 'dd2_forest': forest, 'dd2_coast': coast, 'darkestdungeon_1': church, 'darkestdungeon_2': church}
 
 
 # ---- light and shadow on the ground, and the fire ----
@@ -347,6 +380,11 @@ def boards():
 
 def post(region):
     """What the boards hang from, and what grows or lies at its foot."""
+    if region.startswith('darkestdungeon'):
+        pole = middle(take('mountain', 'mountain_cultist_icon_01')).size(.79).at(z=.1)
+        for kind, size, x, z in ((2, 1.05, -.30, -.12), (5, .9, .26, -.2), (8, .95, .02, -.34)):
+            pole += middle(take('common', f'altar_candle_{kind:02d}')).size(size).turn(40 * kind).at(x=x, z=z)
+        return pole
     kind = {'dd2_farm': 'signpost_meat_02', 'dd2_forest': 'signpost_03'}.get(region, 'signpost_01')
     whole = take('farm', kind)
     low, high = whole.box

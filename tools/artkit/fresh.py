@@ -164,11 +164,12 @@ def density(m, faces):
     return np.sqrt(np.abs(e[:, 0] * g[:, 1] - e[:, 1] * g[:, 0]) / np.maximum(solid, 1e-9))
 
 
-def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), least=.12, say=print):
+def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), least=.12, say=print, haze=None):
     """One picture for everything of `thing` that `eyes` can see.
 
     detail: how many texels a pixel of a 1920 wide picture gets where a part comes nearest, up to 1.25 times what DD2's
-    paint has. What does not fit is made smaller all together. blocks: what else throws shadows."""
+    paint has. What does not fit is made smaller all together. blocks: what else throws shadows. haze: what the air between
+    does to it (stage.Haze)."""
     keep, near = seen(thing, eyes, others)
     parts = [(m, m.faces[k], d[k]) for m, k, d in zip(thing.meshes, keep, near) if k.any()]
     number = [i for i, k in enumerate(keep) if k.any()]
@@ -224,6 +225,7 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     cover = np.full((h, w), 255, np.uint8)
     low = 4
     lit, lit_held = np.zeros((h // low, w // low, 3), np.float32), np.zeros((h // low, w // low), bool)
+    veil = None if haze is None else np.zeros((h // low, w // low), np.float32)
     out = []
     for i, (m, faces, _) in enumerate(parts):
         back, index, uv = atlas[i]
@@ -269,12 +271,18 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
             value = value * (1 - min(1, m.paint.glow)) + m.paint.glow
         lit[mine] = value
         lit_held |= mine
+        if veil is not None:
+            veil[mine] = haze.share(q)[:, 0]
         out.append((p, uv, index, m))
     where = ndimage.distance_transform_edt(~lit_held, return_distances=False, return_indices=True)
     lit = lit[where[0], where[1]]
     lit = np.stack([ndimage.gaussian_filter(lit[:, :, c], .7) for c in range(3)], 2)
     lit = np.stack([ndimage.zoom(lit[:, :, c], low, order=1, grid_mode=True, mode='nearest') for c in range(3)], 2)
-    colour = shown(colour * lit)
+    colour = colour * lit
+    if veil is not None:
+        veil = ndimage.zoom(ndimage.gaussian_filter(veil[where[0], where[1]], .7), low, order=1, grid_mode=True, mode='nearest')[..., None]
+        colour = colour * (1 - veil) + linear(haze.colour) * veil
+    colour = shown(colour)
     where = ndimage.distance_transform_edt(~held, return_distances=False, return_indices=True)
     colour = colour[where[0], where[1]]
     points = np.concatenate([p for p, _, _, _ in out])

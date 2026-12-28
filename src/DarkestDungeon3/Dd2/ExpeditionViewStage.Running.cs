@@ -111,7 +111,8 @@ internal sealed partial class ExpeditionViewStage
 
     private static Color DustColour(string region) =>
         region switch { "dd2_city" => new Color(0.78f, 0.6f, 0.54f, 1f), "dd2_farm" => new Color(0.8f, 0.6f, 0.42f, 1f),
-            "dd2_forest" => new Color(0.5f, 0.64f, 0.66f, 0.9f), _ => new Color(0.72f, 0.78f, 0.86f, 0.9f) };
+            "dd2_forest" => new Color(0.5f, 0.64f, 0.66f, 0.9f), "darkestdungeon_1" or "darkestdungeon_2" => new Color(0.62f, 0.46f, 0.5f, 0.9f),
+            "darkestdungeon_3" => new Color(0.6f, 0.36f, 0.42f, 0.8f), _ => new Color(0.72f, 0.78f, 0.86f, 0.9f) };
 
     private void DrawShapes(ExpeditionState exp, ExpeditionViewPack.Scene scene, float view, Matrix4x4 space)
     {

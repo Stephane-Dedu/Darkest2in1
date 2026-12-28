@@ -86,7 +86,7 @@ internal sealed partial class ExpeditionViewStage
             var relativeEye = _camera.transform.position - (Origin + Vector3.right * x);
             PartyCamera.transform.SetPositionAndRotation(floor + relativeEye * scale, _camera.transform.rotation);
             PartyCamera.nearClipPlane = Near;
-            PartyCamera.farClipPlane = 105f;
+            PartyCamera.farClipPlane = Far;
             PartyCamera.projectionMatrix = _camera.projectionMatrix;
             PartyCamera.backgroundColor = _camera.backgroundColor;
             var sceneryToParty = regionToParty

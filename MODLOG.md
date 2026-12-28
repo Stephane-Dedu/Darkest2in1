@@ -13811,3 +13811,23 @@ creatures, whole, with their skills, bodies and sounds:
 - **Each of the eight waits in a place that suits it** (`place` in `lairs`, `SceneCast`), which that quest shows nowhere else: the Librarian among his shelves, the Exemplar under the red windows, the
   Harvest Child in the field of flesh, the Meat Hook in the farmyard, the General among graves and roots, the Mother under the marked tree, the Leviathan between the standing stones, the Archduke
   in the garden of red blooms. Before, any of the two rooms made for fights would do. All eight looked at in the stand-in (`boss=<key>` and `stand=boss` in its README).
+
+## 2026-12-28 · The painted skies were never seen
+
+- The camera of the expedition saw 105 units far (`Far`, `farClipPlane`), and the painted places keep their sky (`Painted.Firmament`) 120 away and their farthest skyline (`Painted.Skyline`) 109. Both
+  were cut off in **every painted place since there are any**, in halls, rooms, camps and fights, and the plain colour behind everything stood in for them: grey holes over the Foetor, hard-edged pale
+  shapes where the Shroud's cliffs are (they are paler than the colour behind them, and darker than the sky they were painted for), no sea and no moon. The game's own pictures in `scenery-check`
+  show it (`dd2_coast-hall-shore.jpg`, `dd2_farm-hall-lane.jpg` of 28 December). It is 140 now, for the party's camera too.
+- Found because the Mountain's first sky did not come up at all.
+
+## 2026-12-28 · The Darkest Dungeon in places of its own: how it hangs together
+
+- `RegionalScenery.Of(quest)`: whose places a quest leads through. Its region's; in the Darkest Dungeon `darkestdungeon_1` to `_4`, by the last figure of the plot quest's name (`ZoneBase.DarkestParts`;
+  `ZoneBase.Of` leads each back to `darkestdungeon`, whose maps, words and rewards they share). They have painted places only (`PaintedOnly`): where the pack is missing DD1's own paintings stand there
+  as before (`ExpeditionViewStage.Scenery`).
+- Each part has its own air (`DungeonAtmosphere.Airs`: embers, spores, what is left of stars) and DD1's own ambience for it (`amb_dun_darkest_1` to `_4`; the last is recorded 25 dB under the others).
+- **A place is composed in Python** (`tools/artkit/stage.py`: what stands there, its light, haze, sky, floor and everything that glows; `look` shows it in half a minute, `bake` writes the files the mod
+  reads, with `view.json` and `light.json`). `cathedral.py` holds the first part's seven places: DD2's black church on the Mountain, two halls, the great door, the cult's sign, a broken bridge, an altar
+  and the court where the first quest ends. `arena.py` reads any of DD2's battle scenes whole, for places to come.
+- The floor is `ground.slabs`: slabs with ink joints and a pale lip, cracks, red light that comes up through them, and what stands about mirrored in the polish.
+- `gates.church`: the door between two of its places, iron thorns over it and candles behind; its signpost is the cult's sign.

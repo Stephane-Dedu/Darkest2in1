@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Ui;
@@ -15,7 +16,8 @@ internal sealed partial class ExpeditionViewStage
 {
     private static readonly ConcurrentDictionary<int, ConcurrentBag<byte[]>> Pages = new();
     private MaterialPropertyBlock _partTint;
-    private static (string Region, bool Wanted, bool Has) _paints;
+    private static readonly Dictionary<string, bool> PaintsKnown = new();
+    private static bool _paintsWanted;
     private MaterialPropertyBlock _paintTint;
 
     private readonly struct SceneMesh
@@ -53,13 +55,23 @@ internal sealed partial class ExpeditionViewStage
         }
     }
 
+    /// <summary>The region whose places this quest shows. The parts of the Darkest Dungeon have painted places only: without
+    /// that pack DD1's own paintings stand there.</summary>
+    internal static string Scenery(QuestOffer quest)
+    {
+        string region = RegionalScenery.Of(quest);
+        return RegionalScenery.For(region) is { PaintedOnly: true } && !Paints(region) ? quest.Dungeon : region;
+    }
+
     internal static bool Paints(string region)
     {
         bool wanted = Plugin.PaintedScenery?.Value == true && Plugin.Expedition3D?.Value == true
             && !CrawlSceneryCheck.UsesPaintings;
-        if (_paints.Region != region || _paints.Wanted != wanted)
-            _paints = (Region: region, Wanted: wanted, Has: wanted && HasPainted(region));
-        return _paints.Has;
+        if (_paintsWanted != wanted) PaintsKnown.Clear();
+        _paintsWanted = wanted;
+        if (region == null || !wanted) return false;
+        if (!PaintsKnown.TryGetValue(region, out bool has)) PaintsKnown[region] = has = HasPainted(region);
+        return has;
     }
 
     private static bool HasPainted(string region)

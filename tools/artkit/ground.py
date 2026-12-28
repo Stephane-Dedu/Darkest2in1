@@ -650,3 +650,65 @@ def _around(points):
         return points[ConvexHull(points[:, [0, 2]]).vertices[::-1]].copy()
     except (QhullError, ValueError, IndexError):
         return None
+
+
+def slabs(sheet, seed, wide=2.5, deep=1.75, worn=.35, glow=0., tone=(.175, .18, .225)):
+    """The floor of a black church: great slabs in rows, joints of ink with a pale lip, cracks; and where light comes up
+    through them. Gives paint, ink, small things, that light (0 to 1) and how much each spot mirrors."""
+    dice = np.random.default_rng(seed)
+    h, w = sheet.height, sheet.width
+    far = (sheet.z + 23)[:, None]
+    side, down = (2300 / far).astype(np.float32), (NEAR / far ** 2).astype(np.float32)          # pixels of the picture to a unit
+    x = sheet.x[None].astype(np.float32) + .07 * (sheet.noise(seed + 1, 1.7, .9, 2) - .5)
+    z = sheet.z[:, None].astype(np.float32) + .09 * (sheet.noise(seed + 2, 2.6, 1.2, 2) - .5)
+    course = np.floor((z + 40) / deep).astype(np.int32)
+    into = (z + 40) / deep - course
+    row_gap = np.minimum(into, 1 - into) * deep * down
+    shade, col_gap, near_edge = np.ones((h, w), np.float32), np.full((h, w), 99., np.float32), np.zeros((h, w), np.float32)
+    lean, sheen = np.zeros((h, w), np.float32), np.ones((h, w), np.float32)
+    for c in range(course.min(), course.max() + 1):
+        lines = np.flatnonzero((course == c).any(1))
+        if not len(lines):
+            continue
+        a, b = lines[0], lines[-1] + 1
+        mine = course[a:b] == c
+        d = np.random.default_rng((seed, c + 500))
+        joints = sheet.x0 - 6 + np.cumsum(d.uniform(.62, 1.4, int((sheet.x1 - sheet.x0 + 14) / wide / .62)) * wide)
+        k = np.clip(np.searchsorted(joints, x[a:b].ravel()).reshape(x[a:b].shape), 1, len(joints) - 1)
+        left, right = joints[k - 1], joints[k]
+        shade[a:b][mine] = (d.uniform(.74, 1.24, len(joints)) * np.where(d.random(len(joints)) < .12, .62, 1.))[k][mine]
+        lean[a:b][mine] = ((x[a:b] - left) / (right - left) * d.uniform(-.24, .24, len(joints))[k])[mine]
+        sheen[a:b][mine] = d.uniform(.45, 1.25, len(joints))[k][mine]
+        col_gap[a:b][mine] = (np.minimum(x[a:b] - left, right - x[a:b]) * side[a:b])[mine]
+        near_edge[a:b][mine] = (x[a:b] - left < right - x[a:b])[mine]
+    gap = np.minimum(row_gap, col_gap)
+    pen = 1.15 + 1.5 * sheet.noise(seed + 3, .8, .5, 2)                                         # how wide the ink runs
+    ink = np.clip(pen + .5 - gap, 0, 1)
+    lip = np.clip(1.1 - np.abs(gap - pen - 1.5), 0, 1) * ((into > .5) & (row_gap <= col_gap) | (near_edge > 0) & (col_gap < row_gap))
+    lip = lip * over(sheet.noise(seed + 4, .5, .4, 2), .43, 6.)
+    veins = np.abs(sheet.noise(seed + 5, 3.1, 1.9, 4, bent=.8) - .5)
+    where = ramp(sheet.noise(seed + 6, 5.5, 3.2, 2), .60 - .35 * worn, .80 - .30 * worn)
+    grain = np.sqrt(sum(g * g for g in np.gradient(veins))) + 1e-5
+    crack = np.clip(1.35 * where - veins / grain / sheet.fine, 0, 1)
+    paint = patches(sheet, seed + 7, 4.2, 1.9, .20) * shade * (1 + lean)
+    paint = paint[..., None] * np.array(tone, np.float32)
+    paint = paint + (lip * .30)[..., None] * np.array([.80, .92, 1.2], np.float32)
+    scratch = over(sheet.noise(seed + 8, .9, .035, 1) * sheet.noise(seed + 9, 2.4, 1.5, 2), .50, 3.) * .5
+    paint = paint * (1 - .35 * scratch[..., None])
+    ink = np.maximum(ink, crack)
+    t = Things(sheet, seed + 60, np.array(tone))
+    d = t.dice
+    for px, pz in t.scatter(.16, where, far=16):
+        s = 5 * np.exp(d.normal(.2, .55))
+        t.stone(px, pz, s, s * d.uniform(.45, .7), t.paint(*(v * 1.5 for v in tone)))
+    for px, pz in t.scatter(.22, 1 - where * .5, far=13):
+        t.hatch(px, pz, d.uniform(7, 15), d.integers(3, 7), d.uniform(1.4, 2.3))
+    burn = np.zeros((h, w), np.float32)
+    if glow:
+        heat = ramp(sheet.noise(seed + 11, 7.5, 4., 2), .62 - .3 * glow, .78 - .2 * glow)
+        core = np.maximum(np.clip(1.3 - row_gap, 0, 1), np.clip(1.3 - col_gap, 0, 1)) * over(sheet.noise(seed + 12, 1.1, .8, 2), .40, 8.)
+        core = np.maximum(core, crack)
+        halo = ndimage.gaussian_filter(core, (2.2 * sheet.fine, 5 * sheet.fine)) * 1.9 + ndimage.gaussian_filter(core, (7 * sheet.fine, 17 * sheet.fine)) * 1.6
+        burn = np.clip(heat * (core * .95 + halo * .55), 0, 1.2)
+        ink = ink * (1 - np.clip(heat * core, 0, 1) * .8)
+    return paint, ink, t, burn, sheen * (1 - ink) * (1 - .55 * where)

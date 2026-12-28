@@ -43,6 +43,36 @@ public static class DungeonAtmosphere
         { Effect = effect; X = x; Y = y; Width = width; Height = height; Phase = phase; R = r; G = g; B = b; Alpha = alpha; }
     }
 
+    /// <summary>What drifts through a region's air: clouds, and sparks that rise. A spark of a long life is no ember but
+    /// something that floats: spores, or what is left of stars.</summary>
+    private readonly struct Air
+    {
+        public readonly string Cloud;
+        public readonly int Clouds, Sparks;
+        public readonly bool Rises;
+        public readonly float R, G, B, Strength, Life;
+        public readonly (float R, float G, float B) Spark;
+
+        public Air(string cloud, int clouds, float r, float g, float b, float strength, bool rises = false, int sparks = 0,
+            (float, float, float) spark = default, float life = 1f)
+        {
+            (Cloud, Clouds, Rises, Sparks, Spark, Life) = (cloud, clouds, rises, sparks, spark, life);
+            (R, G, B, Strength) = (r, g, b, strength);
+        }
+    }
+
+    private static readonly Dictionary<string, Air> Airs = new()
+    {
+        ["dd2_city"] = new Air("smoke", 6, .42f, .32f, .28f, .22f, rises: true, sparks: 18, spark: (1f, .56f, .18f)),
+        ["dd2_farm"] = new Air("gas", 9, .58f, .4f, .27f, .16f),
+        ["dd2_forest"] = new Air("forest", 9, .42f, .57f, .64f, .16f),
+        ["dd2_coast"] = new Air("mist", 9, .42f, .57f, .64f, .16f),
+        ["darkestdungeon_1"] = new Air("smoke", 5, .40f, .12f, .12f, .20f, rises: true, sparks: 26, spark: (1f, .36f, .12f)),
+        ["darkestdungeon_2"] = new Air("smoke", 6, .46f, .13f, .14f, .22f, rises: true, sparks: 32, spark: (1f, .32f, .12f)),
+        ["darkestdungeon_3"] = new Air("gas", 8, .50f, .20f, .28f, .17f, sparks: 18, spark: (.95f, .52f, .58f), life: 2.6f),
+        ["darkestdungeon_4"] = new Air("mist", 5, .30f, .30f, .52f, .11f, sparks: 24, spark: (.66f, .78f, 1f), life: 3.4f),
+    };
+
     public static void Fill(List<Particle> output, string region, int seed, float seconds, float light,
         IReadOnlyList<ExpeditionMap3D.MapRect> fires = null, float? travel = null)
     {
@@ -50,35 +80,29 @@ public static class DungeonAtmosphere
         if (float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 0f;
         if (float.IsNaN(light) || float.IsInfinity(light)) light = 100f;
         float visibility = 0.35f + 0.65f * Math.Max(0f, Math.Min(100f, light)) / 100f;
-        bool city = region == "dd2_city";
-        string cloud = region switch { "dd2_city" => "smoke", "dd2_farm" => "gas", "dd2_forest" => "forest",
-            "dd2_coast" => "mist", _ => null };
-        if (cloud == null) return;
-        for (int i = 0; i < (city ? 6 : 9); i++)
+        if (region == null || !Airs.TryGetValue(region, out var air)) return;
+        for (int i = 0; i < air.Clouds; i++)
         {
             float phase = Hash(seed, i);
             float cycle = Fraction(seconds / (13f + phase * 9f) + phase);
             float x = Past(110f + Hash(seed, i + 31) * 1700f + (cycle - 0.5f) * 110f, travel,
                 1f + 0.5f * Hash(seed, i + 53), 320f);
-            float y = (float)(city ? 310 : 470) + Hash(seed, i + 67) * (float)(city ? 180 : 110) - cycle
-                * (float)(city ? 150 : 32);
-            float alpha = (float)Math.Sin((double)cycle * Math.PI) * (city ? 0.22f : 0.16f) * visibility;
-            output.Add(new Particle(cloud, x, y, city ? (170f + cycle * 170f) : (380f + phase * 210f), city
-                ? (230f + cycle * 140f) : (95f + phase * 65f), phase, city ? 0.42f
-                : (region == "dd2_farm" ? 0.58f : 0.42f), city ? 0.32f : (region == "dd2_farm" ? 0.4f : 0.57f), city ? 0.28f
-                : (region == "dd2_farm" ? 0.27f : 0.64f), alpha));
+            float y = (float)(air.Rises ? 310 : 470) + Hash(seed, i + 67) * (float)(air.Rises ? 180 : 110) - cycle
+                * (float)(air.Rises ? 150 : 32);
+            float alpha = (float)Math.Sin((double)cycle * Math.PI) * air.Strength * visibility;
+            output.Add(new Particle(air.Cloud, x, y, air.Rises ? (170f + cycle * 170f) : (380f + phase * 210f), air.Rises
+                ? (230f + cycle * 140f) : (95f + phase * 65f), phase, air.R, air.G, air.B, alpha));
         }
-        if (!city) return;
-        for (int j = 0; j < 18; j++)
+        for (int j = 0; j < air.Sparks; j++)
         {
             float phase2 = Hash(seed, j + 101);
-            float cycle2 = Fraction(seconds / (3f + phase2 * 4f) + phase2);
+            float cycle2 = Fraction(seconds / ((3f + phase2 * 4f) * air.Life) + phase2);
             output.Add(new Particle("ember",
                 Past(50f + Hash(seed, j + 131) * 1820f + cycle2 * 42f, travel, 0.9f + 0.6f * Hash(seed, j + 163), 20f),
-                610f - cycle2 * 420f, 2f + phase2 * 3f, 4f + phase2 * 4f, phase2, 1f, 0.56f, 0.18f,
+                610f - cycle2 * 420f, 2f + phase2 * 3f, air.Life > 1f ? 2f + phase2 * 3f : 4f + phase2 * 4f, phase2, air.Spark.R, air.Spark.G, air.Spark.B,
                 (float)Math.Sin((double)cycle2 * Math.PI) * 0.7f * visibility));
         }
-        if (fires != null)
+        if (fires != null && air.Sparks > 0)
         {
             for (int k = 0; k < fires.Count; k++)
             {

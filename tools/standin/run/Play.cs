@@ -20,7 +20,7 @@ namespace Run
             {
                 int e = o.IndexOf('='); string k = e < 0 ? o : o.Substring(0, e), v = e < 0 ? "" : o.Substring(e + 1); var a = v.Split(','); if (Environment.GetEnvironmentVariable("MARK") != null) Console.WriteLine($"{(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalSeconds:0.00}s order {o}"); switch (k)
                 {
-                    case "zone": zone = a[0]; if (a.Length > 1) length = I(a[1]); if (a.Length > 2) seed = I(a[2]); break; case "quest": type = a[0]; goal = a[1]; break; case "boss": boss = a[0]; if (a.Length > 1) tier = I(a[1]); break; case "party": party = a; break; case "light": light = F(v); if (D.Expedition != null && D.Phase == Phase.Crawling) { D.Expedition.Light = light; Dd2Api.Torch = light; } break;
+                    case "zone": zone = a[0]; if (a.Length > 1) length = I(a[1]); if (a.Length > 2) seed = I(a[2]); break; case "quest": type = a[0]; goal = a[1]; break; case "boss": boss = a[0]; if (a.Length > 1) tier = I(a[1]); break; case "plot": plot = v; zone = S.Campaign.Goals.Plot.Single(p => p.Id == plot).Dungeon; Scenes.Resolve = 6; break; case "party": party = a; break; case "light": light = F(v); if (D.Expedition != null && D.Phase == Phase.Crawling) { D.Expedition.Light = light; Dd2Api.Torch = light; } break;
                     case "home": Scenes.Home(v == "town"); home = true; break;
                     case "go": if (!home) Scenes.Home(false); Embark(); break;
                     case "opening": if (!home) Scenes.Home(false); Session.Current.Save.Estate.OpeningRaidPending = true; Stage.Step(3); if (!string.IsNullOrEmpty(v)) Stage.Shot(v); Stage.Until(() => D.Phase == Phase.Crawling && !D.Arriving, 30, "the Old Road"); Console.WriteLine($"old road in {D.Expedition?.Quest?.Dungeon}: " + string.Join(" ", D.Expedition?.Map.Corridors[0].Tiles.Select(t => t.Content + ":" + (t.MashName ?? t.ContentId)) ?? Array.Empty<string>())); break;
@@ -220,6 +220,8 @@ namespace Run
         static void Say() { var x = D.Expedition; Console.WriteLine($"== phase {D.Phase} room {x?.RoomId} hall {x?.CorridorId}#{x?.TileIndex} to {x?.HeadingRoomId} light {x?.Light} rooms {x?.Map.Rooms.Count}: " + string.Join(" ", x?.Map.Corridors.Select(c => $"{c.Id}:{c.RoomA}-{c.RoomB}[{string.Join("", c.Tiles.Select(t => t.Content.ToString()[0]))}]") ?? Array.Empty<string>())); }
         // boss=<key>[,tier]: the quest that leads to this boss of the region, as the estate's board would have it.
         static string boss; static int tier = 1;
+        // plot=<id>: one of DD1's own story quests (plot_darkest_dungeon_2), as the board would have it.
+        static string plot;
         static QuestOffer Lair(Estate e)
         {
             var his = DarkestDungeon3.Core.Dungeon.ZoneBase.BossesOf(zone).Single(b => b.Key == boss); e.ZoneXp[zone] = S.Campaign.ZoneLevelThresholds.Last();
@@ -228,7 +230,7 @@ namespace Run
         }
         static void Embark()
         {
-            var e = S.Save.Estate; var q = (type == "perch" ? e.Quests.FirstOrDefault(o => o.Stolen.Count > 0) : null) ?? (boss == null ? null : Lair(e)) ?? e.Quests.FirstOrDefault(o => o.Dungeon == zone && !o.IsPlot && o.Length == length && type == "explore") ?? new QuestOffer { Id = "sim-" + zone, Dungeon = zone, Type = type, Length = length, Difficulty = 1, MapSeed = seed, GoalId = goal }; q.MapSeed = seed; var bag = new Inventory(); bag.Add("food", 8); bag.Add("torch", 6); bag.Add("shovel", 2); bag.Add("firewood", 2); e.Add(Currency.Gold, 9000);
+            var e = S.Save.Estate; var q = (type == "perch" ? e.Quests.FirstOrDefault(o => o.Stolen.Count > 0) : null) ?? (boss == null ? null : Lair(e)) ?? (plot == null ? null : QuestBoard.PlotOffer(e, S.Campaign, S.Campaign.Goals.Plot.Single(p => p.Id == plot))) ?? e.Quests.FirstOrDefault(o => o.Dungeon == zone && !o.IsPlot && o.Length == length && type == "explore") ?? new QuestOffer { Id = "sim-" + zone, Dungeon = zone, Type = type, Length = length, Difficulty = 1, MapSeed = seed, GoalId = goal }; q.MapSeed = seed; var bag = new Inventory(); bag.Add("food", 8); bag.Add("torch", 6); bag.Add("shovel", 2); bag.Add("firewood", 2); e.Add(Currency.Gold, 9000);
             var why = D.Embark(q, Scenes.Four(party), bag); if (why != null) throw new Exception("embark: " + why); if (way != null) { Stage.Step(40); Stage.Shot(way); way = null; } Stage.Until(() => D.Phase != Phase.Embarking, 25, "the road"); if (light >= 0) { D.Expedition.Light = light; Dd2Api.Torch = light; } Console.WriteLine($"phase {D.Phase} {D.RecoveryMessage}"); Stage.Until(() => !D.Arriving, 12, "first sight"); Stage.Step(18); Say();
         }
     }

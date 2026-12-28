@@ -20,7 +20,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     internal static ExpeditionViewStage Instance { get; private set; }
     private static readonly Vector3 Origin = new(30000f, 30000f, 0);
     private const int Layer = 31;
-    private const float Near = .18f, Far = 105f;
+    /// <summary>The painted skies stand 120 away. With 105 they and the farthest skyline were cut off, and the plain colour behind
+    /// everything stood in for them.</summary>
+    private const float Near = .18f, Far = 140f;
     private readonly List<UnityEngine.Object> _resources = new();
     private readonly List<Material> _waterMaterials = new();
     private readonly ExpeditionViewFrames _frames = new();
@@ -94,7 +96,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     internal Texture TextureFor(ExpeditionState exp)
     {
-        return _target != null && _target.IsCreated() && exp?.Quest?.Dungeon == _region && _frames.CanPresent(exp) && !FadedMemory.Here(exp)
+        return _target != null && _target.IsCreated() && Scenery(exp?.Quest) == _region && _frames.CanPresent(exp) && !FadedMemory.Here(exp)
             ? _target : null;
     }
 
@@ -105,7 +107,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     {
         var exp = driver?.Expedition;
         if (Plugin.Expedition3D?.Value != true || exp?.Quest == null || driver.Crawl == null ||
-            exp.Quest.Dungeon != _region || FadedMemory.Here(exp))
+            Scenery(exp.Quest) != _region || FadedMemory.Here(exp))
             return false;
         if (TextureFor(exp) != null)
         {
@@ -141,9 +143,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (expedition3D == null || !expedition3D.Value || exp?.Quest == null || driver.Crawl == null
             || FadedMemory.Here(exp) || IsCrossing(exp))
             return false;
-        if (exp.Quest.Dungeon != _region || _catalogLoad != null)
+        if (Scenery(exp.Quest) != _region || _catalogLoad != null)
         {
-            if (RegionalScenery.For(exp.Quest.Dungeon) != null)
+            if (RegionalScenery.For(Scenery(exp.Quest)) != null)
                 return !string.IsNullOrWhiteSpace(Plugin.NativeRoomSceneryPath?.Value);
             return false;
         }
@@ -268,7 +270,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             : Mathf.MoveTowards(Shade, _nightfall ? 1f : 0f,
                 Mathf.Min(0.1f, Time.unscaledDeltaTime) / (_nightfall ? NightfallSeconds : 0.4f));
         string folder = Plugin.NativeRoomSceneryPath?.Value;
-        string region = exp?.Quest?.Dungeon;
+        string region = Scenery(exp?.Quest);
         if (Plugin.Expedition3D?.Value != true || string.IsNullOrWhiteSpace(folder) || RegionalScenery.For(region) == null ||
             driver.Phase is not (Phase.Embarking or Phase.Crawling or Phase.Fighting))
         {
@@ -600,7 +602,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             bool allowHDR = (_camera.allowMSAA = false);
             camera.allowHDR = allowHDR;
             _camera.nearClipPlane = Near;
-            _camera.farClipPlane = 105f;
+            _camera.farClipPlane = Far;
             _camera.depth = -24f;
             ConfigureUrp(cameraObject);
             _target = new RenderTexture(1, 1, 24) { name = "DD3 Expedition 3D" };

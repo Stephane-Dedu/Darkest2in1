@@ -36,7 +36,7 @@ internal sealed partial class Driver
     private (Texture2D Texture, string Art) CorridorPainting()
     {
         var corridor = Crawl.CurrentCorridor;
-        var plan = RegionalScenery.For(Expedition.Quest.Dungeon);
+        var plan = RegionalScenery.For(ExpeditionViewStage.Scenery(Expedition.Quest));
         var choice = plan != null ? RegionSceneryArt.CorridorChoice(plan, Expedition.Seed, corridor.Id) : null;
         var texture = RegionSceneryArt.RoomAlpha(choice?.FileName) >= .999f
             ? RegionSceneryArt.RoomTextureFor(choice?.FileName) : null;

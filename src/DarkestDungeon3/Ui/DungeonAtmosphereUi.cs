@@ -63,7 +63,7 @@ internal static class DungeonAtmosphereUi
         view = default;
         var d = Driver.Instance;
         var exp = d?.Expedition;
-        if (exp == null || d.Crawl == null || RegionalScenery.For(exp.Quest.Dungeon) is not { } plan) return false;
+        if (exp == null || d.Crawl == null || RegionalScenery.For(ExpeditionViewStage.Scenery(exp.Quest)) is not { } plan) return false;
         var corridor = d.Crawl.CurrentCorridor;
         int seed = exp.Seed ^ (exp.InRoom ? exp.RoomId : corridor.Id);
         if (uses3D)
