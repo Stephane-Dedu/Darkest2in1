@@ -14,7 +14,12 @@ public sealed class CurioReport
     public string OutcomeType;
     public string Text;
     public List<LootDrop> Loot = new();
-    public List<string> Effects = new();
+    /// <summary>DD1's names of the effects it had, and what the player has to do about a wound.</summary>
+    public List<string> Effects = new(), Wounds = new();
+    /// <summary>The buffs somebody carries from it to the end of the quest.</summary>
+    public List<string> Buffs = new();
+    /// <summary>What it did to the party's light.</summary>
+    public float Light;
     public string QuirkGained, Purged;
     public bool Scouted;
     /// <summary>The set fight it called up (a <c>named:</c> row of DD1's encounter tables), else null: the Shambler's Altar.</summary>
@@ -215,6 +220,11 @@ public sealed class CurioResolver
     private static void ApplyEffectToHero(DarkestRecord e, string effectName, string heroId, IParty party,
                                           Rng rng, CurioReport report, ExpeditionState state, bool percentageHealing)
     {
+        if (report != null && e.Str("target") == "global")
+        {
+            report.Light += e.Float("torch_increase") - e.Float("torch_decrease");
+            return;
+        }
         if ((party as IResolveParty)?.Allows(heroId,"effect:"+effectName)==false) return;
 
         float stress = e.Float("stress");
@@ -227,6 +237,9 @@ public sealed class CurioResolver
         float percent = percentageHealing ? e.Float("heal_percent") : 0;
         if (percent > 0) party.Heal(heroId, percent);
 
+        if (state != null && e.Int("cure") > 0) state.TravelEffects.RemoveAll(wound => wound.HeroId == heroId);
+        if (state != null) GiveBuffs(e, heroId, party, rng, report, state);
+
         // Keep the treatment window. Effects tick on later movement, never on resolution or resume.
         foreach (var (field, kind) in new[] { ("dotPoison", "blight"), ("dotBleed", "bleed") })
         {
@@ -236,7 +249,23 @@ public sealed class CurioResolver
             if (!rng.Chance(Math.Max(0f, e.Float("chance", fallback: 1f) - resistance))) continue;
             state.TravelEffects.Add(new TravelEffect { HeroId = heroId, Kind = kind,
                 DamageFraction = dot / TypicalDd1Hp, TurnsLeft = Math.Max(1, e.Int("duration", fallback: 1)) });
-            report?.Effects.Add(kind == "bleed" ? "Bleeding. Use a bandage before travelling." : "Blighted. Use antivenom before travelling.");
+            report?.Wounds.Add(kind == "bleed" ? "Bleeding. Use a bandage before travelling." : "Blighted. Use antivenom before travelling.");
+        }
+    }
+
+    /// <summary>DD1: what a curio leaves on a hero stays to the end of the quest, a camp does not end it. A curse may be
+    /// resisted, as in a fight.</summary>
+    private static void GiveBuffs(DarkestRecord e, string heroId, IParty party, Rng rng, CurioReport report, ExpeditionState state)
+    {
+        var buffs = Dd1Buffs.OfEffect(e).ToList();
+        if (buffs.Count == 0) return;
+        if (e.Str("curio_result_type") == "negative" && e.Str("target") == "target"
+            && !rng.Chance(Math.Max(0f, e.Float("chance", fallback: 1f) - ((party as ITravelResistance)?.Resistance(heroId, "debuff") ?? 0f)))) return;
+        if (!state.PendingBuffs.TryGetValue(heroId, out var carried)) state.PendingBuffs[heroId] = carried = new List<string>();
+        foreach (string id in buffs)
+        {
+            if (!carried.Contains(id)) carried.Add(id);
+            if (report != null && !report.Buffs.Contains(id)) report.Buffs.Add(id);
         }
     }
 

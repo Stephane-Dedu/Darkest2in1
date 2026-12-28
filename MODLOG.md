@@ -13454,3 +13454,50 @@ sharp, the dark moment, the next place, no blur. Not seen in the game, not insta
 while the town itself lies open, so that no balloon covers a building's slots. Recruits wait until the Ancestor has finished, and for each
 other: DD1 lets their balloons overlap. Checked: every hero has words for every matter (tests); balloons drawn in the stand-in
 (`home=town rich=2 calm film=.2 wait=16 ui=name,16,45,4`; the coach is the first sign at the left, `click=72,261`). Not seen in the game.
+
+## 2026-12-28 · Every place, gate and object painted again, sharp
+
+The owner: "each little detail is high quality, in every regions". `tools/artkit/again.py` repainted the 28 rooms and corridors of the four
+regions and the four camps; `gates.py` now builds the gates of the Foetor, Tangle and Shroud from DD2's own too; `bake.py` baked all 78
+objects (156 files) again at 210 texels a unit instead of 124.
+- **How a baked place gets its paint back.** `origins.py` finds the DD2 model, triangle and paint behind each baked triangle. The paint is laid
+  on at 1.75 texels a pixel where the party stops and 1.15 where it only walks by; the light is the old bake divided by DD2's paint, fitted
+  over many texels, so its grain goes. What cannot be traced keeps the old paint, freed of grain, doubled by a small network and inked at its
+  edges. Shapes, names and the order of triangles stay: the pack `floors` counts on them.
+- **Traces that lie.** Two shapes of the same size can swap; a trace is only believed where neighbours agree about it (hinges), and where the
+  old colours fit the new ones. A doubtful surface keeps the old paint.
+- **The objects had lost half their paint**: `things.py` read DD2's pictures at 1024 at most. `bake.py source()` takes them at full size and
+  doubles what is still coarse.
+- **Numbers.** Packs 707 MB instead of 1,097. Memory for a room 122 to 67 MB, a corridor 206 to 92, a camp 87 to 70; reading a room 268 to 196 ms,
+  a corridor 431 to 300 (this machine). Objects take 3.6 MB each instead of 1.5. `SceneProp.Light` adds up the lamps first and spreads the sum
+  over the paint afterwards: 20 to 6 ms an object, less than the small ones took before (8 ms).
+- **Memory while painting.** One region's gate needs up to 3.5 GB, a big object 5; run one job at a time on a machine with 8 GB.
+- Left: hairlines on a few shapes that could not be traced though they carry ink of their own (the statue in `room-court`).
+
+Checked: every place looked at in the rebake viewer; the mod's own loader read them all; the Sprawl's street, the Foetor's kitchen, gates and
+objects drawn in the stand-in at full sharpness. Not seen in the game. **The new gates and a build from this commit on belong together.**
+
+## 2026-12-28 · Close-ups for a hero at work (gap 3)
+
+- DD1 (`scripts/timescript`): the camera is with the hero in .1 s and the page is gone; the deed is done, hero and thing drift together for a second;
+  .3 s back. A bad outcome shakes for one more second (`investigate_emphasis`), a trap shows whom it caught twice as large for 1.8 s.
+  Ours: `Core Presentation/HandsOn.cs`, `Ui/CrawlUi.HandsOn.cs`. No blur: the place loses light instead (`Darkness.Around`).
+- DD1 has no work time for rubble and traps. Seen from close up, a heap that vanishes at the click looks broken, so the hero works for it:
+  1 s by hand, .7 s with a shovel, .9 s at a trap; the thing rattles, then falls in dust (`ExpeditionViewStage.Collapse`).
+- DD2's heroes have the gestures: `move_forward` while reaching, `actout_caster` when glad, `impact_small` when hurt. `HeroStage.Act` plays any
+  state of a road hero's animator; `Aside` leads the others out of the picture, `Direct` turns the camera to one of them.
+- In the stand-in only `live` lets the cameras run during clicks; without it a close-up never begins.
+
+Checked in the stand-in: a crate, an iron maiden in a room, an altar that harms, rubble by hand, a trap disarmed and one walked into, the
+Shambler's altar with a torch (straight into the fight). Not seen in the game.
+
+## 2026-12-28 · What a curio gives
+
+Missing until now: DD1's blessings and curses from curios, their light, their cures, and DD1's own words for what came of it.
+- An effect names its buffs (`.buff_ids`) or carries their numbers itself (`.combat_stat_buff` with `damage_low_multiply` and the like). The latter
+  get ids that hold everything, `quest/<stat>/<sub>:<amount>`, so a saved expedition still knows them (`Dd1Buffs.OfEffect`).
+- They last to the end of the quest; a camp does not end them. DD1's tray writes "(Quest)" behind them. A curse on one hero can be resisted
+  like any debuff.
+- `.torch_increase`/`.torch_decrease` of a "global" effect change the light, `.cure` ends that hero's bleeding and blight.
+- The words are `str_curio_<curio>[_<item>]_<nothing|loot|effect|quirk|disease|purge|scout>`; some effects have their own
+  (`Core Expedition/CurioTelling.cs`).

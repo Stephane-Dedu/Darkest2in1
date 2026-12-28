@@ -13,6 +13,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `gates.py` | Builds the regions' gates from DD2's own (`<packs> <out> [region…]`), as loose files for the folder `gates` |
 | `fresh.py` | Bakes things sharp: DD2's own paint islands, only what an eye can see, light without grain; writes glTF, `.bin` and `.dd3t` |
 | `origins.py` | Finds the DD2 model, triangle and paint behind every triangle of a baked place |
+| `again.py` | Paints a baked place again from DD2's own paint under its old light (`<packs> <traces> <out> <pack> [file.gltf…]`); shapes and triangles stay |
 | `finer.py` | Doubles a picture's size with small networks (`ncnn`, on the CPU), for what cannot be traced |
 | `place.py` | Reads a painted place from its pack and draws what the expedition's camera sees of it (`packs pack file.gltf out.png [x] [scale]`) |
 | `wall_audit.py` | Ranks visible upright surfaces by how far a texel stretches across the screen |
@@ -27,7 +28,8 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `look.py`, `inside.py`, `view.py` | Contact sheets of models, of the parts of big prefabs, and of things as the expedition's camera sees them |
 
 Environment: `DD2_BUNDLES` (folder with the game's `*.bundle` files), `KIT_CACHE` (where the renderer is built).
-Python packages: `UnityPy numpy scipy Pillow etcpak xatlas texture2ddecoder`.
+Python packages: `UnityPy numpy scipy Pillow etcpak xatlas texture2ddecoder`, for `again.py` and `finer.py` also `opencv-python-headless ncnn`.
+Memory: up to 5 GB for a big object or a gate. One job at a time, one region or a few objects in each process.
 
 Many of DD2's props are painted on one side only: if a model comes out black, turn it by 180 degrees.
 

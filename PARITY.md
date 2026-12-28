@@ -1372,7 +1372,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
    - [?] The Hamlet: a hero of the list speaks after 15 to 25 seconds and then every 20 to 30 (stress, affliction, pastime), and each
      recruit has a word on the stagecoach's page (28 Dec). "Back from the Darkest Dungeon" waits for the Mountain.
    - [ ] `block_move`: an afflicted friend who will not give way when a hero is moved in a fight.
-3. [ ] Close-ups for curios, traps and rubble.
+3. [?] Close-ups for curios, traps and rubble (28 Dec): DD1's times, the hero reaches, is glad or hurt, a trap catches somebody; rubble takes work
+   and falls in dust. No blur, the place loses light instead. Drawn in the stand-in.
+   - [?] A curio's blessings and curses to the end of the quest, its light and its cures, and DD1's words for what came of it (28 Dec).
 4. [?] More different fights: DD1's own groups hold two of three fights in DD2's regions (31 to 36 more groups a region for
    beginners), with DD1's skills, stress and minds on DD2's bodies ("DD1 skills on DD2 bodies first", 27 December 09:29). Whole
    fights played on the bench by DD2's rules, every group looked at in its place (MODLOG 2026-12-27, 15:30).
@@ -1380,6 +1382,8 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 6. [ ] Money that forces a choice, checked by play.
 7. [?] Pages that read at a glance: the lettering (installed 27 December, 15:56).
 8. [ ] More places per region; the Sluice.
+   - [?] "each little detail is high quality, in every regions" (27 Dec, 21:24): every room, corridor, camp, gate and object painted again
+     from DD2's own paint (28 Dec). Looked at one by one in the viewer, not in the game.
 9. [ ] The long goal: second bosses, the Mountain's own places, its four quests played through.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)

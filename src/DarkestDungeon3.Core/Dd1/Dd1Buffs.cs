@@ -81,6 +81,7 @@ public sealed class Dd1Buffs
     {
         if (id == null) return null;
         if (_buffs.TryGetValue(id, out var buff) || _withAmount.TryGetValue(id, out buff)) return buff;
+        if (id.StartsWith(OfTheQuest, StringComparison.Ordinal)) return FromId(id) is { } own ? _withAmount.GetOrAdd(id, own) : null;
         int at = id.LastIndexOf(':');
         if (at <= 0 || !_buffs.TryGetValue(id.Substring(0, at), out buff)
             || !float.TryParse(id.Substring(at + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
@@ -89,4 +90,36 @@ public sealed class Dd1Buffs
     }
 
     public static string Strength(string id, float amount) => id + ":" + amount.ToString("R", CultureInfo.InvariantCulture);
+
+    // ---- what a curio leaves on a hero ----
+
+    private const string OfTheQuest = "quest/";
+
+    // The numbers an effect may carry beside its "combat_stat_buff", and which stat of a buff each of them is.
+    private static readonly (string Field, string Stat, string Sub)[] Carried =
+    {
+        ("damage_low_multiply", "combat_stat_multiply", "damage_low"), ("damage_high_multiply", "combat_stat_multiply", "damage_high"),
+        ("attack_rating_add", "combat_stat_add", "attack_rating"), ("crit_chance_add", "combat_stat_add", "crit_chance"),
+        ("defense_rating_add", "combat_stat_add", "defense_rating"), ("protection_rating_add", "combat_stat_add", "protection_rating"),
+        ("speed_rating_add", "combat_stat_add", "speed_rating"),
+    };
+
+    /// <summary>The buffs an effect gives outside a fight, for the rest of the quest: those it names (.buff_ids), and those
+    /// whose numbers it carries itself (.combat_stat_buff). The latter have everything in their id, so that a saved
+    /// expedition still knows them.</summary>
+    public static IEnumerable<string> OfEffect(DarkestRecord effect)
+    {
+        if (effect == null) yield break;
+        foreach (string id in effect.Values("buff_ids")) yield return id;
+        if (effect.Int("combat_stat_buff") == 0) yield break;
+        foreach (var (field, stat, sub) in Carried)
+            if (effect.Float(field) is var amount && amount != 0f) yield return Strength(OfTheQuest + stat + "/" + sub, amount);
+    }
+
+    private static Dd1Buff FromId(string id)
+    {
+        var parts = id.Substring(OfTheQuest.Length).Split('/', ':');
+        return parts.Length == 3 && float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float amount)
+            ? new Dd1Buff { Id = id, Stat = parts[0], Sub = parts[1], Amount = amount } : null;
+    }
 }

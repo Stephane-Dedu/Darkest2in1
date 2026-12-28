@@ -10,18 +10,23 @@ import json
 import os
 import struct
 import sys
+import types
 import zlib
 
+import cv2
 import numpy as np
 import xatlas
 from scipy import ndimage
 
-import look
+import again
+import fresh
 import props
 import soft
 import view
 
-DENSITY = 124            # picture points for one unit of the place
+DENSITY = 210            # picture points for one unit of the place: the road shows 100 of 1920, a close-up of a hero at work 170 to 200
+LIGHT = 62               # and of light, which is soft
+LARGEST = 2048           # the mod takes no longer side
 EYES = (-11.5, -6., 0., 6., 11.5)
 LEFT = np.array([-.80, .42, -.43])      # toward the lamp on the left
 RIGHT = LEFT * [-1, 1, 1]
@@ -106,6 +111,24 @@ def light(rays, p, n, sky=40, lamp=8):
     return np.stack(out, 1).astype(np.float32)
 
 
+def source(m, faces):
+    """DD2's paint of these triangles as a function of u and v, in the size that fits: halved where it is far finer than what
+    is wanted, drawn finer (finer.py) where it is coarser."""
+    t = fresh.texture(m.paint)
+    has = fresh.density(m, faces)
+    has = np.median(has[has > 8]) if (has > 8).any() else DENSITY
+    if has < .9 * DENSITY:
+        s, ty, ox, oy = m.paint.tiling
+        h, w = t.shape[:2]
+        name = getattr(m.paint.reader.read(), 'm_Name', 'paint')
+        paint = types.SimpleNamespace(paint=(None, types.SimpleNamespace(name=name, path_id=m.paint.reader.path_id)))
+        tiles = again.Again._doubled(types.SimpleNamespace(), paint, t, (0, 0), (m.uv[faces] * [s, ty] + [ox, oy]) % 1., (w, h))
+        return lambda u, v: tiles.sample(u, v) / 255
+    while has > 3.2 * DENSITY and min(t.shape[:2]) >= 16:
+        t, has = cv2.resize(t, (t.shape[1] // 2, t.shape[0] // 2), interpolation=cv2.INTER_AREA), has / 2
+    return lambda u, v: soft.sample(t, u, v) / 255
+
+
 def grow(picture, held, steps):
     """Fills the gaps between the charts with their nearest colour."""
     where = ndimage.distance_transform_edt(~held, return_distances=False, return_indices=True)
@@ -133,19 +156,25 @@ def bake(thing):
     keep = seen(thing)
     blocks = rays_for(thing)
     parts = [(m, k) for m, k in zip(thing.meshes, keep) if k.any()]
-    atlas = xatlas.Atlas()
-    for m, k in parts:
-        atlas.add_mesh(m.points, m.faces[k].astype(np.uint32), m.normals)
-    chart, pack = xatlas.ChartOptions(), xatlas.PackOptions()
-    chart.max_iterations = 2
-    chart.max_cost = 4.0
-    pack.padding, pack.bilinear, pack.resolution, pack.texels_per_unit = 3, True, 0, DENSITY
-    atlas.generate(chart, pack)
-    w, h = atlas.width, atlas.height
+    density = DENSITY
+    while True:
+        atlas = xatlas.Atlas()
+        for m, k in parts:
+            atlas.add_mesh(m.points, m.faces[k].astype(np.uint32), m.normals)
+        chart, pack = xatlas.ChartOptions(), xatlas.PackOptions()
+        chart.max_iterations = 2
+        chart.max_cost = 4.0
+        pack.padding, pack.bilinear, pack.resolution, pack.texels_per_unit = 3, True, 0, density
+        atlas.generate(chart, pack)
+        w, h = atlas.width, atlas.height
+        if max(w, h) <= LARGEST - 4:
+            break
+        density *= .98 * LARGEST / max(w, h)
     w, h = (w + 3) // 4 * 4, (h + 3) // 4 * 4
     colour = np.zeros((h * 2, w * 2, 4), np.float32)
-    lamp = np.zeros((h // 2, w // 2, 4), np.float32)
-    fine, coarse = np.zeros((h * 2, w * 2), bool), np.zeros((h // 2, w // 2), bool)
+    lh, lw = (max(4, int(round(side * LIGHT / density / 4)) * 4) for side in (h, w))
+    lamp = np.zeros((lh, lw, 4), np.float32)
+    fine, coarse = np.zeros((h * 2, w * 2), bool), np.zeros((lh, lw), bool)
     points, uvs, solid, cut = [], [], [], []
     first = 0
     for i, (m, k) in enumerate(parts):
@@ -153,25 +182,29 @@ def bake(thing):
         uv = uv * [atlas.width / w, atlas.height / h]
         faces = faces.astype(np.int32)
         p, n, t = m.points[back], m.normals[back], m.uv[back]
-        for grid, held, target in ((2, fine, colour), (.5, coarse, lamp)):
+        paint = source(m, m.faces[k])
+        for of, held, target in (('paint', fine, colour), ('light', coarse, lamp)):
             gh, gw = held.shape
             picture = soft.Picture(gw, gh)
             picture.draw(np.column_stack([uv[:, 0] * gw, uv[:, 1] * gh, np.zeros(len(uv)), np.ones(len(uv))]), faces)
             mine = picture.face >= 0
-            f, b = faces[picture.face[mine]], picture.bary[mine][:, :, None]
-            if grid == 2:
-                at = (t[f] * b).sum(1)
-                s, ty, ox, oy = m.paint.tiling
-                c = soft.sample(look.texture(m.paint.reader), at[:, 0] * s + ox, at[:, 1] * ty + oy)
-                tint = np.array(m.paint.tint, np.float32)
-                target[mine] = np.column_stack([np.clip(c[:, :3], 0, 1) * tint, c[:, 3] if m.paint.cut else np.ones(len(c))])
-            else:
-                q, r = (p[f] * b).sum(1), (n[f] * b).sum(1)
-                r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
-                if m.paint.cut:
-                    r[r[:, 2] > 0] *= -1
-                target[mine] = np.column_stack([light(blocks, q.astype(np.float32), r.astype(np.float32)),
-                                                np.full(len(q), min(1, m.paint.glow), np.float32)])
+            spots = np.flatnonzero(mine)
+            for a in range(0, len(spots), 1 << 20):         # in portions: four million of them would fill the memory
+                spot = np.unravel_index(spots[a:a + (1 << 20)], mine.shape)
+                f, b = faces[picture.face[spot]], picture.bary[spot][:, :, None]
+                if of == 'paint':
+                    at = (t[f] * b).sum(1)
+                    s, ty, ox, oy = m.paint.tiling
+                    c = paint(at[:, 0] * s + ox, at[:, 1] * ty + oy)
+                    tint = np.array(m.paint.tint, np.float32)
+                    target[spot] = np.column_stack([np.clip(c[:, :3], 0, 1) * tint, c[:, 3] if m.paint.cut else np.ones(len(c))])
+                else:
+                    q, r = (p[f] * b).sum(1), (n[f] * b).sum(1)
+                    r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
+                    if m.paint.cut:
+                        r[r[:, 2] > 0] *= -1
+                    target[spot] = np.column_stack([light(blocks, q.astype(np.float32), r.astype(np.float32)),
+                                                    np.full(len(q), min(1, m.paint.glow), np.float32)])
             held |= mine
         points.append(p)
         uvs.append(uv)

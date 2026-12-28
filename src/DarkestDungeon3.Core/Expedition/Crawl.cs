@@ -62,6 +62,7 @@ public sealed class Crawl
         if (State.InRoom) CurrentRoom.CurioTaken = true;
         else CurrentTile.Resolved = true;
         if (report.Summoned != null && Summon(report.Summoned)) return report;   // no scroll: the fight is the answer
+        if (report.Light != 0f) ChangeLight(report.Light);
         var pickRng = NextRng();
         if (report.OutcomeType == "Loot")
         {

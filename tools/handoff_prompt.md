@@ -1,18 +1,18 @@
-# Handoff, 27 December 2026
+# Handoff, 28 December 2026
 
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (1.2 MB: read its last ten entries, search the rest), the checklist
 is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are in `tools/handoff_history.md`.
 
-## Now (27 December, 22:30; a wake-up message starts here)
-The owner, this evening: "this is still too low quality" (the Sprawl's gate), "you can also iterate so each little detail is high quality, in
-every regions", "can you auto continue, when limits hits then resets?". So carry on without asking, commit and push often, and show them
-pictures drawn at the game's real quality (`DRAFT=1 LEAN=0`).
-1. **Sharp places.** MODLOG "Sharp places" has the reasons and the way: `origins.py` traces a baked place back to DD2's models, the picture
-   is painted again from DD2's clean paint under the old light without its grain. First every room and corridor of the four regions, weakest
-   corridors first; then entrances, camps, and the gates of the Foetor, Tangle and Shroud in `gates.py` (the Sprawl's is done).
-2. **Install** the new gate only together with a build from this commit or later (the signpost moved). Only while the game is closed.
-3. After that the list below, from "Heroes who speak" (done on the road, at the fire and in fights; the Hamlet's roster and stagecoach are
-   left, rules in MODLOG) downwards.
+## Now (28 December, 03:10; a wake-up message starts here)
+The owner, 27 December evening: "this is still too low quality" (the Sprawl's gate), "you can also iterate so each little detail is high
+quality, in every regions", "can you auto continue, when limits hits then resets? also show me the whole list of the rest of what need to be
+implem". So carry on without asking, commit and push often, and show them pictures drawn at the game's real quality (`DRAFT=1 LEAN=0`).
+1. **Install** (only while the game is closed): the new art from `/home/user/art/new` (packs `dd2_city`, `dd2_farm`, `dd2_forest`, `dd2_coast`,
+   `camp`, `gates`, `props`) **together with** a build from this commit or later: the signpost and the gates moved. Old volumes and the two loose
+   wall textures go to a rollback folder first; the loose `light.json` files stay.
+2. Done since the last build: sharp places, camps, gates and objects; heroes who speak (road, fire, fights, Hamlet, stagecoach); close-ups;
+   what a curio gives. All `[?]`: nobody has seen them in the game.
+3. Then the list below from "Sharper loading page" downwards.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
@@ -57,24 +57,16 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **Blurry walls.** The Sprawl gate posters and blue-lantern gatehouse are installed. The audit covered 44 places.
-   The close approaches still stretch, especially the side walls of the Sprawl and Shroud. See the art kit README.
-   Use DD2's own textures where they hold more, otherwise repaint with the ink lines kept. Limits are 20 pictures
-   a place, 4096 a side and 32 MB a file.
-3. **The scene baker.** The tool that built the painted places was lost on 25 December; the rest of the kit is back in `tools/artkit`. New
-   rooms, corridors and the Sluice need it. Formats: MODLOG "The painted places" and "floors drawn anew"; `place.py` reads and draws a
-   place, `bake.py` lights objects.
-4. **Heroes who speak** (gap 2). `Core Dd1/HeroLines.cs` reads DD1's lines, `Ui/Balloon.cs` draws them. Still to call: acts and refusals
-   (`Dd1Stress.Acts.cs`: `Turn`, `Refuses`, `Reaction`), misses, camp, curios; on the road rarely, 20 seconds apart at least.
-5. **Close-ups for curios, traps and rubble** (gap 3). `Core Presentation/CloseUp.cs` with DD1's values from `scripts/timescript`: curio
-   zoom 1.2, saturation .5, a 1 s drift; trap zoom 1.3 on the hero, shudder 5 to 0 in 1.8 s. Never blur.
-6. **Sharper loading page.** It shows `preview-<zone>.jpg` (1074 wide) from pack `estate`. Make stills about 2560 wide in the stand-in
+2. **New places** (gap 8). `tools/artkit`: `things.py` takes DD2's models, `fresh.py` bakes them sharp, `gates.py` is the example of a whole
+   scene; `again.py` repaints one that exists. The Sluice and more rooms a region.
+3. `block_move`: an afflicted friend who will not give way when the player moves a hero in a fight (rule in MODLOG "Heroes who speak").
+4. **Sharper loading page.** It shows `preview-<zone>.jpg` (1074 wide) from pack `estate`. Make stills about 2560 wide in the stand-in
    (`raw=name`) and read them first in `ExpeditionMapArt.Region`.
-7. **A way back for trinkets lost in a wipe** (gap 5): DD1's Shrieker, `plot_trinket_retention_0/1/2`. Today `Core Homecoming.cs` loses them.
-8. **Sir Vilhelm's new look.** He costs 2.5 to 3 ms a frame in fights (65,946 triangles; 15 to 20 thousand would do). Two ways: DD2's
+5. **A way back for trinkets lost in a wipe** (gap 5): DD1's Shrieker, `plot_trinket_retention_0/1/2`. Today `Core Homecoming.cs` loses them.
+6. **Sir Vilhelm's new look.** He costs 2.5 to 3 ms a frame in fights (65,946 triangles; 15 to 20 thousand would do). Two ways: DD2's
    proportions and bolder paint on his model, or a new model on DD2's Crusader skeleton with his helmet, mantle and Onyx Blade.
-9. **Speed:** the long frames on loading pages and the results page.
-10. The rest of the nine gaps: money that forces a choice, second bosses, the Mountain's own places.
+7. **Speed:** the long frames on loading pages and the results page.
+8. The rest of the nine gaps: money that forces a choice, second bosses, the Mountain's own places.
 
 Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrificial Host" show their name instead of a picture; plot
 quests' "trinket of rarity" rewards show "?"; the lit beacon's flame stands still; black shapes in front hide heroes at rest in some halls.

@@ -96,6 +96,35 @@ namespace Run
                     case "heads": { int n = I(a[0]); int gap = a.Length > 1 ? I(a[1]) : 1; var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; for (int i = 0; i < n; i++) { if (a.Length > 2) Stage.Film(gap); else Stage.Step(gap); var line = $"heads {i * gap,3}:"; foreach (var h in (System.Collections.IEnumerable)typeof(HeroStage).GetField("_heroes", bf).GetValue(HeroStage.Instance)) { var slot = (Transform)h.GetType().GetField("Item2").GetValue(h); var act = (Assets.Code.Actor.ActorBhv)h.GetType().GetField("Item3").GetValue(h); if (slot == null || act == null) continue; var t = act.GetComponentsInChildren<Transform>(); Transform B(string q) => t.FirstOrDefault(z => z.name.EndsWith(q, StringComparison.Ordinal)); var r = B("ROOTSHJnt"); var hd = B("Head_TopSHJnt"); var l = B("l_Leg_AnkleSHJnt"); var q2 = B("r_Leg_AnkleSHJnt"); float cm = 100f; line += $"  y{slot.localEulerAngles.y:0} pelvis {(r.position.y - slot.position.y) * cm:0} head {(hd.position.y - slot.position.y) * cm:0} feet {(l.position.y - slot.position.y) * cm:0}/{(q2.position.y - slot.position.y) * cm:0} at {(l.position.x - slot.position.x) * cm:0}/{(q2.position.x - slot.position.x) * cm:0}"; } Console.WriteLine(line); } break; }
                     case "tell": Ancestor.On(a[0], a.Skip(1).ToArray()); break;
                     case "ask": Console.WriteLine($"ancestor: speaking {Ancestor.Speaking} part {Dd1Audio.SpeechPart} says \"{Ancestor.Subtitle}\""); break;
+                    // bag=holy_water:2,torch: what the party carries besides
+                    case "bag": foreach (var w in a) { var q = w.Split(':'); D.Expedition.Pack.Add(q[0], q.Length > 1 ? I(q[1]) : 1); } break;
+                    // hands=hand|<item>|clear|shovel|disarm: the page's own way of doing it, with the camera on the hero
+                    case "hands":
+                    {
+                        var page = typeof(DarkestDungeon3.Ui.UiRoot).GetField("_crawl", (System.Reflection.BindingFlags)52)!.GetValue(UnityEngine.Object.FindObjectsOfType<DarkestDungeon3.Ui.UiRoot>()[0]); object Ask(string name, params object[] with) => page!.GetType().GetMethod(name, (System.Reflection.BindingFlags)52)!.Invoke(page, with);
+                        Ring.Begin ??= _ => Battle.Begin(); if (v is "clear" or "shovel") Ask("ClearTheWay", v == "clear"); else if (v == "disarm") Ask("Disarm"); else Ask("Investigate", D.SelectedHeroId ?? D.Expedition.Party[0], v == "hand" ? null : v); break;
+                    }
+                    // readall=<file with lines pack/name.gltf>: the mod's own loader reads each of these places
+                    case "readall":
+                    {
+                        var stage = typeof(DarkestDungeon3.Dd2.ExpeditionViewStage); var flags = (System.Reflection.BindingFlags)60; var read = stage.GetMethod("ReadPainted", flags); var root = (string)(stage.GetProperty("PaintedRoot", flags)?.GetValue(null) ?? stage.GetField("PaintedRoot", flags)?.GetValue(null));
+                        foreach (var line in System.IO.File.ReadAllLines(v))   // pack/name.gltf
+                            {
+                                string pack = line.Split('/')[0], name = line.Split('/')[1];
+                                var watch = System.Diagnostics.Stopwatch.StartNew(); string told; try { dynamic got = read.Invoke(null, new object[] { System.IO.Path.Combine(root, pack, name) }); var pictures = (System.Collections.IDictionary)got.GetType().GetField("Pictures").GetValue(got); long bytes = 0; foreach (var picture in pictures.Values) bytes += ((Array)picture.GetType().GetProperty("Blocks").GetValue(picture)).Length; told = $"{pictures.Count} pictures, {bytes >> 20} MB, {watch.ElapsedMilliseconds} ms"; } catch (Exception bad) { told = "FAILED " + (bad.InnerException ?? bad).Message; }
+                                Console.WriteLine($"read {pack}/{name}: {told}");
+                            }
+                        break;
+                    }
+                    // lightall: every object of the pack is read and lit as in a place, with the time it takes
+                    case "lightall":
+                    {
+                        var stage = typeof(DarkestDungeon3.Dd2.ExpeditionViewStage); var root = System.IO.Path.Combine((string)stage.GetProperty("PaintedRoot", (System.Reflection.BindingFlags)60)!.GetValue(null)!, "props"); var names = Newtonsoft.Json.Linq.JObject.Parse(DarkestDungeon3.Core.Presentation.PackFiles.ReadAllText(System.IO.Path.Combine(root, "props.json")))["props"]!.Children<Newtonsoft.Json.Linq.JProperty>().Select(x => x.Name).ToList(); double all = 0, most = 0, read = 0; long bytes = 0, sum = 0, sums = 0;
+                        for (int pass = 0; pass < 2; pass++) { all = most = read = 0; bytes = 0; foreach (var name in names) foreach (var state in new[] { ".new.prop", ".used.prop" }) { var w = System.Diagnostics.Stopwatch.StartNew(); var one = DarkestDungeon3.Core.Presentation.SceneProp.Read(DarkestDungeon3.Core.Presentation.PackFiles.ReadAllBytes(System.IO.Path.Combine(root, name + state))); read += w.Elapsed.TotalMilliseconds; w.Restart(); var to = new byte[one.PictureBytes]; one.Light(DarkestDungeon3.Core.Dungeon.HeroLight.Seen, 1, 1, to); double t = w.Elapsed.TotalMilliseconds; all += t; most = Math.Max(most, t); bytes += to.Length; for (int q = 0; q < to.Length; q += 97) sum = sum * 31 + to[q]; sums += to.Sum(v => (long)v); } }
+                        Console.WriteLine($"{names.Count * 2} objects: read {read / names.Count / 2:0.0} ms, lit {all / names.Count / 2:0.0} ms, at most {most:0.0} ms, {bytes / names.Count / 2 / 1e6:0.0} MB each, all bytes together {sums}"); break;
+                    }
+                    case "gesture": foreach (var id in D.Standing) DarkestDungeon3.Dd2.HeroStage.Instance.Act(D.Party.Guid(id), v); break;   // everybody in the road's party does this
+                    case "live": Stage.Live = v != "0"; break;   // clicks and keys see the cameras run, as in the game
                     case "nofilm": DarkestDungeon3.Runtime.Dd1Audio.Hush = false; break;
                     case "sound": { var au = typeof(DarkestDungeon3.Runtime.Dd1Audio); var bf2 = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public;
                         string V(object o) => o == null ? "-" : (o.GetType().GetField("Sample", bf2)?.GetValue(o) ?? ((dynamic)null) ?? "tune") + " " + o.GetType().GetField("Loudness", bf2)?.GetValue(o) + ">" + o.GetType().GetField("Target", bf2)?.GetValue(o);

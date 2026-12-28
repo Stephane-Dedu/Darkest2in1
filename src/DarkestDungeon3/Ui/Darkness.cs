@@ -31,7 +31,8 @@ internal static class Darkness
     /// <summary>The same dark while the camera goes in on a hero: it leaves the torch and closes round them.</summary>
     /// <param name="near">How near the camera is, 0 to 1.</param>
     /// <param name="page">Where the scene's picture lies.</param>
-    internal static void Around(float light, float near, Rect page)
+    /// <param name="night">How dark the far edges are once it is there.</param>
+    internal static void Around(float light, float near, Rect page, float night = .8f)
     {
         if (Event.current.type != EventType.Repaint) return;
         var dark = Now(light);
@@ -39,7 +40,7 @@ internal static class Darkness
         Gui.Fill(page, new Color(0f, 0f, 0f, (1f - dark.Middle) * (1f - near)));
         float x = Mathf.Lerp(TorchDark.X, CloseUp.ChestX, near), y = Mathf.Lerp(TorchDark.Y, CloseUp.ChestY, near);
         float wide = 2f * Hem * Mathf.Lerp(dark.ReachX, 1080f, near), high = 2f * Hem * Mathf.Lerp(dark.ReachY, 760f, near);
-        GUI.color = new Color(0f, 0f, 0f, Mathf.Lerp(1f - dark.Far, .8f, near) * old.a);
+        GUI.color = new Color(0f, 0f, 0f, Mathf.Lerp(1f - dark.Far, night, near) * old.a);
         GUI.DrawTextureWithTexCoords(page, Falloff, new Rect(0.5f + (page.x - x) / wide, 0.5f + (y - page.yMax) / high, page.width / wide,
             page.height / high));
         GUI.color = old;

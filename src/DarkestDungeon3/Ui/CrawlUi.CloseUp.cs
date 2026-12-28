@@ -74,7 +74,7 @@ internal sealed partial class CrawlUi
         WithScene(frame, () =>
         {
             DrawHeroes(exp, partyInScene: true);
-            DrawNumbers(exp, partyInScene: true);
+            DrawNumbers(exp, partyInScene: true, Enlarged(near));
         });
         var old = GUI.color;
         float left = 1f - Shot.Dark(_closeTime);
@@ -218,12 +218,13 @@ internal sealed partial class CrawlUi
         DrawCloseDark(exp, view, near, frame);
     }
 
-    private static void DrawCloseDark(ExpeditionState exp, ExpeditionViewStage view, float near, Rect frame)
+    private void DrawCloseDark(ExpeditionState exp, ExpeditionViewStage view, float near, Rect frame)
     {
         var old = GUI.color;
         // A camp has no torch whose dark could close in.
         if (AtCamp(exp)) GUI.color = new Color(old.r, old.g, old.b, old.a * near);
-        Darkness.Around(view.TorchOver(exp.Light), near, frame);
+        if (_work != null) Darkness.Around(view.TorchOver(exp.Light), near, frame, WorkNight);
+        else Darkness.Around(view.TorchOver(exp.Light), near, frame);
         GUI.color = old;
     }
 

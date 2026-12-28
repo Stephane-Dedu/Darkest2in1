@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Core.Presentation;
@@ -55,6 +56,15 @@ internal sealed partial class CrawlUi
     private static string CurioName(string curio) =>
         (ExpeditionViewStage.HasProp(curio) ? null : NativeCurioArt.DisplayName(curio)) ?? CurioWords("str_curio_title_" + curio)
             ?? CurioWords("str_curio_title_" + Session.Current.Content.Curios.WordsOf(curio), HamletUi.Pretty(curio));
+
+    /// <summary>What DD1 says came of it. Some paintings came with words of their own.</summary>
+    internal static string CurioTold(CurioReport report)
+    {
+        string text = report.Text ?? HamletUi.Pretty(report.OutcomeType);
+        if (!ExpeditionViewStage.HasProp(report.CurioId)) return NativeCurioArt.ResultText(report.CurioId, text);
+        var words = CurioTelling.Keys(report, report.CurioId).Concat(CurioTelling.Keys(report, Session.Current.Content.Curios.WordsOf(report.CurioId)));
+        return words.Select(id => CurioWords(id)).FirstOrDefault(found => found != null) ?? text;
+    }
 
     // ---------------- something to deal with ----------------
 
@@ -219,12 +229,12 @@ internal sealed partial class CrawlUi
         using var _ = _entrance.Enter(report, report.Loot.Count > 0 ? "/ui/dungeon/loot_popup_chest" : null);
         page.Draw(CurioName(report.CurioId));
         string who = S.Save.Estate.Hero(report.HeroId)?.Name ?? "";
-        var lines = new List<string>();
-        // Some paintings came with words of their own; an object of the place is what DD1 says it is.
-        string Told(string text) => ExpeditionViewStage.HasProp(report.CurioId) ? text : NativeCurioArt.ResultText(report.CurioId, text);
-        lines.Add($"{who}: {Told(report.Text ?? HamletUi.Pretty(report.OutcomeType))}");
+        var lines = new List<string> { $"{who}: {CurioTold(report)}" };
+        if (report.OutcomeType == "Quest") lines.Add(report.Text);
         if (report.ItemUsed != null) lines.Add($"Used {HamletUi.Pretty(report.ItemUsed)}.");
-        lines.AddRange(report.Effects.Select(Told));
+        lines.AddRange(report.Buffs.Select(id => Dd1TrinketEffect.Adapt(S.Content.Buffs?.Get(id))).Where(e => e is { Idle: false }).Select(e => e.Text + " (Quest)"));
+        if (report.Light != 0f) lines.Add($"Light {report.Light:+0;-0}");
+        lines.AddRange(report.Wounds);
         if (report.QuirkGained != null) lines.Add($"Gained the quirk {HamletUi.QuirkName(report.QuirkGained)}.");
         if (report.Purged != null) lines.Add($"Rid of {HamletUi.QuirkName(report.Purged)}.");
         if (report.Scouted) lines.Add("The way ahead is revealed.");

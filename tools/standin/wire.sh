@@ -1,5 +1,6 @@
 #!/bin/bash
 # rebuild the stand-ins, join them to the engine's own DLLs and to the mod
+export UseSharedCompilation=false
 set -e
 cd /home/user/sim; R=/home/user/refs; P=${P:-/home/user/darkest2in1/src/DarkestDungeon3/bin/Release/net472}
 [ -n "$FULL" ] && dotnet patch/bin/Release/net8.0/patch.dll open open $P/DarkestDungeon3.dll $P/DarkestDungeon3.Core.dll

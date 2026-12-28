@@ -796,10 +796,13 @@ internal sealed class HeroStage : MonoBehaviour
     }
 
     /// <summary>A hero shows what has come over them, in a motion DD2 made for it. Not every model has one.</summary>
-    internal void Act(uint guid, string state)
+    /// <param name="blend">Seconds from the motion before into this one; 0 begins it at once.</param>
+    internal void Act(uint guid, string state, float blend = 0f)
     {
         var actor = _heroes.Find(h => h.guid == guid).actor;
-        if (PresentationReady(actor) && actor.HasAnimatorState(state)) actor.SetAnimatorState(state);
+        if (!PresentationReady(actor) || !actor.HasAnimatorState(state)) return;
+        if (blend > 0f && actor.GetCurrentAnimator() is { } animator) animator.CrossFadeInFixedTime(state, blend);
+        else actor.SetAnimatorState(state);
     }
 
     /// <summary>And stands, or sits at the fire, as before.</summary>

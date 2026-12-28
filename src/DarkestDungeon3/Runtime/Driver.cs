@@ -878,7 +878,8 @@ internal sealed partial class Driver : MonoBehaviour
         }
         if (report != null)
         {
-            Say($"{S.Save.Estate.Hero(heroId)?.Name}: {report.Text ?? report.OutcomeType}" +
+            Dd2Api.Torch = Expedition.Light;
+            Say($"{S.Save.Estate.Hero(heroId)?.Name}: {CrawlUi.CurioTold(report)}" +
                 (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : ""));
             if (report.Scouted) Dd1Audio.Play("/general/map/scout_start");
             if (report.QuirkGained != null) Dd1Audio.PlayAfter(QuirkAfter, S.Catalog.IsPositive(report.QuirkGained) ? "/general/char/quirk_pos" : "/general/char/quirk_neg");

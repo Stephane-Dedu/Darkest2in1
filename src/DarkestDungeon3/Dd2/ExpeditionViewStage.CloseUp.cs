@@ -13,6 +13,8 @@ internal struct CloseView
     public float X;
     /// <summary>How near the camera is, 0 to 1, and how much larger than on the road the hero stands there.</summary>
     public float Near, Size;
+    /// <summary>How much lower on the page than <see cref="CloseUp.ChestY"/> it shows a hero's chest.</summary>
+    public float Lower;
     /// <summary>What the place and the others lose of their light.</summary>
     public float Dark;
     /// <summary>What is left of the colours, and how far they have gone over to <see cref="Grade"/>.</summary>
@@ -30,6 +32,9 @@ internal sealed partial class ExpeditionViewStage
     private CloseView _close;
     private int _closeAsked = -10;
     private bool _closed;
+
+    // How much of the light of a resolve's close-up falls on a hero at work: many of them wear black.
+    private const float WorkLight = .45f;
 
     private bool Closing => Time.frameCount - _closeAsked <= 2;
 
@@ -51,9 +56,10 @@ internal sealed partial class ExpeditionViewStage
     {
         if (!Closing) return light;
         if (hero != _close.Hero) return light.Dimmed(CloseLight);
-        if (_close.Lit > 0f) return light.Scaled(_close.Lit);
         var seen = _close.Grade == CloseColours.Grade.Virtue ? HeroLight.Exalted : HeroLight.Seen;
-        return HeroLight.Mix(in light, in seen, _close.Near);
+        if (_close.Lit <= 0f) return HeroLight.Mix(in light, in seen, _close.Near);
+        var brighter = light.Scaled(_close.Lit);
+        return HeroLight.Mix(in brighter, in seen, WorkLight * _close.Near);
     }
 
     /// <summary>The colour table of the party's picture: DD2's, or its way over to one of DD1's.</summary>
@@ -100,6 +106,6 @@ internal sealed partial class ExpeditionViewStage
         aim = Vector3.Lerp(aim, hero + Vector3.up * (CloseUp.Chest * unit), near);
         width = Mathf.Lerp(width, 28.8f / (_close.Size * Away) * Near, near);
         horizontal = Mathf.Lerp(horizontal, .5f, near);
-        vertical = Mathf.Lerp(vertical, 1f - CloseUp.ChestY / 1080f, near);
+        vertical = Mathf.Lerp(vertical, 1f - (CloseUp.ChestY + _close.Lower) / 1080f, near);
     }
 }

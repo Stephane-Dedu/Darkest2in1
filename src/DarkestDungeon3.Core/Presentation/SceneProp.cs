@@ -167,27 +167,45 @@ public sealed class SceneProp
         float leftR = left.R * lamps, leftG = left.G * lamps, leftB = left.B * lamps;
         float rightR = right.R * lamps, rightG = right.G * lamps, rightB = right.B * lamps;
         const float toOne = 1f / 255f;
+        // The lamps are added up on their own small picture, and only the sum is spread over the paint.
+        var falls = new float[layer * 3];
+        for (int k = 0; k < layer; k++)
+        {
+            float open = planes[lamp + k] * toOne, fromLeft = planes[lamp + layer + k] * toOne;
+            float fromRight = planes[lamp + 2 * layer + k] * toOne, own = planes[lamp + 3 * layer + k] * toOne;
+            falls[k * 3] = skyR * open + leftR * fromLeft + rightR * fromRight + own;
+            falls[k * 3 + 1] = skyG * open + leftG * fromLeft + rightG * fromRight + own;
+            falls[k * 3 + 2] = skyB * open + leftB * fromLeft + rightB * fromRight + own;
+        }
+        var column = new int[Width];
+        var across = new float[Width];
+        for (int x = 0; x < Width; x++)
+        {
+            float lx = Math.Max(0f, Math.Min(_lampWidth - 1f, (x + .5f) * _lampWidth / Width - .5f));
+            column[x] = Math.Min((int)lx, Math.Max(0, _lampWidth - 2)) * 3;
+            across[x] = _lampWidth > 1 ? lx - column[x] / 3 : 0f;
+        }
+        var line = new float[Math.Max(2, _lampWidth) * 3];
         for (int y = 0, i = 0; y < Height; y++)
         {
             float ly = Math.Max(0f, Math.Min(_lampHeight - 1f, (y + .5f) * _lampHeight / Height - .5f));
-            int row = (int)ly * _lampWidth, next = Math.Min(_lampHeight - 1, (int)ly + 1) * _lampWidth;
+            int row = (int)ly * _lampWidth * 3, next = Math.Min(_lampHeight - 1, (int)ly + 1) * _lampWidth * 3;
             float down = ly - (int)ly;
+            for (int k = 0; k < _lampWidth * 3; k++) line[k] = falls[row + k] + (falls[next + k] - falls[row + k]) * down;
             for (int x = 0; x < Width; x++, i++)
             {
-                float lx = Math.Max(0f, Math.Min(_lampWidth - 1f, (x + .5f) * _lampWidth / Width - .5f));
-                int a = (int)lx, b = Math.Min(_lampWidth - 1, a + 1);
-                float across = lx - a, w11 = across * down, w10 = down - w11, w01 = across - w11, w00 = 1f - across - w10;
-                float Reaches(int k)
+                int at = i * 4, r = planes[paint + i], g = planes[paint + texels + i], b = planes[paint + 2 * texels + i];
+                picture[at + 3] = holes < 0 ? (byte)255 : planes[holes + i];
+                if ((r | g | b) == 0)       // ink stays black in any light, and there is much of it
                 {
-                    int here = lamp + k * layer;
-                    return (planes[here + row + a] * w00 + planes[here + row + b] * w01 + planes[here + next + a] * w10
-                        + planes[here + next + b] * w11) * toOne;
+                    picture[at] = picture[at + 1] = picture[at + 2] = 0;
+                    continue;
                 }
-                float open = Reaches(0), fromLeft = Reaches(1), fromRight = Reaches(2), own = Reaches(3);
-                picture[i * 4] = Shine(planes[paint + i], skyR * open + leftR * fromLeft + rightR * fromRight + own);
-                picture[i * 4 + 1] = Shine(planes[paint + texels + i], skyG * open + leftG * fromLeft + rightG * fromRight + own);
-                picture[i * 4 + 2] = Shine(planes[paint + 2 * texels + i], skyB * open + leftB * fromLeft + rightB * fromRight + own);
-                picture[i * 4 + 3] = holes < 0 ? (byte)255 : planes[holes + i];
+                int c = column[x];
+                float t = across[x];
+                picture[at] = Shine((byte)r, line[c] + (line[c + 3] - line[c]) * t);
+                picture[at + 1] = Shine((byte)g, line[c + 1] + (line[c + 4] - line[c + 1]) * t);
+                picture[at + 2] = Shine((byte)b, line[c + 2] + (line[c + 5] - line[c + 2]) * t);
             }
         }
         Smaller(picture);
@@ -213,10 +231,14 @@ public sealed class SceneProp
             for (int y = 0; y < nh; y++)
             {
                 int a = from + Math.Min(h - 1, y * 2) * w * 4, b = from + Math.Min(h - 1, y * 2 + 1) * w * 4;
-                for (int x = 0; x < nw; x++)
+                for (int x = 0, o = to + y * nw * 4; x < nw; x++, o += 4)
                 {
-                    int l = Math.Min(w - 1, x * 2) * 4, r = Math.Min(w - 1, x * 2 + 1) * 4, o = to + (y * nw + x) * 4;
-                    for (int c = 0; c < 4; c++) picture[o + c] = (byte)((picture[a + l + c] + picture[a + r + c] + picture[b + l + c] + picture[b + r + c] + 2) / 4);
+                    int l = Math.Min(w - 1, x * 2) * 4, r = Math.Min(w - 1, x * 2 + 1) * 4;
+                    int al = a + l, ar = a + r, bl = b + l, br = b + r;
+                    picture[o] = (byte)((picture[al] + picture[ar] + picture[bl] + picture[br] + 2) >> 2);
+                    picture[o + 1] = (byte)((picture[al + 1] + picture[ar + 1] + picture[bl + 1] + picture[br + 1] + 2) >> 2);
+                    picture[o + 2] = (byte)((picture[al + 2] + picture[ar + 2] + picture[bl + 2] + picture[br + 2] + 2) >> 2);
+                    picture[o + 3] = (byte)((picture[al + 3] + picture[ar + 3] + picture[bl + 3] + picture[br + 3] + 2) >> 2);
                 }
             }
             from = to; w = nw; h = nh;

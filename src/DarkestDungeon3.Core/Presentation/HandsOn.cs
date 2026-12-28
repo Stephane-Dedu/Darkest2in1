@@ -14,6 +14,8 @@ public sealed class HandsOn : ICloseUp
     {
         /// <summary>The hero has yet to do it.</summary>
         Pending,
+        /// <summary>It came to nothing.</summary>
+        Idle,
         Well,
         /// <summary>It harms whoever did it (DD1's investigate_emphasis).</summary>
         Badly,
@@ -23,31 +25,41 @@ public sealed class HandsOn : ICloseUp
 
     public const float In = .1f, Drift = 1f, Out = .3f;
     private const float Upset = 1f, Struck = 1.8f, UpsetShakes = 4f, TrapShakes = 7f;
-    private const float Large = 1.7f, Dusk = .4f, Night = .55f, Brighter = .4f;
+    private const float Large = 1.7f, Dusk = .3f, Night = .5f, Brighter = .4f, Glad = .5f, Rests = .6f, Jolt = .4f;
 
     /// <summary>DD1 shows whom a trap has caught twice as large.</summary>
     public const float Largest = 2f;
 
-    private readonly float _size;
-    private float _since = In;
+    private readonly float _size, _stays;
+    private float _since;
 
     /// <param name="size">How large it shows them, where the thing needs more room than usual.</param>
-    public HandsOn(float size = Large) => _size = size;
+    /// <param name="labour">Seconds of work before it is done. A chest opens at once; a trap or a heap of rubble takes its
+    /// time, and rattles meanwhile.</param>
+    public HandsOn(float size = Large, float labour = 0f)
+    {
+        _size = size;
+        _since = Opens = In + labour;
+        _stays = labour > 0f ? Rests : Drift;
+    }
 
     public Outcome Result { get; private set; }
 
     /// <summary>When the hero does it.</summary>
-    public static float Opens => In;
+    public float Opens { get; }
 
     /// <summary>What the deed led to, as soon as that is known.</summary>
     public void Turns(Outcome result, float at)
     {
         Result = result;
-        _since = Math.Max(In, at);
+        _since = Math.Max(Opens, at);
     }
 
+    /// <summary>When a hero who is glad of it shows it.</summary>
+    public float Cheers => _since + Math.Min(Glad, _stays * .4f);
+
     /// <summary>When it shows what the deed did to the hero: DD1 lets the second of looking pass first.</summary>
-    public float Tells => Result == Outcome.Sprung ? _since : _since + Drift;
+    public float Tells => Result == Outcome.Sprung ? _since : _since + _stays;
 
     /// <summary>The camera goes back.</summary>
     public float Leaves => Result switch
@@ -70,14 +82,19 @@ public sealed class HandsOn : ICloseUp
     /// <summary>How far a trap has changed the picture: from the first moment, or once it goes off in somebody's hands.</summary>
     private float Trapped(float t) => Result != Outcome.Sprung ? 0f : _since > In ? Fast((t - _since) / In) : 1f;
 
+    /// <summary>Whether the hero had to work at it.</summary>
+    private bool Laboured => Opens > In;
+
     /// <summary>How much brighter than on the road the hero and the thing are.</summary>
     public float Lit(float t) => 1f + Brighter * Near(t);
 
     /// <summary>How far the two have drawn together.</summary>
     public float Closer(float t) => Smooth((t - In) / Drift);
 
-    /// <summary>How far the thing swells upward as it opens, breaks or goes off: DD1's things move, these are of one piece.</summary>
-    public float Swell(float t) => Result == Outcome.Pending || t < _since ? 0f
+    /// <summary>How far the thing swells upward as it opens, breaks or goes off: DD1's things move, these are of one piece.
+    /// What the hero works at rattles, harder and harder.</summary>
+    public float Swell(float t) => Result == Outcome.Pending || t < _since
+        ? Laboured ? .022f * Share((t - In) / (Opens - In)) * (float)Math.Sin(58f * t) : 0f
         : .11f * (float)(Math.Exp(-7f * (t - _since)) * Math.Sin(24f * (t - _since)));
 
     public float Page(float t) => t < Leaves ? 1f - Share(t / In) : Smooth((t - Leaves) / Out);
@@ -89,9 +106,10 @@ public sealed class HandsOn : ICloseUp
         {
             Outcome.Badly => (UpsetShakes, Upset, 63f),
             Outcome.Sprung => (TrapShakes, Struck, 94f),
-            _ => (0f, 1f, 0f),
+            Outcome.Pending => (0f, 1f, 0f),
+            _ => (Laboured ? UpsetShakes : 0f, Jolt, 63f),   // it gives way
         };
-        float left = t < Tells ? 0f : strength * (1f - Share((t - Tells) / lasts));
+        float from = Result is Outcome.Badly ? Tells : _since, left = t < from ? 0f : strength * (1f - Share((t - from) / lasts));
         return left <= 0f ? (0f, 0f) : (left * (float)Math.Sin(t * wild), .55f * left * (float)Math.Sin(t * wild * 1.31f + 1.3f));
     }
 
@@ -100,7 +118,11 @@ public sealed class HandsOn : ICloseUp
 
     // ---- where everybody stands ----
 
-    private const float Pixels = 100f, Reach = 62f, Elbow = 110f, Room = 1500f, Apart = 172f, Drawn = 26f, Above = 5.4f;
+    private const float Pixels = 100f, Reach = 62f, Elbow = 110f, Room = 1500f, Apart = 172f, Drawn = 26f, Above = 6.1f;
+
+    /// <summary>How much lower on the page than in a resolve's close-up the heroes stand: whatever they work at may be taller
+    /// than they are, and the ground ends a little way before their feet.</summary>
+    public const float Lower = 70f;
 
     /// <summary>How a hero and a thing share the picture, in the road's pixels and in how much larger than there.</summary>
     public readonly struct Shot

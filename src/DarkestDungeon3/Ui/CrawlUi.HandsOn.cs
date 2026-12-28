@@ -15,7 +15,8 @@ namespace DarkestDungeon3.Ui;
 internal sealed partial class CrawlUi
 {
     private const float BackAway = .45f;       // the others stand this far behind, so that nobody walks through them
-    private const float HallThing = 1040f, RoomThing = 1180f;
+    private const float HallThing = 1040f, RoomThing = 1180f, WorkNight = .5f, Straightens = .16f;
+    private const float ByHand = 1f, WithATool = .7f, AtATrap = .9f;
     private HandsOn _work;
     private HandsOn.Shot _place;
     private ExpeditionState _workFor;
@@ -23,26 +24,33 @@ internal sealed partial class CrawlUi
     private string _worker;
     private uint _workerBody;
     private int _workSpot;
-    private bool _walkedIn, _workStruck, _workRests;
+    private bool _walkedIn, _workShown, _workRests;
 
     /// <summary>A hero goes to what stands here and does this to it. Where the camera cannot show it, it is only done.</summary>
-    private void LayHandsOn(string hero, Func<HandsOn.Outcome> deed)
+    /// <param name="labour">How long it takes them.</param>
+    private void LayHandsOn(string hero, Func<HandsOn.Outcome> deed, float labour = 0f)
     {
         if (_work != null) return;
         if (!CanShowWork(D.Expedition, hero)) deed();
-        else BeginWork(D.Expedition, hero, deed);
+        else BeginWork(D.Expedition, hero, deed, labour);
     }
 
-    private void Investigate(string hero, string item) => LayHandsOn(hero, () =>
-        D.Investigate(hero, item)?.Category(S.Catalog.IsPositive) == 0 ? HandsOn.Outcome.Badly : HandsOn.Outcome.Well);
+    private void Investigate(string hero, string item) => LayHandsOn(hero, () => D.Investigate(hero, item)?.Category(S.Catalog.IsPositive) switch
+    {
+        0 => HandsOn.Outcome.Badly,
+        2 => HandsOn.Outcome.Well,
+        _ => HandsOn.Outcome.Idle,
+    });
 
     private void ClearTheWay(bool byHand) => LayHandsOn(D.SelectedHeroId, () =>
     {
         D.ClearObstacle(byHand);
-        return HandsOn.Outcome.Well;
-    });
+        ExpeditionViewStage.Instance?.Collapse(D.Expedition.TileIndex);
+        return HandsOn.Outcome.Idle;
+    }, byHand ? ByHand : WithATool);
 
-    private void Disarm() => LayHandsOn(D.SelectedHeroId, () => D.DisarmTrap() ? HandsOn.Outcome.Well : HandsOn.Outcome.Sprung);
+    private void Disarm() => LayHandsOn(D.SelectedHeroId, () => D.DisarmTrap() ? HandsOn.Outcome.Well : HandsOn.Outcome.Sprung,
+        AtATrap);
 
     private static bool CanShowWork(ExpeditionState exp, string hero)
     {
@@ -61,7 +69,7 @@ internal sealed partial class CrawlUi
             if (!repaint || D.Caught is not { } caught) return false;
             D.Caught = null;
             if (!CanShowWork(exp, caught)) return false;
-            BeginWork(exp, caught, deed: null);
+            BeginWork(exp, caught, deed: null, labour: 0f);
         }
         UiRoot.ModalOpen = true;
         HurryCloseUp();
@@ -75,13 +83,15 @@ internal sealed partial class CrawlUi
             return false;
         }
         DrawShot(crawl, exp, view, party);
-        if (_work.Page(_closeTime) < 1f)
-            WithScene(HeroPictureRect(view.NearShown), () => DrawNumbers(exp, partyInScene: true,
-                Mathf.Lerp(1f, _work.Size(_closeTime) * 1920f / 2880f, view.NearShown)));
+        if (_work.Page(_closeTime) <= 0f)
+            WithScene(HeroPictureRect(view.NearShown), () => DrawNumbers(exp, partyInScene: true, Enlarged(view.NearShown)));
         return true;
     }
 
-    private void BeginWork(ExpeditionState exp, string hero, Func<HandsOn.Outcome> deed)
+    /// <summary>How much larger than on the road the scene's own picture shows the heroes while the camera is near.</summary>
+    private float Enlarged(float near) => _work == null ? 1f : Mathf.Lerp(1f, _work.Size(_closeTime) * 1920f / 2880f, near);
+
+    private void BeginWork(ExpeditionState exp, string hero, Func<HandsOn.Outcome> deed, float labour)
     {
         _workFor = exp;
         _worker = hero;
@@ -90,25 +100,30 @@ internal sealed partial class CrawlUi
         _deed = deed;
         _walkedIn = deed == null;
         _place = WorkPlace(exp);
-        _work = new HandsOn(_place.Size);
-        _workStruck = _workRests = false;
+        _work = new HandsOn(_place.Size, labour);
+        _workShown = _workRests = false;
         _closeTime = 0f;
         _closeFrame = Time.frameCount;
         if (_walkedIn) Strike();
-        else HeroStage.Instance.Act(_workerBody, "actout_caster");
+        else HeroStage.Instance.Act(_workerBody, "move_forward");   // a stride toward the thing, and there they lean
     }
 
     /// <summary>A trap goes off under the hero's hands or feet.</summary>
     private void Strike()
     {
         _work.Turns(HandsOn.Outcome.Sprung, _closeTime);
-        Flinch();
+        _workShown = true;
+        HeroStage.Instance?.Act(_workerBody, "impact_small");
     }
 
-    private void Flinch()
+    /// <summary>The hero shows what came of it: hurt, or glad.</summary>
+    private void ShowWork()
     {
-        _workStruck = true;
-        HeroStage.Instance?.Act(_workerBody, "impact_small");
+        bool hurt = _work.Result == HandsOn.Outcome.Badly;
+        if (_workShown || _work.Result == HandsOn.Outcome.Idle || _closeTime < (hurt ? _work.Tells : _work.Cheers)) return;
+        _workShown = true;
+        if (hurt) HeroStage.Instance?.Act(_workerBody, "impact_small");
+        else HeroStage.Instance?.Act(_workerBody, "actout_caster", Straightens);
     }
 
     /// <summary>Where hero and thing stand. The place may still glide to a halt under a party that walked into a trap.</summary>
@@ -122,7 +137,7 @@ internal sealed partial class CrawlUi
     private bool StepWork(ExpeditionState exp, ExpeditionViewStage view)
     {
         TickCloseTime();
-        if (_deed is { } deed && _closeTime >= HandsOn.Opens)
+        if (_deed is { } deed && _closeTime >= _work.Opens)
         {
             _deed = null;
             var result = deed();
@@ -133,11 +148,8 @@ internal sealed partial class CrawlUi
         float t = _closeTime;
         if (t >= _work.Ends || Rank(_worker) < 0) return false;
         if (_walkedIn) _place = WorkPlace(exp);
-        if (t >= _work.Tells)
-        {
-            if (_work.Result == HandsOn.Outcome.Badly && !_workStruck) Flinch();
-            WatchHeroes(exp);
-        }
+        ShowWork();
+        if (t >= _work.Tells) WatchHeroes(exp);
         else if (_conditionOf == exp) _conditionAt = Time.unscaledTime;   // what changed is told in its time
         if (!_workRests && t >= _work.Leaves)
         {
@@ -148,7 +160,7 @@ internal sealed partial class CrawlUi
         StandAround(near, _work.Closer(t));
         view.CloseOn(new CloseView
         {
-            Hero = _workerBody, X = _place.Middle, Near = near, Size = _work.Size(t), Dark = _work.Dark(t), Coloured = 1f,
+            Hero = _workerBody, X = _place.Middle, Lower = HandsOn.Lower, Near = near, Size = _work.Size(t), Dark = _work.Dark(t), Coloured = 1f,
             Lit = _work.Lit(t), Swell = _work.Swell(t), Spot = _workSpot,
         });
         return true;

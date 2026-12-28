@@ -28,6 +28,7 @@ public class HandsOnTests
     // trap: .1 s there, 1.8 s of shudders, .3 s back.
     [Theory]
     [InlineData(HandsOn.Outcome.Well, 1.1f)]
+    [InlineData(HandsOn.Outcome.Idle, 1.1f)]
     [InlineData(HandsOn.Outcome.Badly, 2.1f)]
     [InlineData(HandsOn.Outcome.Sprung, 1.9f)]
     public void It_lasts_as_long_as_in_DD1(HandsOn.Outcome result, float leaves)
@@ -38,6 +39,20 @@ public class HandsOnTests
         Assert.Equal((0f, 1f, 0f), (shot.Near(0f), shot.Page(0f), shot.Dark(0f)));
         Assert.Equal((1f, 0f), (shot.Near(leaves - .01f), shot.Page(leaves - .01f)));
         Assert.Equal((0f, 1f, 0f), (shot.Near(shot.Ends), shot.Page(shot.Ends), shot.Dark(shot.Ends)));
+    }
+
+    [Fact]
+    public void Rubble_rattles_until_it_gives_way()
+    {
+        var shot = new HandsOn(labour: 1f);
+        Assert.Equal(1.1f, shot.Opens, 3);
+        Assert.Equal(0f, shot.Swell(HandsOn.In));
+        Assert.True(Enumerable.Range(0, 40).Any(i => Math.Abs(shot.Swell(.7f + i * .01f)) > .01f));
+        shot.Turns(HandsOn.Outcome.Idle, 1.1f);
+        Assert.InRange(shot.Leaves, 1.5f, 1.8f);
+        Assert.True(Enumerable.Range(0, 20).Any(i => Math.Abs(shot.Shudder(1.12f + i * .01f).X) > 2f));
+        Assert.Equal((0f, 0f), shot.Shudder(1.05f));
+        Assert.Equal((0f, 0f), shot.Shudder(shot.Leaves));
     }
 
     [Fact]
@@ -94,7 +109,9 @@ public class HandsOnTests
         }
         // what is wide or high needs more room
         Assert.InRange(HandsOn.Beside(1300f, -4f, 4f, 3f).Size, 1.2f, 1.6f);
-        Assert.InRange(HandsOn.Beside(1300f, -1f, 1f, 5.5f).Size, 1.2f, 1.5f);
+        const float High = 5.5f;
+        float tall = HandsOn.Beside(1300f, -1f, 1f, High).Size;
+        Assert.InRange((High - CloseUp.Chest) * 100f * tall, 300f, CloseUp.ChestY + HandsOn.Lower);
         var caught = HandsOn.Caught(1040f);
         Assert.Equal((1040f, 2f), (caught.Middle, caught.Size));
     }

@@ -93,6 +93,22 @@ internal sealed partial class ExpeditionViewStage
         }
     }
 
+    /// <summary>The heap on this square comes down in a cloud of dust.</summary>
+    internal void Collapse(int spot)
+    {
+        if (!TryStand(spot, out var stand) || PropIndex?.TryGet(stand.Name, out var size) != true) return;
+        const int Clouds = 11;
+        for (int i = 0; i < Clouds; i++)
+        {
+            float roll = Mathf.Repeat(i * .618f, 1f);
+            _puffs[_nextPuff++ % _puffs.Length] = new Puff
+            {
+                X = stand.X + Mathf.Lerp(size.Left, size.Right, (i + .5f) / Clouds), Z = -.7f * roll, Born = Time.unscaledTime,
+                Force = .22f + .2f * roll, Size = 1.4f + 2.4f * roll, Side = roll < .5f ? 1 : -1,
+            };
+        }
+    }
+
     private static Color DustColour(string region) =>
         region switch { "dd2_city" => new Color(0.78f, 0.6f, 0.54f, 1f), "dd2_farm" => new Color(0.8f, 0.6f, 0.42f, 1f),
             "dd2_forest" => new Color(0.5f, 0.64f, 0.66f, 0.9f), _ => new Color(0.72f, 0.78f, 0.86f, 0.9f) };
