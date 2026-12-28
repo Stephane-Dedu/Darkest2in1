@@ -29,7 +29,8 @@ internal static class BodyMarks
         public BodySkin Skin;
         public Transform[] Bones;
         public Vector3[] Rest, Now;
-        public (int Bone, float Much)[][] Pulls;
+        public int[] Points;                                    // which of the body's these are
+        public (int Bone, float Much)[][] Pulls;                // null: the body hides its bones
         public Mesh Sheet;
         public Material Paint;
         public MarkKind Kind;
@@ -94,7 +95,7 @@ internal static class BodyMarks
             var (points, places, faces) = seen.Under(part, at, deep, along, length, width);
             if (faces.Count == 0) continue;
             var pulls = part.Skin.PullsOn(points);
-            for (int f = faces.Count - 3; f >= 0; f -= 3)
+            for (int f = pulls == null ? -1 : faces.Count - 3; f >= 0; f -= 3)
                 if (pulls[faces[f]] == null || pulls[faces[f + 1]] == null || pulls[faces[f + 2]] == null) faces.RemoveRange(f, 3);
             if (faces.Count == 0) continue;
             // The pictures' blood runs down: a mark that lies the other way round is turned over.
@@ -106,7 +107,7 @@ internal static class BodyMarks
             sheet.uv = places.ToArray();
             sheet.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), rest.Length).ToArray();
             sheet.triangles = faces.ToArray();
-            Marks.Add(new Mark { On = on, Body = part.Body, Skin = part.Skin, Bones = part.Body.bones, Rest = rest, Now = new Vector3[rest.Length], Pulls = pulls, Sheet = sheet,
+            Marks.Add(new Mark { On = on, Body = part.Body, Skin = part.Skin, Bones = part.Body.bones, Rest = rest, Now = new Vector3[rest.Length], Points = points.ToArray(), Pulls = pulls, Sheet = sheet,
                 Paint = paint, Kind = kind, Ember = ember, Since = Time.time, Number = _number });
         }
     }
@@ -124,6 +125,7 @@ internal static class BodyMarks
     {
         Remove(_ => true);
         Dead.Clear();
+        Skins.Clear();
         BodySkin.Forget();
     }
 
@@ -164,19 +166,24 @@ internal static class BodyMarks
         var high = Vector3.negativeInfinity;
         int known = -1;
         var bone = Matrix4x4.identity;
+        var skin = mark.Pulls == null ? SkinOf(mark.Body) : null;
         for (int i = 0; i < mark.Rest.Length; i++)
         {
             var point = Vector3.zero;
-            if (mark.Pulls[i] == null) continue;
-            foreach (var (number, much) in mark.Pulls[i])
+            if (skin != null) point = skin.Stands.MultiplyPoint3x4(skin.Points[mark.Points[i]]);
+            else
             {
-                if (number != known)
+                if (mark.Pulls[i] == null) continue;
+                foreach (var (number, much) in mark.Pulls[i])
                 {
-                    if (number >= mark.Bones.Length || mark.Bones[number] == null) return false;
-                    bone = Now(mark, number);
-                    known = number;
+                    if (number != known)
+                    {
+                        if (number >= mark.Bones.Length || mark.Bones[number] == null) return false;
+                        bone = Now(mark, number);
+                        known = number;
+                    }
+                    point += bone.MultiplyPoint3x4(mark.Rest[i]) * much;
                 }
-                point += bone.MultiplyPoint3x4(mark.Rest[i]) * much;
             }
             point += (eye - point).normalized * nearer;
             mark.Now[i] = point;
@@ -186,6 +193,29 @@ internal static class BodyMarks
         mark.Sheet.vertices = mark.Now;
         mark.Sheet.bounds = new Bounds((low + high) / 2f, high - low);
         return true;
+    }
+
+    private sealed class Skin
+    {
+        public readonly List<Vector3> Points = new();
+        public Matrix4x4 Stands;
+        public int Frame = -1;
+    }
+
+    private static readonly Dictionary<SkinnedMeshRenderer, Skin> Skins = new();
+    private static Mesh _pose;
+
+    // All of a body's skin as it is now, asked once a frame.
+    private static Skin SkinOf(SkinnedMeshRenderer body)
+    {
+        if (!Skins.TryGetValue(body, out var skin)) Skins[body] = skin = new Skin();
+        if (skin.Frame == Time.frameCount) return skin;
+        if (_pose == null) _pose = new Mesh { name = "DD3 skin", hideFlags = HideFlags.HideAndDontSave };
+        body.BakeMesh(_pose, useScale: true);
+        _pose.GetVertices(skin.Points);
+        skin.Stands = body.transform.localToWorldMatrix;
+        skin.Frame = Time.frameCount;
+        return skin;
     }
 
     // Where a bone has gone since the body was drawn, asked once a frame.

@@ -76,7 +76,7 @@ internal static class HiddenWorld
             if (baseCamera.targetTexture != null || !Covered)
             {
                 Drawn.Add(NameOf(baseCamera));
-                __state = Stopwatch.GetTimestamp();
+                __state = CameraSteps.Begin();
                 return true;
             }
             Spared.Add(NameOf(baseCamera));
@@ -87,8 +87,61 @@ internal static class HiddenWorld
         // How long the processor prepared this camera's picture, for the speed report.
         private static void Postfix(Camera baseCamera, long __state)
         {
-            if (__state != 0) FrameTally.Add(NameOf(baseCamera), Stopwatch.GetTimestamp() - __state);
+            if (__state == 0) return;
+            long took = Stopwatch.GetTimestamp() - __state;
+            FrameTally.Add(NameOf(baseCamera), took);
+            if (took >= Stopwatch.Frequency / 50) CameraSteps.Tell();
         }
+    }
+}
+
+/// <summary>Where a camera that held a frame up spent its time: getting ready (what it sees), its passes, handing them to the graphics
+/// card, or whoever listens to its end. Told for the speed report only.</summary>
+[HarmonyPatch]
+internal static class CameraSteps
+{
+    private static readonly string[] Names = { "of it: seeing", "of it: its passes", "of it: handed over", "of it: listeners" };
+    private static readonly long[] Took = new long[4];
+    private static long _since;
+    private static int _step = -1, _cleanups;
+
+    private static MethodBase TargetMethod() => Type.GetType("UnityEngine.Rendering.Universal.ScriptableRenderer, Unity.RenderPipelines.Universal.Runtime")
+        ?.GetMethods(BindingFlags.Instance | BindingFlags.Public).FirstOrDefault(method => method.Name == "Execute" && method.GetParameters().Length == 2);
+
+    private static bool Prepare(MethodBase original)
+    {
+        if (original != null) return true;
+        if (TargetMethod() == null) return false;
+        UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += (_, _) => Next(3);
+        return true;
+    }
+
+    internal static long Begin()
+    {
+        Array.Clear(Took, 0, Took.Length);
+        _cleanups = GC.CollectionCount(0);
+        _step = 0;
+        return _since = Stopwatch.GetTimestamp();
+    }
+
+    private static void Prefix() => Next(1);
+    private static void Postfix() => Next(2);
+
+    private static void Next(int step)
+    {
+        if (_step < 0) return;
+        long now = Stopwatch.GetTimestamp();
+        Took[_step] += now - _since;
+        (_step, _since) = (step, now);
+    }
+
+    internal static void Tell()
+    {
+        Next(3);
+        _step = -1;
+        for (int i = 0; i < Took.Length; i++)
+            if (Took[i] >= Stopwatch.Frequency / 200) FrameTally.Add(Names[i], Took[i]);
+        if (GC.CollectionCount(0) != _cleanups) FrameTally.Note("a memory clean-up while it was drawn");
     }
 }
 

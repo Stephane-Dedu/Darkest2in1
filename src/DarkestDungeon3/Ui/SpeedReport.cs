@@ -17,12 +17,13 @@ namespace DarkestDungeon3.Ui;
 internal sealed class SpeedReport : MonoBehaviour
 {
     private const float Hitch = .12f, SavedEvery = 20f;
-    private const int Sessions = 10, Hitches = 12;
+    private const int Sessions = 10, Hitches = 12, Late = 5;        // Unity tells of a frame's drawing up to four frames later
 
     private readonly Dictionary<string, FrameTimes> _times = new();
     private readonly List<(double Milliseconds, string Told)> _longest = new();
     private readonly Dictionary<(string Zone, string Doing), string> _names = new();
-    private readonly FrameTiming[] _gpu = new FrameTiming[1];
+    private readonly FrameTiming[] _gpu = new FrameTiming[1], _lately = new FrameTiming[Late + 3];
+    private (double Milliseconds, string Told, int Since)? _open;   // a long frame whose drawing Unity has yet to tell
     private readonly DateTime _began = DateTime.Now;
     private string _activity, _earlier;
     private float _since, _savedAt;
@@ -35,6 +36,8 @@ internal sealed class SpeedReport : MonoBehaviour
     {
         FrameParts.Begin();
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, _) => FrameTally.Add("scene " + scene.name + " came in", System.Diagnostics.Stopwatch.Frequency / 1000);
+        Application.logMessageReceived += Heard;
+        Application.lowMemory += () => FrameTally.Note("Windows is short of memory");
         _timesGpu = FrameTimingManager.IsFeatureEnabled();
         try { if (System.IO.File.Exists(File)) _earlier = System.IO.File.ReadAllText(File); }
         catch (Exception e) { Plugin.Log.LogWarning("[speed] the earlier sessions can't be read: " + e.Message); }
@@ -43,9 +46,20 @@ internal sealed class SpeedReport : MonoBehaviour
     // A window in the background is slowed down by Unity and Windows: neither side of the switch counts.
     private void OnApplicationFocus(bool focused) => _switched = true;
 
+    // DD2's pipeline says when it makes a camera's picture anew, which can hold a frame up.
+    private static void Heard(string text, string stack, LogType type)
+    {
+        const string Made = "Reallocated ";
+        if (!text.StartsWith("RTHandleAccessWrapper", StringComparison.Ordinal) || text.IndexOf(Made, StringComparison.Ordinal) is not (>= 0 and var at)) return;
+        string name = text.Substring(at + Made.Length);
+        int end = name.IndexOfAny(new[] { ' ', '!' });
+        FrameTally.Note("Unity made a picture anew, " + (end > 0 ? name.Substring(0, end) : name));
+    }
+
     private void LateUpdate()
     {
         if (_timesGpu) FrameTimingManager.CaptureFrameTimings();
+        if (_open is { } open && Time.frameCount - open.Since >= Late) Close();
         int collections = GC.CollectionCount(0), cleanups = collections - _collections;
         _collections = collections;
         double took = Time.unscaledDeltaTime * 1000.0;
@@ -56,7 +70,7 @@ internal sealed class SpeedReport : MonoBehaviour
             FrameTally.Into(times);
             if (_timesGpu && FrameTimingManager.GetLatestTimings(1, _gpu) > 0 && _gpu[0].gpuFrameTime > 0)
                 times.Spent("graphics card", _gpu[0].gpuFrameTime);
-            if (took >= Hitch * 1000) Remember(took, cleanups);
+            if (took >= Hitch * 1000) Remember(took);
         }
         string now = Application.isFocused ? Activity() : null;
         if (now != _activity || _switched)
@@ -72,16 +86,32 @@ internal sealed class SpeedReport : MonoBehaviour
     private void OnApplicationQuit()
     {
         if (_times.Count == 0) return;
+        if (_open != null) Close();
         Save();
         foreach (string line in Lines()) Plugin.Log.LogInfo("[speed] " + line);
     }
 
-    private void Remember(double took, int cleanups)
+    private void Remember(double took)
     {
-        double drawing = _timesGpu ? _gpu[0].cpuRenderThreadFrameTime : 0;
-        string told = string.Format(CultureInfo.InvariantCulture, "{0:0} ms: {1}, {2:0.0} s in{3}{4}{5}", took, _activity,
-            Time.unscaledTime - _since, cleanups > 0 ? ", with a memory clean-up" : "", FrameParts.Last,
-            drawing >= 20 ? $", Unity's drawing thread {drawing:0} ms" : "");
+        if (_open != null) Close();
+        _open = (took, string.Format(CultureInfo.InvariantCulture, "{0:0} ms: {1}, {2:0.0} s in{3}", took, _activity, Time.unscaledTime - _since, FrameParts.Last), Time.frameCount);
+    }
+
+    // The drawing thread and the card had their part in it, or not.
+    private void Close()
+    {
+        var (took, told, _) = _open.Value;
+        _open = null;
+        uint known = _timesGpu ? FrameTimingManager.GetLatestTimings((uint)_lately.Length, _lately) : 0;
+        double drawing = 0, card = 0;
+        for (int i = 0; i < known; i++)
+        {
+            drawing = Math.Max(drawing, _lately[i].cpuRenderThreadFrameTime);
+            card = Math.Max(card, _lately[i].gpuFrameTime);
+        }
+        if (drawing >= 20) told += $", Unity's drawing thread {drawing:0} ms";
+        if (card >= 20) told += $", the graphics card {card:0} ms";
+        if (CardMemory.Now is { } memory) told += $"; {memory.Used} of {memory.Room} MB of its memory taken";
         Plugin.Log.LogInfo("[hitch] " + told);
         _longest.Add((took, told));
         if (_longest.Count <= Hitches) return;
@@ -106,7 +136,8 @@ internal sealed class SpeedReport : MonoBehaviour
             string title = string.Format(CultureInfo.InvariantCulture,
                 "{0:d MMMM HH:mm}, mod of {1:d MMMM HH:mm}, {2} ({3} MB), {4} ({5} threads), {6} MB, window {7}x{8}, vertical sync {9}, at most {10} a second, {11} MB in use by scripts",
                 _began, built, SystemInfo.graphicsDeviceName, SystemInfo.graphicsMemorySize, SystemInfo.processorType, SystemInfo.processorCount,
-                SystemInfo.systemMemorySize, Screen.width, Screen.height, QualitySettings.vSyncCount, Application.targetFrameRate, GC.GetTotalMemory(false) >> 20);
+                SystemInfo.systemMemorySize, Screen.width, Screen.height, QualitySettings.vSyncCount, Application.targetFrameRate, GC.GetTotalMemory(false) >> 20)
+                + (CardMemory.Now is { } card ? $", {card.Used} of {card.Room} MB on the card" : "");
             Directory.CreateDirectory(Path.GetDirectoryName(File));
             System.IO.File.WriteAllText(File, SpeedLog.With(_earlier, title, Lines(), Sessions));
         }

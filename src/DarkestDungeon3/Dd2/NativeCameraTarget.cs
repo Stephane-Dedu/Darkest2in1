@@ -31,6 +31,7 @@ internal sealed class NativeCameraTarget
         }
         if (target.width == width && target.height == height && target.graphicsFormat == format && target.IsCreated())
             return false;
+        Runtime.FrameTally.Note("a camera's picture made anew");
         camera.targetTexture = null;
         target.Release();
         target.width = width;

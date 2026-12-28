@@ -16,6 +16,7 @@ internal static class FrameParts
     private static long[][] _frames;
     private static int _open = -1, _first, _frame;
     private static long _since;
+    private static readonly int[] Collections = new int[4];     // how often memory had been cleaned up when each frame began
 
     public static void Begin()
     {
@@ -60,6 +61,8 @@ internal static class FrameParts
             Array.Copy(_frames, 0, _frames, 1, 3);
             Array.Clear(oldest, 0, oldest.Length);
             _frames[0] = oldest;
+            Array.Copy(Collections, 0, Collections, 1, 3);
+            Collections[0] = GC.CollectionCount(0);
             _frame = Time.frameCount;
             FrameTally.Next();
         }
@@ -87,6 +90,7 @@ internal static class FrameParts
             if (_names == null || Time.frameCount - _frame > 1) return "";
             int longest = Enumerable.Range(1, 3).OrderByDescending(frame => _frames[frame].Sum()).First();
             return $", {Milliseconds(_frames[longest].Sum()):0} ms by the processor's clock, {longest} back"
+                + (Collections[longest - 1] != Collections[longest] ? ", with a memory clean-up" : "")
                 + string.Join("", Enumerable.Range(0, _names.Length).Where(i => Ms(i) >= 20.0).OrderByDescending(Ms).Take(3)
                 .Select(i => $", {_names[i]} {Ms(i):0} ms")) + FrameTally.Of(longest);
             static double Milliseconds(long ticks) => (double)ticks * 1000.0 / (double)Stopwatch.Frequency;

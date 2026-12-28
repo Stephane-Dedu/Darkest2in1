@@ -13711,3 +13711,18 @@ effects are added. To judge there: the freeze, the throw, the ball, whether mark
   no longer waits (`DeadEnemyWatch.AtOnce`), and writes one line for each instead of eight.
 - The stand-in drew what is painted outside `OnGUI` through the last page's matrix: in a window other than 1920x1080 the place behind a fight came out too large or too small. Mended;
   `WINDOW=2880x1620` sets the size. In the real game, at 1600x900, it was always right (his own `scenery-check` pictures).
+
+## 2026-12-28 · The owner's session of 11:08 (build 06f896e, Shroud, four fights): what held frames up
+
+- No error of the mod. Fights 9.6 ms a frame (104 a second), everything else 117 to 119. The Highwayman was not in the party: no blow, ball or cut was seen, only blight and burns.
+- **133 ms, 13.8 s into the first fight**, in `LateUpdate`: the first blight on a brigand. A body whose skin was not known yet was asked for up to 42 bones at once, and all of
+  that code ran for the first time. Now a fight learns its bodies while nobody strikes, one question in every other frame, enemies first (`Blows.Study`, `BodySkin.Prepare`);
+  a mark that comes earlier still asks at once, only for the bones near it. The loops are written out for Mono, measured there on 20,000 points: a question .71 to .22 ms, the body on the
+  picture 3.1 to .6, the skin under a point .93 to .54, the bones of a mark 1.4 to .03. A body of our own (Sir Vilhelm) is readable and is simply read.
+- **The Flayer took no marks**: of the 150 bodies in DD2's faction bundles it is the only one whose bones are hidden (`bones` is empty). For it Unity is asked every frame where the skin is.
+- **297 and 576 ms, 148 and 145 ms** inside "DD3 expedition fight camera", which draws the place behind a fight 30 times a second. Four of four (and all earlier ones: 129 to 188 ms) hit that
+  camera, though three frames of four have none: it is something of its own, not a general wait. Ruled out by reading: our colour pass (timed by itself), shaders (three tiny ones), a new
+  camera picture at every frame (DD2's pipeline keeps one for each target and says so in Unity's log when it makes one). Still unknown. The next log tells more:
+  `CameraSteps` splits a camera of 20 ms or more into seeing, its passes, handing over and listeners; the report now says which frame had the memory clean-up (it was one or two frames
+  off before), when a picture was made anew, how long the drawing thread and the card took (asked five frames later, when Unity knows), and how full the card is
+  (`Runtime/CardMemory.cs`: Windows' own answer, DXGI `QueryVideoMemoryInfo`; tried here against a small library that answers like it).

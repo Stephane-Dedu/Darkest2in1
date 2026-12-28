@@ -64,6 +64,8 @@ internal static class Blows
     private static readonly Flecks Air = new();
     private static readonly List<Vector3> Points = new();
     private static Mesh _pose;
+    private static readonly List<SkinnedMeshRenderer> Bodies = new();   // of this fight, those who take marks first
+    private static float _looked;
     private static bool _listens, _failed, _expected;
 
     /// <summary>Every frame of a fight, before DD2 poses anybody.</summary>
@@ -84,6 +86,8 @@ internal static class Blows
         Misses.Clear();
         Stains.Clear();
         Air.Clear();
+        Bodies.Clear();
+        _looked = 0f;
         BodyMarks.End();
         ExpeditionViewStage.Instance?.Heal();
         _failed = _expected = false;
@@ -170,7 +174,7 @@ internal static class Blows
         try
         {
             if (!_expected && _listens) { _expected = true; BodyMarks.Expect(); }
-            if (Swings.Count == 0 && Misses.Count == 0 && Stains.Count == 0 && !Air.Any) return;
+            if (Swings.Count == 0 && Misses.Count == 0 && Stains.Count == 0 && !Air.Any) { Study(); return; }
             var camera = Camera.main;
             if (camera == null) return;
             float step = Mathf.Min(Time.deltaTime, Step);
@@ -199,6 +203,20 @@ internal static class Blows
             }
         }
         catch (Exception e) { Fail(e); }
+    }
+
+    // While nobody strikes: how the skin of everybody here goes with the bones, a little in every other frame, so that no mark has to wait for it.
+    private static void Study()
+    {
+        if (!_listens || (Time.frameCount & 1) != 0) return;
+        if (Time.time - _looked > 1.5f)
+        {
+            _looked = Time.time;
+            Bodies.Clear();
+            foreach (var fighter in Dd2Figures.Fighting.Where(fighter => fighter.ActorInstance != null).OrderBy(fighter => fighter.ActorInstance.TeamIndex == BattleTeams.HERO_TEAM_INDEX ? 1 : 0))
+                Bodies.AddRange(SeenBody.BodiesOf(fighter));
+        }
+        BodySkin.Prepare(Bodies);
     }
 
     private static void Act(Swing swing, Camera camera, bool begins, float step)

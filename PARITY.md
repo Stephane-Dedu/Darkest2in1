@@ -1380,6 +1380,11 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 - [?] A fallen hero's panel with "-39973/28" life for a second after the fight: the panel turns to the next living hero at once.
 - [?] F10 clears the field at once.
 
+### From the log of his session of 28 December 2026, 11:08 (build 06f896e)
+- [?] The first blight of a fight no longer holds a frame up (133 ms): bodies are learnt while nobody strikes.
+- [?] The Flayer takes marks too: it hides its bones and took none.
+- [ ] Frames of 145 to 576 ms inside the camera that draws the place behind a fight, one to three in a fight: cause unknown, the next log splits them up.
+
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at
    camp and in a fight (there in DD2's own pause). Drawn in the stand-in; Vilhelm and the Shieldbreaker have no gesture for it yet.

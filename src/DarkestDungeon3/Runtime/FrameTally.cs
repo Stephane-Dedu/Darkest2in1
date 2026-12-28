@@ -36,10 +36,18 @@ internal static class FrameTally
         Frames[0][what] = (sum.Count + 1, sum.Milliseconds + ticks * 1000.0 / Stopwatch.Frequency);
     }
 
+    /// <summary>Something that happened in this frame, without its time.</summary>
+    public static void Note(string what)
+    {
+        Frames[0].TryGetValue(what, out (int Count, double Milliseconds) sum);
+        Frames[0][what] = (sum.Count + 1, 0);
+    }
+
     public static string Of(int before) =>
-        string.Join("", Frames[before].Where(entry => entry.Value.Milliseconds >= 1.0)
+        string.Join("", Frames[before].Where(entry => entry.Value.Milliseconds is 0 or >= 1.0)
             .OrderByDescending(entry => entry.Value.Milliseconds)
-            .Select(entry => $", {entry.Key} {entry.Value.Count} in {entry.Value.Milliseconds:0} ms"));
+            .Select(entry => entry.Value.Milliseconds > 0 ? $", {entry.Key} {entry.Value.Count} in {entry.Value.Milliseconds:0} ms"
+                : $", {entry.Key}" + (entry.Value.Count > 1 ? $" ({entry.Value.Count} times)" : "")));
 
     internal readonly struct Timed : IDisposable
     {
