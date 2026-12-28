@@ -770,11 +770,11 @@ def shamblers_altar():
 @prop('altar_of_the_past', kind='room')
 def altar_of_the_past():
     """In the last room of a quest for an old boss. "Used" is what is left of it when he has fallen."""
-    candles, skulls = part('city', 'city_prop_candles_01'), part('forest', 'forest_bones_piles_03')
-    wax = candles.tint(.95, 1.12, 1.05)
-    whole = (altar.altar() + wax.size(.40).at(-.80, 1.57, -.28) + wax.size(-.36, .36, .36).at(.82, 1.57, -.26) + skulls.size(.62).at(-1.20, .10, -.78).tint(.72, .78, .84)
-             + wax.size(.42).at(1.30, .18, -.72))
-    dead = altar.altar(broken=True) + skulls.size(.62).at(-1.20, .10, -.78).tint(.55, .6, .66)
+    skulls = part('forest', 'forest_bones_piles_03')
+    lives = altar.altar()
+    whole = lives + skulls.size(.58).at(2.02, 0, -.98).tint(.72, .78, .84) + skulls.size(-.42, .42, .42).at(-.62, .02, -1.50).tint(.66, .72, .78)
+    whole.limbs = lives.limbs                                # its arms, eyes and lids move by themselves
+    dead = altar.altar(broken=True) + skulls.size(.58).at(1.30, 0, -1.52).tint(.55, .6, .66)
     return whole, used(dead, .82)
 
 

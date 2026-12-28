@@ -116,9 +116,12 @@ public readonly struct SceneStand : IEquatable<SceneStand>
     public readonly bool Used;
     /// <summary>Where it stands: along the way the party walks, and how far behind the party's line.</summary>
     public readonly float X, Z;
+    /// <summary>The place is dark: only its own light falls on it.</summary>
+    public readonly bool Alone;
 
-    public SceneStand(ExpeditionViewPack.Scene place, bool mirrored, int spot, string name, bool used, float x, float z)
+    public SceneStand(ExpeditionViewPack.Scene place, bool mirrored, int spot, string name, bool used, float x, float z, bool alone = false)
     {
+        Alone = alone;
         Place = place;
         Mirrored = mirrored;
         Spot = spot;
@@ -129,17 +132,18 @@ public readonly struct SceneStand : IEquatable<SceneStand>
     }
 
     public SceneStand As(bool used) => new(Place, Mirrored, Spot, Name, used, X, Z);
+    public SceneStand InTheDark() => new(Place, Mirrored, Spot, Name, Used, X, Z, alone: true);
 
     /// <summary>The place's light where it stands.</summary>
     public HeroLight Light => Place.LightAt(X, Place.AnchorX, Mirrored);
 
     public bool Equals(SceneStand other) => ReferenceEquals(Place, other.Place) && Mirrored == other.Mirrored
-        && Spot == other.Spot && Used == other.Used && X == other.X && Z == other.Z && Name == other.Name;
+        && Spot == other.Spot && Used == other.Used && X == other.X && Z == other.Z && Alone == other.Alone && Name == other.Name;
 
     public override bool Equals(object obj) => obj is SceneStand other && Equals(other);
 
     public override int GetHashCode() =>
-        ((Name?.GetHashCode() ?? 0) * 31 + X.GetHashCode()) * 31 + (Place?.GetHashCode() ?? 0) + (Used ? 1 : 0) + (Mirrored ? 2 : 0);
+        ((Name?.GetHashCode() ?? 0) * 31 + X.GetHashCode()) * 31 + (Place?.GetHashCode() ?? 0) + (Used ? 1 : 0) + (Mirrored ? 2 : 0) + (Alone ? 4 : 0);
 }
 
 /// <summary>

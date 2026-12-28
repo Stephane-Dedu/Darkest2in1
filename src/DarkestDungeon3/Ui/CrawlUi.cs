@@ -40,6 +40,7 @@ internal sealed partial class CrawlUi
         var crawl = D.Crawl;
         var exp = D.Expedition;
         if (crawl == null || exp == null) return;
+        if (Event.current.type == EventType.Repaint) ExpeditionViewStage.Instance?.Notice(Event.current.mousePosition);
         string zone = Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon);   // DD1 props and art fallback
         SelectWhoStands();
         // While a hero sheet is open, the dungeon under it is only painted: clicks belong to the sheet.

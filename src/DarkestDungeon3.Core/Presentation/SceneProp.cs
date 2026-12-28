@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using DarkestDungeon3.Core.Dungeon;
 
 namespace DarkestDungeon3.Core.Presentation;
@@ -33,6 +35,11 @@ public sealed class SceneProp
     /// <summary>How dark each point of that patch is, nearest row first.</summary>
     public byte[] Shade { get; private set; }
 
+    /// <summary>What of it moves by itself: its limbs, and for every point which of them it belongs to (from 1; 0: none) and how
+    /// far along it that is (0 to 255). Empty for everything that only stands there.</summary>
+    public IReadOnlyList<PropLimb> Limbs { get; private set; } = Array.Empty<PropLimb>();
+    internal byte[] LimbOf = Array.Empty<byte>(), Along = Array.Empty<byte>();
+
     // The file's planes lie one behind the other: red, green, blue; sky, left lamp, right lamp, own light; the holes.
     private byte[] _planes;
     private int _lampWidth, _lampHeight, _paintAt, _lampsAt, _holesAt;
@@ -43,8 +50,9 @@ public sealed class SceneProp
     public static SceneProp Read(byte[] file, Func<int, byte[]> lend = null)
     {
         if (file == null || file.Length < HeadBytes || file.Length > MaxBytes || file[0] != 'D' || file[1] != 'D' || file[2] != '3'
-            || file[3] != 'P' || BitConverter.ToInt32(file, 4) != 1)
+            || file[3] != 'P' || BitConverter.ToInt32(file, 4) is < 1 or > 2)
             throw new InvalidDataException("Not a baked object");
+        bool moves = BitConverter.ToInt32(file, 4) == 2;
         int Head(int i, int most)
         {
             int n = BitConverter.ToInt32(file, 4 + 4 * i);
@@ -58,8 +66,9 @@ public sealed class SceneProp
         };
         int texels = prop.Width * prop.Height, lamps = prop._lampWidth * prop._lampHeight, shade = prop.ShadeWidth * prop.ShadeHeight;
         int body = Head(10, MaxBody);
+        int still = points * 16 + (solid + cut) * 4 + texels * (cut > 0 ? 4 : 3) + lamps * 4 + shade, limbs = moves ? body - still - points * 2 : 0;
         if (points < 3 || texels == 0 || lamps == 0 || solid % 3 != 0 || cut % 3 != 0 || solid + cut == 0
-            || body != points * 16 + (solid + cut) * 4 + texels * (cut > 0 ? 4 : 3) + lamps * 4 + shade)
+            || (moves ? limbs <= 0 || limbs % PropLimb.Bytes != 0 || limbs > 255 * PropLimb.Bytes : body != still))
             throw new InvalidDataException("Baked object does not add up");
         float Number(int i)
         {
@@ -97,6 +106,11 @@ public sealed class SceneProp
         prop._holesAt = from += lamps * 4;
         if (cut > 0) from += texels;
         prop.Shade = Take<byte>(shade, 1);
+        if (!moves) return prop;
+        (prop.LimbOf, prop.Along) = (Take<byte>(points, 1), Take<byte>(points, 1));
+        var numbers = Take<float>(limbs / 4, 4);
+        prop.Limbs = Enumerable.Range(0, limbs / PropLimb.Bytes).Select(i => new PropLimb(numbers, i * PropLimb.Bytes / 4)).ToList();
+        if (prop.LimbOf.Any(limb => limb > prop.Limbs.Count)) throw new InvalidDataException("Baked object has a limb too many");
         return prop;
     }
 

@@ -23,6 +23,7 @@ import crafted
 import fresh
 import props
 import soft
+import things
 import view
 
 DENSITY = 210            # picture points for one unit of the place: the road shows 100 of 1920, a close-up of a hero at work 170 to 200
@@ -69,6 +70,60 @@ def seen(thing):
         touch = np.isin(m.faces, points).all(1) & facing
         keep[k] |= touch
     return keep
+
+
+# ---- what moves by itself (the altar's arms, eyes, lids and candle flames: `thing.limbs`) ----
+
+ARM, EYE, UPPER, LOWER, FLAME = 1, 2, 3, 4, 5
+
+
+def _limb_of(name, limbs):
+    """The number of the limb a part belongs to, from 1, or 0: "arm3 cup" is part of "arm3"."""
+    for k, limb in enumerate(limbs):
+        if name == limb['name'] or name.startswith(limb['name'] + ' '):
+            return k + 1
+    return 0
+
+
+def _turned(points, at, yaw=0., pitch=0.):
+    """Points of an eye or a lid when it has turned: to the viewer's right, and up (degrees)."""
+    a, b = np.radians(yaw), np.radians(pitch)
+    p = points - at
+    p = p @ np.array([[1, 0, 0], [0, np.cos(b), np.sin(b)], [0, -np.sin(b), np.cos(b)]])
+    p = p @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    return (p + at).astype(np.float32)
+
+
+def poses(thing, limbs):
+    """How else it may look: its eyes turned all ways, their lids shut and wide open."""
+    for yaw, pitch, open_ in ((-34, 0, 1.), (34, 0, 1.), (0, 20, 1.4), (0, -20, 1.4), (0, 0, 0.), (0, 0, .5)):
+        out = []
+        for m in thing.meshes:
+            k = _limb_of(m.name, limbs)
+            limb = limbs[k - 1] if k else None
+            p = m.points
+            if limb and limb['kind'] == EYE:
+                p = _turned(p, limb['at'], yaw, pitch)
+            elif limb and limb['kind'] in (UPPER, LOWER):
+                p = _turned(p, limb['at'], 0, (open_ - 1) * (limb['size'] + 2) * (1 if limb['kind'] == UPPER else -1))
+            new = things.Mesh.__new__(things.Mesh)
+            new.__dict__.update(m.__dict__)
+            new.points = p
+            out.append(new)
+        yield things.Thing(out)
+
+
+def reach(points, limb):
+    """How far along its arm each point is, 0 to 1."""
+    if limb['kind'] != ARM:
+        return np.ones(len(points))
+    path = limb['path']
+    near = (((points[:, None] - path[None, :, :3]) ** 2).sum(2)).argmin(1)
+    # between the nearest point of the line and its neighbours
+    a, b = path[np.maximum(near - 1, 0)], path[np.minimum(near + 1, len(path) - 1)]
+    way = b[:, :3] - a[:, :3]
+    t = np.clip(((points - a[:, :3]) * way).sum(1) / np.maximum((way ** 2).sum(1), 1e-9), 0, 1)
+    return a[:, 3] + (b[:, 3] - a[:, 3]) * t
 
 
 def rays_for(thing):
@@ -153,8 +208,14 @@ def ground_shadow(thing, rays, step=24, margin=.8):
 
 
 def bake(thing):
+    limbs = getattr(thing, 'limbs', None)
     thing = thing.cut((0, 1, 0), -.06)[1]
     keep = seen(thing)
+    for pose in poses(thing, limbs) if limbs else ():
+        # only what turns may show another side; the arms hardly move
+        for k, (m, other) in enumerate(zip(thing.meshes, seen(pose))):
+            if (n := _limb_of(m.name, limbs)) and limbs[n - 1]['kind'] != ARM:
+                keep[k] |= other
     blocks = rays_for(thing)
     parts = [(m, k) for m, k in zip(thing.meshes, keep) if k.any()]
     density = DENSITY
@@ -176,7 +237,7 @@ def bake(thing):
     lh, lw = (max(4, int(round(side * LIGHT / density / 4)) * 4) for side in (h, w))
     lamp = np.zeros((lh, lw, 4), np.float32)
     fine, coarse = np.zeros((h * 2, w * 2), bool), np.zeros((lh, lw), bool)
-    points, uvs, solid, cut = [], [], [], []
+    points, uvs, solid, cut, moves = [], [], [], [], []
     first = 0
     for i, (m, k) in enumerate(parts):
         back, faces, uv = atlas[i]
@@ -209,6 +270,10 @@ def bake(thing):
             held |= mine
         points.append(p)
         uvs.append(uv)
+        if limbs:
+            n = _limb_of(m.name, limbs)
+            far = reach(p, limbs[n - 1]) if n else np.zeros(len(p))
+            moves.append(np.stack([np.full(len(p), n), np.round(far * 255)], 1).astype(np.uint8))
         (cut if m.paint.cut else solid).append(faces + first)
         first += len(p)
     colour, lamp = grow(colour, fine, 6), grow(lamp, coarse, 3)
@@ -217,11 +282,12 @@ def bake(thing):
     shadow = ground_shadow(thing, blocks)
     empty = np.zeros((0, 3), np.int32)
     return dict(points=np.concatenate(points), uv=np.concatenate(uvs), solid=np.concatenate(solid) if solid else empty,
-                cut=np.concatenate(cut) if cut else empty, colour=colour, lamp=lamp, shadow=shadow, box=thing.box)
+                cut=np.concatenate(cut) if cut else empty, colour=colour, lamp=lamp, shadow=shadow, box=thing.box,
+                limbs=limbs, moves=np.concatenate(moves) if limbs else None)
 
 
 def pack(b):
-    """The file: 'DD3P', version, then sizes, then everything deflated."""
+    """The file: 'DD3P', version, then sizes, then everything deflated. Version 2: some of it moves by itself."""
     colour, lamp = b['colour'], b['lamp']
     h, w = colour.shape[:2]
     has_cut = len(b['cut']) > 0
@@ -236,10 +302,14 @@ def pack(b):
         b['solid'].astype('<i4').tobytes(), b['cut'].astype('<i4').tobytes(),
         np.moveaxis(rows, 2, 0).tobytes(), np.moveaxis(layers, 2, 0).tobytes(),
         np.clip(np.round(colour[:, :, 3] * 255), 0, 255).astype(np.uint8).tobytes() if has_cut else b'', shade.tobytes()])
+    if b['limbs']:
+        # for every point its limb and how far along it is; then the limbs: kind, where, how large, how much and when it sways, which eye
+        body += b['moves'][:, 0].tobytes() + b['moves'][:, 1].tobytes()
+        body += np.array([[limb['kind'], *limb['at'], limb['size'], limb.get('sway', 0.), limb.get('phase', 0.), limb.get('eye', 0)] for limb in b['limbs']], '<f4').tobytes()
     deflate = zlib.compressobj(9, zlib.DEFLATED, -15)
     packed = deflate.compress(body) + deflate.flush()
     low, high = b['box']
-    head = HEAD.pack(b'DD3P', 1, len(b['points']), b['solid'].size, b['cut'].size, w, h, lamp.shape[1], lamp.shape[0],
+    head = HEAD.pack(b'DD3P', 2 if b['limbs'] else 1, len(b['points']), b['solid'].size, b['cut'].size, w, h, lamp.shape[1], lamp.shape[0],
                        shade.shape[1], shade.shape[0], len(body), *rect, *low, *high)
     return head + packed
 

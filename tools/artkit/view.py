@@ -23,8 +23,9 @@ def shows(m, x=0.):
     return ((EYE + [x, 0, 0] - corner.mean(1)) * flat).sum(1) > 0
 
 
-def shot(thing, width=420, height=460, ground=(58, 52, 50), back=(92, 96, 104), light=None, ruler=True, big=2, floor=60, strict=False):
-    """thing in front of a plain wall; ruler: a grey hero of 2.8 beside it; strict: without what looks away, as the game draws it."""
+def shot(thing, width=420, height=460, ground=(58, 52, 50), back=(92, 96, 104), light=None, ruler=True, big=2, floor=60, strict=False, full=False):
+    """thing in front of a plain wall; ruler: a grey hero of 2.8 beside it; strict: without what looks away, as the game draws it;
+    full: `big` times as large, to look at it closely."""
     w, h = width * big, height * big
     base = h - floor * big
     picture = soft.Picture(w, h)
@@ -59,7 +60,8 @@ def shot(thing, width=420, height=460, ground=(58, 52, 50), back=(92, 96, 104), 
         if m.paint.cut:
             rgb = np.where(c[:, 3:] < .4, colour[mine], rgb)
         colour[mine] = rgb
-    return Image.fromarray((colour.clip(0, 1) * 255).astype(np.uint8)).resize((width, height), Image.BOX)
+    out = Image.fromarray((colour.clip(0, 1) * 255).astype(np.uint8))
+    return out if full else out.resize((width, height), Image.BOX)
 
 
 def page(out, columns, things, **how):

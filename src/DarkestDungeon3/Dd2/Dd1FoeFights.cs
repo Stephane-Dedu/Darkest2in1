@@ -27,6 +27,8 @@ namespace DarkestDungeon3.Dd2;
 internal static class Dd1FoeFights
 {
     private static readonly Dictionary<uint, Dd1FoeInAction> Acting = new();
+    private static readonly HashSet<uint> JustHurt = new();     // whom a blow has hurt in this turn
+    private static string _lastSkill;                           // DD1's name of the skill a monster has used in it
     private static Rng _rng = new(1);
     private static bool _reported;
 
@@ -34,6 +36,8 @@ internal static class Dd1FoeFights
     internal static void Begin()
     {
         Acting.Clear();
+        JustHurt.Clear();
+        _lastSkill = null;
         _rng = new Rng(Environment.TickCount);
         _reported = false;
     }
@@ -44,7 +48,6 @@ internal static class Dd1FoeFights
         if (FightState.Teams is not { } teams) return;
         foreach (var (actor, foe) in Foes(teams))
         {
-            foe.RoundStarts();
             if (foe.Foe.Rouses is not { } rouses || OwnRules.Get<EffectDefinition>(rouses) is not { } effect) continue;
             foreach (var friend in Present(teams).Where(a => a != actor && a.TeamIndex == actor.TeamIndex && !IsCorpse(a)))
                 EffectApply.Apply(new AppliedEffects.Input<EffectDefinition>(new[] { effect }, friend), SourceType.STATUS, foe.Foe.Id);
@@ -99,6 +102,7 @@ internal static class Dd1FoeFights
             Marked = Has(Dd1FoeRules.Mark), Stunned = Has("stun"), Guarded = Has("guard"), Guarding = guarding, Hidden = Has("stealth"), Taunting = Has("taunt"),
             Afflicted = afflicted, Virtuous = !afflicted && Dd1Stress.Trait(actor) != null,
             AtDeathsDoor = actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
+            JustHurt = JustHurt.Contains(actor.ActorGuid),
             Resists = harm => actor.GetUnclampedStatValue(ActorStatType.RESISTANCE, harm == "poison" ? "blight" : harm),
         };
     }
@@ -156,24 +160,51 @@ internal static class Dd1FoeFights
     {
         private static void Postfix(SkillCalculation.SkillResult skillResult)
         {
-            if (skillResult == null || Of(Dd2Api.Actor(skillResult.m_PerformerActorGuid)) is not { Deed: { } deed } foe || deed.Id != skillResult.m_SkillId) return;
+            if (skillResult == null || !Dd2Combat.InFight) return;
+            foreach (var blow in skillResult.ActorResults) if (blow.IsHit && blow.IsDamaging) JustHurt.Add(blow.m_TargetActorGuid);
+            _lastSkill = null;
+            if (Of(Dd2Api.Actor(skillResult.m_PerformerActorGuid)) is not { Deed: { } deed } foe || deed.Id != skillResult.m_SkillId) return;
+            _lastSkill = deed.Skill.Dd1.Id;
             foe.Acts();
             if (deed.Skill.Torch > 0 && skillResult.ActorResults.Any(r => r.IsHit)) Driver.Instance?.Darken(deed.Skill.Torch);
         }
     }
 
-    /// <summary>The round's last turn is over. DD1 gives some of them one more there, when a corpse lies in reach to be raised.</summary>
+    /// <summary>A turn is over. DD1 gives some of them one of their own then: when their friend was hurt, or after the round's
+    /// last, when a corpse lies in reach to be raised.</summary>
     [HarmonyPatch(typeof(BattleTurnOrder), nameof(BattleTurnOrder.IncrementTurn))]
-    private static class RoundEnds
+    private static class TurnOver
     {
         private static void Prefix(BattleTurnOrder __instance, BattleTeams ___m_BattleTeams)
         {
-            if (!Dd2Combat.InFight || Acting.Count == 0 || !__instance.GetIsOnLastTurn()) return;
-            var fighters = Fighters(___m_BattleTeams);
-            foreach (var (actor, foe) in Foes(___m_BattleTeams))
-                if (foe.TakesTheLastTurn(fighters.First(f => f.Id == actor.ActorGuid), fighters))
-                    EventBattleAddTurn.Trigger(actor.ActorGuid, 1, isEndRound: false, isValidOnExtraTurn: true);
+            if (!Dd2Combat.InFight) return;
+            foreach (uint one in Next(__instance.GetIsOnLastTurn() ? Dd1Moment.RoundOver : Dd1Moment.TurnOver, ___m_BattleTeams))
+                EventBattleAddTurn.Trigger(one, 1, isEndRound: false, isValidOnExtraTurn: true);
+            JustHurt.Clear();
+            _lastSkill = null;
         }
+    }
+
+    /// <summary>The order of a new round is drawn. Some act before everybody else in it.</summary>
+    [HarmonyPatch(typeof(BattleTurnOrder), "RollTurnOrder")]
+    private static class RoundOpens
+    {
+        private static void Postfix(BattleTeams ___m_BattleTeams, List<BattleTurnOrderElement> ___m_TurnOrder)
+        {
+            if (!Dd2Combat.InFight) return;
+            foreach (var (_, foe) in Foes(___m_BattleTeams)) foe.RoundStarts();
+            foreach (uint one in Next(Dd1Moment.RoundStarts, ___m_BattleTeams))
+                ___m_TurnOrder.Insert(0, new BattleTurnOrderElement(one, BattleTurnType.DYNAMIC));
+        }
+    }
+
+    // Who acts at this moment besides the turns of his speed.
+    private static List<uint> Next(Dd1Moment moment, BattleTeams teams)
+    {
+        var foes = Foes(teams);
+        if (foes.Count == 0) return new List<uint>();
+        var fighters = Fighters(teams);
+        return foes.Where(f => f.Foe.TakesATurn(moment, fighters.First(o => o.Id == f.Actor.ActorGuid), fighters, _lastSkill)).Select(f => f.Actor.ActorGuid).ToList();
     }
 
     /// <summary>Under an enemy's name DD2 writes what it is. That goes by the body; for these DD1 says it.</summary>

@@ -372,23 +372,44 @@ public class FoeTests
         var bearer = Foes.Of("skeleton_bearer_A");
         var line = Line(new[] { "skeleton_common_A", "skeleton_militia_A", "skeleton_bearer_A" });
         var mind = new Dd1Mind(Brains[bearer.Brain]);
+        string last() => mind.Extra(Dd1Moment.RoundOver, line[2], line, null, Array.Empty<int>())?.Skill;
         mind.Begin();
-        Assert.Null(mind.AtTheRoundsEnd(line[2], line));
+        Assert.Null(last());
         line[0].Class = "corpse";
-        Assert.Equal("unholy_rally", mind.AtTheRoundsEnd(line[2], line));
+        Assert.Equal("unholy_rally", last());
         line[2].Stunned = true;
-        Assert.Null(mind.AtTheRoundsEnd(line[2], line));
+        Assert.Null(last());
         line[2].Stunned = false;
-        mind.Used("unholy_rally", atTheRoundsEnd: true);
-        Assert.Null(mind.AtTheRoundsEnd(line[2], line));
+        mind.Used("unholy_rally", extra: true);
+        Assert.Null(last());
         mind.Begin();
-        Assert.Equal("unholy_rally", mind.AtTheRoundsEnd(line[2], line));
+        Assert.Equal("unholy_rally", last());
 
         var rally = bearer.Skills.Single(s => s.Dd1.Id == "unholy_rally");
         Assert.Equal(2, rally.Ways.Count);
         Assert.Equal(1f, rally.Ways.Sum(w => w.Share), 3);
         Assert.Equal(new[] { "skeleton_common_A", "skeleton_militia_A" }, bearer.Calls.OrderBy(c => c));
         Assert.NotNull(bearer.Rouses);
+    }
+
+    /// <summary>What DD1 gives a turn for besides a monster's own: its friend's wound, a friend's skill, the start or the end of a round.</summary>
+    [Fact]
+    public void SomeActWhenDd1SaysSo()
+    {
+        Dd1ExtraTurn turn(string brain, Dd1Moment moment, List<Dd1Fighter> line, string skill = null, params int[] had) =>
+            new Dd1Mind(Brains[brain]).Extra(moment, line[0], line, skill, had);
+
+        var pen = Line(new[] { "swine_prince_A", "swine_piglet_A" });
+        pen[0].JustHurt = true;                                                 // his own wounds do not count
+        Assert.Null(turn("swine_prince", Dd1Moment.TurnOver, pen));
+        pen[1].JustHurt = true;
+        Assert.Equal("obliterate_enraged", turn("swine_prince", Dd1Moment.TurnOver, pen).Skill);
+        Assert.True(turn("swine_prince", Dd1Moment.RoundOver, pen).Again);      // whenever the piglet is hurt, also twice in a round
+        Assert.Null(turn("swine_prince", Dd1Moment.RoundStarts, pen));
+
+        var gun = Line(new[] { "brigand_cannon_B", "brigand_fuseman_B" });
+        Assert.Equal("", turn("cannon_B", Dd1Moment.TurnOver, gun, "light_fuse").Skill);
+        Assert.Null(turn("cannon_B", Dd1Moment.TurnOver, gun, "quick_shot"));
     }
 
     [Fact]
@@ -405,7 +426,7 @@ public class FoeTests
         {
             line[0].Class = "skeleton_common";
             var acting = Foes.Enter(bearer);
-            Assert.False(acting.TakesTheLastTurn(line[2], all));
+            Assert.False(acting.TakesATurn(Dd1Moment.RoundOver, line[2], all));
             line[0].Class = "corpse";
             for (int round = 0; round < 2; round++)
             {
@@ -414,7 +435,7 @@ public class FoeTests
                 Assert.NotEqual("unholy_rally", acting.Decide(all, reach, rng).Skill.Dd1.Id);
                 acting.Acts();
                 acting.TurnEnds();
-                Assert.True(acting.TakesTheLastTurn(line[2], all));
+                Assert.True(acting.TakesATurn(Dd1Moment.RoundOver, line[2], all));
                 acting.TurnStarts();
                 var deed = acting.Decide(all, reach, rng);
                 Assert.Equal("unholy_rally", deed.Skill.Dd1.Id);
@@ -422,7 +443,7 @@ public class FoeTests
                 raised[deed.Id] = raised.GetValueOrDefault(deed.Id) + 1;
                 acting.Acts();
                 acting.TurnEnds();
-                Assert.False(acting.TakesTheLastTurn(line[2], all));
+                Assert.False(acting.TakesATurn(Dd1Moment.RoundOver, line[2], all));
             }
         }
         var ways = bearer.Skills.Single(s => s.Dd1.Id == "unholy_rally").Ways;
@@ -431,7 +452,7 @@ public class FoeTests
         // The corpse is gone before it gets to act: it lets that turn pass.
         var late = Foes.Enter(bearer);
         late.TurnStarts(); late.TurnEnds();
-        Assert.True(late.TakesTheLastTurn(line[2], all));
+        Assert.True(late.TakesATurn(Dd1Moment.RoundOver, line[2], all));
         late.TurnStarts();
         line[0].Class = "skeleton_common";
         Assert.Null(late.Decide(all, reach, rng));

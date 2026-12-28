@@ -15,15 +15,16 @@ public sealed class Dd1FoeDeed
 }
 
 /// <summary>
-/// One foe through one fight: its mind, what it has made up its mind to this turn, and the turn DD1 gives some at a round's
-/// end, when a corpse lies there for them to raise. DD2 asks more than once in a turn what it may do; the answer stays the
-/// same as long as it can still be done.
+/// One foe through one fight: its mind, what it has made up its mind to this turn, and the turns DD1 gives some besides
+/// their own: at a round's end, when a corpse lies there for them to raise, or whenever their friend is hurt. DD2 asks more
+/// than once in a turn what it may do; the answer stays the same as long as it can still be done.
 /// </summary>
 public sealed class Dd1FoeInAction
 {
     private readonly Dd1Mind _mind;
-    private string _last;       // the skill of the turn it has been given at the round's end
-    private bool _given, _done; // it has had that turn in this round; it has acted in this turn
+    private readonly HashSet<int> _had = new();     // the wishes for a turn that were granted in this round, once and for all
+    private string _extra;                          // it has been given a turn: the skill that is for, empty for any, null for none
+    private bool _done;                             // it has acted in this turn
 
     internal Dd1FoeInAction(Dd1Foe foe, Dd1Mind mind) => (Foe, _mind) = (foe, mind);
 
@@ -34,22 +35,26 @@ public sealed class Dd1FoeInAction
     /// <summary>A new round.</summary>
     public void RoundStarts()
     {
-        _given = false;
+        _had.Clear();
+        _extra = null;
         _mind.RoundStarts();
     }
 
-    /// <summary>The round is over for everybody else: whether it acts once more, at most once in a round.</summary>
-    public bool TakesTheLastTurn(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters)
+    /// <summary>A round starts, or somebody's turn is over: whether it acts now, before anyone else does.</summary>
+    /// <param name="lastSkill">DD1's skill of the turn that is over, when a monster used it.</param>
+    public bool TakesATurn(Dd1Moment moment, Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters, string lastSkill = null)
     {
-        if (_given || (_last = _mind.AtTheRoundsEnd(self, fighters.Where(f => !f.Fallen).ToList())) == null) return false;
-        return _given = true;
+        if (_extra != null || _mind.Extra(moment, self, fighters.Where(f => !f.Fallen).ToList(), lastSkill, _had) is not { } turn) return false;
+        if (!turn.Again) _had.Add(turn.Wish);
+        _extra = turn.Skill;
+        return true;
     }
 
     /// <summary>Its turn has come.</summary>
     public void TurnStarts()
     {
         (Deed, _done) = (null, false);
-        if (_last == null) _mind.Begin();
+        if (_extra == null) _mind.Begin();
     }
 
     /// <summary>What it does now, or null when it lets the turn pass.</summary>
@@ -66,7 +71,7 @@ public sealed class Dd1FoeInAction
             Deed = left.Count == 0 ? null : new Dd1FoeDeed { Skill = Deed.Skill, Id = Deed.Id, Targets = left };
             if (Deed != null) return Deed;
         }
-        var open = Foe.Skills.Where(s => _last != null ? s.Dd1.Id == _last : !_mind.KeepsForLast(s.Dd1.Id))
+        var open = Foe.Skills.Where(s => string.IsNullOrEmpty(_extra) ? !_mind.Keeps(s.Dd1.Id) : s.Dd1.Id == _extra)
             .Select(s => (Skill: s, Targets: Reached(s, fighters, reach))).Where(s => s.Targets.Count > 0).ToList();
         // DD1's minds know nothing of dead heroes: they see the living, and them alone.
         var standing = fighters.Where(f => !f.Fallen).ToList();
@@ -94,8 +99,8 @@ public sealed class Dd1FoeInAction
     /// <summary>Its turn is over.</summary>
     public void TurnEnds()
     {
-        if (_done) _mind.Used(Deed.Skill.Dd1.Id, atTheRoundsEnd: _last != null);
-        (Deed, _done, _last) = (null, false, null);
+        if (_done) _mind.Used(Deed.Skill.Dd1.Id, extra: _extra != null);
+        (Deed, _done, _extra) = (null, false, null);
     }
 
     private static List<Dd1Fighter> Reached(Dd1FoeSkill skill, IReadOnlyList<Dd1Fighter> fighters, Func<string, IReadOnlyCollection<uint>> reach)

@@ -27,14 +27,16 @@ internal sealed partial class ExpeditionViewStage
     // DD2's paint is made for its own shaders. This much light makes it one with the painted places.
     private const float PropSky = .9f, PropLamps = 1f, PropColour = .8f;
     private const float ShadowAboveGround = .03f;
-    // The line round a thing the party can use: how wide, and how far behind the thing it is drawn.
-    private const float RimWidth = .026f, RimBehind = 1.014f, RimBreath = 2.6f;
+    // The line round a thing the party can use: how wide, and how far behind the thing it is drawn. An altar is deep and has a
+    // hole in it, and the line of its arms must not show before the dark in there.
+    private const float RimWidth = .026f, RimBehind = 1.014f, RimBehindAltar = 1.040f, RimBreath = 2.6f;
 
     private sealed class PropShape
     {
         public SceneProp Data;
         public Mesh Body, Ground;
         public Texture2D Shade;
+        public Living Living;        // null for what only stands there
     }
 
     private sealed class LitProp
@@ -59,7 +61,7 @@ internal sealed partial class ExpeditionViewStage
     private List<SceneStand> _standing = new(), _wantedProps = new();
     private ExpeditionState _standsFor;
     private int _standsMark;
-    private Material _propSolid, _propCut, _propShade, _propRim;
+    private Material _propSolid, _propCut, _propShade, _propRim, _propNight;
     private MaterialPropertyBlock _propTint, _propVeil, _propLine;
 
     /// <summary>The list of objects, or null while it is being read and when the pack is missing.</summary>
@@ -136,7 +138,7 @@ internal sealed partial class ExpeditionViewStage
         if (_props.TryGetValue(stand, out var prop) && (prop.Picture != null || prop.Failed)) return prop.Picture != null ? prop : null;
         foreach (var pair in _props)
             if (pair.Value.Picture != null && pair.Key.Spot == stand.Spot && pair.Key.Used == stand.Used && pair.Key.Place == stand.Place
-                && pair.Key.Name == stand.Name)
+                && pair.Key.Alone == stand.Alone && pair.Key.Name == stand.Name)
                 return pair.Value;
         return null;
     }
@@ -151,6 +153,7 @@ internal sealed partial class ExpeditionViewStage
             var cast = _catalog.Cast(exp);
             _standing = SceneStands.Here(exp, cast, index, SpriteOf);
             _wantedProps = SceneStands.Ahead(exp, cast, index, SpriteOf);
+            foreach (var stand in _standing) if (IsAltar(stand) && !stand.Used) _wantedProps.Insert(1, stand.InTheDark());
             _gatesChanged = true;   // the place's own picture shows them too
             if (_props.Count > MostProps) DropProps(new HashSet<SceneStand>(_wantedProps));
         }
@@ -178,7 +181,7 @@ internal sealed partial class ExpeditionViewStage
     private static Task<LitProp> LightProp(SceneStand stand)
     {
         string file = stand.Name + (stand.Used ? ".used.prop" : ".new.prop");
-        var light = stand.Light.Scaled(LightStrength).Calm(PropColour, 1f);
+        var light = stand.Alone ? NightOnAltar : stand.Light.Scaled(LightStrength).Calm(PropColour, 1f);
         return Load(() =>
         {
             var prop = SceneProp.Read(PackFiles.ReadAllBytes(Path.Combine(PaintedRoot, PropFolder, file)), PropPage);
@@ -226,11 +229,13 @@ internal sealed partial class ExpeditionViewStage
             uv[i] = new Vector2(prop.Uv[i * 2], prop.Uv[i * 2 + 1]);
         }
         var body = new Mesh { name = name, subMeshCount = 2, vertices = points, uv = uv };
-        if (prop.Cut.Length > 0) body.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), count).ToArray();
+        bool lives = prop.Limbs.Count > 0;
+        if (prop.Cut.Length > 0 || lives) body.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), count).ToArray();
         body.SetTriangles(prop.Solid, 0);
         body.SetTriangles(prop.Cut, 1);
         body.RecalculateBounds();
-        body.UploadMeshData(markNoLongerReadable: true);
+        if (lives) body.MarkDynamic();
+        body.UploadMeshData(markNoLongerReadable: !lives);
 
         var (left, near, right, far) = (prop.Ground[0], prop.Ground[1], prop.Ground[2], prop.Ground[3]);
         var ground = new Mesh
@@ -249,7 +254,7 @@ internal sealed partial class ExpeditionViewStage
         };
         shade.SetPixels32(Array.ConvertAll(prop.Shade, alpha => new Color32(0, 0, 0, alpha)));
         shade.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        return new PropShape { Data = prop, Body = body, Ground = ground, Shade = shade };
+        return new PropShape { Data = prop, Body = body, Ground = ground, Shade = shade, Living = lives ? new Living(prop, body, points) : null };
     }
 
     /// <summary>The objects of the place on show, for a camera that sees it through <paramref name="space"/>.</summary>
@@ -263,6 +268,7 @@ internal sealed partial class ExpeditionViewStage
             _propCut = new Material(veil) { name = "Object: cut-out parts", renderQueue = SeeThrough + ExitsAfter - 1 };
             _propShade = new Material(veil) { name = "Object: shadow", renderQueue = SeeThrough };
             _propRim = new Material(_paintShader) { name = "Object: rim" };
+            _propNight = new Material(veil) { name = "Object: as the dark leaves it", renderQueue = SeeThrough };
             _propTint = new MaterialPropertyBlock();
             _propVeil = new MaterialPropertyBlock();
             _propLine = new MaterialPropertyBlock();
@@ -275,7 +281,10 @@ internal sealed partial class ExpeditionViewStage
                 continue;
             bool pointedAt = stand.Spot == _hoveredTile && !stand.Used && Time.frameCount - _hoveredFrame <= 1;
             bool altar = IsAltar(stand);
-            var tint = altar ? Color.white * CloseLight : dark;      // its own light falls on it, whatever becomes of the place's
+            // An altar that waits has a picture for the dark, with nothing but its own light on it.
+            var night = altar && !stand.Used && _past > 0f ? Painted(stand.InTheDark()) : null;
+            var tint = night != null ? Color.white * CloseLight : dark;
+            if (prop.Shape.Living != null) Stir(stand, prop.Shape, space, cam);
             tint.a = 1f;
             if (pointedAt) tint *= new Color(1.15f, 1.11f, 1.03f, 1f);
             var pose = space * Pose(stand);
@@ -289,9 +298,19 @@ internal sealed partial class ExpeditionViewStage
             Draw(prop.Shape.Ground, _propShade, 0, _propVeil);
             if (prop.Shape.Data.Solid.Length > 0)
             {
-                _propTint.SetTexture("_BaseMap", prop.Picture);
+                _propTint.SetTexture("_BaseMap", night != null && _past >= 1f ? night.Picture : prop.Picture);
                 _propTint.SetColor("_BaseColor", tint);
                 Draw(prop.Shape.Body, _propSolid, 0, _propTint);
+            }
+            if (night != null && _past < 1f)
+            {
+                // The dark comes over it: the other picture on the same body, a hair nearer.
+                _propVeil.SetTexture("_MainTex", night.Picture);
+                _propVeil.SetColor("_Color", new Color(CloseLight, CloseLight, CloseLight, Mathf.SmoothStep(0f, 1f, _past)));
+                var (eye, still) = (cam.transform.position, pose);
+                pose = Matrix4x4.Translate(eye) * Matrix4x4.Scale(Vector3.one * .9992f) * Matrix4x4.Translate(-eye) * pose;
+                Draw(prop.Shape.Body, _propNight, 0, _propVeil);
+                pose = still;
             }
             if (prop.Shape.Data.Cut.Length > 0)
             {
@@ -327,7 +346,7 @@ internal sealed partial class ExpeditionViewStage
         bool trap = PropIndex.TryGet(stand.Name, out var kind) && kind.Kind == ScenePropIndex.Kind.Trap;
         _propLine.SetColor("_BaseColor", (trap ? new Color(1f, .36f, .2f) : new Color(1f, .84f, .5f)) * breath);
         var eye = cam.transform.position;
-        var behind = Matrix4x4.Translate(eye) * Matrix4x4.Scale(Vector3.one * RimBehind) * Matrix4x4.Translate(-eye) * space;
+        var behind = Matrix4x4.Translate(eye) * Matrix4x4.Scale(Vector3.one * (IsAltar(stand) ? RimBehindAltar : RimBehind)) * Matrix4x4.Translate(-eye) * space;
         for (int i = 0; i < 8; i++)
         {
             float angle = i * Mathf.PI / 4f;
@@ -359,8 +378,8 @@ internal sealed partial class ExpeditionViewStage
         _standing = new List<SceneStand>();
         _wantedProps = new List<SceneStand>();
         _standsFor = null;
-        foreach (var paint in new[] { _propSolid, _propCut, _propShade, _propRim }) if (paint != null) Destroy(paint);
-        _propSolid = _propCut = _propShade = _propRim = null;
+        foreach (var paint in new[] { _propSolid, _propCut, _propShade, _propRim, _propNight }) if (paint != null) Destroy(paint);
+        _propSolid = _propCut = _propShade = _propRim = _propNight = null;
         while (PropPages.TryTake(out _)) { }
     }
 }

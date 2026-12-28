@@ -1,27 +1,23 @@
-"""The altar of the past: what stands in the last room of a quest for one of DD1's old bosses. A block of black stone that has come
-up out of the ground, a dial on its face whose hours are struck out, two horns of stone behind it, and on top a glass whose sand
-does not run out. It shines by itself as long as whoever it holds is still to come; when he has fallen it is a broken stone."""
+"""The altar of the past: what stands in the last room of a quest for one of DD1's old bosses. A block of black stone has come up
+out of the ground, and through it what lies under everything: two great arms that bend over it, smaller ones that hold on to the
+slab, and on top, in a crown of them, an eye whose pupil is an hourglass. Its sand is running as long as whoever it holds is still
+to come; when he has fallen the eye is an empty socket, and the arms lie about it, grey."""
 import functools
 
 import numpy as np
 
+import flesh
 import masonry
-from crafted import (INK, Leaf, Own, _bone, _side, _tube, cel, grid, heap, inked, mix, relief)
-from things import Mesh, Paint, Thing, lathe, tube
+from crafted import INK, Leaf, Own, _side, cel, grid, heap, inked, mix, relief
+from things import Paint, Thing
 
-COLD = (.36, 1.0, .92)                         # its light
-STONE = (.118, .124, .146)
-GLASS = 1.56, 2.86                             # where the glass stands: from the slab to its upper ring
+SHINE, SHINE_DEEP = (1., .30, .10), (.20, .004, .004)      # its light, and the rim of its eyes
+STONE = (.142, .122, .116)
 
 STEPS = [(-1.52, 0), (1.55, 0), (1.50, .25), (-1.47, .25)], [(-1.22, .22), (1.20, .22), (1.17, .47), (-1.20, .47)]
 BLOCK = [(-.90, .44), (.90, .44), (.84, 1.40), (-.85, 1.40)]
 SLAB = [(-1.10, 1.36), (1.12, 1.36), (1.09, 1.58), (-1.08, 1.58)]
 DIAL, DIAL_WIDE = np.array([0, .915]), .375
-
-# One horn, the right one: outward from behind the block, then in again to a point.
-HORN = [(.98, .05), (1.46, .02), (1.62, .55), (1.78, 1.10), (1.83, 1.70), (1.74, 2.30), (1.52, 2.86), (1.16, 3.34), (.72, 3.62),
-        (1.02, 3.22), (1.26, 2.74), (1.38, 2.22), (1.40, 1.66), (1.30, 1.12), (1.12, .58)]
-HORN_LINE = [(1.42, .72), (1.53, 1.12), (1.60, 1.66), (1.555, 2.22), (1.40, 2.70), (1.14, 3.12)]
 
 
 def _slanted(corners, d, much=.012):
@@ -30,7 +26,7 @@ def _slanted(corners, d, much=.012):
 
 @functools.lru_cache(None)
 def _signs():
-    """What is cut into it, as strokes of a chisel: the dial and the row of signs on each horn."""
+    """What is cut into it, as strokes of a chisel: the dial, and signs along the slab."""
     d = np.random.default_rng(17)
     out = []
     a = np.linspace(0, 2 * np.pi, 72)
@@ -46,81 +42,83 @@ def _signs():
         if hour in (1, 2, 4, 7, 8, 10, 11):
             across = np.array([-way[1], way[0]])
             out.append((np.array([DIAL + DIAL_WIDE * .85 * way - across * .055 - way * .03, DIAL + DIAL_WIDE * .85 * way + across * .055 + way * .03]), .020))
-    lid = np.linspace(np.pi, 2 * np.pi, 12)                                   # in the middle a closed eye
-    out.append((DIAL + np.column_stack([.165 * np.cos(lid), .02 + .085 * np.sin(lid)]), .030))
-    for t in np.linspace(np.pi * 1.16, np.pi * 1.84, 5):
-        out.append((DIAL + np.array([[.165 * np.cos(t), .02 + .085 * np.sin(t)], [.215 * np.cos(t), .01 + .150 * np.sin(t)]]), .020))
-    line = masonry.curve(HORN_LINE, .02)
-    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-    for side in (1, -1):
-        for k, s in enumerate(np.linspace(.03, .93, 7)):
-            at = np.array([np.interp(s * run[-1], run, line[:, 0]), np.interp(s * run[-1], run, line[:, 1])])
-            way = np.array([np.interp(s * run[-1] + .05, run, line[:, 0]), np.interp(s * run[-1] + .05, run, line[:, 1])]) - at
-            way /= np.linalg.norm(way)
-            across = np.array([way[1], -way[0]])
-            big = .098 * (1 - .52 * s)
-            knots = [np.array(p, float) for p in ((-1, -1), (0, -1.1), (1, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1.1), (1, 1))]
-            order = d.permutation(9)
-            for j in range(int(d.integers(2, 4))):
-                p = np.array([knots[order[2 * j]], knots[order[2 * j + 1]] * [1, 1]])
-                p = at + big * (p[:, :1] * across + p[:, 1:] * way * 1.15)
-                out.append((p * [side, 1], .019 * (1 - .35 * s) + .003))
+    for x in np.linspace(-.98, .98, 13):                                      # signs along the slab
+        if abs(x) < .12:
+            continue
+        at = np.array([x + d.normal(0, .012), 1.472])
+        knots = [np.array(p, float) for p in ((-1, -1), (0, -1.1), (1, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1.1), (1, 1))]
+        order = d.permutation(9)
+        for j in range(int(d.integers(2, 4))):
+            out.append((at + np.array([knots[order[2 * j]], knots[order[2 * j + 1]]]) * [.046, .060], .015))
     return out
+
+
+# The stone is torn from the slab down through the dial to the ground, and what has grown in there shows.
+TEAR = [[(.40, 1.40), (.31, 1.31), (.35, 1.24), (.24, 1.17), (.20, 1.08)], [(-.17, .72), (-.25, .66), (-.22, .59), (-.34, .52), (-.33, .45), (-.42, .36), (-.40, .24)]]
+
+
+def _torn(leaf, broken):
+    d = np.random.default_rng(23)
+    meat = ((.075, .070, .080), (.30, .29, .30)) if broken else ((.250, .040, .085), (.800, .270, .290))
+    for k, way in enumerate(TEAR):
+        p = masonry.curve(way, .02)
+        t = np.linspace(0, 1, len(p))
+        wide = .115 * np.minimum(1, np.minimum(t * 5 + .5, (1 - t) * 4 + .25)) * (1 + d.normal(0, .06, len(p)))
+        leaf.stroke(p + [.012, -.010], wide + .034, (.42, .37, .34), .85)       # the lit broken edge
+        leaf.stroke(p, wide + .022, INK)
+        leaf.stroke(p, wide * .72, meat[0])
+        leaf.stroke(p + [-.014, .006], wide * .30, meat[1], .95)
+        for j in range(3, len(p) - 3, 3):                                       # fibres across it
+            leaf.stroke([p[j] + [-wide[j] * .36, d.normal(0, .01)], p[j] + [0, .012], p[j] + [wide[j] * .36, d.normal(0, .01)]], .009, INK, .9)
+    roots = [(.36, 1.27, -.2), (.22, 1.10, -.9), (-.24, .64, 2.6), (-.36, .50, 3.3), (-.40, .30, 2.9), (-.18, .70, -2.2), (.27, 1.18, .25), (.40, .93, .1), (-.40, .95, 3.0), (.10, .52, -1.2), (-.30, 1.24, 2.2)]
+    for x, y, way in roots:                                                     # veins that creep over the stone
+        todo = [(np.array([x, y]), way, d.uniform(.45, .80), .034)]
+        while todo:
+            at, way, long, wide = todo.pop()
+            p = [at]
+            while long > 0 and abs(p[-1][0]) < .84 and .05 < p[-1][1] < 1.36:
+                way += d.normal(0, .34)
+                step = d.uniform(.04, .08)
+                p.append(p[-1] + step * np.array([np.cos(way), np.sin(way)]))
+                long -= step
+                if len(p) > 3 and d.random() < .16 and wide > .016:
+                    todo.append((p[-1], way + d.choice([-1, 1]) * d.uniform(.6, 1.1), long * .7, wide * .62))
+            if len(p) > 2:
+                p = np.array(p)
+                leaf.line(p + [.004, -.008], wide * 1.9, INK, .95, taper=(.05, .7))
+                leaf.line(p, wide, meat[0] if wide < .02 else mix(meat[0], meat[1], .45), 1., taper=(.05, .7))
+                leaf.line(p + [-.004, .006], wide * .32, meat[1], .9, taper=(.1, .75))
 
 
 @functools.lru_cache(None)
 def stone_paint(broken=False):
-    leaf = Leaf(-2.05, -.12, 2.05, 3.78, per=300, seed=91, ground=STONE)
+    leaf = Leaf(-1.75, -.12, 1.75, 1.75, per=300, seed=91, ground=STONE)
     d = leaf.dice
     x, y = leaf.x, leaf.y
     tone = cel(.36 - .12 * np.abs(x + .3) + .10 * (y - 1.2) + .46 * (leaf.noise(4, 5) - .5) + .30 * (leaf.noise(17, 13) - .5), 6, .3)
-    leaf.dots[:] = mix((.030, .031, .042), (.285, .305, .345), tone)
+    leaf.dots[:] = mix((.042, .031, .030), (.345, .305, .285), tone)
 
     def piece(corners, tone_):
         """One stone laid over the ground: `Wall.stone` counts from its own corner."""
         c = _slanted(corners, d)
         leaf.stone(c, np.asarray(tone_), chipped=.8)
-    for side in (1, -1):                                                     # the horns: long marks that run with them
-        outline = masonry.ragged(masonry.curve(HORN + HORN[:1], .03), .05, .006, d) * [side, 1]
-        inside = leaf.mask([outline])
-        line = masonry.curve(HORN_LINE, .02) * [side, 1]
-        for _ in range(54):
-            k = d.integers(0, len(line) - 30)
-            off = d.uniform(-.20, .20)
-            part = line[k:k + d.integers(12, 30)] + [off, 0]
-            light = .5 - 1.5 * off * side + d.normal(0, .25)
-            leaf.line(part, d.uniform(.02, .06), np.clip(np.asarray(STONE) * (1.1 + 1.3 * light), .01, 1), d.uniform(.3, .7), taper=(.3, .4), within=inside)
-        for _ in range(16):
-            k = d.integers(4, len(line) - 4)
-            off = d.uniform(-.20, .20)
-            leaf.crack(line[k] + [off, 0], d.uniform(.08, .30), wide=d.uniform(.008, .016), within=inside)
-        for _ in range(30):                                                  # chipped edges
-            p = outline[d.integers(0, len(outline))]
-            into = line[np.linalg.norm(line - p, axis=1).argmin()] - p
-            into /= max(np.linalg.norm(into), 1e-6)
-            along = np.array([-into[1], into[0]])
-            w, long = d.uniform(.04, .11), d.uniform(.04, .10)
-            chip = masonry.ragged([p - along * w, p + along * w, p + into * long + along * w * .3, p + into * long * .8 - along * w * .4], .03, .004, d)
-            leaf.shape(chip, mix((.05, .05, .065), (.46, .49, .53), d.uniform(.2, 1.)), .85, within=inside)
-            leaf.stroke(np.r_[chip, chip[:2]], .008, INK, .9, within=inside)
-        leaf.stroke(np.r_[outline, outline[:2]], .040)
     for low, high, y0, y1, joints, t in ((-1.52, 1.55, .0, .25, (-.55, .62), 1.05), (-1.22, 1.20, .22, .47, (.18,), 1.25)):
         edges = [low, *joints, high]
         for a, b in zip(edges, edges[1:]):
             piece([(a + .01, y0), (b - .01, y0), (b - .012, y1), (a + .012, y1)], np.asarray(STONE) * t * d.uniform(.92, 1.10))
     piece(BLOCK, np.asarray(STONE) * 1.18)
     face = leaf.mask([np.asarray(BLOCK, float)])
-    leaf.wash(.55 * np.clip(1.25 - 1.5 * np.hypot((x + .55) / 1.1, (y - 1.30) / .75), 0, 1) * (np.abs(x) < .86) * (y > .47) * (y < 1.38), (.255, .275, .315))
-    leaf.wash(.60 * np.clip(1.5 * np.hypot((x + .55) / 1.5, (y - 1.30) / .95) - .75, 0, 1) * (np.abs(x) < .86) * (y > .47) * (y < 1.38), (.040, .042, .056))
+    leaf.wash(.55 * np.clip(1.25 - 1.5 * np.hypot((x + .55) / 1.1, (y - 1.30) / .75), 0, 1) * (np.abs(x) < .86) * (y > .47) * (y < 1.38), (.315, .275, .255))
+    leaf.wash(.60 * np.clip(1.5 * np.hypot((x + .55) / 1.5, (y - 1.30) / .95) - .75, 0, 1) * (np.abs(x) < .86) * (y > .47) * (y < 1.38), (.056, .042, .040))
     for _ in range(70):                                                      # the chisel went over it in rows
         px, py, long = d.uniform(-.82, .78), d.uniform(.50, 1.34), d.uniform(.03, .10)
         if np.hypot(px, py - DIAL[1]) > .44:
-            leaf.line([(px, py), (px + long, py + long * .42)], d.uniform(.006, .012), INK if d.random() < .55 else (.40, .43, .48), .8, taper=(.2, .5), within=face)
+            leaf.line([(px, py), (px + long, py + long * .42)], d.uniform(.006, .012), INK if d.random() < .55 else (.48, .43, .40), .8, taper=(.2, .5), within=face)
     frame = [(-.795, .52), (.795, .52), (.755, 1.315), (-.765, 1.315)]        # a sunk border, and the damp under it
     for k in range(4):
         a, b = np.asarray(frame[k], float), np.asarray(frame[(k + 1) % 4], float)
         for u, v in ((.0, d.uniform(.38, .56)), (d.uniform(.60, .66), 1.)):
-            leaf.line([a + (b - a) * u + [.004, -.011], a + (b - a) * (u + v) / 2 + [.004, -.011], a + (b - a) * v + [.004, -.011]], .022, (.38, .41, .45), .7, taper=(.04, .08))
+            leaf.line([a + (b - a) * u + [.004, -.011], a + (b - a) * (u + v) / 2 + [.004, -.011], a + (b - a) * v + [.004, -.011]], .022, (.45, .41, .38), .7, taper=(.04, .08))
             leaf.line([a + (b - a) * u, a + (b - a) * (u + v) / 2, a + (b - a) * v], .021, INK, .95, taper=(.04, .08))
     piece(SLAB, np.asarray(STONE) * 1.75)
     # what has run down over the slab: old wax below the candles, and older blood
@@ -139,22 +137,19 @@ def stone_paint(broken=False):
         run_down(sx + d.normal(0, .015), d.uniform(.07, .34), d.uniform(.030, .062), (.43, .425, .365), (.66, .655, .57))
     for sx in (-.24, .05, .33):
         run_down(sx + d.normal(0, .03), d.uniform(.14, .40), d.uniform(.018, .030), (.150, .018, .026), (.33, .05, .055))
-    signs = _signs()
-    for p, wide in signs:                                                    # the cuts: black, with a lit lower lip
-        leaf.line(np.asarray(p) + [.004, -.012], wide * 1.55, (.36, .39, .42), .8, taper=(.06, .06), rough=.002)
+    _torn(leaf, broken)
+    for p, wide in _signs():                                                    # the cuts: black, with a lit lower lip
+        leaf.line(np.asarray(p) + [.004, -.012], wide * 1.55, (.44, .39, .36), .8, taper=(.06, .06), rough=.002)
         leaf.line(p, wide * 1.45, INK, 1., taper=(.06, .06), rough=.002)
     if broken:
         for start, long in (((-.30, 1.40), .95), ((.42, 1.38), .80), ((-.62, .47), .3), ((.05, 1.30), .55), ((.9, .47), .35)):
             leaf.crack(start, long, wide=.040)
-        for side in (1, -1):
-            for _ in range(5):
-                k = np.asarray(HORN_LINE[d.integers(0, 5)]) * [side, 1]
-                leaf.crack(k + d.normal(0, .06, 2), d.uniform(.25, .55), wide=.028)
     return leaf
 
 
-def _glow(points, wide, z, colour=COLD, strength=1.):
-    """A stroke of light a little before a face: what shines out of the cuts."""
+def _glow(points, wide, z, strength=1.):
+    """A stroke of light a little before a face: what shines out of the cuts. So thin it looks paler than the eyes: it is
+    painted a shade deeper."""
     p = masonry.curve(points, .03)
     n = len(p)
     t = np.linspace(0, 1, n)
@@ -162,7 +157,7 @@ def _glow(points, wide, z, colour=COLD, strength=1.):
     left, right = ribbon[:n], ribbon[n:][::-1]
     z = np.broadcast_to(z, n)
     points = np.stack([np.column_stack([left, z]), np.column_stack([right, z])])
-    shine = Paint(Own('the altar shines', np.full((16, 16, 3), np.asarray(colour) * 255, np.uint8))).glowing(strength)
+    shine = Paint(Own('the altar shines', np.full((16, 16, 3), np.asarray(SHINE) * (255, 200, 190), np.uint8))).glowing(strength)
     return _side(grid(points, np.full((2, n, 2), .5), shine, 'light'), (0, 0, -1))
 
 
@@ -172,108 +167,10 @@ def _solid(name, corners, thick, round_, z, broken, holes=()):
     return (body + inked(body.named(name), .013)).at(0, 0, z)
 
 
-def horn(side, broken=False, at=.42):
-    outline = masonry.ragged(masonry.curve(HORN + HORN[:1], .03), .06, .006, np.random.default_rng(91))
-    if not broken:
-        return _solid('horn', outline * [side, 1], .19, .09, at, False)
-    # snapped off half way up; the rest lies before it
-    where = 2.02 + .42 * (outline[:, 0] - 1.6)
-    k = np.where(np.diff((outline[:, 1] < where).astype(int)) != 0)[0]
-    first, last = k[0], k[1]
-    tear = np.array([outline[first], [1.70, 2.17], [1.665, 2.02], [1.60, 2.13], [1.545, 1.96], [1.47, 2.06], outline[last + 1]])
-    stump = np.concatenate([outline[:first], tear, outline[last + 1:]])
-    tip = np.concatenate([tear[::-1] + [0, .02], outline[first + 1:last]])
-    lying = _solid('horn', tip * [side, 1], .17, .08, 0, True).at(-1.45 * side, -2.6, 0).turn(10 * side).lean(side=112 * side)
-    return _solid('horn', stump * [side, 1], .19, .09, at, True) + lying.grounded().at(1.30 * side, .02, -1.02)
-
-
-@functools.lru_cache(None)
-def glass_paint(broken=False):
-    """The glass, unrolled: u once round it, its front in the middle; v from the lower ring to the upper one."""
-    leaf = Leaf(0, 0, 1.7, 1.12, per=420, seed=93, ground=(.030, .046, .058))
-    d = leaf.dice
-    x, y = leaf.x, leaf.y
-    leaf.dots[:] = mix((.016, .024, .034), (.075, .115, .135), cel(.35 + .5 * leaf.noise(5, 4), 4, .3))
-    if not broken:
-        # the sand: a heap below that glows, a thread, and what is still to come above
-        heap_ = .30 + .07 * np.cos((x - .85) * 7.5) + .012 * np.sin(x * 31)
-        below = np.clip((heap_ - y) * 90, 0, 1)
-        above = np.clip((.80 + .03 * np.cos((x - .85) * 6) - y) * 90, 0, 1) * np.clip((y - .59) * 90, 0, 1)
-        grain = cel(np.clip(.42 + .55 * (1 - np.abs(x - .80) * 1.5) + .34 * (leaf.noise(34, 24) - .5), 0, 1), 5, .3)
-        sand = mix((.05, .30, .32), (.62, 1., .95), grain)
-        leaf.wash(below, sand)
-        leaf.wash(above, sand)
-        leaf.line([(.85, .60), (.853, .45), (.85, .33)], .022, (.75, 1., .97), 1., taper=(.05, .05))
-        t = np.linspace(.02, 1.68, 40)
-        leaf.stroke(np.column_stack([t, .30 + .07 * np.cos((t - .85) * 7.5) + .012 * np.sin(t * 31)]), .012)
-        leaf.stroke(np.column_stack([t, .80 + .03 * np.cos((t - .85) * 6)]), .012)
-        for _ in range(26):                                                  # sparks that will not settle
-            px, py, s = d.uniform(.45, 1.25), d.uniform(.36, .56), d.uniform(.004, .009)
-            leaf.shape([(px - s, py), (px, py + s), (px + s, py), (px, py - s)], (.7, 1., .96), .9)
-    for px, wide, much in ((.63, .040, .75), (.70, .012, .6), (1.10, .016, .45)):      # what the glass gives back
-        for low, high in ((.12, .44), (.68, 1.0)):
-            leaf.line([(px, low), (px - .012, (low + high) / 2), (px, high)], wide, (.72, .86, .88), much, taper=(.3, .3))
-    return leaf
-
-
-BULBS = [(.10, 0), (.205, .035), (.275, .12), (.295, .22), (.265, .33), (.185, .43), (.085, .50), (.036, .555), (.036, .575), (.085, .63),
-         (.185, .70), (.265, .80), (.295, .91), (.275, 1.01), (.205, 1.085), (.10, 1.12)]
-
-
-@functools.lru_cache(None)
-def iron_paint():
-    leaf = Leaf(0, 0, 1.2, .3, per=360, seed=95, ground=(.10, .085, .07))
-    d = leaf.dice
-    leaf.dots[:] = mix((.030, .026, .026), (.36, .30, .22), cel(.15 + 2.5 * leaf.y + .35 * (leaf.noise(14, 3) - .5), 5, .25))
-    for _ in range(40):
-        leaf.wedge((d.uniform(0, 1.2), d.uniform(0, .3)), (d.normal(0, .3), 1), d.uniform(.03, .10), d.uniform(.005, .012), colour=INK if d.random() < .7 else (.55, .47, .34), much=.8)
-    for y in (.02, .15, .28):
-        leaf.stroke([(0, y), (.4, y), (.8, y), (1.2, y)], .012)
-    return leaf
-
-
-def _ring(y, wide=.40, high=.10):
-    paint = iron_paint().paint('iron')
-    r = lathe([(0, 0), (wide * .93, 0), (wide, high * .25), (wide, high * .75), (wide * .90, high), (0, high)], paint, 28, u=(0, 1), v=(0, 1)).at(0, y, 0)
-    return r
-
-
-def glass(broken=False):
-    low, high = GLASS
-    out = _ring(low) + (_ring(high - .10) if not broken else Thing([]))
-    body = glass_paint(broken)
-    if not broken:
-        bulb = lathe([(r, y) for r, y in BULBS], body.paint('the glass'), 32).at(0, low + .10, 0)
-        for m in bulb.meshes:
-            m.paint = m.paint.glowing(.62)
-        out += bulb
-    else:                                                                    # what is left of the lower half: a jagged cup
-        d = np.random.default_rng(7)
-        profile = np.array(BULBS[:5])
-        a = np.linspace(0, 2 * np.pi, 33) + np.pi / 2
-        edge = np.interp(np.arange(33) % 32, np.arange(0, 33, 2), np.r_[(e := d.uniform(.45, 1.0, 16)), e[:1]]) + .10 * (np.arange(33) % 2)
-        rows = []
-        for r, y in profile:
-            rows.append(np.column_stack([r * np.cos(a), np.minimum(y, edge * .30), r * np.sin(a)]))
-        p = np.stack(rows)
-        uv = np.stack([np.repeat(np.linspace(0, 1, 33)[None], 5, 0), np.repeat(profile[:, 1:] / 1.12, 33, 1)], -1)
-        cup = grid(p, uv, body.paint('broken glass'), 'glass').at(0, low + .10, 0)
-        out += _side(cup, away=np.array([0, low + .25, 0])) + Thing([Mesh(m.points * [.97, 1, .97], m.uv, None, m.faces[:, ::-1], m.paint.tinted(.6, .6, .6), 'glass') for m in cup.meshes])
-    # four bones hold the rings apart
-    for k, t in enumerate(np.deg2rad([-128, -52, 38, 142])):
-        foot, head = np.array([.345 * np.cos(t), low + .09, .345 * np.sin(t)]), np.array([.345 * np.cos(t + .42), high - .09, .345 * np.sin(t + .42)])
-        if broken:
-            if k in (1, 2):
-                continue
-            head = foot + (head - foot) * (.62 if k == 0 else .34) + [.05 * (1 if k else -1), 0, 0]
-        out += _bone(foot, head, .036, ends=1.6)
-    return out + inked(out, .011)
-
-
 def _spilled(d):
     """The sand, grey now, over the slab and down its face."""
-    leaf = Leaf(-.7, -.6, .7, .3, per=300, seed=97, ground=(.21, .22, .22))
-    leaf.dots[:] = mix((.075, .080, .085), (.40, .42, .41), cel(.45 + .8 * (leaf.noise(16, 12) - .5), 5, .3))
+    leaf = Leaf(-.7, -.6, .7, .3, per=300, seed=97, ground=(.22, .21, .20))
+    leaf.dots[:] = mix((.085, .078, .075), (.43, .41, .38), cel(.45 + .8 * (leaf.noise(16, 12) - .5), 5, .3))
     for _ in range(150):
         leaf.wedge((leaf.dice.uniform(-.7, .7), leaf.dice.uniform(-.6, .3)), (1, leaf.dice.normal(0, .4)), leaf.dice.uniform(.01, .03), .006, colour=INK, much=.6)
     n = 33
@@ -292,14 +189,106 @@ def _spilled(d):
     return _side(keep, (0, .3, -1))
 
 
+# ---- what has come up through it ----
+
+EYE, EYE_WIDE = (.0, 2.36, -.20), .60                        # the great eye over the slab, and the one in the dial
+SMALL, SMALL_WIDE = (.0, .915, -.60), .205
+
+
+def _arms():
+    """The living arms: (points, thickness at each, where the suckers look, more)."""
+    c = flesh.curl
+    return [
+        # the two great ones, from behind the stone, bent over it: first one sees their backs, further up they turn their suckers to the front
+        ([(1.02, -.22, .50), (1.56, .18, .46), (1.92, .86, .32), (1.80, 1.62, .18), (1.44, 2.22, .06), (1.60, 2.86, -.04), *c((1.52, 3.34, -.10), (-.28, 1, -.05), (-1, -.1, 0), .30, 1.05)],
+         [.38, .37, .315, .25, .200, .158, .122, .106, .092, .078, .064, .050, .036, .022, .009],
+         [(-1, .2, .5), (-1, .2, .45), (-1, .1, .2), (-.9, .1, -.35), (-.6, 0, -.8), (-.5, 0, -.85)] + [(-.4, .1, -.9)] * 9, dict(seed=1, roll=6)),
+        ([(-1.05, -.22, .52), (-1.66, .16, .46), (-2.05, .86, .30), (-1.78, 1.62, .16), (-1.40, 2.26, .06), (-1.60, 2.94, -.02), (-1.46, 3.54, -.08), *c((-1.08, 3.92, -.12), (1, .55, 0), (.45, -1, 0), .28, 1.0)],
+         [.40, .39, .33, .27, .215, .165, .125, .100, .088, .076, .064, .052, .040, .029, .018, .008],
+         [(1, .2, .1), (1, .1, -.1), (.95, .1, -.35), (.95, .1, -.25), (.95, .2, .0), (.95, .2, .25), (.95, -.1, .1)] + [(.55, -.45, -.65)] * 9, dict(seed=2, roll=7)),
+        # one that holds the slab from the right, one that lies before the steps
+        ([(1.42, -.16, -.40), (1.40, .30, -.84), (1.20, .78, -.90), (1.25, 1.24, -.86), (1.08, 1.63, -.72), (.82, 1.72, -.62), (.60, 1.63, -.80), (.56, 1.43, -.84), (.64, 1.28, -.80)],
+         [.20, .185, .165, .145, .122, .098, .072, .044, .012], [(-.2, 0, 1)] * 2 + [(-1, 0, .5)] * 2 + [(-.5, -1, .2)] * 5, dict(seed=3)),
+        ([(-1.78, -.14, .10), (-1.86, .12, -.52), (-1.48, .20, -1.02), (-.94, .14, -1.20), (-.44, .16, -1.12), (-.08, .30, -1.10), *c((.10, .44, -1.12), (.9, .8, 0), (-.8, .9, 0), .16, 1.1, points=7)],
+         [.21, .20, .175, .150, .124, .100, .080, .066, .054, .043, .032, .021, .009], [(1, .2, 0)] * 2 + [(.2, .5, .9)] * 2 + [(0, .9, -.5)] * 9, dict(seed=4, roll=6)),
+        # and a thin one over the slab's left end
+        ([(-.50, .70, .70), (-1.16, 1.36, .52), (-1.24, 1.74, -.08), (-1.02, 1.75, -.54), (-.88, 1.48, -.82), (-.93, 1.20, -.82), (-.80, 1.01, -.82), (-.66, 1.05, -.82)],
+         [.12, .115, .105, .092, .076, .056, .034, .010], [(1, 0, 0)] * 2 + [(.3, -1, .2)] * 2 + [(0, 0, 1)] * 4, dict(seed=5, around=12)),
+    ]
+
+
+def _crown():
+    """Those round the great eye: out of the slab, up behind the eye and outward from its rim."""
+    x, y, z = EYE
+    d = np.random.default_rng(41)
+    out = []
+    for k, (a, long, thick) in enumerate(((-32, .80, .135), (12, .95, .125), (46, .72, .115), (74, 1.02, .110), (108, .86, .115), (136, 1.05, .120), (168, .78, .125), (212, .92, .135))):
+        t = np.radians(a)
+        way = np.array([np.cos(t), np.sin(t), 0])
+        foot = np.array([.40 * np.cos(t), 1.50, .12 + .10 * abs(np.sin(t))])
+        rim = np.array([x, y, z + .16]) + way * EYE_WIDE * 1.06
+        behind = (foot + rim) / 2 + [.10 * way[0], -.02, .20]
+        over = rim + way * long * .42 + [0, 0, -.16]
+        bend = np.array([-way[1], way[0], 0]) * d.choice([-1, 1])
+        far = over + way * long * .34 + bend * long * .10 + [0, 0, -.12]
+        tip = flesh.curl(far, way * .8 + bend * .6 + [0, 0, -.2], bend - way * .3, long * .15, 1.0, points=6)
+        points = [tuple(foot), tuple(behind), tuple(rim), tuple(over), tuple(far), *tip]
+        r = np.interp(np.linspace(0, 1, len(points)), [0, .3, 1], [1.25, 1., .06]) * thick
+        out.append((points, list(r), tuple(-bend * .5 + np.array([0, 0, -.85])) if k % 3 != 1 else tuple(bend * .8 + np.array([0, 0, .55])), dict(seed=10 + k, around=12, roll=5)))
+    return out
+
+
+def _fallen():
+    """The same arms when nothing holds them up any more."""
+    limp = [
+        ([(1.02, -.22, .50), (1.42, .46, .42), (1.62, 1.12, .22), (1.86, 1.42, -.06), (2.12, 1.12, -.32), (2.20, .50, -.56), (2.06, .13, -.86), (1.66, .09, -1.10), (1.20, .07, -1.22), (.90, .06, -1.12)],
+         [.38, .35, .29, .23, .185, .15, .118, .086, .052, .014], (-.4, -.9, -.3), dict(seed=1)),
+        ([(-1.05, -.22, .52), (-1.56, .50, .42), (-1.66, 1.30, .22), (-1.28, 1.86, -.02), (-.78, 1.86, -.42), (-.52, 1.50, -.86), (-.50, 1.00, -.92), (-.60, .54, -.98), (-.52, .30, -1.16), (-.30, .24, -1.24)],
+         [.40, .36, .30, .235, .185, .145, .112, .080, .046, .012], [(.8, -.6, 0)] * 4 + [(.3, -.5, .8)] * 2 + [(.6, 0, .8)] * 4, dict(seed=2)),
+        ([(1.42, -.16, -.40), (1.44, .16, -.74), (1.60, .16, -1.02), (1.96, .11, -1.10), (2.30, .08, -1.02), (2.52, .05, -.86)], [.20, .18, .15, .11, .066, .012], (0, -.6, -.6), dict(seed=3)),
+        ([(-1.78, -.14, .10), (-1.86, .12, -.52), (-1.56, .15, -1.02), (-1.06, .11, -1.24), (-.52, .08, -1.30), (-.02, .06, -1.36), (.36, .04, -1.30)], [.21, .20, .17, .135, .098, .056, .012], (0, .7, -.6), dict(seed=4)),
+        ([(-.50, .70, .70), (-1.16, 1.36, .52), (-1.26, 1.72, -.06), (-1.12, 1.68, -.60), (-1.08, 1.32, -.82), (-1.12, .94, -.86), (-1.06, .60, -.88)], [.12, .115, .105, .09, .07, .042, .010], (.3, -.6, .7), dict(seed=5, around=12)),
+    ]
+    d = np.random.default_rng(43)
+    for k, x in enumerate((-.62, -.30, .10, .44, .70)):                         # what is left of the crown hangs over the slab
+        side = np.sign(x) or 1
+        limp.append(([(x * .5, 1.52, .10), (x * .85, 1.86 + .06 * k % .1, -.10), (x * 1.02, 1.74, -.52), (x * 1.06 + .05 * side, 1.40, -.80), (x * 1.04 + d.normal(0, .05), 1.12 - .10 * (k % 2), -.80),
+                      (x * 1.02 + d.normal(0, .08), .92 - .16 * (k % 2), -.76)], [.13, .12, .10, .075, .045, .010], (0, -.4, .9), dict(seed=20 + k, around=10)))
+    return limp
+
+
+# How much each of the first arms sways: the two great ones freely, those that hold on to the stone or lie on the ground hardly.
+SWAY = (1., 1., .16, .22, .20)
+LIMBS = []                                                   # of the altar that lives: what each moving part is (bake.py writes it down)
+
+
 def altar(broken=False):
     """All of it but the candles and the bones, which are DD2's."""
-    a = (heap(4.0, .20, 1.9, seed=12, moss=.05).at(0, 0, -.05) + horn(1, broken) + horn(-1, False if broken else broken)
-         + _solid('step', STEPS[0], .86, .07, 0, broken) + _solid('step', STEPS[1], .74, .06, 0, broken) + _solid('block', BLOCK, .56, .07, 0, broken)
-         + _solid('slab', SLAB, .68, .05, 0, broken) + glass(broken).at(0, 0, -.12))
+    stone = (heap(4.0, .20, 1.9, seed=12, moss=.05).at(0, 0, -.05) + heap(1.5, .30, .9, seed=13, moss=.05).at(1.35, 0, .28) + heap(1.6, .32, .9, seed=14, moss=.05).at(-1.45, 0, .28) + _solid('step', STEPS[0], .86, .07, 0, broken) + _solid('step', STEPS[1], .74, .06, 0, broken)
+             + _solid('block', BLOCK, .56, .07, 0, broken) + _solid('slab', SLAB, .68, .05, 0, broken))
     if broken:
-        return a + _spilled(np.random.default_rng(3))
+        dead = Thing([])
+        for k, (points, thick, belly, more) in enumerate(_fallen()):
+            dead += flesh.arm(points, thick, belly=belly, name=f'arm{k}', dead=True, **more)[0]
+        sunk = flesh.hollow((0, 0, 0), EYE_WIDE) + flesh.lids((0, 0, 0), EYE_WIDE, 'lid0', opened=26, low=17, lashes=(4, 3), dead=True, sink=.10)
+        dead += sunk.size(1.04, .80, .86).lean(side=-13, front=14).at(-.10, 2.00, -.20)
+        dead += flesh.hollow(SMALL, SMALL_WIDE) + flesh.lids(SMALL, SMALL_WIDE, 'lid1', opened=15, low=9, lashes=(0, 0), seed=1, dead=True, thick=.13, sink=.35)
+        return stone + dead + _spilled(np.random.default_rng(3))
+    LIMBS.clear()
     for p, wide in _signs():
-        side = abs(np.asarray(p)[:, 0]).min() > 1.0
-        a += _glow(p, wide, (.42 - .19 if side else -.56) - .008)
-    return a
+        stone += _glow(p, wide, (-.68 if np.asarray(p)[:, 1].min() > 1.38 else -.56) - .008)
+    grown = Thing([])
+    for k, (points, thick, belly, more) in enumerate(_arms() + _crown()):
+        limb, (name, path) = flesh.arm(points, thick, belly=belly, name=f'arm{k}', **more)
+        grown += limb
+        long = np.linalg.norm(np.diff(path[:, :3], axis=0), axis=1).sum()
+        LIMBS.append(dict(name=name, kind=1, at=path[0, :3], path=path, size=long, sway=SWAY[k] if k < len(SWAY) else .8, phase=k * 2.399963))
+    for k, (at, wide, (high, low), more) in enumerate((
+            (EYE, EYE_WIDE, (34, 26), {}), (SMALL, SMALL_WIDE, (30, 24), dict(lashes=(0, 0), seed=1, thick=.13, sink=.35)))):
+        grown += flesh.ball(at, wide, f'eye{k}', seed=k, glass=k == 0, light=SHINE, deep=SHINE_DEEP) + flesh.lids(at, wide, f'lid{k}', opened=high, low=low, **more)
+        at = np.array(at)
+        LIMBS.extend((dict(name=f'eye{k}', kind=2, at=at, size=wide, eye=k), dict(name=f'lid{k} up', kind=3, at=at, size=high, eye=k),
+                      dict(name=f'lid{k} down', kind=4, at=at, size=low, eye=k)))
+    out = stone + grown
+    out.limbs = list(LIMBS)
+    return out

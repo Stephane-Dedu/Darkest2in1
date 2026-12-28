@@ -20,12 +20,29 @@ public sealed class Dd1Fighter
     /// <summary>Stress in DD1's points.</summary>
     public float Stress;
     public bool Marked, Stunned, Guarded, Guarding, Hidden, Taunting, Afflicted, Virtuous, AtDeathsDoor;
+    /// <summary>Somebody's blow hurt it in the turn that has just passed.</summary>
+    public bool JustHurt;
     /// <summary>A hero's body. DD1 leaves none; DD2 lets it lie for some rounds, and it takes up its rank.</summary>
     public bool Fallen;
     /// <summary>Its resistance to one of DD1's kinds of harm ("bleed", "poison", "stun", "move", "disease").</summary>
     public Func<string, float> Resists = _ => 0f;
 
     public bool Corpse => !Hero && Class.StartsWith("corpse", StringComparison.Ordinal);
+}
+
+/// <summary>When DD1 asks whether a monster acts besides the turns of its speed: before anybody else in a round, after
+/// somebody's turn, after the last of a round.</summary>
+public enum Dd1Moment { RoundStarts, TurnOver, RoundOver }
+
+/// <summary>A turn DD1 gives a monster besides those of its speed.</summary>
+public sealed class Dd1ExtraTurn
+{
+    /// <summary>The number of the wish it comes from.</summary>
+    internal int Wish;
+    /// <summary>It may have it again in the same round: whenever its friend is hurt, not just once at the end.</summary>
+    public bool Again { get; internal set; }
+    /// <summary>The one skill it is for, or empty: as it likes.</summary>
+    public string Skill { get; internal set; }
 }
 
 /// <summary>
@@ -40,8 +57,8 @@ public sealed class Dd1Brain
     public string Id { get; }
     /// <summary>How many of its own turns a skill has to rest once it was used.</summary>
     public IReadOnlyDictionary<string, int> Rests { get; }
-    /// <summary>The skills it has for a turn at the round's end (<see cref="AtTheRoundsEnd"/>).</summary>
-    public IReadOnlyCollection<string> Last { get; }
+    /// <summary>The skills it uses in its extra turns alone (<see cref="Extra"/>).</summary>
+    public IReadOnlyCollection<string> Kept { get; }
 
     private Dd1Brain(JObject brain)
     {
@@ -51,7 +68,8 @@ public sealed class Dd1Brain
         _bonus = Wishes(brain, "bonus_initiative_desires");
         Rests = (brain["skill_cooldowns"] as JArray ?? new JArray()).Where(c => (string)c["combat_skill_id"] != null)
             .GroupBy(c => (string)c["combat_skill_id"]).ToDictionary(g => g.Key, g => (int?)g.First()["amount"] ?? 0);
-        Last = new HashSet<string>(_bonus.Select(w => (string)w["combat_skill_id_override"]).Where(s => !string.IsNullOrEmpty(s)));
+        var wished = new HashSet<string>(_skills.Where(w => Flag(w, "is_valid_when_corpse_enabled", true)).Select(w => (string)w["combat_skill_id"]).Where(s => s != null));
+        Kept = new HashSet<string>(_bonus.Select(w => (string)w["combat_skill_id_override"]).Where(s => !string.IsNullOrEmpty(s) && !wished.Contains(s)));
     }
 
     // One flat object each: its sort stands beside its numbers.
@@ -104,12 +122,40 @@ public sealed class Dd1Brain
         return chosen < 0 ? null : reachable[chosen];
     }
 
-    /// <summary>The skill it may use in a turn of its own at the round's end, because a corpse lies on its side; or null.</summary>
-    public string AtTheRoundsEnd(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters) => _bonus
-        .Where(w => (string)w["type"] == "ally_actor_class_count" && Flag(w, "is_round_finish", false) && !(self.Stunned && Flag(w, "ignore_if_stun", false)))
-        .Where(w => fighters.Count(f => !f.Hero && f.Class == (string)w["ally_base_class_id"]) is var count
-            && count >= Whole(w, "ally_count_min", 1) && count <= Whole(w, "ally_count_max", int.MaxValue))
-        .Select(w => (string)w["combat_skill_id_override"]).FirstOrDefault(s => !string.IsNullOrEmpty(s));
+    /// <summary>The turn it gets at this moment besides those of its speed, or null.</summary>
+    /// <param name="skill">The skill of the turn that has just passed, when it was a monster's.</param>
+    /// <param name="had">The wishes DD1 has granted it in this round for good.</param>
+    /// <param name="ready">Whether a skill needs no rest.</param>
+    public Dd1ExtraTurn Extra(Dd1Moment moment, Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters, string skill, ICollection<int> had, Func<string, bool> ready)
+    {
+        string when = moment switch { Dd1Moment.RoundStarts => "is_round_start", Dd1Moment.TurnOver => "is_round_in_progress", _ => "is_round_finish" };
+        for (int i = 0; i < _bonus.Count; i++)
+        {
+            var w = _bonus[i];
+            string only = (string)w["combat_skill_id_override"] ?? "";
+            if (had.Contains(i) || !Flag(w, when, false) || self.Stunned && Flag(w, "ignore_if_stun", false)) continue;
+            if (Earned(w, self, fighters, skill) && Holds(w, fighters) && (only == "" || ready(only)))
+                return new Dd1ExtraTurn { Wish = i, Skill = only, Again = Flag(w, "is_round_in_progress", false) };
+        }
+        return null;
+    }
+
+    // What DD1 rewards with a turn.
+    private static bool Earned(JObject w, Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters, string skill)
+    {
+        string friend = (string)w["ally_base_class_id"];
+        switch ((string)w["type"])
+        {
+            case "guaranteed": return true;
+            case "ally_last_damaged": return fighters.Any(f => !f.Hero && f.Class == friend && f.JustHurt);
+            case "last_skill": return skill != null && skill == (string)w["last_combat_skill_id"];
+            case "hp_ratio_threshold": return self.Life <= ((float?)w["health_ratio_threshold"] ?? 0f) == Flag(w, "is_under_threshold", true);
+            case "ally_actor_class_count":
+                int count = fighters.Count(f => !f.Hero && f.Class == friend);
+                return count >= Whole(w, "ally_count_min", 1) && count <= Whole(w, "ally_count_max", int.MaxValue);
+            default: return false;
+        }
+    }
 
     // What has to be true of the fight for a wish to count at all.
     private static bool Holds(JObject w, IReadOnlyList<Dd1Fighter> fighters)
@@ -119,7 +165,8 @@ public sealed class Dd1Brain
         return Within(w, "marked_heroes", Heroes(f => f.Marked)) && Within(w, "non_marked_heroes", Heroes(f => !f.Marked))
             && Within(w, "virtued_heroes", Heroes(f => f.Virtuous)) && Within(w, "non_stunned_heroes", Heroes(f => !f.Stunned))
             && Within(w, "guarded_monsters", guarded) && Within(w, "monsters_size", ranks)
-            && Within(w, "monsters", fighters.Count(f => !f.Hero && !f.Corpse))
+            && Within(w, "monsters", fighters.Count(f => !f.Hero && !f.Corpse)) && Within(w, "heroes", Heroes(_ => true))
+            && ranks <= Whole(w, "monsters_size_limit", int.MaxValue)
             // DD1 keeps such a wish for players who have switched corpses off.
             && Flag(w, "is_valid_when_corpse_enabled", true);
     }
@@ -222,10 +269,10 @@ public sealed class Dd1Mind
     public bool Ready(string skill) => !_readyAt.TryGetValue(skill, out int turn) || _turn >= turn;
 
     /// <summary>It has used a skill, which now rests for as many of its turns as DD1 says.</summary>
-    /// <param name="atTheRoundsEnd">In a turn it only had because of <see cref="AtTheRoundsEnd"/>: its next turn is already rest.</param>
-    public void Used(string skill, bool atTheRoundsEnd = false)
+    /// <param name="extra">In a turn it had besides its own: its next turn is already rest.</param>
+    public void Used(string skill, bool extra = false)
     {
-        if (_brain != null && _brain.Rests.TryGetValue(skill, out int rest) && rest > 0) _readyAt[skill] = _turn + rest + (atTheRoundsEnd ? 0 : 1);
+        if (_brain != null && _brain.Rests.TryGetValue(skill, out int rest) && rest > 0) _readyAt[skill] = _turn + rest + (extra ? 0 : 1);
     }
 
     /// <summary>What it does now and to whom: the skill, and the fighter it is meant for.</summary>
@@ -242,10 +289,10 @@ public sealed class Dd1Mind
         return (skill, _brain?.Target(skill, targets, rng) ?? rng.Pick(targets));
     }
 
-    /// <summary>The skill it may use in a turn of its own at the round's end, or null.</summary>
-    public string AtTheRoundsEnd(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters) =>
-        _brain?.AtTheRoundsEnd(self, fighters) is { } skill && Ready(skill) ? skill : null;
+    /// <summary>The turn it gets at this moment besides its own, or null.</summary>
+    public Dd1ExtraTurn Extra(Dd1Moment moment, Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters, string lastSkill, ICollection<int> had) =>
+        _brain?.Extra(moment, self, fighters, lastSkill, had, Ready);
 
-    /// <summary>Whether it keeps a skill for that turn.</summary>
-    public bool KeepsForLast(string skill) => _brain?.Last.Contains(skill) == true;
+    /// <summary>Whether it keeps a skill for such turns.</summary>
+    public bool Keeps(string skill) => _brain?.Kept.Contains(skill) == true;
 }

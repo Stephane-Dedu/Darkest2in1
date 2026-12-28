@@ -156,6 +156,11 @@ public sealed class Dd1FoeRules
         if (e.Has("shuffletarget") || e.Has("shuffleparty")) on.Add(chance >= 1f ? "move_shuffle" : Effect("dd3_shuffle", chance, "m_Shuffle,True"));
         if (e.Has("disease")) on.Add(Disease(e.Str("disease"), chance));
         if (e.Int("tag") > 0) on.Add(MarkIt(chance));
+        if (e.Int("untag") > 0)
+        {
+            TheMark();
+            on.Add(Effect("dd3_unmark", chance, "m_TokenRemoveId," + Mark, "m_TokenRemoveAmount,99", "m_ShowValue,False"));
+        }
         // What takes a token from the one who acts, DD2 allows only after the blow.
         if (e.Int("clearguarded") > 0) (on == to.Self ? to.After : on).Add("remove_all_guard");
         if (e.Int("guard") > 0) on.Add("add_2_guard");

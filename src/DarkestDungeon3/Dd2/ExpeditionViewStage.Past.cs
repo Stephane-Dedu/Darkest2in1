@@ -18,10 +18,13 @@ internal sealed partial class ExpeditionViewStage
     private const float FlareSeconds = 1.1f, HaloSize = 5.2f, HaloHeight = 1.75f, HaloBehind = .35f;
 
     /// <summary>What is left of the place's paint, and the light that falls on whoever stands there.</summary>
-    private static readonly Color PastShade = new(.30f, .42f, .50f);
-    private static readonly HeroLight PastLight = new(.84f, .98f, 1.06f,
-        new HeroLight.Lamp(.50f, 1.50f, 1.42f, .62f, .3f, .55f), new HeroLight.Lamp(.36f, .54f, .92f, -.75f, .35f, .3f));
-    private static readonly Color HaloColour = new(.34f, 1f, .92f);
+    private static readonly Color PastShade = new(.42f, .29f, .29f);
+    private static readonly HeroLight PastLight = new(1f, .84f, .80f,
+        new HeroLight.Lamp(1.55f, .56f, .34f, .62f, .3f, .55f), new HeroLight.Lamp(.52f, .30f, .44f, -.75f, .35f, .3f));
+    private static readonly Color HaloColour = new(1f, .22f, .08f);
+    /// <summary>What falls on the altar itself then: its eyes and signs shine, its flesh is hardly there, and the old boss stands out before it.</summary>
+    private static readonly HeroLight NightOnAltar = new(.21f, .14f, .15f,
+        new HeroLight.Lamp(.42f, .13f, .08f, .62f, .3f, .55f), new HeroLight.Lamp(.20f, .10f, .16f, -.75f, .35f, .3f));
 
     private float _past, _wokenAt = -100f;
     private bool _pastWanted;
