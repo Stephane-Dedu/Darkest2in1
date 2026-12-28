@@ -150,7 +150,10 @@ internal sealed partial class Driver : MonoBehaviour
         UpdateSceneMotion();
         TalkOnTheWay();
         if (Phase != Phase.Crawling || Crawl == null) return;   // the night can end it too
-        if (kb != null && kb.tKey.wasPressedThisFrame) UseTorch();
+        if (kb != null && kb.tKey.wasPressedThisFrame)
+        {
+            if (kb.shiftKey.isPressed) SnuffTorch(kb.ctrlKey.isPressed); else UseTorch();
+        }
     }
 
     private readonly List<string> _standing = new();
@@ -662,6 +665,9 @@ internal sealed partial class Driver : MonoBehaviour
         Handle(Crawl.UseTorch());
         if (Expedition.Light > before) Dd1Audio.Play("/general/items/torch");   // the torch itself flares up
     }
+
+    /// <summary>DD1: Shift takes a quarter of the light away, Shift and Ctrl all of it, for those who trade safety for loot.</summary>
+    public void SnuffTorch(bool all) => Handle(Crawl.SnuffTorch(all ? 100f : 25f));
 
     /// <summary>A monster's skill eats at the party's light. DD2 fights by a light of its own, and what is left of that is the
     /// party's again when the fight ends.</summary>

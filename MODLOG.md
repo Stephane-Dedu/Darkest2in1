@@ -13527,3 +13527,10 @@ DD1's rules, all in its data (`shared/rules.json`, `campaign/quest/quest.types.j
   the Leper (`Dd2Quirk.NotFor`), for curios too.
 
 Checked: tests with DD1's and DD2's real tables; the results page in the stand-in (`home rich=4 go results=complete`, then `click` on the masks).
+
+## 2026-12-28 · Two small rules of DD1
+
+- **A friend who will not give way.** DD2's move is a skill (`ActorDataSkill.IsMoveSkill`) whose target is the friend to change places with. The
+  player's choice comes as `EventSelectActor` to `BattleStateMachine.HandleEventSelectActor`; a prefix there asks the friend (`block_move`) and drops the
+  order. No target is set, so the turn goes on (`ResolveRefuseToMove` in `Dd1Stress.Acts.cs`).
+- **Dimming the torch**: `Crawl.SnuffTorch` had been there without a way to reach it. `TorchBar` and T with Shift call it now.

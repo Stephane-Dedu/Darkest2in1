@@ -8,7 +8,7 @@ namespace DarkestDungeon3.Ui;
 
 /// <summary>DD1's torch over the dungeon (torch_layout in screen.raid.darkest): two fuses that burn from their far ends down
 /// to the flame, and a flame that shrinks with every step of the light. The pointer reads what the light does; a click on
-/// the torch lights a new one.</summary>
+/// the torch lights a new one, with Shift it takes light away.</summary>
 internal sealed class TorchBar
 {
     private static readonly Vector2 Flame = new(960f, 100f);
@@ -35,7 +35,9 @@ internal sealed class TorchBar
         if (!input) return;
         var mouse = Event.current.mousePosition;
         if (Handle.Contains(mouse) || Strip.Contains(mouse)) Gui.Tip(Meaning(exp, rules));
-        if (Gui.Hotspot(Handle)) Driver.Instance.UseTorch();
+        bool shift = Event.current.shift, all = Event.current.control;
+        if (!Gui.Hotspot(Handle)) return;
+        if (shift) Driver.Instance.SnuffTorch(all); else Driver.Instance.UseTorch();
     }
 
     /// <summary>The fuse follows the light a little behind it, so that every step on new ground is seen burning away.</summary>
@@ -116,7 +118,11 @@ internal sealed class TorchBar
         Line("stress", "Stress", band.StressDamageIncrease);
         Line("loot", "Loot", band.LootGoldIncrease);
         int torches = exp.Pack.Count(Supply.Torch);
-        return lines.Append(torches > 0 ? $"\nClick to light a torch ({torches} in the pack)" : "\nNo torches left").ToString();
+        lines.Append(torches > 0 ? $"\nClick to light a torch ({torches} in the pack)" : "\nNo torches left");
+        if (exp.Light > 0f)
+            lines.Append('\n').Append(Dd1Text.Get("miscellaneous", "str_reduce_torch_tip") ?? "[SHIFT+CLICK] to reduce torch")
+                .Append('\n').Append(Dd1Text.Get("miscellaneous", "str_snuff_torch_tip") ?? "[SHIFT+CTRL+CLICK] to snuff out torch");
+        return lines.ToString();
 
         void Line(string id, string otherwise, float percent)
         {

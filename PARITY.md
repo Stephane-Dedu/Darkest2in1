@@ -1370,7 +1370,8 @@ pictures of the mod's own code (`tools/standin`) and by tests.
    traps, setting out, camp skills, the talk round the fire before the night, a night ambush. Drawn in the stand-in; never in the game.
    - [?] The Hamlet: a hero of the list speaks after 15 to 25 seconds and then every 20 to 30 (stress, affliction, pastime), and each
      recruit has a word on the stagecoach's page (28 Dec). "Back from the Darkest Dungeon" waits for the Mountain.
-   - [ ] `block_move`: an afflicted friend who will not give way when a hero is moved in a fight.
+   - [?] `block_move` (28 Dec): a fearful, paranoid, masochistic, abusive or irrational friend will not give way one time in three when the
+     player moves a hero in a fight; no turn is spent, and asked again they do. The hook fits; not seen in a fight.
 3. [?] Close-ups for curios, traps and rubble (28 Dec): DD1's times, the hero reaches, is glad or hurt, a trap catches somebody; rubble takes work
    and falls in dust. No blur, the place loses light instead. Drawn in the stand-in.
    - [?] A curio's blessings and curses to the end of the quest, its light and its cures, and DD1's words for what came of it (28 Dec).
@@ -1408,7 +1409,7 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] DD1's expedition screen: a torch seen burning down, a dark that closes in with it (road and fight alike), the quest's
       corner with its flag, the quest-won page, the way out that no longer enters the left room.
 - [?] Provisions with DD1's gold: every purchase leaves the purse at once, prices under the goods, DD1's questions on Embark.
-- [ ] Shift+click on the torch to dim it, as in DD1.
+- [?] Shift+click on the torch takes 25 light, Shift+Ctrl+click all of it, as in DD1 (28 Dec); Shift+T too.
 - [?] Hunger as rare as in DD1 and never at the start; a corridor walked again is filled once, not square by square.
 - [?] Gold, gems and trinkets as in DD1 and a little more: a trinket for every quest, more loot in the dark, a purse for every
       fight, DD1's own trinkets beside DD2's.

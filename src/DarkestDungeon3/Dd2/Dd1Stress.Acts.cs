@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Assets.Code.Actor;
 using Assets.Code.Actor.ActorController;
+using Assets.Code.Actor.Events;
 using Assets.Code.Combat;
 using Assets.Code.Effect;
 using Assets.Code.Library;
@@ -223,6 +224,21 @@ internal static class ResolveRefuseHealing
 {
     private static void Prefix(ActorInstance __instance,ref float heal)
     { if(heal>0 && Dd1Stress.Refuses(__instance,"block_heal"))heal=0; }
+}
+
+/// <summary>DD1: when the player moves a hero in a fight, an afflicted friend may not make room. The order comes to nothing and the
+/// turn is not spent; asked once more they give way, for nobody reacts the same way twice in a row.</summary>
+[HarmonyPatch(typeof(BattleStateMachine),"HandleEventSelectActor")]
+internal static class ResolveRefuseToMove
+{
+    private static bool Prefix(EventSelectActor selectActorEvent,BattleTurnOrder ___m_BattleTurnOrder,BattleState ___m_CurrentState)
+    {
+        if(!selectActorEvent.m_IsUserInput || ___m_CurrentState!=BattleState.IN_TURN_SELECT)return true;
+        var mover=___m_BattleTurnOrder.GetCurrentActor();uint friend=selectActorEvent.m_ActorGuid;
+        if(!Dd1Stress.Owns(mover) || mover.GetSelectedSkill()?.IsMoveSkill!=true || friend==mover.ActorGuid)return true;
+        if(!mover.Controller.GetIsInputValid() || !mover.Controller.GetIsValidSkillTarget(mover.GetSelectedSkillId(),friend))return true;
+        return !Dd1Stress.Refuses(Dd2Api.Actor(friend),"block_move");
+    }
 }
 
 /// <summary>What a blow makes the party say, in DD1's order: whoever was hit or missed, else a friend of theirs; a friend of
