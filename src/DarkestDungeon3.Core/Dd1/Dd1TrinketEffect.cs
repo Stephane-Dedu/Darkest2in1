@@ -21,6 +21,38 @@ public sealed class Dd1TrinketEffect
     /// <summary>The kind of monster it is meant for (<see cref="MonsterKinds"/>), or null.</summary>
     public string Kind;
 
+    private Dd1Buff _buff;
+
+    /// <summary>What is going on while a hero gains stress. DD2 knows no trinkets that change that, so their rules are asked here.</summary>
+    public struct Moment
+    {
+        public float Torch, Life;
+        /// <summary>Their place in the line, from 1; the round of the fight, 0 outside one.</summary>
+        public int Rank, Round;
+        /// <summary>DD1's name of the monster's skill it comes from, or null.</summary>
+        public string Skill;
+    }
+
+    /// <summary>What this adds to the stress a hero gains at such a moment (-1: they feel nothing of it).</summary>
+    public float StressAt(in Moment now)
+    {
+        if (Stress == 0f || Idle) return 0f;
+        bool holds = _buff.Rule switch
+        {
+            "always" => true,
+            "lightbelow" => now.Torch < _buff.RuleNumber,
+            "lightabove" => now.Torch > _buff.RuleNumber,
+            "hpbelow" => now.Life < _buff.RuleNumber,
+            "hpabove" => now.Life > _buff.RuleNumber,
+            "at_deaths_door" => now.Life <= 0f,
+            "in_rank" => now.Rank == (int)_buff.RuleNumber + 1,
+            "firstroundonly" => now.Round == 1,
+            "skill" => now.Skill == _buff.RuleString,
+            _ => _buff.Unless,              // nothing here can tell: it does nothing
+        };
+        return holds != _buff.Unless ? Stress : 0f;
+    }
+
     /// <summary>What it changes, and under which circumstances (empty for always). <see cref="Flat"/> is a plain number.</summary>
     public string Label = "", When = "";
     public bool Flat;
@@ -41,7 +73,9 @@ public sealed class Dd1TrinketEffect
 
     /// <summary>Who is meant by the kinds of monsters these speak of, a line each.</summary>
     public static IEnumerable<string> Notes(IEnumerable<Dd1TrinketEffect> effects) =>
-        effects.Where(e => !e.Idle).Select(e => MonsterKinds.Note(e.Kind)).Where(n => n != null).Distinct();
+        effects.Where(e => !e.Idle).Select(e => MonsterKinds.Note(e.Kind) ?? (e._buff.Rule == "skill" ? Eye : null)).Where(n => n != null).Distinct();
+
+    private const string Eye = "Revelation: the templars of the Darkest Dungeon look into a hero's soul.";
 
     public static float Total(IEnumerable<Dd1Buff> buffs, string key) =>
         buffs.Select(Adapt).Where(e => e != null && e.Stats != null && e.Condition == null && e.Key == key)
@@ -56,7 +90,7 @@ public sealed class Dd1TrinketEffect
     public static Dd1TrinketEffect Adapt(Dd1Buff b)
     {
         if (b == null || IsUpperBound(b)) return null;
-        var result = new Dd1TrinketEffect { Amount = b.Amount };
+        var result = new Dd1TrinketEffect { Amount = b.Amount, _buff = b };
         string number(float n) => n.ToString("R", CultureInfo.InvariantCulture);
         void stat(string key, float amount, string label, bool multiply = false)
         {
@@ -145,6 +179,8 @@ public sealed class Dd1TrinketEffect
             case "monsterType" when MonsterKinds.Hunted.Contains(b.RuleString):
                 when("vs " + MonsterKinds.Name(b.RuleString), "tag", "TARGET", MonsterKinds.Tag(b.RuleString), 1, "GREATER_THAN_OR_EQUAL");
                 result.Kind = b.RuleString; break;
+            // The templars' eye, which only the Talisman of the Flame keeps off.
+            case "skill" when b.RuleString == Dd1FoeRules.Eye: when("Revelation", "skill_tag", "NONE", Dd1FoeRules.SkillTag(b.RuleString), 1, "BOOL"); break;
             default: idle(b.Rule); break;
         }
         return result;

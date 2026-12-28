@@ -3,6 +3,8 @@
 The first two of its quests lead through a black church under a red sky: whole at first (`darkestdungeon_1`), broken and
 grown through with flesh the second time (`darkestdungeon_2`). Look and bake with stage.py.
 """
+import functools
+
 import numpy as np
 
 from fresh import Lamp, Light
@@ -17,8 +19,11 @@ CANDLE = (6.2, 3.0, 1.0)
 WARM, HOT = (1., .5, .16, .20), (1., .78, .36, .36)
 CLOUDS = ((.62, .12, .11), 1.)
 BEHIND = ((1.05, .20, .17), (.93, .18, .32))
+# The second time the red has gone over into the colour of old wine, and nothing holds the stones down any more.
+WINE = Haze((.255, .042, .098), 6., 58., .97, low=.4, high=2.8, power=.8)
+DUSK = [(0, (.035, .010, .035)), (.4, (.10, .018, .055)), (.78, (.27, .038, .085)), (1, (.60, .10, .10)), (1.2, (.33, .045, .075)), (3.2, (.022, .007, .020))]
 WHOLE = ('cathedral_pillar',)
-BROKEN = ('cathedral_pillar', 'cathedral_pillar_broken_01', 'cathedral_pillar_broken_04', 'cathedral_pillar_broken_06')
+BROKEN = ('cathedral_pillar', 'cathedral_pillar_broken_01', 'broken', 'broken')
 SPIRES = ('cathedral_tower_01', 'cathedral_spike', 'cathedral_spike_broken_04', 'cathedral_tower_02', 'cathedral_spike_broken_01')
 
 
@@ -49,7 +54,22 @@ class Scene:
             kind = (kinds or (BROKEN if self.ruin else WHOLE))
             name = kind[int(self.rng.integers(len(kind)))] if self.ruin or kinds else kind[i % len(kind)]
             tilt = self.any(-1, 1) * (lean + 5. * self.ruin)
+            if name == 'broken':
+                self.broken(x + self.any(-spread, spread), z + self.any(-spread, spread), size)
+                continue
             self.add(model(name, size, self.any(-turn, turn)).lean(tilt).at(x=x + self.any(-spread, spread), z=z + self.any(-spread, spread)))
+
+    def broken(self, x, z, size):
+        """A pillar that has burst: its foot stands in splinters, its head hangs in the air above them, and what broke off between the two."""
+        low = self.any(.46, .62)
+        self.add(model('cathedral_pillar_broken_04', size, self.any(-25, 25)).size(1, low, 1).at(x=x, z=z))
+        top = 20.8 * low * size
+        head = 13.2 * size
+        self.add(model('cathedral_pillar_broken_06', size, self.any(-30, 30)).lean(self.any(-13, 13)).at(x=x + self.any(-.5, .5), z=z, y=top + self.any(.02, .10) * head))
+        for _ in range(4):
+            tall = self.any(.16, .34)
+            piece = model('cathedral_pillar_broken_05', size, self.any(0, 90)).size(2.2, tall, 2.2).lean(self.any(-70, 70))
+            self.add(piece.at(x=x + self.any(-1.5, 1.5) * size * 4, z=z + self.any(-.8, .4), y=top * self.any(.62, 1.02)))
 
     def spires(self, xs, z, size, deep=4., lean=4.):
         for i, x in enumerate(xs):
@@ -100,7 +120,9 @@ class Scene:
         """Red light that stands in the air."""
         self.shafts.append(Shaft([(x - wide / 2, low, z), (x + wide / 2, low, z), (x + wide / 2 + lean, high, z), (x - wide / 2 + lean, high, z)], colour))
 
-    def stage(self, floor, hall=False, role='any', haze=RED, sky=SKY, light=COLD, clouds=CLOUDS, ground=(.10, .06, .08), **how):
+    def stage(self, floor, hall=False, role='any', haze=None, sky=None, light=COLD, clouds=None, ground=(.10, .06, .08), **how):
+        haze, sky = haze or (WINE if self.ruin else RED), sky or (DUSK if self.ruin else SKY)
+        clouds = clouds or (((.46, .10, .16), 1.) if self.ruin else CLOUDS)
         return Stage(self.thing, Light(light, self.lamps, ground=ground), haze, sky, floor, hall=hall, role=role, glows=self.glows,
                      fires=self.fires, shafts=self.shafts, clouds=clouds, rim=BEHIND, **how)
 
@@ -137,8 +159,11 @@ def causeway(ruin=0.):
     beyond(s, seed_x=5.)
     for x, z, size, yaw, y in ((-6.5, 10.5, .82, 0., .4), (17.5, 11., .82, 180., .2)):
         s.add(model('cathedral_bridge', size, yaw).at(x=x, z=z, y=y))
-    for x, name in ((-16.5, 'cathedral_pillar_broken_04'), (6.8, 'cathedral_pillar_broken_06'), (27., 'cathedral_pillar_broken_01')):
-        s.add(model(name, .36, s.any(-20, 20)).at(x=x, z=5.6))
+    for x, name in ((-16.5, 'cathedral_pillar_broken_04'), (6.8, 'cathedral_pillar_broken_04'), (27., 'cathedral_pillar_broken_01')):
+        if ruin:
+            s.broken(x, 5.6, .36)
+        else:
+            s.add(model(name, .36, s.any(-20, 20)).at(x=x, z=5.6))
     for x, kind, count in ((-9.2, 2, 6), (10.6, 1, 5), (19.6, 2, 7)):
         s.icon(x, 4., kind, .78, count)
     s.candles(0.6, 4.4, 7, .8)
@@ -177,7 +202,7 @@ def sign(ruin=0.):
     for x, z, count, y in ((-1.7, 7.75, 6, .27), (1.6, 7.75, 7, .27), (0.1, 7.65, 5, .27), (-3.6, 6.6, 6, 0.), (3.7, 6.5, 6, 0.)):
         s.candles(x, z, count, .55, y)
     for side in (-1, 1):
-        s.pillars((side * 5.6,), 7.6, .36, ('cathedral_pillar_broken_04' if side < 0 else 'cathedral_pillar_broken_06',) if not ruin else None, lean=1.)
+        s.pillars((side * 5.6,), 7.6, .36, ('cathedral_pillar_broken_04' if side < 0 else 'broken',), lean=1.)
         s.pillars((side * 9.9,), 8.6, .38, lean=0)
         s.pillars((side * 7.4, side * 15.), 15.5, .54, lean=0)
     s.glows += [Glow((0., 5.4, 11.), 5.4, (1., .13, .09, .30)), Glow((0., 5.6, 10.8), 2.4, (1., .22, .14, .26))]
@@ -269,4 +294,5 @@ def camp(packs, ruin=0.):
 
 REGIONS = {'darkestdungeon_1': {'hall-nave': nave, 'hall-causeway': causeway, 'room-stairs': stairs, 'room-sign': sign, 'room-bridge': bridge,
                                 'room-altar': altar, 'room-court': court}}
+REGIONS['darkestdungeon_2'] = {name: functools.partial(place, 1.) for name, place in REGIONS['darkestdungeon_1'].items()}
 CAMPS = {'darkestdungeon_1': camp, 'darkestdungeon_2': lambda packs: camp(packs, 1.)}

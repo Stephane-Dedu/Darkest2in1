@@ -14026,3 +14026,18 @@ creatures, whole, with their skills, bodies and sounds:
 - What is seen: DD1 has a picture for each of the twelve ways (`fx/formless_mutate`, 1.9 s). The fight waits for it (`DrawnFoes.Changing`, with the heroes' talk in `CombatBhv.MoveNext`).
 - Bench, 24 fights each, veterans, with 70 % of DD1's life and harm: who strikes where it is soft loses 49 % of the party's life and always wins (6 rounds); who strikes whatever is nearest 71 % and 3 fights; who strikes the ribs loses.
 - DD1's Flesh does no stress at all; that is so here.
+
+## 2026-12-29 · The Mountain's second quest: three iron crowns
+
+- **Its places** (`cathedral.py` with `ruin=1`, baked as `darkestdungeon_2`): the same black church a second time, broken. Pillars have burst, their heads hang in the air above the splinters (`Scene.broken`), the great arms of flesh have
+  grown through, and the red has gone over into the colour of old wine (`WINE`, `DUSK`). Seven places and a camp. The gate is the first part's.
+- **The Talismans of the Flame** (`Campaign/Talismans`): the first quest's reward in DD1 is `trinket_unlock dd_trinket 3`, which was read as a heap of nothing. Three trinkets now, shown on the letter. The estate has all three again after every
+  journey, whatever became of those who wore them; the Shrieker does not get them. A campaign that has won the first quest before gets them when it is loaded.
+- What they do: no damage and no stress from the templars' "Revelation" (`darkest_eye`: 16 to 26 damage and 40 stress). The skill has a tag for it (`dd1_darkest_eye`), which the trinket's condition asks for.
+- **Stress on DD1's trinkets went by no condition**: "-25 % stress above 75 torch" held in the dark too, for the tambourines, the crowns, the hairpin and the Prophet's piece. `Dd1TrinketEffect.StressAt` asks for torch, place in the line,
+  life, round and skill in the moment the stress comes.
+- Bench, 12 fights each with a grown party: the third pair of guardians (both templars) costs 78 % of the party's life without talismans, 5 of 12 lost; with three of them 57 %, none lost, and a third of the stress.
+- **The iron crown burns**: its flame was a shape that stood still. Five tongues of three colours now, each a limb that moves by itself (`props.blaze`), and a fire as great as that lights the air about it and the ground before it (`SceneProp.Blaze`,
+  `ExpeditionViewStage.DrawBlaze`).
+- The pretend player has done the whole quest: 16 fights, four camps, three crowns, home with the reward.
+- Bench: `WEAR=<trinkets>` and `WEARERS=<how many heroes>`.

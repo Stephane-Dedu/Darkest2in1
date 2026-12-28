@@ -253,7 +253,7 @@ public sealed class Dd1Foe
         if (skill.IgnoreStealth) ignores.Add("til_ignore_stealth");
         if (ignores.Count > 0) yield return "token_ignores," + string.Join(",", ignores);
         if (skill.PerBattleLimit > 0) yield return "m_Limit," + skill.PerBattleLimit;
-        yield return "m_Tags," + (friendly ? "" : skill.Ranged ? "ranged," : "melee,") + id;
+        yield return "m_Tags," + (friendly ? "" : skill.Ranged ? "ranged," : "melee,") + id + (skill.Id == Dd1FoeRules.Eye ? "," + Dd1FoeRules.SkillTag(skill.Id) : "");
         yield return "m_IsStallInvalidating,False";
     }
 

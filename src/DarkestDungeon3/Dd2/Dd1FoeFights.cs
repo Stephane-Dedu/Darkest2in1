@@ -38,6 +38,9 @@ internal static class Dd1FoeFights
     private static readonly Dictionary<uint, string> Caught = new();   // heroes an anchor holds, and the trait they had when it caught them
     private static string _lastSkill;                           // DD1's name of the skill a monster has used in it
     private static Rng _rng = new(1);
+    /// <summary>The round the fight is in, from 1, and DD1's name of the skill one of its monsters is using in this turn (null: none).</summary>
+    internal static int Round => _rounds;
+    internal static string LastSkill => _lastSkill;
     private static bool _reported, _spent;
     private static int _rounds;
 

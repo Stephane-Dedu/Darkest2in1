@@ -48,8 +48,21 @@ internal static class Dd1TrinketData
         return true;
     }
 
-    public static float StressMultiplier(ActorInstance actor) => actor?.GetTrinketInventory()?.GetItemIds() is { } ids
-        ? Math.Max(0, 1f + ids.Sum(id => Effects(id).Sum(b => b.Stress))) : 1f;
+    /// <summary>How much of a stress an actor gains just now their DD1 trinkets leave.</summary>
+    public static float StressMultiplier(ActorInstance actor)
+    {
+        if (actor?.GetTrinketInventory()?.GetItemIds() is not { } ids) return 1f;
+        var works = ids.SelectMany(Effects).Where(e => e.Stress != 0f).ToList();
+        if (works.Count == 0) return 1f;
+        bool fights = Dd2Combat.InFight;
+        int place = fights ? actor.GetFrontRank() : Driver.Instance?.Expedition?.Party.IndexOf(FightTalk.HeroOf(actor.ActorGuid)) ?? -1;
+        var now = new Dd1TrinketEffect.Moment
+        {
+            Torch = Driver.Instance?.Expedition?.Light ?? 100f, Life = Dd2Api.HpFraction(actor), Rank = place + 1,
+            Round = fights ? Dd1FoeFights.Round : 0, Skill = fights ? Dd1FoeFights.LastSkill : null,
+        };
+        return Math.Max(0f, 1f + works.Sum(e => e.StressAt(now)));
+    }
 }
 
 [HarmonyLib.HarmonyPatch(typeof(Assets.Code.Locale.Localization), nameof(Assets.Code.Locale.Localization.GetString))]
@@ -94,7 +107,7 @@ internal static class Dd1TrinketStress
     private static readonly Random Rng = new();
     private static void Prefix(ActorInstance __instance, ref float damage)
     {
-        if (damage <= 0 || Runtime.Driver.Instance?.Phase is not (Phase.Crawling or Phase.Fighting)) return;
+        if (damage <= 0 || Runtime.Driver.Instance is { Phase: not (Phase.Crawling or Phase.Fighting) }) return;
         float k = Dd1TrinketData.StressMultiplier(__instance);
         if (k == 1) return;
         if (Dd1Stress.Owns(__instance)) { damage *= k; return; }

@@ -177,6 +177,7 @@ public static class Homecoming
                 for (int i = 0; i < kv.Value; i++)
                     if ((LootDrop.IsTrinketRarity(kv.Key.Substring(8)) ? trinketOfRarity?.Invoke(kv.Key.Substring(8)) : kv.Key.Substring(8)) is { } lost) prey.Add(lost);
         }
+        prey.RemoveAll(t => t == Talismans.Id);         // they come back by themselves
         estate.Nest.AddRange(prey);
         report.Stolen = prey.Count;
         if (prey.Count > 0)
@@ -261,6 +262,9 @@ public static class Homecoming
                     h.PendingBuffs.Add(b);
             log.Add("The survivors' tales steel the Hamlet's heroes for their next quest.");
         }
+
+        int talismans = Talismans.Return(estate);
+        if (talismans > 0) log.Add(talismans == 1 ? "A Talisman of the Flame lies in the trunk again, still warm." : $"{talismans} Talismans of the Flame lie in the trunk again, still warm.");
 
         Shrieker.TakeBack(estate, estate.Quests.Where(q => q.Id == quest.Id && q != quest));
         estate.Quests.RemoveAll(q => q.Id == quest.Id);

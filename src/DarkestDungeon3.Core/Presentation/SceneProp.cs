@@ -38,6 +38,17 @@ public sealed class SceneProp
     /// <summary>What of it moves by itself: its limbs, and for every point which of them it belongs to (from 1; 0: none) and how
     /// far along it that is (0 to 255). Empty for everything that only stands there.</summary>
     public IReadOnlyList<PropLimb> Limbs { get; private set; } = Array.Empty<PropLimb>();
+
+    /// <summary>A great fire that burns on it (a candle's flame is none): its middle and how tall it is, or null.</summary>
+    public (float X, float Y, float Z, float Tall)? Blaze
+    {
+        get
+        {
+            const float Great = .5f;
+            var tongues = Limbs.Where(l => l.Kind == PropLimb.Sort.Flame && l.Size >= Great).ToList();
+            return tongues.Count == 0 ? null : (tongues.Average(l => l.X), tongues.Average(l => l.Y), tongues.Average(l => l.Z), tongues.Max(l => l.Size));
+        }
+    }
     internal byte[] LimbOf = Array.Empty<byte>(), Along = Array.Empty<byte>();
 
     // The file's planes lie one behind the other: red, green, blue; sky, left lamp, right lamp, own light; the holes.

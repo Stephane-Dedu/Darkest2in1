@@ -127,7 +127,8 @@ public sealed class QuestGoals
             {
                 string type = (string)item["type"], id = (string)item["id"];
                 // A trinket named here is DD1's own (a champion boss's trophy).
-                pq.Rewards.Add(type == "trinket" ? new Reward(type, (int)item["amount"], Core.Expedition.FadedMemory.TrinketPrefix + id)
+                if (type == Talismans.Unlocks) pq.Rewards.AddRange(Enumerable.Repeat(0, (int)item["amount"]).Select(_ => new Reward("trinket", 1, Core.Expedition.FadedMemory.TrinketPrefix + id)));
+                else pq.Rewards.Add(type == "trinket" ? new Reward(type, (int)item["amount"], Core.Expedition.FadedMemory.TrinketPrefix + id)
                     : new Reward(type == "heirloom" ? id : type, (int)item["amount"]));
             }
             foreach (var t in p["additional_trinket_completion_rewards"] as JArray ?? new JArray())

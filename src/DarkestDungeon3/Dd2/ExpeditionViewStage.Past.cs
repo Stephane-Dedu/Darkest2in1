@@ -93,12 +93,28 @@ internal sealed partial class ExpeditionViewStage
     {
         float light = AltarLight(stand);
         if (light <= .01f) return;
-        if (_haloMesh == null) MakeHalo();
-        _haloTint.SetColor("_BaseColor", HaloColour * light);
         float size = HaloSize * (.92f + .16f * light);
-        var pose = space * Matrix4x4.TRS(new Vector3(stand.X, HaloHeight, stand.Z + HaloBehind), Quaternion.identity, new Vector3(size, size, 1f));
+        Shed(HaloColour * light, space * Matrix4x4.TRS(new Vector3(stand.X, HaloHeight, stand.Z + HaloBehind), Quaternion.identity, new Vector3(size, size, 1f)), cam);
+    }
+
+    private void Shed(Color light, Matrix4x4 pose, Camera cam)
+    {
+        if (_haloMesh == null) MakeHalo();
+        _haloTint.SetColor("_BaseColor", light);
         Graphics.DrawMesh(_haloMesh, pose, _haloPaint, Layer, cam, 0, _haloTint, ShadowCastingMode.Off, receiveShadows: false, null,
             LightProbeUsage.Off, null);
+    }
+
+    /// <summary>A great fire on an object lights the air about it and the ground before it, never the same for long.</summary>
+    private void DrawBlaze(in SceneStand stand, (float X, float Y, float Z, float Tall) fire, Matrix4x4 space, Camera cam)
+    {
+        float now = Time.unscaledTime + stand.X, light = (.86f + .08f * Mathf.Sin(now * 7.3f) + .06f * Mathf.Sin(now * 13.1f + 1f)) * CloseLight * (1f - .8f * _past);
+        var at = new Vector3(stand.X + fire.X, fire.Y + fire.Tall * .34f, stand.Z + fire.Z - .3f);
+        Shed(new Color(1f, .40f, .11f) * (.40f * light), Round(at, 3.7f * fire.Tall, 3.7f * fire.Tall, Quaternion.identity), cam);
+        Shed(new Color(1f, .66f, .28f) * (.52f * light), Round(at, 1.35f * fire.Tall, 1.6f * fire.Tall, Quaternion.identity), cam);
+        Shed(new Color(1f, .44f, .14f) * (.55f * light), Round(new Vector3(at.x, .03f, stand.Z - .5f), 3.4f * fire.Tall, 2.1f * fire.Tall, Quaternion.Euler(90f, 0f, 0f)), cam);
+
+        Matrix4x4 Round(Vector3 middle, float wide, float high, Quaternion turned) => space * Matrix4x4.TRS(middle, turned, new Vector3(wide, high, 1f));
     }
 
     private void MakeHalo()

@@ -55,6 +55,8 @@ namespace Run
             Managers();
             Patches();
             Say("patches", watch);
+            // The mod knows that it is in a fight: what trinkets do to a hero's stress goes by that.
+            if (DarkestDungeon3.Runtime.Driver.Instance is { } driver) typeof(DarkestDungeon3.Runtime.Driver).GetProperty("Phase").SetValue(driver, DarkestDungeon3.Runtime.Phase.Fighting);
             string what = a[0];
             if (what == "nothing") return;
             if (what == "teach") Teach(a.Skip(1).ToArray());
@@ -439,6 +441,7 @@ namespace Run
             Troupe.Party.Clear();
             Troupe.Party.AddRange(heroes);
             game.m_RosterManager.m_Entries.Clear();
+            int worn = 0;
             foreach (uint g in heroes)
             {
                 var hero = library.GetLibraryElement(g);
@@ -450,6 +453,8 @@ namespace Run
                 if (Taught > 0) Trained(hero, Taught);
                 Dd1Stress.CompleteRestore(hero);
                 Grown(hero, level);
+                if (worn < Wearers) Wear(hero);
+                worn++;
             }
             var configuration = new BattleConfigurationDefinition("dd3_bench", "m_Chance,1,\nm_EnemyActors," + string.Join(",", classes) + ",\n");
             configuration.Init();
@@ -518,6 +523,21 @@ namespace Run
 
         // SKILLS=<level>: the heroes' skills as the Guild teaches them (DD2's own first version without it).
         private static readonly int Taught = int.TryParse(Environment.GetEnvironmentVariable("SKILLS"), out int taught) ? taught : 0;
+
+        // WEAR=dd3_dd1_dd_trinket [WEARERS=3]: DD1's or DD2's trinkets for all heroes, or for the first ones.
+        private static readonly string[] Worn = Environment.GetEnvironmentVariable("WEAR")?.Split(',');
+        private static readonly int Wearers = Worn == null ? 0 : int.TryParse(Environment.GetEnvironmentVariable("WEARERS"), out int wearers) ? wearers : 4;
+
+        private static void Wear(ActorInstance hero)
+        {
+            foreach (string id in Worn)
+            {
+                if (Dd1TrinketData.Get(id) != null) Dd1TrinketData.Register(id);
+                if (SingletonMonoBehaviour<Library<string, Assets.Code.Item.ItemDefinition>>.Instance.TryGetLibraryElement(id, out var item)) hero.GetTrinketInventory().AddItems(item, 1, false);
+                else Console.WriteLine("bench: there is no trinket " + id);
+            }
+            if (_tell) Console.WriteLine($"bench: {hero.ActorDataId} wears {string.Join(" ", hero.GetTrinketInventory().GetItemIds())}: {string.Join(" ", hero.BuffContainer.GetInstances().Select(b => b.Definition.Id).Where(b => b.StartsWith("dd3")))}");
+        }
 
         /// <summary>The weapon and the armour of a hero who goes to a region of this level.</summary>
         private static void Grown(ActorInstance hero, int level)

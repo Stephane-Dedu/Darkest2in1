@@ -184,6 +184,7 @@ internal sealed class Session
     {
         // Campaign/layout migration is owned by Core. Loading must not complete or pay the tutorial.
         var repairs = Hamlet.RepairEstate();
+        if (Talismans.Return(estate, Save.Expedition?.Pack) is > 0 and var talismans) repairs.Add($"{talismans} Talismans of the Flame from the Darkest Dungeon's first quest");
         foreach (var line in repairs) Plugin.Log.LogInfo("[session] repaired: " + line);
         if (repairs.Count > 0) Persist();
     }

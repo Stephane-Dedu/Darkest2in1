@@ -37,6 +37,7 @@ internal sealed partial class ExpeditionViewStage
         public Mesh Body, Ground;
         public Texture2D Shade;
         public Living Living;        // null for what only stands there
+        public (float X, float Y, float Z, float Tall)? Blaze;
     }
 
     private sealed class LitProp
@@ -254,7 +255,7 @@ internal sealed partial class ExpeditionViewStage
         };
         shade.SetPixels32(Array.ConvertAll(prop.Shade, alpha => new Color32(0, 0, 0, alpha)));
         shade.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        return new PropShape { Data = prop, Body = body, Ground = ground, Shade = shade, Living = lives ? new Living(prop, body, points) : null };
+        return new PropShape { Data = prop, Body = body, Ground = ground, Shade = shade, Living = lives ? new Living(prop, body, points) : null, Blaze = prop.Blaze };
     }
 
     /// <summary>The objects of the place on show, for a camera that sees it through <paramref name="space"/>.</summary>
@@ -319,6 +320,7 @@ internal sealed partial class ExpeditionViewStage
                 Draw(prop.Shape.Body, _propCut, 1, _propVeil);
             }
             if (altar) DrawHalo(stand, space, cam);
+            if (prop.Shape.Blaze is { } blaze) DrawBlaze(stand, blaze, space, cam);
             if (cam == PartyCamera && InReach(stand) && !Closing) DrawRim(stand, prop.Shape, space, cam, pointedAt);
 
             void Draw(Mesh mesh, Material paint, int part, MaterialPropertyBlock block) => Graphics.DrawMesh(mesh, pose, paint, Layer,

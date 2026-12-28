@@ -616,20 +616,25 @@ def giant_oyster():
     return crafted.oyster(50) + bed, used(crafted.oyster(1.2) + bed, .8)
 
 
-def flame(wide, high):
-    """A painted fire: three tongues, one colour inside the other, that shines by itself."""
+TONGUE = [(-.14, 0), (-.25, .10), (-.30, .25), (-.25, .41), (-.14, .57), (-.05, .73), (-.04, .88), (.05, 1.0), (.10, .84), (.10, .69), (.20, .53),
+          (.28, .37), (.29, .22), (.22, .08), (.12, 0)]
+
+
+def blaze(tongues):
+    """A great fire that burns: every tongue of it (x, z, how high, leaning) by itself. Returns it and what moves of it."""
     (u, w), (v, t) = spot()
-    middle = (u + w) / 2, (v + t) / 2
-    pale = part('coast', 'coast_coral_05', yaw=180).meshes[0].paint
-    outline = [(-.30, 0), (-.47, .16), (-.50, .34), (-.42, .47), (-.45, .70), (-.33, .55), (-.24, .47), (-.20, .62), (-.10, .80),
-               (-.02, 1.0), (.05, .82), (.12, .66), (.15, .50), (.24, .60), (.33, .82), (.36, .62), (.47, .44), (.49, .26), (.40, .10), (.28, 0)]
-    fire = Thing([])
-    for k, (size, colour) in enumerate(((1, (1.5, .42, .07)), (.78, (1.9, .85, .13)), (.52, (2.0, 1.5, .5)))):
-        points = [(x * wide * size, (y * size + .02) * high, -.02 * k) for x, y in outline]
-        points.append((0, .3 * size * high, -.02 * k))
-        last = len(outline)
-        fire += shape(points, [[last, i, (i + 1) % last] for i in range(last)], [middle] * (last + 1), pale.tinted(*colour).glowing(1.0))
-    return fire
+    middle, pale = ((u + w) / 2, (v + t) / 2), part('coast', 'coast_coral_05', yaw=180).meshes[0].paint
+    fire, limbs = Thing([]), []
+    for n, (x, y, z, high, lean) in enumerate(tongues):
+        for k, (size, foot, colour) in enumerate(((1, 0., (1.75, .46, .07)), (.80, .02, (2.2, 1.02, .15)), (.56, .04, (2.4, 1.95, .85)))):
+            points = [(px * high * size * .95 + lean * (py * size) ** 1.6 * high, (py * size + foot) * high, -.02 * k) for px, py in TONGUE] + [(0, .3 * size * high, -.02 * k)]
+            last = len(TONGUE)
+            leaf = shape(points, [[last, i, (i + 1) % last] for i in range(last)], [middle] * (last + 1), pale.tinted(*colour).glowing(1.0)).at(x, y, z)
+            for m in leaf.meshes:
+                m.name = f'tongue{n} {k}'
+            fire += leaf
+        limbs.append(dict(name=f'tongue{n}', kind=5, at=(x, y, z), size=high, sway=-.9 + .1 * n, phase=n * 1.31))      # sway: when it catches
+    return fire, limbs
 
 
 @functools.lru_cache(None)
@@ -815,7 +820,11 @@ def teleporter():
 def beacon():
     bowl, slab = part('city', 'city_gate_main_bridge_brazier_01').size(1.5), part('common', 'gravestone_10').size(.95, .8, 2.4).grounded()
     a = slab + bowl.at(0, slab.box[1][1] - .04, 0)
-    return a.tint(.8), a.tint(1.15) + flame(1.5, 2.1).at(0, a.box[1][1] - .75, 0)
+    rim = a.box[1][1] - .72
+    fire, limbs = blaze([(-.42, rim, .10, 1.15, -.16), (.40, rim, .12, 1.30, .14), (.02, rim, 0., 2.05, .05), (-.24, rim - .02, -.14, .95, -.05), (.27, rim - .02, -.16, .85, .10)])
+    lit = a.tint(1.15) + fire
+    lit.limbs = limbs
+    return a.tint(.8), lit
 
 
 # --- only to look at --------------------------------------------------------------------------------------------------

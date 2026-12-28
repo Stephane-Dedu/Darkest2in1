@@ -74,6 +74,10 @@ public sealed class Dd1FoeRules
     public const string Enthralled = "dd3_enthralled", Awaken = "dd3_awaken";
     /// <summary>The token of a hero who is held where they stand, and the effect that frees them.</summary>
     public const string Anchored = "dd3_anchored", LetGo = "dd3_let_go";
+    /// <summary>The templars' look into a hero's soul: DD1's name of the skill.</summary>
+    public const string Eye = "darkest_eye";
+    /// <summary>The tag of a DD1 skill on DD2's, for whoever is proof against it.</summary>
+    public static string SkillTag(string skill) => "dd1_" + skill;
     /// <summary>Buffs that make a hero take more stress start with this, then say how much in percent.</summary>
     public const string MoreStress = "dd3_more_stress_";
 
