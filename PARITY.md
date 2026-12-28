@@ -1373,6 +1373,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 - [?] The shot: a ball that is seen to fly from the pistol to the target; the pistol kicks.
 - [?] Marks that stay until the fight ends: cuts, stabs, bullet holes; burns and blight from whoever caused them.
 - [?] Different results: sparks on a shield when blocked, a chip out of the wall when missed; critical and killing blows stand longer.
+- [?] "for the dodge, maybe sideway would look better than matrix dodge" (11:02): whoever is missed steps aside, towards the player, and the blow goes by behind them.
 - [x] A short video of it with practice figures of our own (28 Dec, 11:02). His word on it is awaited.
 
 ### From the log of his session of 28 December 2026, 06:00 (build c7f7b7b)

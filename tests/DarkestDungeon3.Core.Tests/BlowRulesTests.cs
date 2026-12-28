@@ -85,6 +85,17 @@ public class BlowRulesTests
     }
 
     [Fact]
+    public void WhoeverIsMissedStepsAsideAndComesBack()
+    {
+        Assert.Equal(0f, BlowRules.Sidesteps(-.01f));
+        Assert.True(BlowRules.Sidesteps(.04f) > .7f);                           // gone before the ball is there
+        Assert.Equal(1f, BlowRules.Sidesteps(.2f));
+        Assert.InRange(BlowRules.Sidesteps(.45f), .1f, .9f);
+        Assert.Equal(0f, BlowRules.Sidesteps(BlowRules.SidestepEnds));
+        Assert.True(BlowRules.Sidestep(1.9f) > BlowRules.Sidestep(4f) && BlowRules.Sidestep(9f) > .15f);
+    }
+
+    [Fact]
     public void WhatStaysTellsWhatStruck()
     {
         Assert.Equal(new[] { MarkKind.Cut }, BlowRules.Marks(BlowKind.Cut, burns: false, blights: false));

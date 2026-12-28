@@ -93,7 +93,7 @@ namespace N
         public static void Evaluate_Injected(Gradient g, float t, out Color r) { var s = G(g); r = s.c[0].color; for (int i = 0; i < s.c.Length; i++) { if (t >= s.c[i].time) r = s.c[i].color; if (i + 1 < s.c.Length && t > s.c[i].time && t < s.c[i + 1].time) { r = Color.Lerp(s.c[i].color, s.c[i + 1].color, (t - s.c[i].time) / (s.c[i + 1].time - s.c[i].time)); break; } } float al = s.a[0].alpha; for (int i = 0; i < s.a.Length; i++) { if (t >= s.a[i].time) al = s.a[i].alpha; if (i + 1 < s.a.Length && t > s.a[i].time && t < s.a[i + 1].time) { al = Mathf.Lerp(s.a[i].alpha, s.a[i + 1].alpha, (t - s.a[i].time) / (s.a[i + 1].time - s.a[i].time)); break; } } r.a = al; } }
     public static class UnityEngine_Random
     {
-        static readonly System.Random dice = new(7);
+        static System.Random dice = new(7); public static void InitState(int seed) => dice = new(seed);
         public static float get_value() => (float)dice.NextDouble(); public static float Range(float a, float b) => a + (b - a) * (float)dice.NextDouble(); public static int RandomRangeInt(int a, int b) => b > a ? dice.Next(a, b) : a;
         public static void get_insideUnitSphere_Injected(out Vector3 v) { do v = new Vector3(Range(-1f, 1f), Range(-1f, 1f), Range(-1f, 1f)); while (v.sqrMagnitude > 1); }
         public static void get_onUnitSphere_Injected(out Vector3 v) { get_insideUnitSphere_Injected(out v); v = v.normalized; }

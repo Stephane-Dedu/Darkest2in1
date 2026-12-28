@@ -13681,6 +13681,8 @@ already hurt while the hero still winds up. `HealthDamagePercent` is a share fro
 - Blocked: sparks where the weapon meets the shield, if the target carries a part named so (`Carries("shield")`: DD2's Man-at-Arms and its allied peasants do, none of the
   enemies does), else on the body; it leaves no mark. Missed: the ball goes by behind them (8 % farther away on the same line of the picture, so bodies hide it), over
   their head if the wall it ends in is high.
+- Whoever is missed, by anybody and on either side, steps out of the line towards the player (11:02: "for the dodge, maybe sideway would look better than matrix dodge"): .62 units
+  within .085 s, turned to us by 24 degrees, a moment there, and back. DD2's own dodge (`impact_dodge`: they draw back and bend) is eased into at the same time. Large bodies move less.
 - Whatever fails switches all of it off for that fight, with one line `[blows]` in the log. `[Look] Blows = false` switches it off for good.
 
 **Marks that stay** (`BodySkin`, `SeenBody`, `BodyMarks`). A mark is a piece of the body's own surface, cut out where the weapon was seen to touch, painted with a picture of ours and moved

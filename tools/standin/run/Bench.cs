@@ -394,14 +394,16 @@ namespace Run
         private static (string, int, float, float, int, string) Natives(string region, int level, string where, Rng rng)
         {
             var zones = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText("/home/user/sim/bench/data/zones.json"))["zones"];
+            string one = Environment.GetEnvironmentVariable("NATIVE");           // one of DD2's own battles by its name, such as collector_region_1
             string table = rng.Pick(zones[region]["battles"][level.ToString()][where].Select(t => ((string)t).Substring("table:".Length)).ToList());
             var ids = new List<string>();
             foreach (string file in System.IO.Directory.GetFiles("/home/user/dd2/Darkest Dungeon II_Data/StreamingAssets/Excel", "*battle_configuration_table*.csv", System.IO.SearchOption.AllDirectories))
                 foreach (var (id, type, _, lines) in DarkestDungeon3.Core.Dd2Data.Dd2Tables.BlockLines(file))
                     if (id == table) ids.AddRange(lines.Where(l => l[0] == "m_ids").SelectMany(l => l.Skip(1)).Where(i => i.Length > 0));
             var known = SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.Instance;
-            var line = known.GetLibraryElement(rng.Pick(ids.Where(known.GetHasLibraryKey).ToList())).m_EnemyActors.ToList();
+            var line = known.GetLibraryElement(one ?? rng.Pick(ids.Where(known.GetHasLibraryKey).ToList())).m_EnemyActors.ToList();
             float party = 1f - (level == 1 ? 2 : 1) * .125f;
+            if (one != null) where = "hall";
             var kind = where == "hall" ? DarkestDungeon3.Core.Expedition.FightKind.Hall : DarkestDungeon3.Core.Expedition.FightKind.Room;
             ExpeditionCombatBalance._pending = new(party * Core.HealthMultiplier(region, level, kind), party * Core.DamageMultiplier(level, kind));
             ExpeditionCombatBalance._budget = new(ExpeditionCombatBalance._pending, line);

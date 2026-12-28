@@ -111,6 +111,22 @@ public static class BlowRules
         return (float)(Math.Cos(t * Math.PI * 1.5) * Math.Pow(1f - t, 1.6));
     }
 
+    private const float Leaps = .085f, Aside = .20f, Returns = .36f;
+    /// <summary>When a sidestep is over.</summary>
+    public const float SidestepEnds = Leaps + Aside + Returns;
+
+    /// <summary>How far whoever is missed has stepped out of the line, towards the player (from 0 to 1): a leap, a moment there, and back.</summary>
+    public static float Sidesteps(float since)
+    {
+        if (since <= 0f || since >= SidestepEnds) return 0f;
+        if (since < Leaps) return Out(since / Leaps);
+        float t = Math.Max(0f, since - Leaps - Aside) / Returns;
+        return 1f - t * t * (3f - 2f * t);
+    }
+
+    /// <summary>How wide that step is (in units, a man is 1.9 tall). What is large moves less.</summary>
+    public static float Sidestep(float tall) => .62f * Math.Max(.35f, Math.Min(1f, 2.1f / Math.Max(.1f, tall)));
+
     /// <summary>What a blow leaves on a body that it hurt.</summary>
     public static IEnumerable<MarkKind> Marks(BlowKind kind, bool burns, bool blights)
     {

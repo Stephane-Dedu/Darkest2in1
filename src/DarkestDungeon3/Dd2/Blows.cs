@@ -50,8 +50,16 @@ internal static class Blows
         public readonly List<Vector3> Path = new();
     }
 
+    // Somebody a blow has missed: DD2 lets them draw back, here they step out of the line as well.
+    private sealed class Miss
+    {
+        public Stand On;
+        public float Clock = -1f, Begins, Wide;
+    }
+
     private static readonly Dictionary<CombatActorBhv, Stand> Stands = new();
     private static readonly List<Swing> Swings = new();
+    private static readonly List<Miss> Misses = new();
     private static readonly List<(CombatActorBhv On, MarkKind Mark, float Since)> Stains = new();
     private static readonly Flecks Air = new();
     private static readonly List<Vector3> Points = new();
@@ -73,6 +81,7 @@ internal static class Blows
         foreach (var stand in Stands.Values) stand.Restore();
         Stands.Clear();
         Swings.Clear();
+        Misses.Clear();
         Stains.Clear();
         Air.Clear();
         BodyMarks.End();
@@ -121,6 +130,14 @@ internal static class Blows
     internal static void Strike(CombatActorBhv by, CombatActorBhv on, string skill, bool hit, bool crit, bool kill, bool blocked, float share, bool burns, bool blights)
     {
         var kind = by == null ? BlowKind.None : BlowRules.KindOf(skill);
+        if (!hit)
+        {
+            var gone = Of(on);
+            if (gone.Frame != Time.frameCount) gone.Remember();
+            var miss = new Miss { On = gone, Begins = kind == BlowKind.Shot ? BlowRules.Levels * .6f : 0f, Wide = BlowRules.Sidestep(Tall(on)) };
+            Misses.Add(miss);
+            gone.Owner = miss;
+        }
         if (kind == BlowKind.None)
         {
             // Whoever sets a body on fire or poisons it, it shows.
@@ -153,11 +170,18 @@ internal static class Blows
         try
         {
             if (!_expected && _listens) { _expected = true; BodyMarks.Expect(); }
-            if (Swings.Count == 0 && Stains.Count == 0 && !Air.Any) return;
+            if (Swings.Count == 0 && Misses.Count == 0 && Stains.Count == 0 && !Air.Any) return;
             var camera = Camera.main;
             if (camera == null) return;
             float step = Mathf.Min(Time.deltaTime, Step);
             Air.Tick(step);
+            for (int i = Misses.Count - 1; i >= 0; i--)
+            {
+                var miss = Misses[i];
+                miss.Clock = miss.Clock < 0f ? 0f : miss.Clock + step;
+                if (!miss.On.There || miss.Clock - miss.Begins > BlowRules.SidestepEnds) Misses.RemoveAt(i);
+                else if (miss.On.Owner == miss) StepAside(miss, camera);
+            }
             for (int i = 0; i < Swings.Count; i++)
             {
                 var swing = Swings[i];
@@ -218,6 +242,22 @@ internal static class Blows
             Land(swing, hit, camera);
         }
     }
+
+    // Towards the player, turned to them, while the blow goes by behind.
+    private static void StepAside(Miss miss, Camera camera)
+    {
+        float since = miss.Clock - miss.Begins, aside = BlowRules.Sidesteps(since);
+        var ahead = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
+        var right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+        var stands = miss.On.Actor.transform.position;
+        float faces = Vector3.Dot(stands - camera.transform.position, right) < 0f ? 1f : -1f;       // the heroes stand on the left and look to the right
+        miss.On.Meet();
+        miss.On.Show(since < BlowRules.SidestepEnds / 2f ? aside : 1f);
+        miss.On.Push(Vector3.zero, faces * 24f * aside, Vector3.up);
+        miss.On.Push(ahead * (-miss.Wide * aside), -7f * aside, right);
+    }
+
+    private static float Tall(CombatActorBhv actor) => SeenBody.BodiesOf(actor).Select(body => body.bounds.size.y).DefaultIfEmpty(1.9f).Max();
 
     // Everybody still stands as before: where the weapon starts from, where it goes, and when it is there.
     private static void Aim(Swing swing, Camera camera)

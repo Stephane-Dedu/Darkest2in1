@@ -72,6 +72,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   bodies (who = `hero:0`, `foe:0`); `states=who`, `clips=who[,word]`, `move=who,<state or file.fbx#clip>[,from]` find and hold their movements; `marks`, `skin=who`, `scars`, `wall` tell
   what the mod knows of marks, bodies and walls. `practice` before `fight`: figures of our own instead (`practice.py` in the art kit), `play=fighter|brute,<stance>`, `hit=skill,how,share`, `hit=burn|blight` (from somebody else)
 - a window of another size: `WINDOW=1600x900` before a run (1920x1080 otherwise). `DRAFT` is how fine the places are drawn in it
+- `seed=n` sets the dice anew (they fall the same way in every run)
 - films: `cue=seconds:order` (what the next reel does at that time), `frames=name,count,frames a second[,columns[,left,top,right,bottom]]` (one sheet), `reel=name,seconds,frames a second[,every[,left,top,right,bottom[,w,h]]]` (an mp4)
 - sound: `narrator`, `tell=occasion,tag`, `sound`, `say`; `FMODLOG=file` writes every sound and `mix.py` mixes the run
 
