@@ -16,6 +16,9 @@ public static class Talismans
     private const int All = 3;
     private const string From = "plot_darkest_dungeon_1";
 
+    /// <summary>DD1: "This item is needed for a Darkest Dungeon quest."</summary>
+    public static bool MaySell(string trinket) => trinket != Id;
+
     /// <summary>How many are missing: 0 for as long as the first quest is not won.</summary>
     public static int Missing(Estate estate, Inventory pack = null) =>
         estate.CompletedPlotQuests.Contains(From) ? System.Math.Max(0, All - estate.OwnedTrinkets(pack).Count(id => id == Id)) : 0;

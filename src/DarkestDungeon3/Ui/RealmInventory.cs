@@ -118,7 +118,8 @@ internal static class RealmInventory
             hoveredRect = new Rect(gridArea.x + r.x, gridArea.y + r.y - _scroll.y, r.width, r.height);
             if (shift && Gui.Hotspot(r))
             {
-                if (_sellAlways) Sell(id);
+                if (!Talismans.MaySell(id)) Gui.Announce(Str("on_drop_invalid_trinket_unlock_confirm", "This item is needed for a Darkest Dungeon quest."));
+                else if (_sellAlways) Sell(id);
                 else _sellAsk = id;
             }
         }

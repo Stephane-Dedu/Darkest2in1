@@ -14041,3 +14041,10 @@ creatures, whole, with their skills, bodies and sounds:
   `ExpeditionViewStage.DrawBlaze`).
 - The pretend player has done the whole quest: 16 fights, four camps, three crowns, home with the reward.
 - Bench: `WEAR=<trinkets>` and `WEARERS=<how many heroes>`.
+
+## 2026-12-29 · DD1's second thoughts
+
+- Between the quest map and the provisioner DD1 asks once, about the gravest reason to think again (`Campaign/SecondThoughts`, DD1's own words and its "Still Embark" and "Cancel Embark"): the trinkets a quest should not be tried without
+  (`suggested_trinkets`: the three talismans), a quest without a way back, the Darkest Dungeon's price for a retreat, the brigands before the town, fewer than four heroes, a hero who could bring another skill.
+- The Talismans of the Flame cannot be sold: "This item is needed for a Darkest Dungeon quest."
+- Food, torches and empty trinket slots are asked about where they were before, when the party leaves the provisioner.

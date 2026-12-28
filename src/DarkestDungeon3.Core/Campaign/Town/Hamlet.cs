@@ -803,7 +803,7 @@ public sealed class Hamlet
     /// <summary>Sell an unworn trinket from the estate's stash (DD1: shift-click in the trinket inventory).</summary>
     public bool SellTrinket(string trinketId)
     {
-        if (!Estate.Trinkets.Remove(trinketId)) return false;
+        if (!Talismans.MaySell(trinketId) || !Estate.Trinkets.Remove(trinketId)) return false;
         Estate.Add(Currency.Gold, TrinketSellValue(trinketId));
         return true;
     }

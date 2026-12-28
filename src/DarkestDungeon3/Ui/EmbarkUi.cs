@@ -178,9 +178,15 @@ internal sealed partial class EmbarkUi
             : Gui.DdButton(Onward, why ?? "Provision", why == null, why == null ? 40 : 18))
         {
             Dd1Audio.Play("/ui/town/provision_button");
-            TurnPage(() => { _provisioning = true; _error = null; HeroSheet.RealmOpen = false; Ancestor.On("enter_provision_select"); });
+            var plot = _quest.IsPlot ? S.Campaign.Goals.Plot.FirstOrDefault(p => p.Id == _quest.PlotId) : null;
+            string doubt = Preview ? null : SecondThoughts.About(_quest, heroes, plot, E.Quests, id => S.Lore?.Text(id), Dd1TrinketData.Name, HeroSkills.HasRoom);
+            if (doubt == null) Provision();
+            else AskBox.Ask(doubt, S.Lore?.Text("town_quest_select_confirm_yes") ?? "Still Embark", S.Lore?.Text("town_quest_select_confirm_no") ?? "Cancel Embark", Provision);
         }
     }
+
+    private void Provision() =>
+        TurnPage(() => { _provisioning = true; _error = null; HeroSheet.RealmOpen = false; Ancestor.On("enter_provision_select"); });
 
     /// <summary>A hero dropped on a rank: from the roster it joins (whoever held the rank goes back), from another
     /// rank the two swap. They stay where they were put; the party closes ranks when it sets out.</summary>

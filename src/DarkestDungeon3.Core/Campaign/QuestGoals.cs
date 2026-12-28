@@ -51,6 +51,8 @@ public sealed class PlotQuest
     /// <summary>DD1: buffs the whole roster gets when a party of at least this resolve fails the quest.</summary>
     public List<string> RosterBuffsOnFailure = new();
     public int RosterBuffMinResolve;
+    /// <summary>What DD1 says a party should wear there, or fail (`suggested_trinkets`).</summary>
+    public List<(string Id, int Amount)> SuggestedTrinkets = new();
     /// <summary>DD1's hand-made map for the quest (maps/&lt;name&gt;.dm), e.g. the Darkest Dungeon's DD_map1; null = generated.</summary>
     public string MapName;
 }
@@ -122,6 +124,8 @@ public sealed class QuestGoals
                 KeepsFrom = (string)p["trinket_retention_minimum_rarity"],
                 MarksWon = Marks(p["party_quirks_to_apply_on_completion"]),
                 MarksLost = Marks(p["party_quirks_to_apply_on_failure"]),
+                SuggestedTrinkets = (p["suggested_trinkets"] as JArray ?? new JArray())
+                    .Select(t => (Core.Expedition.FadedMemory.TrinketPrefix + (string)t["trinket_id"], (int?)t["amount"] ?? 1)).ToList(),
             };
             foreach (var item in (quest["completion_reward"]?["items_definition"]?["items"] as JObject)?.Properties().Select(x => x.Value) ?? Enumerable.Empty<JToken>())
             {
