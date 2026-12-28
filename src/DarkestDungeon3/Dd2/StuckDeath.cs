@@ -24,6 +24,13 @@ internal static class StuckDeath
         _clock = (_next = 0f);
     }
 
+    /// <summary>F10 has struck everybody down: they leave the field now, without a report of each.</summary>
+    public static void Hurry()
+    {
+        Watch.AtOnce = true;
+        _next = 0f;
+    }
+
     public static void Tick()
     {
         if (Time.timeScale <= 0f) return;
@@ -52,7 +59,7 @@ internal static class StuckDeath
 
     private static void TakeOff(ActorInstance actor)
     {
-        foreach (var line in FightState.Describe()) Plugin.Log.LogWarning("[combat] stuck death: " + line);
+        if (!Watch.AtOnce) foreach (var line in FightState.Describe()) Plugin.Log.LogWarning("[combat] stuck death: " + line);
         var figure = Dd2Figures.InFight
             .FirstOrDefault(a => a != null && a.GetActorGuid() == actor.ActorGuid);
         try
@@ -62,6 +69,7 @@ internal static class StuckDeath
         catch (Exception ex) { Plugin.Log.LogWarning("[combat] stuck death: " + (ex.InnerException ?? ex)); }
         if (!actor.IsLiving && !actor.GetShouldRemoveFromTeam())
             EventActorRemove.Trigger(actor.ActorGuid, shouldDestroy: true);
-        Plugin.Log.LogWarning("[combat] " + actor.ActorDataId + " was dead and still in the fight: taken off the field");
+        if (Watch.AtOnce) Plugin.Log.LogInfo("[combat] " + actor.ActorDataId + " leaves the field at once");
+        else Plugin.Log.LogWarning("[combat] " + actor.ActorDataId + " was dead and still in the fight: taken off the field");
     }
 }

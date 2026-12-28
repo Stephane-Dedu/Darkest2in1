@@ -242,38 +242,48 @@ def burn(seed, glow=False):
 
 
 def blight(seed):
+    """Skin that rots: dark veins run out from an open sore with blisters round it."""
     s = Sheet(384, 384, seed)
     d = s.dice
-    dark, green = (.020, .034, .016), (.22, .335, .050)
-    c = np.array([192., 150.])
-    pools = [blob(s, c, 92, .34)] + [blob(s, c + [np.cos(a) * d.uniform(112, 136), np.sin(a) * d.uniform(92, 112)], d.uniform(10, 24), .2, 40)
-                                     for a in d.uniform(0, 6.283, 6)]
-    body = s.mask(pools[0])
+    dark, sore, ripe = (.018, .030, .014), (.155, .225, .045), (.27, .345, .075)
+    c = np.array([192., 170.])
+    y, x = np.mgrid[:s.a.shape[0], :s.a.shape[1]].astype(np.float32) / FINE
+    r = np.hypot((x - c[0]) / 158, (y - c[1]) / 150) + (s.noise(5) - .5) * .62
+    inside = np.clip((1 - np.hypot(x - 192, y - 192) / 186) * 6, 0, 1)                               # nothing ends at the picture's edge
+    s.lay(np.clip((1 - r) * 2.2, 0, 1) * inside, (.085, .125, .040), .66)
+    s.lay(np.clip((.64 - r) * 3.6, 0, 1), (.125, .180, .045), .70)
+    for a in np.linspace(0, 6.283, 11, endpoint=False) + d.normal(0, .16, 11):
+        way, long = np.array([np.cos(a), np.sin(a)]), d.uniform(88, 172)
+        t = np.linspace(0, 1, 9)[:, None]
+        bend = np.cumsum(d.normal(0, 5.5, 9))[:, None] * np.array([-way[1], way[0]])
+        vein = c + way * (34 + (long - 34) * t) + bend * t
+        s.stroke(vein, [9, 5.5, 3.5, 0], dark, .88)
+        for k in d.integers(2, 7, 2):                                                               # they part into finer ones
+            turn = a + d.choice([-1, 1]) * d.uniform(.5, .95)
+            s.stroke(np.linspace(vein[k], vein[k] + np.array([np.cos(turn), np.sin(turn)]) * d.uniform(20, 48), 4) + d.normal(0, 1.4, (4, 2)), [4, 2.4, 0], dark, .85)
+    open_ = blob(s, c, 50, .34)
+    body = s.mask(open_)
     runs = []
-    for x0 in np.linspace(122, 262, 6) + d.normal(0, 9, 6):
-        inside = np.flatnonzero(body[:, int(np.clip(x0, 0, 383) * FINE)] > .9)
-        if len(inside):
-            top, long = inside[-1] / FINE - 14, d.uniform(34, 128)
-            runs.append(np.column_stack([x0 + np.cumsum(d.normal(0, .8, 14)), np.linspace(top, min(372, top + 14 + long), 14)]))
-    for p in pools:
-        m = p.mean(0)
-        s.shape(m + (p - m) * (1 + 7 / max(12., np.abs(p - m).mean())), dark, .96)
+    for x0 in c[0] + d.uniform(-32, 32, 3):
+        wet = np.flatnonzero(body[:, int(x0 * FINE)] > .9)
+        if len(wet):
+            top = wet[-1] / FINE - 10
+            runs.append(np.column_stack([x0 + np.cumsum(d.normal(0, .7, 12)), np.linspace(top, top + 10 + d.uniform(26, 92), 12)]))
+    s.shape(c + (open_ - c) * 1.15, dark, .95)
     for line in runs:
-        s.stroke(line, [30, 15, 11, 12, 19, 9], dark, .96)
-    for p in pools:
-        s.shape(p, green)
+        s.stroke(line, [15, 9, 8, 11, 6], dark, .92)
+    s.shape(open_, sore)
     for line in runs:
-        s.stroke(line[:-1], [22, 8, 5, 6, 12, 3], green)
-        s.stroke(line[8:-2] - [2.5, 0], [0, 3, 0], (.62, .73, .22), .9)
-    for p in pools:
-        m = p.mean(0)
-        s.shape(m + (p - m) * .62 - [5, 8], (.42, .53, .085), .92, soft=1.2)
+        s.stroke(line[:-1], [11, 4.5, 3.5, 6, 2], sore)
+    s.shape(c + (open_ - c) * .62 - [3, 5], ripe, .85, soft=1.4)
     ring = np.column_stack([np.cos(np.linspace(0, 6.3, 22)), np.sin(np.linspace(0, 6.3, 22))])
-    for _ in range(26):
-        p, q = c + d.normal(0, 46, 2), d.uniform(4, 15)
-        s.shape(p + ring * (q + 2.6), (.025, .045, .016), .95, within=body)
-        s.shape(p + ring * q, (.40, .53, .10), 1, within=body)
-        s.shape(p + ring * q * .32 - [q * .32, q * .36], (.85, .93, .55), .95, within=body)
+    for _ in range(12):
+        a = d.uniform(0, 6.283)
+        p, q = c + np.array([np.cos(a), np.sin(a)]) * d.uniform(16, 74), d.uniform(4.5, 12)
+        s.shape(p + ring * (q + 2.4), dark, .95)
+        s.shape(p + ring * q, (.235, .300, .070))
+        s.shape(p + ring * q * .62 - [q * .16, q * .18], (.36, .435, .115), .9)
+        s.shape(p + ring * q * .24 - [q * .34, q * .38], (.78, .84, .52), .95)
     return s
 
 

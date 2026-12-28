@@ -13679,14 +13679,16 @@ already hurt while the hero still winds up. `HealthDamagePercent` is a share fro
 - The pistol comes up for .045 s, then fires. The ball flies at 34 units a second (.05 to .12 s), larger than life, with a streak, a flash and smoke
   that stays where the muzzle was. The pistol kicks. Grapeshot has five balls, Point Blank Shot three.
 - Blocked: sparks where the weapon meets the shield, if the target carries a part named so (`Carries("shield")`: DD2's Man-at-Arms and its allied peasants do, none of the
-  enemies does), else on the body; it leaves no mark. Missed: the ball goes on.
+  enemies does), else on the body; it leaves no mark. Missed: the ball goes by behind them (8 % farther away on the same line of the picture, so bodies hide it), over
+  their head if the wall it ends in is high.
 - Whatever fails switches all of it off for that fight, with one line `[blows]` in the log. `[Look] Blows = false` switches it off for good.
 
 **Marks that stay** (`BodySkin`, `SeenBody`, `BodyMarks`). A mark is a piece of the body's own surface, cut out where the weapon was seen to touch, painted with a picture of ours and moved
 by the same bones, so it stays on that patch of skin through every movement. DD2's meshes are closed to reading, but bodies are skinned on the CPU (`gpuSkinning` is off in the player
 settings) and `BakeMesh` works. An unseen double of the body with one bone moved at a time tells the points at rest and which bones pull each of them (off by at most .00005
 units and .009 of a share against the true data). DD2's body shader draws every point `_DepthOffset` units nearer to the camera, .6 for each rank; the marks take the same
-step. Nine on a body at most, the oldest goes. They fade when the body dies. Burns glow and shed embers. Burn and blight show whoever caused them, not only the Highwayman.
+step. Nine on a body at most, the oldest goes. They fade when the body dies. Wounds lie over burnt and rotten skin, and a stain takes the place farthest from every other mark.
+Light brighter than a mark can take makes it less bright, not of another colour (`HeroLight.Even`): beside a fire everything had turned yellow-green. Burns glow and shed embers. Burn and blight show whoever caused them, not only the Highwayman.
 
 **A chip out of the wall** (Core's `SceneSolids`, `ExpeditionViewStage.Walls.cs`). While the pistol comes up some places behind the target are looked at in every frame; the best is wall all round.
 Ground, signposts, poles, edges and whatever stands more than 1.75 times as far as the party are no wall. The scar lies on the surface itself, under flames and light, in the light of the place without
@@ -13695,5 +13697,15 @@ its colour, and goes when the fight is over. The solids are sorted into boxes of
 **The pictures** (`data/blows`, 28 of them, 883 KB) are drawn by `tools/artkit/blows.py`.
 
 Checked: tests of the rules, the rays and the light; the patches hold on DD2's libraries; every kind of mark, block and miss looked at on two of DD2's own bodies in the stand-in. Its film
-uses two figures of our own (`tools/artkit/practice.py`, a wooden fighter and a hooded brute); they are no part of the mod. Not seen in the real game, where DD2's own camera cuts, sounds and
+uses two figures of our own (`tools/artkit/practice.py`, a wooden fighter and a hooded brute); they are no part of the mod ("don't really understand those new models?", 09:55:
+say so beforehand). The video of 21 seconds went to him at 11:02. Not seen in the real game, where DD2's own camera cuts, sounds and
 effects are added. To judge there: the freeze, the throw, the ball, whether marks can be read at the normal distance, and the time of the first hit on each new body (its double is made then).
+
+## 2026-12-28 · Two flaws from the log of the morning's session
+
+- **"-39973/28" life** on the panel for a second after a fight: the panel told of the hero who had just died. DD2 kills with 40,000 damage. The road back from a fight draws the panel
+  without the page's first lines, where the next living hero is chosen; `DrawHud` chooses them now too.
+- **F10 left the dead standing** for one and a half to eight seconds each: a kill outside a skill is not told on by DD2 until the fight moves on, and `StuckDeath` waits for that. After F10 it
+  no longer waits (`DeadEnemyWatch.AtOnce`), and writes one line for each instead of eight.
+- The stand-in drew what is painted outside `OnGUI` through the last page's matrix: in a window other than 1920x1080 the place behind a fight came out too large or too small. Mended;
+  `WINDOW=2880x1620` sets the size. In the real game, at 1600x900, it was always right (his own `scenery-check` pictures).

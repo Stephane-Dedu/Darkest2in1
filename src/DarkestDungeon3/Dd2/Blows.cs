@@ -23,6 +23,7 @@ internal static class Blows
     private const float Step = 1f / 40f;         // DD2's first frame of a skill is a long one: it must not swallow the blow
     private const float Over = .9f, LongestStep = .45f;
     private const int MostLooks = 28;
+    private const float Behind = 1.08f;          // so many times as far away as the fighters, and it is behind them all
 
     private sealed class Hit
     {
@@ -262,8 +263,10 @@ internal static class Blows
             float flies = BlowRules.Flies(Vector3.Distance(muzzle, hit.Aim));
             hit.At = swing.Clock + flies;
             int number = Mathf.Max(1, Mathf.CeilToInt((float)balls / swing.Hits.Count));
+            // A ball that misses goes by behind them: on the same line of the picture, only farther away.
+            var from = hit.Lands ? muzzle : Vector3.LerpUnclamped(camera.transform.position, muzzle, Behind);
             for (int i = 0; i < number; i++)
-                Ball(muzzle, hit.Aim + camera.transform.up * (apart * Spread(i, number)) + swing.Way * (apart * .4f * Roll(-1f, 1f)), flies);
+                Ball(from, hit.Aim + camera.transform.up * (apart * Spread(i, number)) + swing.Way * (apart * .4f * Roll(-1f, 1f)), flies, behind: !hit.Lands);
         }
     }
 
@@ -286,7 +289,7 @@ internal static class Blows
                 if (place.WallAt(page + Round[k]) is { } next && Mathf.Abs(next.Away - wall.Away) < .05f) round++;
             if (round <= hit.Round) continue;
             (hit.Round, hit.Wall) = (round, wall);
-            hit.Aim = FightCamera.BeforePage(camera, page, Mathf.Clamp(wall.Away, 1.08f, 1.7f));
+            hit.Aim = FightCamera.BeforePage(camera, page, Mathf.Clamp(wall.Away, Behind, 1.7f));
         }
     }
 
@@ -405,8 +408,12 @@ internal static class Blows
     private static void Stain(CombatActorBhv on, MarkKind mark, Camera camera)
     {
         var seen = new SeenBody(on, camera);
-        var at = new Vector2(seen.Middle.x + Roll(-.12f, .12f), seen.Low.y + seen.Height * Roll(.5f, .72f));
-        if (seen.Parts.Count > 0 && seen.Touch(ref at, out float deep)) BodyMarks.Leave(on, seen, mark, at, deep, Vector2.right, .2f, crit: false);
+        if (seen.Parts.Count == 0) return;
+        // Not over a wound that is there already: of some places the one farthest from every other mark.
+        var marked = BodyMarks.Places(on).Select(place => seen.On(place, out _)).ToList();
+        var at = Enumerable.Range(0, 7).Select(_ => new Vector2(seen.Middle.x + Roll(-.16f, .16f), seen.Low.y + seen.Height * Roll(.40f, .74f)))
+            .OrderByDescending(place => marked.Select(mark => (mark - place).sqrMagnitude).DefaultIfEmpty(9f).Min()).First();
+        if (seen.Touch(ref at, out float deep)) BodyMarks.Leave(on, seen, mark, at, deep, Vector2.right, .2f, crit: false);
     }
 
     // ---- What flies about ----
@@ -423,11 +430,11 @@ internal static class Blows
             Air.Add("spark", new Flecks.Fleck { At = muzzle, Moves = way * Roll(2.5f, 5f) + Vector3.up * Roll(-1f, 1.3f), Size = Roll(.016f, .026f), Long = 4f, Falls = 7f, Slows = 2f, Lives = Roll(.08f, .2f), Paint = Color.white });
     }
 
-    private static void Ball(Vector3 from, Vector3 to, float seconds)
+    private static void Ball(Vector3 from, Vector3 to, float seconds, bool behind)
     {
         var moves = (to - from) / seconds;
-        Air.Add("streak", new Flecks.Fleck { At = from - moves.normalized * .30f, Moves = moves, Size = .085f, Long = 8f, Lives = seconds, Waits = .006f, Paint = new Color(1f, 1f, 1f, .85f), Stays = true });
-        Air.Add("ball", new Flecks.Fleck { At = from, Moves = moves, Size = .13f, Lives = seconds + .001f, Paint = new Color(1f, 1f, 1f, 5f), Stays = false }, 3005);
+        Air.Add("streak", new Flecks.Fleck { At = from - moves.normalized * .30f, Moves = moves, Size = .085f, Long = 8f, Lives = seconds, Waits = .006f, Paint = new Color(1f, 1f, 1f, .85f), Stays = true, Behind = behind });
+        Air.Add("ball", new Flecks.Fleck { At = from, Moves = moves, Size = .13f, Lives = seconds + .001f, Paint = new Color(1f, 1f, 1f, 5f), Behind = behind }, 3005);
     }
 
     private static void Splash(Swing swing, Hit hit, Vector3 at)

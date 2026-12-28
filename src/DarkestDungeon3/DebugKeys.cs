@@ -206,6 +206,7 @@ public class DebugKeys : MonoBehaviour
                 hit++;
                 if (onlyOne) { Plugin.Log.LogInfo($"[F10] struck {actor.ActorDataId} (death class {actor.DeathActorDataId})"); break; }
             }
+        Dd2.StuckDeath.Hurry();
         Plugin.Log.LogInfo($"[F10] struck {hit} enemy actors");
     }
 

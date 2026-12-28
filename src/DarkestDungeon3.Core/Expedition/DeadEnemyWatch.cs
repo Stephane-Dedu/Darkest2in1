@@ -10,11 +10,15 @@ public sealed class DeadEnemyWatch
     private readonly Dictionary<uint, float> _reported = new();
     public enum Step { None, TakeOff, ClearTeams }
 
+    /// <summary>Nobody waits for the dead to fall: a test has struck them all down.</summary>
+    public bool AtOnce { get; set; }
+
     public void Reset()
     {
         _dead.Clear();
         _silent.Clear();
         _reported.Clear();
+        AtOnce = false;
     }
 
     public Step See(uint enemy, bool living, bool leaving, bool awaitingOrder, bool silent, float clock)
@@ -36,7 +40,7 @@ public sealed class DeadEnemyWatch
         float quiet = clock;
         if (!silent) _silent.Remove(enemy);
         else if (!_silent.TryGetValue(enemy, out quiet)) quiet = (_silent[enemy] = clock);
-        if (clock - since < 8f && clock - quiet < Silence) return Step.None;
+        if (!AtOnce && clock - since < Patience && clock - quiet < Silence) return Step.None;
         _reported[enemy] = clock;
         return Step.TakeOff;
     }

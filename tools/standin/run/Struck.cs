@@ -69,6 +69,8 @@ namespace Run
                 Console.WriteLine($"   {G("Kind")} on {body?.name}: {sheet.vertexCount} points, {sheet.triangles.Length / 3} faces, at {sheet.bounds.center:0.00} size {sheet.bounds.size:0.00}, picture {((Material)G("Paint")).mainTexture?.width}, ember {G("Ember")}");
             }
         }
+        /// <summary>cue=seconds:order: what the next reel does at that time.</summary>
+        public static void Cue(string v) { int c = v.IndexOf(':'); cues.Add((F(v.Substring(0, c)), v.Substring(c + 1))); } static readonly List<(float At, string Order)> cues = new();
         /// <summary>reel=name,seconds,fps[,every[,left,top,right,bottom[,w,h]]]: a film of what is on the page; of the steps every so many is a picture.</summary>
         public static void Reel(string[] a)
         {
@@ -76,6 +78,7 @@ namespace Run
             var run = new System.Diagnostics.Process { StartInfo = new("ffmpeg", $"-y -loglevel error -f rawvideo -pix_fmt rgb24 -s {w}x{h} -r 60 -i - -vf scale={size}:flags=lanczos,format=yuv420p -c:v libx264 -preset fast -crf 12 -r 60 {to}") { RedirectStandardInput = true, UseShellExecute = false } }; run.Start(); var pipe = run.StandardInput.BaseStream; var row = new byte[w * h * 3]; int drawn = 0;
             for (int i = 0; i < n; i++)
             {
+                foreach (var cue in cues.Where(c => c.At <= i / fps).ToList()) { cues.Remove(cue); Play.Go(new[] { cue.Order }); }
                 if ((i + 1) % every != 0) { Stage.Step(1, 1 / fps); continue; }
                 Stage.Film(1, 1 / fps); var b = Gpu.Shot(Gpu.Screen); for (int y = 0; y < h; y++) Array.Copy(b, ((y0 + y) * sw + x0) * 3, row, y * w * 3, w * 3); pipe.Write(row, 0, row.Length); drawn++;
             }

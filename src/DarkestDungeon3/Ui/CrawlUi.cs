@@ -41,7 +41,7 @@ internal sealed partial class CrawlUi
         var exp = D.Expedition;
         if (crawl == null || exp == null) return;
         string zone = Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon);   // DD1 props and art fallback
-        if (Rank(D.SelectedHeroId) < 0) D.SelectedHeroId = D.Standing.Count > 0 ? D.Standing[0] : null;
+        SelectWhoStands();
         // While a hero sheet is open, the dungeon under it is only painted: clicks belong to the sheet.
         if (_sheetHeroId != null && Event.current.type != EventType.Repaint && S.Save.Estate.Hero(_sheetHeroId) is { } open)
         {
@@ -685,8 +685,15 @@ internal sealed partial class CrawlUi
 
     // ---------------- bottom HUD ----------------
 
+    // The panel never tells of the dead, not even while the road comes back from the fight that killed them.
+    private static void SelectWhoStands()
+    {
+        if (Rank(D.SelectedHeroId) < 0) D.SelectedHeroId = D.Standing.Count > 0 ? D.Standing[0] : null;
+    }
+
     private void DrawHud(ExpeditionState exp)
     {
+        SelectWhoStands();
         Gui.Fill(new Rect(0, 720, Gui.W, 360), Color.black);
         Gui.At(Art.Panel("panel_transition.png"), 0, 710);
         var side = Art.Panel("side_decor.png");
@@ -728,7 +735,7 @@ internal sealed partial class CrawlUi
 
         // Hero panel (DD1 panel.hero.darkest at 240,856): health at (130,11) in red, stress at (130,40) in grey,
         // then DD1's one column of stats at (60,72) in its "stat" font (ubuntu_small): grey label, white value.
-        Gui.Text(new Rect(370, 862, 200, 28), $"{actor.HpRounded:0}/{actor.CurrentHpMax:0}", 22, new Color(0.75f, 0f, 0f), TextAnchor.MiddleLeft);
+        Gui.Text(new Rect(370, 862, 200, 28), $"{Mathf.Max(0f, actor.HpRounded):0}/{actor.CurrentHpMax:0}", 22, new Color(0.75f, 0f, 0f), TextAnchor.MiddleLeft);
         Gui.Text(new Rect(370, 891, 200, 28), $"{Core.Expedition.ResolveStress.Dd1(actor.Stress):0.#}/200", 20, new Color(0.75f, 0.73f, 0.67f), TextAnchor.MiddleLeft);
         DrawStats(hero.Id, actor);
 

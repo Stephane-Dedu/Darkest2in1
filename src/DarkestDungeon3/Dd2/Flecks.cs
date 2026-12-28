@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace DarkestDungeon3.Dd2;
 
 /// <summary>What flies about when a blow lands: the ball, smoke, sparks, drops, splinters of stone. Each is a painted square turned to the
-/// camera, before all bodies; those with the same picture are one sheet.</summary>
+/// camera, before all bodies unless it goes by behind them; those with the same picture are one sheet.</summary>
 internal sealed class Flecks
 {
     private const float Before = 2.6f;      // nearer than any body, at the same place on the picture
@@ -21,6 +21,8 @@ internal sealed class Flecks
         public bool Lit;
         /// <summary>It stays as it is until its last fifth, instead of fading all along.</summary>
         public bool Stays;
+        /// <summary>A body before it hides it.</summary>
+        public bool Behind;
         internal float Age;
     }
 
@@ -100,7 +102,7 @@ internal sealed class Flecks
                 if (there)
                 {
                     var from = fleck.At - eye;
-                    float deep = Mathf.Max(.1f, Vector3.Dot(from, ahead)), nearer = Mathf.Max(camera.nearClipPlane * 1.6f, deep - Before) / deep;
+                    float deep = Mathf.Max(.1f, Vector3.Dot(from, ahead)), nearer = fleck.Behind ? 1f : Mathf.Max(camera.nearClipPlane * 1.6f, deep - Before) / deep;
                     at = eye + from * nearer;
                     float size = fleck.Size * nearer / 2f, length = size;
                     var along = Quaternion.AngleAxis(fleck.Turn, ahead) * right;

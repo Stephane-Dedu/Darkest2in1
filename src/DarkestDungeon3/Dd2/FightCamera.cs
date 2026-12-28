@@ -71,10 +71,12 @@ internal static class FightCamera
         return new Vector2(on.x / _size.x + .5f, on.y / _size.y + .5f);
     }
 
-    /// <summary>The point of the fight that is seen before a point of the page, so many times as far away as the fighters.</summary>
+    /// <summary>The point of the fight that is seen before a point of the page, so many times as far away as the fighters, but before the curtain.</summary>
     internal static Vector3 BeforePage(Camera camera, Vector2 page, float away)
     {
         var eye = camera.transform.position;
+        float row = Mathf.Max(0.5f, Vector3.Dot(_row - eye, camera.transform.forward));
+        away = Mathf.Min(away, (row + Beyond * 0.9f) / row);
         return eye + (_row + _gaze * new Vector3((page.x - .5f) * _size.x, (page.y - .5f) * _size.y, 0f) - eye) * away;
     }
 

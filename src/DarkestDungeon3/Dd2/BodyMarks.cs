@@ -59,12 +59,16 @@ internal static class BodyMarks
     /// <summary>The pictures are on the graphics card before the first blow.</summary>
     internal static void Expect()
     {
-        foreach (string name in new[] { "cut_0", "cut_1", "cut_2", "stab_0", "stab_1", "hole_0", "hole_1", "bruise_0", "bruise_1", "burn_0", "burn_1", "blight_0", "blight_1" })
-            Paint(name, FightDark.MonstersQueue);
-        foreach (string name in new[] { "ember_0", "ember_1" }) Paint(name, FightDark.Queue + 1);
+        foreach (MarkKind kind in Enum.GetValues(typeof(MarkKind)))
+            for (int i = 0; i < Pictures(kind); i++) Paint(Picture(kind, i), Queue(kind));
+        for (int i = 0; i < 2; i++) Paint("ember_" + i, FightDark.Queue + 1);
     }
 
     private static int Pictures(MarkKind kind) => kind == MarkKind.Cut ? 3 : 2;
+    private static string Picture(MarkKind kind, int number) => kind.ToString().ToLowerInvariant() + "_" + number;
+
+    // Wounds lie over burnt and rotten skin, whichever came first.
+    private static int Queue(MarkKind kind) => FightDark.MonstersQueue + (kind is MarkKind.Burn or MarkKind.Blight ? 0 : 1);
 
     /// <summary>Leaves a mark on a body.</summary>
     /// <param name="along">The way the weapon went across the picture.</param>
@@ -74,7 +78,7 @@ internal static class BodyMarks
         // Every mark is made for a man; a small creature takes smaller ones.
         float small = Mathf.Clamp(seen.Height / 1.9f, .6f, 1.25f);
         if (kind is not (MarkKind.Cut or MarkKind.Stab)) along = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(-14f, 14f)) * Vector2.right;
-        string picture = kind.ToString().ToLowerInvariant() + "_" + UnityEngine.Random.Range(0, Pictures(kind));
+        string picture = Picture(kind, UnityEngine.Random.Range(0, Pictures(kind)));
         Lay(on, seen, kind, picture, ember: false, at, deep, along, length * small, width * small);
         if (kind == MarkKind.Burn) Lay(on, seen, kind, picture.Replace("burn", "ember"), ember: true, at, deep, along, length * small, width * small);
         var own = Marks.Where(mark => mark.On == on).Select(mark => mark.Number).Distinct().OrderBy(number => number).ToList();
@@ -83,7 +87,7 @@ internal static class BodyMarks
 
     private static void Lay(CombatActorBhv on, SeenBody seen, MarkKind kind, string picture, bool ember, Vector2 at, float deep, Vector2 along, float length, float width)
     {
-        if (Paint(picture, ember ? FightDark.Queue + 1 : FightDark.MonstersQueue) is not { } paint) return;
+        if (Paint(picture, ember ? FightDark.Queue + 1 : Queue(kind)) is not { } paint) return;
         if (!ember) _number++;
         foreach (var part in seen.Parts)
         {
@@ -106,6 +110,9 @@ internal static class BodyMarks
                 Paint = paint, Kind = kind, Ember = ember, Since = Time.time, Number = _number });
         }
     }
+
+    /// <summary>Where a body has marks now.</summary>
+    internal static List<Vector3> Places(CombatActorBhv on) => Marks.Where(mark => mark.On == on && !mark.Ember).Select(mark => mark.Sheet.bounds.center).ToList();
 
     /// <summary>Whoever dies takes the marks along as DD2 lets the body go.</summary>
     internal static void Dies(CombatActorBhv actor)
@@ -197,8 +204,8 @@ internal static class BodyMarks
     private static Color Lit(Mark mark, float picture, float there)
     {
         var light = ExpeditionViewStage.Instance is { } place ? place.LightOnFigure(FightLight.ScreenX(mark.On.transform.position)) : HeroLight.None;
-        float Of(float all, float right, float left) => Mathf.Clamp(.82f * all + .2f * (right + left), .2f, 1.35f) * picture;
-        return new Color(Of(light.R, light.Right.R, light.Left.R), Of(light.G, light.Right.G, light.Left.G), Of(light.B, light.Right.B, light.Left.B), there);
+        var (r, g, b) = light.Even(.82f, .2f, .2f, 1.35f);
+        return new Color(r * picture, g * picture, b * picture, there);
     }
 
     private static Color Glow(Mark mark, float picture, float there)

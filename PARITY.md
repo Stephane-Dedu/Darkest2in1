@@ -1373,7 +1373,11 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 - [?] The shot: a ball that is seen to fly from the pistol to the target; the pistol kicks.
 - [?] Marks that stay until the fight ends: cuts, stabs, bullet holes; burns and blight from whoever caused them.
 - [?] Different results: sparks on a shield when blocked, a chip out of the wall when missed; critical and killing blows stand longer.
-- [ ] A short video of it with practice figures of our own.
+- [x] A short video of it with practice figures of our own (28 Dec, 11:02). His word on it is awaited.
+
+### From the log of his session of 28 December 2026, 06:00 (build c7f7b7b)
+- [?] A fallen hero's panel with "-39973/28" life for a second after the fight: the panel turns to the next living hero at once.
+- [?] F10 clears the field at once.
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at

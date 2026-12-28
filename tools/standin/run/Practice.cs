@@ -55,6 +55,7 @@ namespace Run
         }
         public static void Hit(string[] a)
         {
+            if (a[0] is "burn" or "blight") { Blows.Strike(null, Brute.Fights, a[0], true, false, false, false, .1f, a[0] == "burn", a[0] == "blight"); Brute.Play("reel"); return; }     // from somebody else
             var how = a[1].Split('+'); float share = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : .25f; bool lands = !how.Contains("miss"); string skill = a[0]; bool shot = DarkestDungeon3.Core.Presentation.BlowRules.KindOf(skill) == DarkestDungeon3.Core.Presentation.BlowKind.Shot;
             Blows.Strike(Fighter.Fights, Brute.Fights, skill, lands, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share, how.Contains("burn"), how.Contains("blight"));
             Fighter.Play(shot ? "fire" : skill.Contains("robbery") || skill.Contains("advance") ? "thrust" : "cut"); Brute.Play(!lands ? "dodge" : how.Contains("block") ? "block" : "hurt"); Fighter.Tick(0); Brute.Tick(.03f);
@@ -87,7 +88,7 @@ namespace Run
         {
             ["guard"] = new[] { (0f, "guard") }, ["stand"] = new[] { (0f, "stand") }, ["wind"] = new[] { (0f, "guard"), (.42f, "wind") }, ["drawn"] = new[] { (0f, "guard"), (.42f, "drawn") }, ["aim"] = new[] { (0f, "guard"), (.40f, "aim") }, ["ready"] = new[] { (0f, "stand"), (.30f, "block") },
             ["cut"] = new[] { (0f, "cut"), (.75f, "cut"), (1.25f, "guard") }, ["thrust"] = new[] { (0f, "thrust"), (.75f, "thrust"), (1.25f, "guard") }, ["fire"] = new[] { (0f, "level"), (.055f, "level"), (.14f, "kick"), (.42f, "level"), (.85f, "level"), (1.35f, "guard") },
-            ["hurt"] = new[] { (0f, "hurt"), (.32f, "hurt"), (.80f, "reel"), (1.45f, "stand") }, ["dodge"] = new[] { (0f, "stand"), (.10f, "dodge"), (.50f, "dodge"), (1.1f, "stand") }, ["block"] = new[] { (0f, "block"), (.55f, "block"), (1.2f, "stand") },
+            ["reel"] = new[] { (0f, "stand"), (.10f, "reel"), (.45f, "reel"), (1f, "stand") }, ["hurt"] = new[] { (0f, "hurt"), (.32f, "hurt"), (.80f, "reel"), (1.45f, "stand") }, ["dodge"] = new[] { (0f, "stand"), (.10f, "dodge"), (.50f, "dodge"), (1.1f, "stand") }, ["block"] = new[] { (0f, "block"), (.55f, "block"), (1.2f, "stand") },
         };
         static readonly Dictionary<string, Dictionary<string, Vector3>> poses = new();
         static Dictionary<string, Vector3> Pose(string n) { if (poses.TryGetValue(n, out var p)) return p; p = new(); foreach (var line in Text[n].Split(';')) { var w = line.Trim().Split(' '); float F(int i) => float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture); p[w[0]] = new Vector3(F(1), F(2), F(3)); } return poses[n] = p; }

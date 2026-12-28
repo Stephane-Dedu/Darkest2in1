@@ -70,8 +70,9 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   `foedo=index,DD1's skill[,hero]`, `foehurt=index`, `foedies=index`: DD2 tells of a foe's deed, a blow it takes, its end (what `DrawnFoes` shows); heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
 - blows (`Dd2/Blows.cs`): `blow=skill,who strikes,who is struck,hit|crit|kill|miss|block[+burn][+blight][,share[,the striker's clip[,the struck one's clip]]]` on DD2's own
   bodies (who = `hero:0`, `foe:0`); `states=who`, `clips=who[,word]`, `move=who,<state or file.fbx#clip>[,from]` find and hold their movements; `marks`, `skin=who`, `scars`, `wall` tell
-  what the mod knows of marks, bodies and walls. `practice` before `fight`: figures of our own instead (`practice.py` in the art kit), `play=fighter|brute,<stance>`, `hit=skill,how,share`
-- films: `frames=name,count,frames a second[,columns[,left,top,right,bottom]]` (one sheet), `reel=name,seconds,frames a second[,every[,left,top,right,bottom[,w,h]]]` (an mp4)
+  what the mod knows of marks, bodies and walls. `practice` before `fight`: figures of our own instead (`practice.py` in the art kit), `play=fighter|brute,<stance>`, `hit=skill,how,share`, `hit=burn|blight` (from somebody else)
+- a window of another size: `WINDOW=1600x900` before a run (1920x1080 otherwise). `DRAFT` is how fine the places are drawn in it
+- films: `cue=seconds:order` (what the next reel does at that time), `frames=name,count,frames a second[,columns[,left,top,right,bottom]]` (one sheet), `reel=name,seconds,frames a second[,every[,left,top,right,bottom[,w,h]]]` (an mp4)
 - sound: `narrator`, `tell=occasion,tag`, `sound`, `say`; `FMODLOG=file` writes every sound and `mix.py` mixes the run
 
 - a pretend player: `bot=weeks[,seed[,harm[,quit one in[,boss]]]]` plays whole weeks through the driver and pages (Hamlet,
