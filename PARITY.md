@@ -1383,6 +1383,8 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 ### From the log of his session of 28 December 2026, 11:08 (build 06f896e)
 - [?] The first blight of a fight no longer holds a frame up (133 ms): bodies are learnt while nobody strikes.
 - [?] The Flayer takes marks too: it hides its bones and took none.
+- [?] The Collector killed three of four beginners in the morning: bosses, Collector and Shambler have a strength of their own for each level of quest now
+  (`strength` in `data/zones.json`), measured in whole fights by DD2's rules. DD2's lair bosses could hardly be won by a region's first party.
 - [ ] Frames of 145 to 576 ms inside the camera that draws the place behind a fight, one to three in a fight: cause unknown, the next log splits them up.
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")

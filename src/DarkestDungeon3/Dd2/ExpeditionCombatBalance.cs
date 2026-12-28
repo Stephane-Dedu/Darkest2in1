@@ -22,7 +22,7 @@ internal static class ExpeditionCombatBalance
 {
     private const string StatId = "dd3_expedition_balance";
     private static FoeStrength _pending = FoeStrength.Native;
-    private static bool _boss;
+    private static bool _whole;       // a boss's or visitor's fight: everybody in it, whoever is called later too
     private static ExpeditionEnemyBudget _budget;
 
     // These are the ordinary actors reached by the audited native region tables. Explicitly listing
@@ -49,9 +49,10 @@ internal static class ExpeditionCombatBalance
     {
         Clear();
         var save = Session.Current?.Save;
+        var own = Session.Current?.Zones?.StrengthOf(plan, save?.Expedition?.Quest?.Difficulty ?? 1);
         _pending = BalanceRules.Strength(save?.Expedition, plan,
-            save?.Expedition?.Party.Select(save.Estate.Hero).Where(h => h != null).Select(h => h.ResolveLevel));
-        _boss = plan?.Kind == FightKind.Boss;
+            save?.Expedition?.Party.Select(save.Estate.Hero).Where(h => h != null).Select(h => h.ResolveLevel), own);
+        _whole = own != null || plan?.Kind == FightKind.Boss;
         if (!_pending.IsNative) Plugin.Log.LogInfo($"[combat balance] this party's enemies: {_pending}");
     }
 
@@ -60,14 +61,14 @@ internal static class ExpeditionCombatBalance
         if (_pending.IsNative || string.IsNullOrEmpty(battle)) return;
         var library = SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.Instance;
         if (library?.TryGetLibraryElement(battle, out var definition) == true)
-            _budget = new ExpeditionEnemyBudget(_pending, definition.m_EnemyActors);
+            _budget = new ExpeditionEnemyBudget(_pending, definition.m_EnemyActors, _whole);
     }
 
     internal static void Apply(ActorInstance actor)
     {
         if (!Dd2Combat.InFight || _budget == null || actor?.BattleActorData == null || actor.TeamIndex != 1
             || actor.ActorDataClass == null || actor.ActorDataClass.m_IsBattleComplete || !actor.IsLiving
-            || !_boss && !OrdinaryActors.Contains(actor.ActorDataId)) return;
+            || !_whole && !OrdinaryActors.Contains(actor.ActorDataId)) return;
         if (!_budget.TryClaim(actor.ActorGuid, actor.ActorDataId)) return;
 
         float hpBefore = actor.CurrentHpMax;

@@ -406,7 +406,24 @@ namespace Run
             if (one != null) where = "hall";
             var kind = where == "hall" ? DarkestDungeon3.Core.Expedition.FightKind.Hall : DarkestDungeon3.Core.Expedition.FightKind.Room;
             ExpeditionCombatBalance._pending = new(party * Core.HealthMultiplier(region, level, kind), party * Core.DamageMultiplier(level, kind));
-            ExpeditionCombatBalance._budget = new(ExpeditionCombatBalance._pending, line);
+            // STRENGTH=health,damage: this much of a named battle's own, as a boss or visitor keeps it
+            ExpeditionCombatBalance._whole = false;
+            // STRENGTH=own,resolve: what zones.json gives it, for a party of that resolve
+            if (Environment.GetEnvironmentVariable("STRENGTH")?.Split(',') is { Length: 2 } share)
+            {
+                float second = float.Parse(share[1], System.Globalization.CultureInfo.InvariantCulture);
+                ExpeditionCombatBalance._whole = true;
+                if (share[0] != "own") ExpeditionCombatBalance._pending = new(float.Parse(share[0], System.Globalization.CultureInfo.InvariantCulture), second);
+                else
+                {
+                    var quest = new DarkestDungeon3.Core.Expedition.ExpeditionState { Started = true, Quest = new() { Dungeon = region, Difficulty = level } };
+                    var plan = new DarkestDungeon3.Core.Expedition.FightPlan { Battle = "config:" + one, NativePresentation = true, Kind = DarkestDungeon3.Core.Expedition.FightKind.Boss };
+                    int low = (int)second;
+                    ExpeditionCombatBalance._pending = Core.Strength(quest, plan, second == low ? new[] { low } : new[] { low, low + 1 },
+                        DarkestDungeon3.Core.Expedition.ZoneEncounters.Load("/home/user/sim/bench/data/zones.json").StrengthOf(plan, level));
+                }
+            }
+            ExpeditionCombatBalance._budget = new(ExpeditionCombatBalance._pending, line, ExpeditionCombatBalance._whole);
             try { return Fight(string.Join(" ", line), line, level); }
             finally { ExpeditionCombatBalance.Clear(); }
         }
@@ -470,7 +487,8 @@ namespace Run
                         if (_tell) Console.WriteLine($"bench: -- round {round}: " + Line(battle));
                     }
                 }
-                end = heroes.All(g => !library.GetLibraryElement(g).IsLiving) ? "lost" : battle.GetIsActive() ? "no end" : "won";
+                // DD2 calls a corpse living.
+                end = heroes.Select(library.GetLibraryElement).All(h => h == null || !h.IsLiving || h.ActorDataClass.ContainsTag("corpse")) ? "lost" : battle.GetIsActive() ? "no end" : "won";
             }
             catch (Exception e)
             {

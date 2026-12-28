@@ -148,6 +148,16 @@ public sealed class ZoneEncounters
     /// <summary>Whether this visitor brings the stars with them: the place is gone while they are there.</summary>
     public bool BringsStars(string dd1Monster) => (bool?)Visitor(dd1Monster)?["star_field"] ?? false;
 
+    /// <summary>What a boss's or visitor's battle has of DD2's own health and damage in a quest of this level, or null for
+    /// any other battle. DD2 sends heroes with trained skills to its bosses; DD1's first boss of a region waits for beginners.</summary>
+    public FoeStrength? StrengthOf(FightPlan plan, int difficulty)
+    {
+        string battle = plan?.Battle == null ? null : plan.Battle.Contains(":") ? plan.BattleId : plan.Battle;
+        if (battle == null || _root["strength"]?[battle] is not JObject levels) return null;
+        var own = levels.Properties().Where(level => int.Parse(level.Name) <= difficulty).OrderBy(level => int.Parse(level.Name)).LastOrDefault()?.Value;
+        return own == null ? FoeStrength.Native : new FoeStrength((float)own[0], (float)own[1]);
+    }
+
     private JObject Visitor(string dd1Monster) => _root["visitors"]?[BossKey(dd1Monster) ?? ""] as JObject;
 
     private FightPlan Finish(FightPlan plan)

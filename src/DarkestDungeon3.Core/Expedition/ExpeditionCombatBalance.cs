@@ -11,8 +11,8 @@ public readonly struct FoeStrength
     public static readonly FoeStrength Native = new(1f, 1f);
     public readonly float Health, Damage;
     public FoeStrength(float health, float damage) => (Health, Damage) = (Fit(health), Fit(damage));
-    public bool IsNative => Health >= 1f && Damage >= 1f;
-    private static float Fit(float share) => float.IsNaN(share) || share < .4f || share > 1f ? 1f : share;
+    public bool IsNative => Health == 1f && Damage == 1f;
+    private static float Fit(float share) => float.IsNaN(share) || share <= 0f || share > 3f ? 1f : Math.Max(.4f, Math.Min(2f, share));
     public override string ToString() => $"health x{Health:0.##}, damage x{Damage:0.##}";
 }
 
@@ -41,13 +41,15 @@ public static class ExpeditionCombatBalance
 
     /// <summary>The enemies' strength in this fight. A fight taken up again from a save comes out the same: everything it
     /// depends on is in the save. Custom line-ups (memories, exported bosses) keep DD2's.</summary>
-    public static FoeStrength Strength(ExpeditionState state, FightPlan plan, IEnumerable<int> resolve)
+    /// <param name="own">What this very battle has of DD2's strength at the quest's level (zones.json): the bosses' and the visitors'.</param>
+    public static FoeStrength Strength(ExpeditionState state, FightPlan plan, IEnumerable<int> resolve, FoeStrength? own = null)
     {
-        if (state?.Quest == null || !state.Started || state.Ended || plan == null || !plan.NativePresentation
+        if (state?.Quest == null || !state.Started || state.Ended || plan == null || !plan.NativePresentation && own == null
             || FadedMemory.Active(state)) return FoeStrength.Native;
         if (state.Quest.MapName == PlotMap.Opening) return OldRoad;
         if (plan.Enemies != null) return FoeStrength.Native;
-        float party = 1f - Shortfall(state.Quest.Difficulty, resolve) * (plan.Kind == FightKind.Boss ? BossLevel : Level);
+        float party = 1f - Shortfall(state.Quest.Difficulty, resolve) * (own != null || plan.Kind == FightKind.Boss ? BossLevel : Level);
+        if (own is { } boss) return new FoeStrength(party * boss.Health, party * boss.Damage);
         return new FoeStrength(party * HealthMultiplier(state.Quest.Dungeon, state.Quest.Difficulty, plan.Kind),
             party * DamageMultiplier(state.Quest.Difficulty, plan.Kind));
     }
@@ -81,17 +83,20 @@ public static class ExpeditionCombatBalance
 }
 
 /// <summary>Only the original enemy slots may receive a balance modifier. A repeated actor, corpse,
-/// later summon or second wave cannot consume an extra copy. A new fight/restart owns a fresh budget.</summary>
+/// later summon or second wave cannot consume an extra copy. A new fight/restart owns a fresh budget.
+/// A boss's or visitor's own fight is weaker or stronger as a whole: whoever they call is as they are.</summary>
 public sealed class ExpeditionEnemyBudget
 {
     private readonly Dictionary<string, int> _remaining = new(StringComparer.Ordinal);
     private readonly HashSet<uint> _claimed = new();
+    private readonly bool _whole;
     private bool _sealed;
     public FoeStrength Strength { get; }
 
-    public ExpeditionEnemyBudget(FoeStrength strength, IEnumerable<string> initialEnemies)
+    public ExpeditionEnemyBudget(FoeStrength strength, IEnumerable<string> initialEnemies, bool whole = false)
     {
         Strength = strength;
+        _whole = whole;
         if (initialEnemies == null) return;
         foreach (string actor in initialEnemies)
         {
@@ -103,8 +108,9 @@ public sealed class ExpeditionEnemyBudget
 
     public bool TryClaim(uint guid, string actorClass)
     {
-        if (_sealed || guid == 0 || string.IsNullOrEmpty(actorClass) || Strength.IsNative
-            || _claimed.Contains(guid) || !_remaining.TryGetValue(actorClass, out int count) || count <= 0) return false;
+        if (guid == 0 || string.IsNullOrEmpty(actorClass) || Strength.IsNative || _claimed.Contains(guid)) return false;
+        if (_whole) return _claimed.Add(guid);
+        if (_sealed || !_remaining.TryGetValue(actorClass, out int count) || count <= 0) return false;
         _remaining[actorClass] = count - 1;
         _claimed.Add(guid);
         return true;

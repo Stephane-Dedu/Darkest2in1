@@ -110,6 +110,43 @@ public sealed class ExpeditionCombatBalanceTests
     }
 
     [Fact]
+    public void A_boss_or_visitor_is_as_strong_as_its_own_line_says_at_the_quests_level()
+    {
+        var zones = ZoneEncounters.Load(System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "zones.json")));
+        foreach (string boss in new[] { "librarian", "harvest_child", "dreaming_general", "leviathan" })
+        {
+            string zone = zones.Zones.Single(z => ZoneBase.IsExtra(z) && zones.Plan(z, 1, FightKind.Boss, new Rng(1), boss) is { } p && zones.StrengthOf(p, 1) != null);
+            var plan = zones.Plan(zone, 1, FightKind.Boss, new Rng(1), boss);
+            var (first, second, last) = (zones.StrengthOf(plan, 1)!.Value, zones.StrengthOf(plan, 3)!.Value, zones.StrengthOf(plan, 5)!.Value);
+            Assert.True(first.Health < second.Health && second.Health < last.Health, boss);
+            Assert.True(first.Damage < second.Damage && second.Damage < last.Damage, boss);
+            // A quest between two of them takes the lower; nobody falls under four tenths, whoever comes.
+            Assert.Equal(second, zones.StrengthOf(plan, 4)!.Value);
+            Assert.True(ExpeditionCombatBalance.Strength(State(), plan, Beginners, first).Health >= .4f);
+        }
+        // In a hall, yet no hall fight: the region's own shares are for the region's own packs.
+        var visit = zones.VisitorPlan("dd2_coast", 1, "collector_A", new Rng(1));
+        var own = zones.StrengthOf(visit, 1)!.Value;
+        Assert.Equal(own.Health * .8f, ExpeditionCombatBalance.Strength(State(), visit, Beginners, own).Health, 3);
+        Assert.Equal(own.Damage, ExpeditionCombatBalance.Strength(State(), visit, Grown, own).Damage, 3);
+        // Taken up again from a save the battle has lost its "config:".
+        visit.Battle = visit.BattleId;
+        Assert.Equal(own, zones.StrengthOf(visit, 1));
+        Assert.Null(zones.StrengthOf(zones.Plan("dd2_coast", 1, FightKind.Hall, new Rng(1)), 1));
+    }
+
+    [Fact]
+    public void Whoever_a_boss_calls_is_as_strong_as_the_boss()
+    {
+        var budget = new ExpeditionEnemyBudget(new FoeStrength(.6f, .6f), new[] { "shared_collector" }, whole: true);
+        Assert.True(budget.TryClaim(1, "shared_collector"));
+        budget.Seal();
+        Assert.True(budget.TryClaim(2, "shared_collector_head_ves"));
+        Assert.True(budget.TryClaim(3, "shared_collector_head_ves"));
+        Assert.False(budget.TryClaim(3, "shared_collector_head_ves"));
+    }
+
+    [Fact]
     public void The_old_road_is_a_lesson_whoever_walks_it_and_whatever_stands_on_it()
     {
         var state = State();
@@ -122,8 +159,9 @@ public sealed class ExpeditionCombatBalanceTests
     [Fact]
     public void A_strength_out_of_bounds_leaves_the_enemies_as_they_are()
     {
-        Assert.True(new FoeStrength(float.NaN, 1.5f).IsNative);
-        Assert.True(new FoeStrength(0f, .1f).IsNative);
+        Assert.True(new FoeStrength(float.NaN, 5f).IsNative);
+        Assert.True(new FoeStrength(0f, -1f).IsNative);
+        Assert.Equal((.4f, 2f), (new FoeStrength(.1f, 1f).Health, new FoeStrength(1f, 2.5f).Damage));   // nobody falls over, nobody kills with a look
         Assert.False(new FoeStrength(1f, .6f).IsNative);
     }
 

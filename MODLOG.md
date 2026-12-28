@@ -13726,3 +13726,26 @@ effects are added. To judge there: the freeze, the throw, the ball, whether mark
   `CameraSteps` splits a camera of 20 ms or more into seeing, its passes, handing over and listeners; the report now says which frame had the memory clean-up (it was one or two frames
   off before), when a picture was made anew, how long the drawing thread and the card took (asked five frames later, when Unity knows), and how full the card is
   (`Runtime/CardMemory.cs`: Windows' own answer, DXGI `QueryVideoMemoryInfo`; tried here against a small library that answers like it).
+
+## 2026-12-28 · How strong the bosses and the visitors are, measured
+
+The owner's morning: the Collector killed three of four beginners. The log said "health x0.66, damage x0.79", but nothing of that reached him: only the regions' ordinary packs are on the list
+of actors a hall fight may weaken. On the bench he beat a rested party of beginners in every second fight. So all six were measured, bosses as well (`run/Bench.cs`: `NATIVE=<battle>`,
+`STRENGTH=<health>,<damage>` or `own,<resolve>`; it also counted a lost fight as won when heroes left corpses, which DD2 calls living):
+- **DD2's lair bosses were not to be won by beginners** (level-2 quest, resolve 1 to 2, skills of the second level): Librarian and Harvest Child 12 of 12 fights lost, Leviathan 11, the General 5. For
+  champions the same bosses were easy (40 to 56 % of the party's life), and the Collector nothing at all (11 %).
+- `data/zones.json` has a table `strength` now: what each of these battles keeps of DD2's health and damage in an apprentice's, a veteran's and a champion's quest. The shortfall of the party's
+  resolve still takes a tenth for each level. It holds for the whole fight, whoever is called later (the Collector's heads, the Shambler's tentacles, the burning Librarian), and for the same
+  bosses in DD1's own regions. More than DD2's own strength is possible now (up to twice), as DD1's champions have twice the life of its apprentices.
+- What 16 fights each cost now (life of the party; fights lost), by a pretend player who is no master and has no trinkets:
+
+| | apprentice | veteran | champion |
+|---|---|---|---|
+| Librarian | 78 %, 2 | 68 %, 0 | 78 %, 1 |
+| Harvest Child | 71 %, 1 | 61 %, 0 | 63 %, 0 |
+| Dreaming General | 68 %, 0 | 66 %, 0 | 64 %, 0 |
+| Leviathan | 62 %, 0 | 66 %, 2 | 78 %, 3 |
+| Shambler | 56 %, 1 | 67 %, 4 | 50 %, 1 |
+| Collector | 54 %, 0 | 38 %, 0 | 26 %, 0 |
+
+A veteran's or champion's quest comes with skills of the third and fifth level and better steel. The Collector finds a party that is worn already: his pack is full near the end of a quest.
