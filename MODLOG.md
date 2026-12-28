@@ -13763,3 +13763,13 @@ them two-sided, so 131,892 were skinned on the processor, 90,000 points in 21 pa
   everything are one now as her file is read (`ShieldbreakerModelData.Weld`): 10,420 points for the same 11,871 triangles, corner for corner.
 - The speed report counts the frames that are felt (over 16 ms of the processor's time) for each activity, by what took most of each.
 
+
+## 2026-12-28 · Saving no longer holds a frame up
+
+- `Session.Persist()` is called at every click in town and at every step on the road. The campaign was turned into text (4 to 6 ms for a save of 148 KB under Mono, 27 the first time) and then put on
+  the disk, swapped with its backup and looked at by whatever inspects new files, all inside the frame. The text is still made at once, so a save holds exactly what stood there; the disk has a thread of
+  its own now (`Core/Campaign/SaveWriter.cs`): in order, newest text only, waited for at the end of the game, before a list of estates is read and before one is deleted.
+- **Where the answer matters the game still waits** (`PersistNow`): a new estate, setting out on a quest, the checkpoint before a fight, a memory entered, leaving the town. A write that fails in the
+  background shows the same red line as before and is written in the log at the next save.
+- DD1's five tables of words are read ahead with the rest of the data (party names, curios and names of players were read on the first page that needed them).
+- The speed report names three more things: "the campaign saved", "DD1's words read", and the click or page behind any `OnGUI` of ours that took 20 ms or more.

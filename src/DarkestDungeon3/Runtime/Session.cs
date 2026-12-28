@@ -57,7 +57,9 @@ internal sealed class Session
     private readonly CampaignSaveSlot _slot = new();
     public SaveFile Save { get => _slot.Save; set => _slot.Save = value; }
     public string SavePath => _slot.Path;
-    public bool SaveFailed => _slot.SaveFailure != null;
+    public bool SaveFailed => _slot.SaveFailure != null || Disk.Failure != null;
+    private static readonly SaveWriter Disk = new();
+    private static System.Exception _told;
 
     /// <summary>Start loading DD1 content in the background. Safe to call more than once.</summary>
     public static void BeginLoad(string configuredDd1Path, string pluginDir, string streamingAssetsPath, string hamletArtPath = null)
@@ -141,6 +143,7 @@ internal sealed class Session
     public static void DeleteEstate(int slot)
     {
         if (Driver.Instance?.Phase != Phase.Off) throw new InvalidOperationException("Return to the main menu before deleting an estate.");
+        Settle();
         EstateSlots.Delete(SaveDir, slot);
         if (string.Equals(Current?.SavePath, SlotPath(slot), StringComparison.OrdinalIgnoreCase)) Current._slot.Clear();
     }
@@ -154,6 +157,7 @@ internal sealed class Session
 
     public void LoadOrCreate(int slot, string newEstateName = null)
     {
+        Disk.Forget();
         _slot.Select(SlotPath(slot));
         if (newEstateName != null && Save != null)
             throw new IOException("This estate slot is already occupied. Return to the menu and create another estate.");
@@ -162,7 +166,7 @@ internal sealed class Session
             Save = new SaveFile { Estate = Hamlet.NewEstate(Environment.TickCount, Campaign, Buildings, Catalog, Content.Camping) };
             if (!string.IsNullOrWhiteSpace(newEstateName)) Save.Estate.Name = newEstateName.Trim();
             Plugin.Log.LogInfo($"[session] new estate in slot {slot}");
-            if (!Persist()) throw new IOException("The new estate could not be saved.");
+            if (!PersistNow()) throw new IOException("The new estate could not be saved.");
             // DD1 opens a new campaign with its cinematics: "House of Ruin", then "The Old Road".
             Ui.CinematicPlayer.Play(Core.Dd1.Dd1Cinematic.Opening);
         }
@@ -172,6 +176,7 @@ internal sealed class Session
             Plugin.Log.LogInfo($"[session] loaded slot {slot}: week {Save.Estate.Week}, {Save.Estate.Roster.Count} heroes");
         }
         Migrate(Save.Estate);
+        Save.ToJson();      // the first time takes ten times as long: here nobody waits for a click
     }
 
     /// <summary>One-time fixes for estates saved by older builds of the mod.</summary>
@@ -183,15 +188,26 @@ internal sealed class Session
         if (repairs.Count > 0) Persist();
     }
 
-    public bool Persist()
+    /// <summary>The campaign as it stands goes to the disk, and the game goes on meanwhile.</summary>
+    public bool Persist() => Keep(Disk.Write);
+
+    /// <summary>The same, and it has arrived when this returns: before anything that must not happen without it.</summary>
+    public bool PersistNow() => Keep(Disk.WriteNow);
+
+    /// <summary>Whatever is still on its way to the disk arrives.</summary>
+    public static void Settle() => Disk.Settle();
+
+    private bool Keep(Action<string, string> put)
     {
+        using var _ = FrameTally.Time("the campaign saved");
+        if (Disk.Failure is { } late && late != _told) Plugin.Log.LogError("Saving failed: " + (_told = late));
         bool saved = _slot.Persist(() =>
         {
             var driver = Driver.Instance;
             if (Save?.Expedition != null && driver?.Crawl?.State == Save.Expedition
                 && driver.Party != null && driver.Phase is Phase.Crawling or Phase.Fighting)
                 driver.CapturePartyState();
-        });
+        }, put);
         if (!saved && _slot.SaveFailure != null) Plugin.Log.LogError("Saving failed: " + _slot.SaveFailure);
         return saved;
     }

@@ -107,6 +107,7 @@ public class Plugin : BaseUnityPlugin
         foreach (string key in new[] { "Hamlet3D", "ExpeditionMap3D" })
             Config.Remove(Config.Bind("Look",key,true).Definition);
         Config.Save();
+        UnityEngine.Application.quitting += Runtime.Session.Settle;
 
         // Each patch class on its own: one that no longer fits the game is logged and skipped, the others still apply
         // (PatchAll stops at the first failure).

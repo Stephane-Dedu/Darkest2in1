@@ -18,13 +18,14 @@ public sealed class CampaignSaveSlot
         Save = loaded; Path = path;
     }
 
-    public bool Persist(Action beforeSave = null)
+    /// <param name="put">Takes the path and the text to the disk; null: here and now.</param>
+    public bool Persist(Action beforeSave = null, Action<string, string> put = null)
     {
         try
         {
             beforeSave?.Invoke();
             if (Save == null) return false;
-            Save.Save(Path);
+            (put ?? SaveFile.Put)(Path, Save.ToJson());
             SaveFailure = null;
             return true;
         }

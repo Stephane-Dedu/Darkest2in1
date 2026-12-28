@@ -299,7 +299,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     public void LeaveHamlet()
     {
-        S?.Persist();
+        S?.PersistNow();
         Phase = Phase.Off;
     }
 
@@ -319,7 +319,7 @@ internal sealed partial class Driver : MonoBehaviour
         try
         {
             why = Core.Campaign.Embark.PrepareDeparture(S.Save, S.Hamlet, quest, party, bought,
-                S.Provisioner, S.Content.Items, () => S.Persist(), opening);
+                S.Provisioner, S.Content.Items, () => S.PersistNow(), opening);
         }
         catch (System.Exception e)
         {
@@ -776,7 +776,7 @@ internal sealed partial class Driver : MonoBehaviour
                         Say("The fight is waiting for a complete party checkpoint.");
                         return false;
                     }
-                    return S.Persist();
+                    return S.PersistNow();
                 }))
         {
             // DD1's own monster art over the DD2 stand-ins (only for a translated DD1 encounter).
@@ -874,7 +874,7 @@ internal sealed partial class Driver : MonoBehaviour
             if (itemId != null) { Say("No offering is required. Confront the past by hand."); return null; }
             if (!FadedMemoryController.Ready(Expedition, Party)) { Say("This memory cannot yet take form."); return null; }
             if (!FadedMemory.Enter(Expedition, heroId, null)) return null;
-            if (!S.Persist()) { Expedition.FadedMemory.Stage = "ready"; return null; }
+            if (!S.PersistNow()) { Expedition.FadedMemory.Stage = "ready"; return null; }
             StopWalking();
             Say("What was buried has endured.");
             StartFight(FightKind.Room, false);

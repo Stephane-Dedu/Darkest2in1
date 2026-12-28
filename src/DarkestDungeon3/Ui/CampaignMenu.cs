@@ -348,6 +348,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         int selected = _selected?.Slot ?? 0;
         foreach (var row in _estates) if (row.Button != null) UnityEngine.Object.Destroy(row.Button.gameObject);
         _estates.Clear(); _selected = null; _message.text = "";
+        Session.Settle();       // the estate just left may still be on its way to the disk
         try
         {
             if (ReadOnlyCheck)

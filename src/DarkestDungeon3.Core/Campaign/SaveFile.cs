@@ -24,14 +24,16 @@ public sealed class SaveFile
 
     public static SaveFile FromJson(string json) => JsonConvert.DeserializeObject<SaveFile>(json, Settings);
 
+    public void Save(string path) => Put(path, ToJson());
+
     /// <summary>Write via a temp file and swap, so a crash mid-write never leaves a broken save.</summary>
-    public void Save(string path)
+    public static void Put(string path, string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(tmp, ToJson());
+            File.WriteAllText(tmp, json);
             if (File.Exists(path)) File.Replace(tmp, path, path + ".bak", ignoreMetadataErrors: true);
             else File.Move(tmp, path);
         }

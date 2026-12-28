@@ -17,7 +17,7 @@ internal static class Dd1Text
 
     public static void Prepare(Dd1Install dd1)
     {
-        var array = new[] { "miscellaneous", "heroes" };
+        var array = new[] { "miscellaneous", "heroes", "party_names", "curios", "PSN" };
         foreach (var table in array)
         {
             try { Tables[table] = Load(dd1, table); }
@@ -32,7 +32,8 @@ internal static class Dd1Text
     {
         // A request before content is ready must not permanently cache an empty table.
         if (Session.Current?.Dd1 == null) return null;
-        if (!Tables.TryGetValue(table, out var strings)) strings = (Tables[table] = Load(Session.Current.Dd1, table));
+        if (!Tables.TryGetValue(table, out var strings))
+            using (FrameTally.Time("DD1's words read")) strings = (Tables[table] = Load(Session.Current.Dd1, table));
         return id != null && strings.TryGetValue(id, out var s) ? s : null;
     }
 

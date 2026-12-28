@@ -1387,6 +1387,8 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
   (`strength` in `data/zones.json`), measured in whole fights by DD2's rules. DD2's lair bosses could hardly be won by a region's first party.
 - [?] Sir Vilhelm costs a quarter of what he did: a lighter edition of his file (21,643 triangles drawn instead of 131,892), the same to look at. Waits for the owner's eye on the picture.
 - [ ] Frames of 145 to 576 ms inside the camera that draws the place behind a fight, one to three in a fight: cause unknown, the next log splits them up.
+- [?] A click in town and a step on the road no longer wait for the disk: the campaign goes there on a thread of its own, and the game waits only where the answer matters
+  (a new estate, setting out, the checkpoint before a fight). DD1's words are read before the first page needs them.
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at

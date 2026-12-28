@@ -70,7 +70,13 @@ internal sealed class UiRoot : MonoBehaviour
             try { Event.current = fixture; DrawPass(); }
             finally { Event.current = real; }
         }
-        using (FrameTally.Time("our pages")) DrawPass();
+        var (what, at) = (Event.current.type, Event.current.mousePosition);
+        long since = System.Diagnostics.Stopwatch.GetTimestamp();
+        DrawPass();
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - since;
+        FrameTally.Add("our pages", took);
+        if (took >= System.Diagnostics.Stopwatch.Frequency / 50)
+            FrameTally.Note($"{what}{(what is EventType.Repaint or EventType.Layout ? "" : $" at {at.x:0},{at.y:0}")} on {(Driver.Instance.Phase == Phase.Hamlet ? TownPage : _page)}");
     }
 
     private void DrawPass()
