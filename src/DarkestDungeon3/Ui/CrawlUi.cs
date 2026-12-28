@@ -46,7 +46,7 @@ internal sealed partial class CrawlUi
         if (_sheetHeroId != null && Event.current.type != EventType.Repaint && S.Save.Estate.Hero(_sheetHeroId) is { } open)
         {
             UiRoot.ModalOpen = true;
-            HeroSheet.Draw(open, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing);
+            DrawHeroSheet(open);
             return;
         }
 
@@ -103,7 +103,7 @@ internal sealed partial class CrawlUi
             UiRoot.ModalOpen = true;
             Gui.ForgetTip();
             Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), new Color(0, 0, 0, 0.55f));
-            HeroSheet.Draw(sheetHero, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing);
+            DrawHeroSheet(sheetHero);
             Gui.DrawAnnouncement();
             return;
         }
@@ -122,6 +122,13 @@ internal sealed partial class CrawlUi
         _pageBusy = UiRoot.ModalOpen;
         if (ResolveMoments.Next != null) UiRoot.ModalOpen = true;   // the party stops for whoever breaks
     }
+
+    /// <summary>A hero's page on the road. As in DD1 they may change the skills they fight with whenever no fight is on.</summary>
+    private void DrawHeroSheet(Core.Campaign.HeroRecord hero) =>
+        HeroSheet.Draw(hero, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing, repicked: changed =>
+        {
+            if (Dd2Api.Actor(D.Party?.Guid(changed.Id) ?? 0) is { } actor) HeroSkills.Equip(changed, actor);
+        });
 
     /// <summary>The quest's corner over a fight, at this opacity.</summary>
     public void DrawFightCorner(float shown) => _quest.DrawInFight(D.Expedition, shown);
@@ -762,7 +769,8 @@ internal sealed partial class CrawlUi
             if (icon != null) Art.DrawSprite(r, icon);
             else Gui.Text(r, Dd2.HeroSkills.Name(baseId), 15, Gui.Dd1Text, TextAnchor.MiddleCenter);
             if (skill != null) HeroSheet.LevelMarks(r, HeroSkills.Level(hero, skill));
-            if (r.Contains(Event.current.mousePosition)) Gui.Tip(skill != null ? HeroSheet.SkillWords(hero, skill) : HeroSkills.Name(baseId) + "\n" + HeroPathBridge.SkillDescription(id));
+            if (r.Contains(Event.current.mousePosition))
+                Gui.Tip(skill != null ? HeroSheet.SkillWords(hero, skill) : HeroSkills.Name(baseId) + "\n" + HeroPathBridge.SkillDescription(id), anchor: new Rect(520, 730, 376, 100));
         }
     }
 

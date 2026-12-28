@@ -20,12 +20,17 @@ namespace Sim
             Pass(list, new SEvent { type = EventType.Layout, raw = EventType.Layout }, true); while (Inputs.Count > 0) { var i = Inputs.Dequeue(); Pass(list, new SEvent { type = i.type, raw = i.type, button = i.button, key = i.key, ch = i.ch, delta = i.delta, mods = i.mods, clicks = 1 }, false); Pass(list, new SEvent { type = EventType.Layout, raw = EventType.Layout }, true); }
             Pass(list, new SEvent { type = EventType.Repaint, raw = EventType.Repaint }, true); Gui.Now = null; Gui.Clips.Clear(); Event.s_Current = null; Gpu.SetActive(null);
         }
+        // SLOWUI=<ms>: tells of every pass of a page that takes longer.
+        static readonly double Slow = double.TryParse(Environment.GetEnvironmentVariable("SLOWUI"), out double ms) ? ms : double.MaxValue;
         static void Pass(List<SMono> list, SEvent e, bool all)
         {
             int D(SMono m) => depth.TryGetValue(m, out var d) ? d : 0; var order = e.type == EventType.Repaint ? list.OrderByDescending(D) : list.OrderBy(D); foreach (var m in order.ToList())
             {
                 if (m.dead || !m.on || (e.type == EventType.Layout && !m.layout)) continue; if (!ids.TryGetValue(m, out int id)) ids[m] = id = ids.Count + 1; Gpu.SetActive(null); Gui.Script = id; Gui.Reset(); Gui.SetEvent(e, Gui.Mouse); Gui.Retarget(); var ev = new Event(); ev.m_Ptr = Reg.Box(e); Event.s_Current = ev; GUIUtility.BeginGUI(0, m.id, m.layout ? 1 : 0);
-                World.Run(m.gui, m.managed.GetType().Name + ".OnGUI " + e.type); if (!m.dead) depth[m] = Gui.Depth; World.Run(() => GUIUtility.EndGUI(m.layout ? 1 : 0), "end of the interface pass"); if (!all && e.type == EventType.Used) break;
+                long since = System.Diagnostics.Stopwatch.GetTimestamp();
+                World.Run(m.gui, m.managed.GetType().Name + ".OnGUI " + e.type); if (!m.dead) depth[m] = Gui.Depth;
+                double took = (System.Diagnostics.Stopwatch.GetTimestamp() - since) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (took >= Slow) Console.WriteLine($"slow page: {took:0} ms, ended {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after the start, {m.managed.GetType().Name} {e.type} at {Gui.Mouse.x * 1920f / Gpu.Width:0},{Gui.Mouse.y * 1080f / Gpu.Height:0}"); World.Run(() => GUIUtility.EndGUI(m.layout ? 1 : 0), "end of the interface pass"); if (!all && e.type == EventType.Used) break;
             }
         }
         /// <summary>The engine's own plain skin.</summary>

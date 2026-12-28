@@ -81,6 +81,10 @@ _Avoid_: Rank, upgrade, tier
 What every skill level but the third adds to a skill, on top of the version the hero uses.
 _Avoid_: Bonus, grade
 
+**Kit**:
+The combat skills a hero brings, picked with a click at the Guild or on the hero's page: five at most, one at least.
+_Avoid_: Loadout, brought skills, equipped skills
+
 **Dark Sigil**:
 Sir Vilhelm's own token. He gains one for striking a foe that burns, for Elfriede's Blackflame and for the Dark Shield, and holds three at most.
 _Avoid_: charge, stack, dark token

@@ -9,9 +9,9 @@ using UnityEngine;
 namespace DarkestDungeon3.Ui;
 
 /// <summary>
-/// DD1's Guild with DD2's skills: all of a hero's skills on one page, a row for each. A row shows DD1's five levels, what the
-/// next one costs, and whether the hero brings the skill along; the plate over the instructors says what the skill does, now
-/// and a level higher. The paths are taught next door, at the Academy.
+/// DD1's Guild with DD2's skills: all of a hero's skills on one page, a row for each. As in DD1 a click on a skill adds it to
+/// what the hero brings or takes it out again, and beside it stand its five levels with the price of the next. The plate over
+/// the instructors says what the skill does, now and a level higher. The paths are taught next door, at the Academy.
 /// </summary>
 internal sealed partial class HamletUi
 {
@@ -26,73 +26,55 @@ internal sealed partial class HamletUi
         if (HeroPathBridge.ForClass(hero.ClassId).Count > 1 && ExpeditionSkin.Button(W(1150, 50, 176, 46), "Academy", true, 22)) { Open(Buildings.Academy); return; }
 
         var chosen = HeroSkills.Loadout(hero);
-        bool forms = skills.Any(s => s.ModeId != null);
-        Gui.Text(W(700, 130, 280, 26), "Skill", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
-        Gui.Text(W(986, 130, 200, 26), "Training", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
-        Gui.Text(W(1196, 130, 170, 26), forms ? $"Brings {chosen.Count}" : $"Brings {chosen.Count} of {HeroSkills.EquipLimit}", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        Gui.Text(W(700, 126, 120, 30), "Skills", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
+        SkillPicks.Count(W(790, 126, 210, 30), skills, chosen.Count, TextAnchor.MiddleRight);
+        Gui.Text(W(TrainingAt + 6, 126, 200, 30), "Training", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
 
-        float step = Mathf.Min(54f, 552f / skills.Count);
-        for (int i = 0; i < skills.Count; i++) SkillRow(hamlet, hero, skills[i], chosen, W(694, 160 + i * step, 676, step - 4));
-
-        if (hero.EquippedSkills.Count > 0 && Gui.DdButton(W(1186, 718, 180, 36), "Default skills", true, 18))
-        {
-            hero.EquippedSkills.Clear();
-            S.Persist();
-        }
+        float step = Mathf.Min(58f, 554f / skills.Count);
+        for (int i = 0; i < skills.Count; i++) SkillRow(hamlet, hero, skills[i], chosen, W(694, 158 + i * step, 676, step - 4));
+        Gui.Text(W(700, 714, 670, 30), "Click a skill to add it or take it out. Click a price to train it.", 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
         if (skills.All(s => s.Id != _guildSkill)) _guildSkill = skills[0].Id;
         if (!_upgradesOpen) SkillPlate(hamlet, hero, skills.First(s => s.Id == _guildSkill));
     }
 
+    /// <summary>Where the levels of the skills begin, on the building's window.</summary>
+    private const float TrainingAt = 1016;
+    private static readonly Color Unlearned = new(.36f, .35f, .32f);
+
     private void SkillRow(Hamlet hamlet, HeroRecord hero, HeroSkills.Skill skill, List<string> chosen, Rect r)
     {
-        bool known = HeroSkills.Knows(hero, skill);
-        bool equipped = skill.AlwaysEquipped || chosen.Contains(skill.Id), hover = r.Contains(Event.current.mousePosition) && !Drag.Active;
-        if (hover) _guildSkill = skill.Id;
-        Gui.Fill(r, _guildSkill == skill.Id ? new Color(.15f, .12f, .08f, .9f) : new Color(.052f, .057f, .053f, .8f));
+        bool known = HeroSkills.Knows(hero, skill), brought = known && (skill.AlwaysEquipped || chosen.Contains(skill.Id));
+        var mouse = Event.current.mousePosition;
+        if (r.Contains(mouse) && !Drag.Active) _guildSkill = skill.Id;
+        var pick = new Rect(r.x, r.y, W(TrainingAt, 0, 0, 0).x - r.x - 4, r.height);
+        var train = new Rect(pick.xMax + 4, r.y, r.xMax - pick.xMax - 4, r.height);
+        Gui.Fill(pick, _guildSkill == skill.Id ? new Color(.15f, .12f, .08f, .9f) : new Color(.052f, .057f, .053f, .8f));
 
-        float size = r.height - 4;
-        var icon = new Rect(r.x + 6, r.y + 2, size, size);
-        var colour = GUI.color;
-        if (!known) GUI.color = Gui.Dimmed(.4f);
-        if (skill.Icon != null) Art.DrawSprite(icon, HeroPathBridge.Icon(hero, skill)); else Gui.Fill(icon, new Color(.15f, .12f, .09f));
-        GUI.color = colour;
-        Gui.Text(new Rect(icon.xMax + 12, r.y, 222, r.height), HeroSkills.Name(skill.Id) + (skill.ModeId != null ? $" ({HeroSkills.ModeName(skill)})" : ""), 22,
-            known ? Gui.Dd1Name : Gui.Dd1Class, TextAnchor.MiddleLeft, heading: true);
+        float size = r.height - 6;
+        var icon = new Rect(r.x + 10, r.y + 4, size, size);
+        SkillPicks.Picture(icon, hero, skill, known, brought);
+        bool lit = brought || known && pick.Contains(mouse);
+        Gui.Text(new Rect(icon.xMax + 16, r.y, pick.xMax - icon.xMax - 20, r.height), HeroSkills.Name(skill.Id) + (skill.ModeId != null ? $" ({HeroSkills.ModeName(skill)})" : ""), 23,
+            lit ? Gui.Dd1Name : known ? Gui.Dd1Class : Unlearned, TextAnchor.MiddleLeft, heading: true);
+        if (Gui.Hotspot(pick)) SkillPicks.Click(hero, skill);
 
-        if (Training(new Rect(r.x + 284, r.y + 3, 214, r.height - 6), HeroSkills.Level(hero, skill), hamlet.SkillCost(hero, skill.Id, known), hamlet.WhyCantTrainSkill(hero, skill.Id, known)))
+        if (Training(train, HeroSkills.Level(hero, skill), hamlet.SkillCost(hero, skill.Id, known), hamlet.WhyCantTrainSkill(hero, skill.Id, known)))
         {
             hamlet.TrainSkill(hero.Id, skill.Id, known);
             Dd1Audio.Play("/town/trainer_purchase_skill");
             S.Persist();
         }
-
-        var bring = new Rect(r.x + 502, r.y, 170, r.height);
-        bool full = known && !equipped && !HeroSkills.Loadout(hero, chosen.Concat(new[] { skill.Id })).Contains(skill.Id);
-        if (known)
-        {
-            var box = new Rect(bring.x, bring.center.y - 9, 18, 18);
-            Gui.Fill(box, new Color(.36f, .33f, .27f));
-            Gui.Fill(new Rect(box.x + 2, box.y + 2, 14, 14), new Color(.05f, .045f, .04f));
-            if (equipped) Gui.Fill(new Rect(box.x + 5, box.y + 5, 8, 8), CampaignPanelSkin.Brass);
-        }
-        Gui.Text(new Rect(bring.x + 28, bring.y, 142, bring.height), !known ? "Not learned" : skill.AlwaysEquipped ? "Always" : equipped ? "Brought" : full ? "Kit full" : "Left behind", 18,
-            equipped ? Gui.Dd1Text : Gui.Dim, TextAnchor.MiddleLeft);
-        if (!known || skill.AlwaysEquipped || full || !Gui.Hotspot(bring)) return;
-        if (hero.EquippedSkills.Count == 0) hero.EquippedSkills.AddRange(chosen);
-        if (equipped) hero.EquippedSkills.Remove(skill.Id); else hero.EquippedSkills.Add(skill.Id);
-        Dd1Audio.Play(equipped ? "/ui/town/character_unequip" : "/ui/town/character_equip");
-        S.Persist();
     }
 
     /// <summary>DD1's sign for each of the five levels, and the next one's price to click: red when the gold is missing, or what else is.</summary>
     private static bool Training(Rect r, int level, int cost, string why)
     {
         bool poor = why == "Not enough gold", ready = why == null, hover = ready && r.Contains(Event.current.mousePosition);
-        if (ready || poor) Gui.Fill(r, hover ? new Color(.30f, .22f, .11f, .95f) : new Color(.10f, .088f, .07f, .95f));
-        float size = Mathf.Min(25f, r.height - 8f);
+        Gui.Fill(r, hover ? new Color(.15f, .12f, .08f, .9f) : new Color(.052f, .057f, .053f, .8f));
+        float size = Mathf.Min(34f, r.height - 10f);
         for (int i = 0; i < SkillLevels.Top; i++)
         {
-            var sign = new Rect(r.x + 4 + i * (size + 1), r.center.y - size / 2, size, size);
+            var sign = new Rect(r.x + 6 + i * (size + 2), r.center.y - size / 2, size, size);
             if (i < level) { if (UpgradeArt("requirement_purchased_icon.png") is { } had) GUI.DrawTexture(sign, had); }
             else if (i == level && (ready || poor)) NextLevel(sign, ready);
             else if (UpgradeArt("requirement_locked_icon.png") is { } shut)
@@ -103,22 +85,28 @@ internal sealed partial class HamletUi
                 GUI.color = colour;
             }
         }
-        var says = new Rect(r.x + 4 + SkillLevels.Top * (size + 1) + 6, r.y, r.xMax - r.x - 10 - SkillLevels.Top * (size + 1), r.height);
         if (level >= SkillLevels.Top) return false;
+        float signs = r.x + 6 + SkillLevels.Top * (size + 2) + 8;
+        var says = new Rect(signs, r.y + 5, r.xMax - 6 - signs, r.height - 10);
         if (!ready && !poor)
         {
-            Gui.Text(says, why.Replace("Needs Instructor ", "").Replace("Needs resolve", "Resolve"), 17, Gui.Dim, TextAnchor.MiddleLeft);
+            Gui.Text(new Rect(says.x, r.y, says.width, r.height), r.height >= 42 ? why.Replace("Instructor ", "Instructor\n") : why.Replace("Needs Instructor ", ""),
+                16, Gui.Dim, TextAnchor.MiddleCenter);
             return false;
         }
-        if (Art.Dd1("shared", "estate", "currency.gold.icon.png") is { } coin) GUI.DrawTexture(new Rect(says.x, says.center.y - 10, 20, 20), coin);
-        Gui.Text(new Rect(says.x + 23, says.y, says.width - 23, says.height), Gui.Num(cost, "#,0"), 19, ready ? Gui.Gold : Gui.Dd1Health, TextAnchor.MiddleLeft);
+        Gui.Fill(says, hover ? CampaignPanelSkin.Brass : new Color(.27f, .23f, .16f, ready ? 1f : .5f));
+        Gui.Fill(new Rect(says.x + 1, says.y + 1, says.width - 2, says.height - 2), hover ? new Color(.30f, .22f, .11f) : new Color(.10f, .088f, .07f));
+        string price = Gui.Num(cost, "#,0");
+        float wide = 24 + price.Length * 10f, left = says.center.x - wide / 2;
+        if (Art.Dd1("shared", "estate", "currency.gold.icon.png") is { } coin) GUI.DrawTexture(new Rect(left, says.center.y - 10, 20, 20), coin);
+        Gui.Text(new Rect(left + 24, says.y, says.xMax - left - 26, says.height), price, 20, ready ? Gui.Gold : Gui.Dd1Health, TextAnchor.MiddleLeft);
         return ready && Gui.Hotspot(r);
     }
 
     /// <summary>What the pointed skill does on the hero's path: at the level they have, and at the next.</summary>
     private void SkillPlate(Hamlet hamlet, HeroRecord hero, HeroSkills.Skill skill)
     {
-        var plate = W(16, 478, 656, 284);
+        var plate = W(16, 456, 656, 306);
         Gui.Fill(plate, new Color(.028f, .032f, .031f, .93f));
         ExpeditionSkin.Rule(new Rect(plate.x, plate.y - 2, plate.width, 5));
         Gui.Text(new Rect(plate.x + 20, plate.y + 10, plate.width - 40, 34), HeroSkills.Name(skill.Id), 27, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
@@ -141,7 +129,7 @@ internal sealed partial class HamletUi
                 Gui.Text(new Rect(box.x, box.y, box.width, high), added, 17, has ? Gui.Gold : CampaignPanelSkin.Brass);
                 box.yMin += high + 4;
             }
-            Gui.Text(box, text, 17, has ? Gui.Dd1Text : Gui.Dd1Class);
+            Gui.Text(box, text, Gui.TextHeight(text, 17, box.width) > box.height ? 16 : 17, has ? Gui.Dd1Text : Gui.Dd1Class);
         }
         string why = level == 0 ? null : hamlet.WhyCantTrainSkill(hero, skill.Id, known: true);
         if (why != null && why.StartsWith("Needs")) Gui.Text(new Rect(plate.xMax - 250, plate.y + 46, 230, 24), why, 17, Gui.Dd1Health, TextAnchor.MiddleRight);

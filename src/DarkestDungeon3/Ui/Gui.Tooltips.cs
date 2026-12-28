@@ -43,11 +43,12 @@ internal static partial class Gui
         if (!string.IsNullOrEmpty(hint)) _tip[_tip.Count - 1].Gap = 10;
     }
 
-    public static void Tip(string text, Color? title = null)
+    /// <param name="anchor">What it stands beside, so that none of it is covered. Without one it hangs at the pointer.</param>
+    public static void Tip(string text, Color? title = null, Rect? anchor = null)
     {
         if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
         float size = TooltipBodySize;
-        _tipAnchor = null;
+        _tipAnchor = anchor;
         _tip = text.Split('\n').Select((line, i) => new TipLine
         {
             Text = line.TrimEnd('\r'), Size = i == 0 ? size * 1.2f : size, Heading = i == 0,

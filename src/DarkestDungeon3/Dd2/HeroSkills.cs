@@ -126,6 +126,17 @@ internal static class HeroSkills
         return HeroPathBridge.Catalog?.Loadout(hero.ClassId, choose, known) ?? choose.Where(known.Contains).Distinct().Take(EquipLimit).ToList();
     }
 
+    /// <summary>The player clicked on a skill, to bring it or to leave it at home.</summary>
+    public static Core.Campaign.Town.SkillPick Click(HeroRecord hero, Skill skill) =>
+        Core.Campaign.Town.SkillKit.Click(hero, skill.Id, Knows(hero, skill), skill.AlwaysEquipped, Loadout(hero), kit => Loadout(hero, kit));
+
+    /// <summary>The hero knows a skill more than they bring, and has room for it.</summary>
+    public static bool HasRoom(HeroRecord hero)
+    {
+        var kit = Loadout(hero);
+        return (ForClass(hero.ClassId) ?? new()).Any(s => !s.AlwaysEquipped && Knows(hero, s) && !kit.Contains(s.Id) && Loadout(hero, kit.Concat(new[] { s.Id })).Contains(s.Id));
+    }
+
     public static string ModeName(Skill skill) => skill.ModeId == null ? null : Ui.HamletUi.Pretty(skill.ModeId.Substring(skill.ModeId.LastIndexOf('_') + 1));
 
     public static IReadOnlyList<string> EquippedForCurrentMode(ActorInstance actor) => actor.GetEquippedCombatSkillIds(null,
@@ -186,21 +197,23 @@ internal static class HeroSkills
         }
         HeroPathBridge.Apply(hero, actor);
         SkillTraining.Apply(hero, actor);
-        var chosen = Loadout(hero);
-        if (chosen.Count > 0)
-        {
-            var unlocked = actor.GetUnlockedCharacterSheetCombatSkillIds();
-            var baseIds = unlocked.Select(id => actor.GetCombatSkillInstance(id)).Where(s => s != null)
-                .Select(actor.GetCombatBaseSkillId).ToList();
-            var equip = chosen.Where(baseIds.Contains).ToList();
-            if (equip.Count > 0)
-            {
-                // DD2's call only equips, and a fresh hero already has a full loadout: clear it first.
-                actor.UnequipAllPossibleCombatSkills();
-                actor.SetBaseCombatSkillIdsEquipped(equip);
-            }
-        }
+        Equip(hero, actor);
         if (hero.LearnedSkills.Count + hero.MasteredSkills.Count + hero.EquippedSkills.Count > 0)
             Plugin.Log.LogInfo($"[party] {hero.Name}: equipped {string.Join(", ", actor.GetEquippedCombatSkillIds())}; upgraded {string.Join(", ", actor.GetUpgradedCombatSkillIds())}");
+    }
+
+    /// <summary>Hand an actor the skills that their hero brings: setting out, and when the player changes them on the way.</summary>
+    public static void Equip(HeroRecord hero, ActorInstance actor)
+    {
+        var chosen = Loadout(hero);
+        if (chosen.Count == 0) return;
+        var known = actor.GetUnlockedCharacterSheetCombatSkillIds().Select(id => actor.GetCombatSkillInstance(id)).Where(s => s != null)
+            .Select(actor.GetCombatBaseSkillId).ToList();
+        var equip = chosen.Where(known.Contains).ToList();
+        if (equip.Count == 0) return;
+        // DD2's call only equips, and a fresh hero already has a full loadout: clear it first.
+        actor.UnequipAllPossibleCombatSkills();
+        actor.SetBaseCombatSkillIdsEquipped(equip);
+        _damageUntil = 0;
     }
 }

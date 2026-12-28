@@ -25,10 +25,11 @@ internal static class HeroSheet
 
     /// <summary>
     /// Draw the sheet. <paramref name="show"/> switches hero (previous/next among <paramref name="cycle"/>, the roster
-    /// by default), <paramref name="close"/> closes it. <paramref name="readOnly"/> (in the dungeon): look only, as
-    /// DD1 doesn't reach the town's stash mid-expedition.
+    /// by default), <paramref name="close"/> closes it. <paramref name="readOnly"/> (in the dungeon, and for a recruit): the
+    /// equipment is only shown, as DD1 doesn't reach the town's stash mid-expedition. A click on a skill adds it to what the
+    /// hero brings or takes it out; <paramref name="repicked"/> hears of it, and lets the page do so where it is only shown.
     /// </summary>
-    public static void Draw(HeroRecord h, Action<string> show, Action close, bool readOnly = false, IReadOnlyList<string> cycle = null)
+    public static void Draw(HeroRecord h, Action<string> show, Action close, bool readOnly = false, IReadOnlyList<string> cycle = null, Action<HeroRecord> repicked = null)
     {
         using var skin = CampaignPanelSkin.Scope();
         _readOnly = readOnly;
@@ -76,7 +77,7 @@ internal static class HeroSheet
         GUI.enabled = equipmentEnabled && (readOnly || (h.IsAvailable && E.Roster.Contains(h)));
         try { DrawEquipment(h); }
         finally { GUI.enabled = equipmentEnabled; }
-        DrawSkills(h);
+        DrawSkills(h, pick: !readOnly || repicked != null, repicked);
         DrawResistances(h);
         DrawDiseases(h);
 
@@ -219,31 +220,25 @@ internal static class HeroSheet
         S.Persist();
     }
 
-    private static void DrawSkills(HeroRecord h)
+    private static void DrawSkills(HeroRecord h, bool pick, Action<HeroRecord> repicked)
     {
         Title(1060, 124, "Combat skills");
         var skills = Dd2.HeroSkills.ForClass(h.ClassId);
-        var selected = Ch("selected_ability.png");
-        var locked = Ch("lockedskill.png");
         if (skills != null)
         {
-            var equipped = Dd2.HeroSkills.Loadout(h).Concat(skills.Where(s => s.AlwaysEquipped && Dd2.HeroSkills.Knows(h, s)).Select(s => s.Id)).ToList();
+            var kit = Dd2.HeroSkills.Loadout(h);
+            if (pick) SkillPicks.Count(At(1170, 126, 170, 32), skills, kit.Count, TextAnchor.MiddleRight);
             for (int i = 0; i < skills.Count && i < 14; i++)
             {
                 var s = skills[i];
-                var r = At(790 + (i % 7) * 80, 170 + (i / 7) * 80, 72, 72);
-                bool known = Dd2.HeroSkills.Knows(h, s);
-                ExpeditionSkin.Slot(r, selected: known && equipped.Contains(s.Id));
-                var old = GUI.color;
-                if (!known) GUI.color = Gui.Dimmed(0.4f);
-                if (s.Icon != null) Art.DrawSprite(r, Dd2.HeroPathBridge.Icon(h, s));
-                GUI.color = old;
-                if (!known && locked != null) GUI.DrawTexture(new Rect(r.x + 20, r.y + 20, 32, 32), locked);
-                if (known && equipped.Contains(s.Id)
-                    && !ExpeditionSkin.Sprite(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), "ui_frame_ability_selected", CampaignPanelSkin.Brass)
-                    && selected != null) GUI.DrawTexture(new Rect(r.x - 10, r.y - 10, r.width + 20, r.height + 20), selected);
+                var r = At(790 + (i % 7) * 80, 172 + (i / 7) * 80, 68, 68);
+                bool known = Dd2.HeroSkills.Knows(h, s), brought = known && (s.AlwaysEquipped || kit.Contains(s.Id));
+                SkillPicks.Picture(r, h, s, known, brought);
                 if (known) LevelMarks(r, Dd2.HeroSkills.Level(h, s));
-                if (r.Contains(Event.current.mousePosition)) Tip(SkillWords(h, s, !known ? "Learn it at the Guild" : equipped.Contains(s.Id) ? "Brought on expeditions" : "Known"));
+                // The words stand beside the skills, so that the others can still be seen and clicked.
+                if (r.Contains(Event.current.mousePosition))
+                    Gui.Tip(SkillWords(h, s, !known ? "Learn it at the Guild" : !pick ? null : s.AlwaysEquipped ? "Always comes along" : brought ? "Click to take it out" : "Click to add it"), anchor: At(784, 118, 572, 216));
+                if (pick && Gui.Hotspot(r) && SkillPicks.Click(h, s)) repicked?.Invoke(h);
             }
         }
         Title(1060, 346, "Camping skills");
@@ -274,7 +269,7 @@ internal static class HeroSheet
     {
         int level = Dd2.HeroSkills.Level(hero, skill);
         string version = Dd2.HeroPathBridge.SkillId(hero, skill.Id, level), added = Dd2.SkillTraining.Words(skill.Id, version, level);
-        return Dd2.HeroSkills.Name(skill.Id) + (level > 0 ? $"\nLevel {level}" + (state == null ? "" : ", " + char.ToLowerInvariant(state[0]) + state.Substring(1)) : state == null ? "" : "\n" + state)
+        return Dd2.HeroSkills.Name(skill.Id) + "\n" + string.Join(" · ", new[] { level > 0 ? "Level " + level : null, state }.Where(part => part != null))
             + (added.Length > 0 ? "\n" + added : "") + "\n" + Dd2.HeroPathBridge.SkillDescription(version);
     }
 

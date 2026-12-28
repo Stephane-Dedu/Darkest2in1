@@ -60,6 +60,7 @@ namespace Run
             if (what == "teach") Teach(a.Skip(1).ToArray());
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
             else if (what == "levels") Levels(a.Skip(1).ToArray());
+            else if (what == "kits") Kits(a.Skip(1).ToArray());
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
             Say("done", watch);
         }
@@ -281,6 +282,45 @@ namespace Run
             var order = new[] { "DMG", "CRIT", "Healing Given", "bleed Piercing", "blight Piercing", "burn Piercing", "debuff Piercing", "move Piercing", "stun Piercing", "bleed each", "blight each", "burn each", "healing each", "one turn", "chance" }.ToList();
             return string.Join(", ", words.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries).Select(w => new[] { "Bleed", "Blight", "Burn", "Debuff", "Move", "Stun" }.Aggregate(w, (t, r) => t.Replace(r + " ", r.ToLower() + " ")))
                 .OrderBy(w => order.FindIndex(w.Contains)));
+        }
+
+        /// <summary>
+        /// A player who clicks through a hero's skills, at the Guild and on the road: after each click DD2's own hero has what our page shows,
+        /// at least one skill and no more than there is room for, in each of a changing hero's shapes.
+        /// </summary>
+        private static void Kits(string[] only)
+        {
+            Troupe.Hosting = true;
+            int clicks = 0, bad = 0;
+            var answers = new SortedDictionary<string, int>();
+            foreach (string cls in only.Length > 0 ? only : Session.Current.Catalog.RecruitableClasses.ToArray())
+                foreach (int level in new[] { 0, 1, 3, 5 })
+                {
+                    var actor = LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor(cls));
+                    if (actor?.ActorDataClass == null || HeroSkills.ForClass(cls) is not { Count: > 0 } skills) { if (level == 0) Console.WriteLine($"bench: {cls} cannot be made here"); continue; }
+                    var hero = level == 0 ? Trained(actor, 1, skills.First(s => s.Starting).Id) : Trained(actor, level);
+                    if (level == 0) hero.EquippedSkills.Clear();
+                    var rng = new Rng(level + 7);
+                    for (int i = 0; i < 40; i++)
+                    {
+                        var skill = skills[rng.Range(0, skills.Count - 1)];
+                        var before = HeroSkills.Loadout(hero);
+                        var said = HeroSkills.Click(hero, skill);
+                        clicks++;
+                        answers.TryGetValue(said.ToString(), out int n); answers[said.ToString()] = n + 1;
+                        var kit = HeroSkills.Loadout(hero);
+                        bool changed = said is SkillPick.Added or SkillPick.TakenOut;
+                        HeroSkills.Equip(hero, actor);
+                        var fights = actor.GetEquippedCombatSkillIds().Select(id => actor.GetCombatBaseSkillId(actor.GetCombatSkillInstance(id))).ToList();
+                        var chosen = fights.Where(id => skills.Any(s => s.Id == id && !s.AlwaysEquipped)).ToList();
+                        string wrong = kit.Count == 0 ? "no skill left" : changed == kit.SequenceEqual(before) ? $"{said} but {string.Join(" ", kit)}"
+                            : changed && kit.Contains(skill.Id) != (said == SkillPick.Added) ? $"{said} {skill.Id} but {string.Join(" ", kit)}"
+                            : !chosen.OrderBy(id => id).SequenceEqual(kit.OrderBy(id => id)) ? $"the page has {string.Join(" ", kit)}, DD2 has {string.Join(" ", chosen)}"
+                            : skills.All(s => s.ModeId == null) && kit.Count > HeroSkills.EquipLimit ? kit.Count + " skills" : null;
+                        if (wrong != null) { bad++; if (bad < 12) Console.WriteLine($"bench: {cls} level {level}, click {i} on {skill.Id}: {wrong}"); }
+                    }
+                }
+            Console.WriteLine($"bench: {clicks} clicks, {bad} wrong; " + string.Join(", ", answers.Select(a => $"{a.Value} {a.Key}")));
         }
 
         /// <summary>A hero of ours for this actor, with one skill (or all of them) at a level of the Guild's.</summary>

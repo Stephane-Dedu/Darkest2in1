@@ -13628,3 +13628,17 @@ would leave 10 to 15 %; provisions can always be paid. `MoneyTests` holds that. 
 
 On the bench: 605 skills at a level, and what the town says, what the fight says and what DD2 adds up are the same (`bench=levels[,class…]`). `SKILLS=5 ./fights.sh cost …`
 trains the party: from the third to the fifth level a Champion fight takes half a round less and a little less stress, not less life. Not seen in the real game.
+
+## 2026-12-28 · A click picks a skill, as in DD1
+
+The owner, 06:24: "the "brought" ui in the guild isnt intuitive, remove it so you can just select spells by clicking on them (add or remove) like in dd1".
+- **One rule** (`Core Campaign/Town/SkillKit.cs`): a click adds a skill to what the hero brings, another takes it out. Five at most (for each shape of the
+  Abomination), one at least; what they never learned and what always comes along cannot be picked. `Ui/SkillPicks.cs` draws a skill and takes the click,
+  for the Guild and for the hero's own page: gold frame (DD1's `selected_ability.png`) = brought, darker = stays home, dark with a lock = not learned.
+- **The Guild's row** is two parts now: left the skill to click, right its five levels and a price that looks like a button. The column "Brought / Left
+  behind / Kit full" and the button "Default skills" are gone. "4 of 5 chosen" over the list turns red and says why when a click changes nothing.
+- **On the road** the hero's page lets the player change skills too, as DD1 does whenever no fight is on: `HeroSkills.Equip` hands them to DD2's actor.
+- Tips of a skill stand beside the skills instead of over them, so the next one can still be seen and clicked.
+
+Checked: tests; on the bench a pretend player clicks through the skills of eleven classes at four levels of training (`bench=kits`): 1,760 clicks, and after each
+one DD2's own hero has what our page shows. Drawn: Guild, hero's page, road before and after a change. Not seen in the real game.
