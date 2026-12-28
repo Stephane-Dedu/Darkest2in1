@@ -49,7 +49,7 @@ standin(){
   sed -E -e 's#^(DarkestDungeon1Folder) *=.*#\1 = /home/user/dd1#' -e 's#^(NativeRoomSceneryFolder) *=.*#\1 = /home/user/art/pc/PrivateScenery#' -e 's#^(ExpeditionArtFolder) *=.*#\1 = /home/user/art/pc/PrivateExpeditionArt#' -e 's#^(HamletArtFolder) *=.*#\1 = /home/user/art/pc/PrivateHamletArt#' \
     -e 's#^(PaintedSceneryFolder) *=.*#\1 = /home/user/art/packs#' -e 's#^(HeroModelFolder) *=.*#\1 = /home/user/art/pc/PrivateHeroModels#' -e 's#^(ExportedBossModel) *=.*#\1 = /home/user/art/pc/PrivateBossModels/soul_of_cinder/soul_of_cinder.gltf#' $S/cfg/owner.cfg > $S/cfg/piral.darkestdungeon3.cfg
   cd "$R"; dotnet build src/DarkestDungeon3 -c Release -v q -p:Deploy=false -p:GameManaged=$U/refs/managed 2>&1 | grep " error " | sort -u | head -5 || true
-  cd $S; for p in patch dump sig uses il stubber; do dotnet build $p -c Release -v q 2>&1 | grep " error " | sort -u | head -3 || true; done
+  cd $S; for p in patch dump sig uses il stubber switches; do dotnet build $p -c Release -v q 2>&1 | grep " error " | sort -u | head -3 || true; done
   L="$R/src/DarkestDungeon3/bin/Release/net472"; dotnet patch/bin/Release/net8.0/patch.dll open open $U/refs/managed $U/refs/bepinex "$L/DarkestDungeon3.dll" "$L/DarkestDungeon3.Core.dll"; FULL=1 ./wire.sh | tail -3
   K=$U/patchcheck; mkdir -p $K/{all,stub,more}; rsync -a --exclude=bin --exclude=obj "$R/tools/standin/patchcheck/" $K/; cp $U/refs/bepinex/Mono.Cecil*.dll $K/more/; (cd $K; dotnet build -c Release -v q 2>&1 | grep " error " | head -3 || true); dotnet stubber/bin/Release/net8.0/stubber.dll $K/stub $U/refs/managed
 }

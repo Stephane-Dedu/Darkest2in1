@@ -43,7 +43,10 @@ public class FoeTests
         where row.Type is "hall" or "room" && row.Values("types").Count > 0
         select (region, level, row.Values("types").ToList());
 
-    private static List<Dd1Foe> Everyone() => Groups().SelectMany(g => g.Group).Distinct().Select(Foes.Of).Where(f => f != null)
+    // The Shrieker sits on its nest only where DD1's hand-made map puts it.
+    private static readonly string[] Perch = { "nest_A", "crow_A", "nest_B", "crow_B", "nest_C", "crow_C" };
+
+    private static List<Dd1Foe> Everyone() => Groups().SelectMany(g => g.Group).Concat(Perch).Distinct().Select(Foes.Of).Where(f => f != null)
         .SelectMany(f => f.Calls.Select(Foes.Of).Where(c => c != null).Prepend(f)).GroupBy(f => f.Id).Select(g => g.First()).ToList();
 
     [Fact]
@@ -91,12 +94,13 @@ public class FoeTests
             ["target_effects"] = "Effect", ["performer_effects"] = "Effect", ["performer_after_target_effects"] = "Effect", ["effects"] = "Effect",
             ["spawn_effects"] = "Effect", ["turn_skip_effects"] = "Effect", ["buffs"] = "Buff", ["performer_buffs"] = "Buff", ["m_DotAddId"] = "Dot",
             ["m_TokenAddId"] = "Token", ["m_ConditionId"] = "Condition", ["all_conditions"] = "Condition", ["m_AllConditionIds"] = "Condition", ["quirks"] = "Quirk",
-            ["m_SummonClassActorId"] = "ActorDataClass", ["m_ChangeClassActorId"] = "ActorDataClass", ["token_ignores"] = "TokenIgnore",
+            ["turn_start_effects"] = "Effect", ["m_DeathChainIds"] = "ActorDataClass", ["m_SummonClassActorId"] = "ActorDataClass", ["m_ChangeClassActorId"] = "ActorDataClass", ["token_ignores"] = "TokenIgnore",
         };
         var wrong = new HashSet<string>();
         foreach (var foe in Everyone())
         {
-            var known = new HashSet<(string, string)>(foe.Calls.Select(Foes.Of).Where(c => c != null).Select(c => ("ActorDataClass", c.Id)));
+            var known = new HashSet<(string, string)>(Perch.Select(m => ("ActorDataClass", Dd1Foe.IdOf(m))));      // the nest names its bird
+            known.UnionWith(foe.Calls.Select(Foes.Of).Where(c => c != null).Select(c => ("ActorDataClass", c.Id)));
             foreach (var (kind, id, text) in foe.Rules)
             {
                 foreach (string[] line in text.Split('\n').Where(l => l.Length > 0).Select(l => l.Split(',')))
@@ -263,6 +267,75 @@ public class FoeTests
         var shot = Foes.Of("fungal_artillery_A").Skills.Single(s => s.Dd1.Id == "artillery_blight").Dd1;
         int marked = Enumerable.Range(0, 1000).Count(_ => Brains["fungal_artillery_A"].Target(shot, party, rng).Marked);
         Assert.InRange(marked, 450, 850);
+    }
+
+    [Fact]
+    public void TheShriekerFliesOffAfterFourRoundsAndTakesItsNestAlong()
+    {
+        var crow = Foes.Of("crow_A");
+        var nest = Foes.Of("nest_A");
+        Assert.True(crow.Body.Drawn && nest.Body.Drawn);
+        Assert.Null(crow.CorpseId);
+        Assert.Empty(nest.Skills);
+        Assert.Contains("add_stats,60,0,0\n", Rule(nest, "ActorDataStats"));                        // it never acts
+        Assert.Contains("m_DeathChainIds," + crow.Id + "\n", Rule(nest, "ActorDataClass"));
+        Assert.Contains("add_stats,75,7,3\n", Rule(crow, "ActorDataStats"));
+        Assert.Contains("turn_start_effects,add_1_dodge\n", Rule(crow, "ActorDataEffects"));
+        Assert.Contains("m_IsStallInvalidating,True\n", Rule(crow, "ActorDataClass"));
+
+        var line = Line(new[] { "nest_A", "crow_A" });
+        var party = Party();
+        var all = party.Concat(line).ToList();
+        var rng = new Rng(9);
+        for (int fight = 0; fight < 60; fight++)
+        {
+            var acting = Foes.Enter(crow);
+            string last = null;
+            for (int turn = 1; turn <= 12; turn++)
+            {
+                if (turn % 3 == 1) acting.RoundStarts();
+                acting.TurnStarts();
+                string deed = acting.Decide(all, Dd2Reach(crow, line[1], party, line), rng).Skill.Dd1.Id;
+                acting.Acts();
+                acting.TurnEnds();
+                Assert.Equal(turn == 12, deed == "escape");
+                if (deed is "caw" or "flutter") Assert.Equal(1, turn % 3);                          // only as a round opens
+                if (deed == "peck") Assert.NotEqual("peck", last);                                  // its beak needs a rest
+                last = deed;
+            }
+        }
+        Assert.Contains("instant_kill", Rule(crow, "ActorDataEffects", "escape"));
+
+        string Rule(Dd1Foe foe, string kind, string skill = null) =>
+            foe.Rules.Single(r => r.Kind == kind && r.Id == (skill == null ? foe.Id : foe.Skills.Single(s => s.Dd1.Id == skill).Ways[0].Id)).Text;
+    }
+
+    [Fact]
+    public void WhatIsDrawnHasItsDrawings()
+    {
+        foreach (string monster in Perch)
+        {
+            var foe = Foes.Of(monster);
+            var art = Dd1MonsterArt.Read(Install, foe.Family, monster[^1]);
+            Assert.NotNull(art.Death);
+            foreach (string pose in foe.Skills.Select(s => art.Of(s.Dd1.Id).Pose).Concat(new[] { "combat", "defend" }))
+            {
+                var (folder, stem) = Dd1MonsterArt.Pose(Install, foe.Family, pose);
+                Assert.True(File.Exists(Path.Combine(folder, stem + ".skel")), stem);
+                Assert.Contains(Path.Combine(folder, stem + ".png"), Dd1MonsterArt.Pictures(Install, monster));
+            }
+            foreach (var deed in foe.Skills.Select(s => art.Of(s.Dd1.Id)))
+                Assert.NotNull(Dd1MonsterArt.Burst(Install, foe.Family, deed.Burst));
+        }
+        Assert.Null(Dd1MonsterArt.Burst(Install, "crow", "nothing_of_that_name"));
+        // Blood at the chest, fear over the head, a web at the feet.
+        Assert.Equal(("blood_splatter", .6f), Struck("crow", "peck"));
+        Assert.Equal(("drum_fear_target", .92f), Struck("swine_drummer", "drum_fear"));
+        Assert.Equal(("web_target", 0f), Struck("spider_webber", "spider_web"));
+        Assert.Contains(Dd1MonsterArt.Pictures(Install, "crow_A"), p => p.EndsWith("stress_cloud.sprite.png"));
+
+        (string Strike, float Height) Struck(string family, string skill) =>
+            Dd1MonsterArt.Read(Install, family, 'A').Of(skill) is { } deed ? (deed.Strike, deed.Height) : default;
     }
 
     [Fact]

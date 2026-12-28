@@ -61,6 +61,16 @@ public class SoundCoverageTests
     }
 
     [Fact]
+    public void WhomDd2HasNoBodyForIsHeardAsDd1RecordedIt()
+    {
+        // Their body is DD2's and says nothing (DrawnFoes).
+        var foes = Dd1FoeBodies.Load(Path.Combine(Plugin, "..", "..", "data", "foes.json")).All.Where(foe => foe.Value.Drawn).ToList();
+        Assert.NotEmpty(foes);
+        AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Concat(new[] { "vo_hurt", "vo_death" }).Select(sound => $"/char/enemy/{foe.Key}_{sound}")));
+        AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Where(skill => skill != "escape")).Select(skill => $"/char/enemy/crow_{skill}_miss"));
+    }
+
+    [Fact]
     public void EveryCampSkillIsHeard() => AllHeard(CampingSkills.Load(Install).Skills.Keys.Select(id => "/camp/skill/" + id));
 
     [Fact]

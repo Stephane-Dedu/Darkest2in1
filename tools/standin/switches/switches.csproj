@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><AssemblyName>SimSwitches</AssemblyName><LangVersion>latest</LangVersion><Nullable>disable</Nullable><NoWarn>$(NoWarn);CS1701;CS1702;MSB3277</NoWarn></PropertyGroup>
+<ItemGroup><Reference Include="/home/user/refs/bepinex/0Harmony.dll;/home/user/refs/bepinex/MonoMod.Utils.dll;/home/user/refs/bepinex/Mono.Cecil.dll"><Private>false</Private></Reference></ItemGroup></Project>

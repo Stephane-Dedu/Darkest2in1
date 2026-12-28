@@ -235,7 +235,9 @@ internal static class Dd2Combat
         AdvanceClock();
         Ready();
         StuckDeath.Tick();
-        Dd1FoeLooks.Tick();
+        var fighters = Dd2Figures.InFight;
+        Dd1FoeLooks.Tick(fighters);
+        DrawnFoes.Tick(fighters);
         HandBack();
         if (!_returnPending || !FightTransition.ReturnDone(_clock - _returnClock)) return;
         _returnPending = false;
@@ -362,6 +364,7 @@ internal static class Dd2Combat
         EventManager.RemoveListener<EventBattleStartRound>(OnRound);
         FightBuffs.Remove(_buffed);
         Dd1FoeLooks.End();
+        DrawnFoes.End();
         Dd1MonsterView.Clear();
         Dd1Backdrop.End();
     }

@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Runtime;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DarkestDungeon3.Dd2;
+
+/// <summary>One of DD1's skeleton animations as a sheet standing in the world, posed as often as DD1 drew it.</summary>
+internal sealed class SpineFigure
+{
+    /// <summary>DD1 draws a monster so many units high for a man of DD2's height.</summary>
+    internal const float Unit = 1.9f / 300f;
+    private const float PosesASecond = 30f;
+    private const float Headroom = 1.6f;       // how much brighter than its paint a figure may stand in a lamp's light
+
+    /// <summary>An animation file with its picture. A pose is worked out once: the Shrieker at rest goes through the same
+    /// thirty over and over.</summary>
+    internal sealed class Film
+    {
+        public SpineSkeleton Skeleton;
+        public SpineAtlas Atlas;
+        public Material Paint;
+        private readonly Dictionary<(string Clip, int Pose), Posed> _posed = new();
+
+        public Posed At(string clip, float seconds, bool loop)
+        {
+            float length = Length(this, clip);
+            int last = Mathf.Max(0, Mathf.RoundToInt(length * PosesASecond) - (loop ? 1 : 0)), pose = Mathf.FloorToInt(seconds * PosesASecond);
+            pose = loop ? pose % (last + 1) : Mathf.Min(pose, last);
+            if (!_posed.TryGetValue((clip, pose), out var posed))
+                _posed[(clip, pose)] = posed = new Posed(Skeleton.Pose(Atlas, clip, pose / PosesASecond, loop), Paint.mainTexture);
+            return posed;
+        }
+    }
+
+    /// <summary>One pose as Unity wants it, facing left as DD1's monsters do.</summary>
+    internal sealed class Posed
+    {
+        public readonly Vector3[] Corners;
+        public readonly Vector2[] Places;
+        public readonly Color[] Paint;
+        public readonly float[] Across;      // 0 at its left edge, 1 at its right
+        public readonly int[] Faces;
+        public readonly float Middle, Wide;
+
+        public Posed(List<SpineSkeleton.Piece> pieces, Texture picture)
+        {
+            static Color Of(uint c) => new((c >> 24) / 255f, (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
+            pieces.RemoveAll(piece => (piece.Color & 255) <= 1);
+            int corners = pieces.Sum(piece => piece.Positions.Length / 2), at = 0, face = 0;
+            (Corners, Places, Paint, Across, Faces) = (new Vector3[corners], new Vector2[corners], new Color[corners], new float[corners], new int[pieces.Sum(piece => piece.Triangles.Length)]);
+            float left = float.MaxValue, right = float.MinValue;
+            foreach (var piece in pieces)
+            {
+                float pw = piece.Page.Width > 0 ? piece.Page.Width : picture.width, ph = piece.Page.Height > 0 ? piece.Page.Height : picture.height;
+                var paint = Of(piece.Color);
+                foreach (int corner in piece.Triangles) Faces[face++] = at + corner;
+                for (int i = 0; i < piece.Positions.Length; i += 2, at++)
+                {
+                    float x = -piece.Positions[i];
+                    left = Mathf.Min(left, x);
+                    right = Mathf.Max(right, x);
+                    Corners[at] = new Vector3(x, piece.Positions[i + 1], 0f);
+                    Places[at] = new Vector2(piece.PagePixels[i] / pw, 1f - piece.PagePixels[i + 1] / ph);
+                    Paint[at] = paint;
+                }
+            }
+            Wide = corners == 0 ? 0f : Mathf.Max(1f, right - left);
+            Middle = corners == 0 ? 0f : (left + right) / 2f;
+            for (int i = 0; i < corners; i++) Across[i] = (Corners[i].x - left) / Wide;
+        }
+    }
+
+    private static readonly Dictionary<string, Film> Films = new();
+
+    private readonly MaterialPropertyBlock _shine = new();
+    private Color[] _colours = Array.Empty<Color>();
+    private Mesh _sheet;
+    private Posed _posed;
+    private HeroLight _light = HeroLight.None;
+
+    /// <summary>The film of this name, or null when DD1 has none.</summary>
+    internal static Film Of(string folder, string stem)
+    {
+        string path = Path.Combine(folder, stem);
+        if (Films.TryGetValue(path, out var film) && (film == null || film.Paint != null)) return film;
+        film = null;
+        try
+        {
+            if (File.Exists(path + ".skel") && File.Exists(path + ".atlas") && Art.Png(path + ".png") is { } picture && Shader.Find("Sprites/Default") is { } shader)
+                film = new Film
+                {
+                    Skeleton = SpineSkeleton.Load(path + ".skel"),
+                    Atlas = SpineAtlas.Parse(File.ReadAllText(path + ".atlas")),
+                    Paint = new Material(shader) { name = "DD3 " + stem, mainTexture = picture, renderQueue = FightDark.MonstersQueue,
+                        hideFlags = HideFlags.HideAndDontSave },
+                };
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"[drawn] {stem}: {e.Message}"); }
+        return Films[path] = film;
+    }
+
+    /// <summary>How long one of its animations runs: 0 for a pose that is only held.</summary>
+    internal static float Length(Film film, string clip) => film?.Skeleton.Animation(clip)?.Duration ?? 0f;
+
+    /// <summary>Draw it with its feet on a point of the world, upright and turned to the camera.</summary>
+    /// <param name="size">World units for one of DD1's.</param>
+    /// <param name="seen">1 is all of it, 0 nothing.</param>
+    /// <param name="nearer">Which is over which where two meet: the higher number.</param>
+    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0)
+    {
+        if (film?.Paint == null || seen <= .004f) return;
+        var posed = film.At(clip, seconds, loop);
+        if (posed.Faces.Length == 0) return;
+        if (_sheet == null || posed != _posed || !light.Near(_light)) Pose(posed, light);
+        // Unity draws what is see-through from the far to the near, by the middle of its box: the box is moved, the sheet is not.
+        var box = new Bounds(new Vector3(posed.Middle, 300f, -400f * nearer), new Vector3(posed.Wide + 200f, 1400f, 1800f));
+        if (_sheet.bounds != box) _sheet.bounds = box;
+        // DD2 brightens the whole picture by its resting exposure, and the scene behind it goes in as much darker: so does this.
+        float bright = Headroom * Mathf.Pow(2f, -FightEffects.RestExposure);
+        _shine.SetColor("_Color", new Color(bright, bright, bright, seen));
+        var ahead = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+        if (ahead.sqrMagnitude < 1e-4f) ahead = camera.transform.forward;
+        Graphics.DrawMesh(_sheet, Matrix4x4.TRS(feet, Quaternion.LookRotation(ahead), Vector3.one * size), film.Paint, layer, camera, 0, _shine,
+            ShadowCastingMode.Off, receiveShadows: false);
+    }
+
+    internal void Release()
+    {
+        if (_sheet != null) UnityEngine.Object.Destroy(_sheet);
+        _sheet = null;
+        _posed = null;
+    }
+
+    private void Pose(Posed posed, HeroLight light)
+    {
+        if (_sheet == null)
+        {
+            _sheet = new Mesh { name = "DD3 drawn figure", hideFlags = HideFlags.HideAndDontSave };
+            _sheet.MarkDynamic();
+        }
+        if (_colours.Length != posed.Corners.Length) _colours = new Color[posed.Corners.Length];
+        for (int i = 0; i < _colours.Length; i++) _colours[i] = posed.Paint[i] * Lit(light, posed.Across[i]);
+        if (posed != _posed)
+        {
+            _sheet.Clear();
+            _sheet.vertices = posed.Corners;
+            _sheet.uv = posed.Places;
+            _sheet.colors = _colours;
+            _sheet.triangles = posed.Faces;
+        }
+        else _sheet.colors = _colours;
+        (_posed, _light) = (posed, light);
+    }
+
+    // The place's light on a flat sheet: a lamp on the right brightens its right side.
+    private static Color Lit(in HeroLight light, float across)
+    {
+        const float place = .9f, lamps = .3f;
+        float right = Mathf.SmoothStep(0f, 1f, across), left = 1f - right;
+        float Of(float all, float fromRight, float fromLeft) =>
+            Mathf.Clamp(place * all + lamps * (fromRight * (.25f + right) + fromLeft * (.25f + left)), 0f, Headroom) / Headroom;
+        return new Color(Of(light.R, light.Right.R, light.Left.R), Of(light.G, light.Right.G, light.Left.G), Of(light.B, light.Right.B, light.Left.B), 1f);
+    }
+}

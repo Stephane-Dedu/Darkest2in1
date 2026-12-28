@@ -64,7 +64,8 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - packs: `readall=<file with lines pack/name.gltf>` (the mod's loader reads each place), `lightall` (reads and lights every object); both print times
 - pages: `click=x,y`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)
-- fights: `fight[=seconds]`, `fightend`; heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
+- fights: `fight[=seconds]`, `fightend`; `battles` before `go`: what the mod itself asks DD2 for is fought, by the enemies it asks for;
+  `foedo=index,DD1's skill[,hero]`, `foehurt=index`, `foedies=index`: DD2 tells of a foe's deed, a blow it takes, its end (what `DrawnFoes` shows); heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
 - sound: `narrator`, `tell=occasion,tag`, `sound`, `say`; `FMODLOG=file` writes every sound and `mix.py` mixes the run
 
 - a pretend player: `bot=weeks[,seed[,harm[,quit one in[,boss]]]]` plays whole weeks through the driver and pages (Hamlet,
@@ -78,7 +79,10 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 ## Whole fights by DD2's own rules
 The pretend fight of the pages (`fight`) knows no rules. The bench (`run/Bench.cs`, `run/Captain.cs`) does: DD2's battle, libraries
 and effects run as they are, with the mod's Harmony patches on them; DD1's monsters choose with their own minds, `Captain` plays
-the heroes. Build `fetchharmony/` once, then after every build of the mod `./bench.sh` joins its libraries into `bench/`.
+the heroes. After every build of the mod `./bench.sh` joins its libraries into `bench/`. With `fetchharmony/` built once (it needs
+nuget.org) a HarmonyX for .NET 8 puts the patches on. Without it the mod's own does (`switches/`): `bench.sh` first runs the mod to
+hear which methods it patches, then gives each of them a switch at its start. The first lines of a run say how many patch classes
+hold: here all of them do, also those `patches.sh` cannot try.
 
 - `./fights.sh cost <count> <seed> [regions] [levels]`: life, stress, rounds and deaths a fight costs (`NATIVES=1`: DD2's own groups).
   48 fights of one region and level take 90 s; three run at once.

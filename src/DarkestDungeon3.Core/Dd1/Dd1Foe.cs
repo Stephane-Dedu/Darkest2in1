@@ -96,7 +96,7 @@ public sealed class Dd1Foe
         made.Skills = kit.Skills.Where(s => body.Skills.ContainsKey(s.Id)).Select(s => made.Teach(s, body.Skills[s.Id], rules, kit.Tier)).ToList();
         made.Rouses = rules.Rouse(kit.BuffsForOthers);
         if (made.CorpseId != null) made.Lie(kit, dd2, rules);
-        made.Stand(kit, dd2, rules);
+        made.Stand(kit, dd2, rules, foe);
         made.Name(lore, rules.Words);
         (made.Rules, made.Words, made.Unsaid, made.Calls) = (rules.All, rules.Words, rules.Unsaid, rules.Called);
         return made;
@@ -165,7 +165,7 @@ public sealed class Dd1Foe
     }
 
     // The living monster. The kind of creature DD2 takes its body for stays, as some of DD2's trinkets and skills go by it.
-    private void Stand(Dd1EnemyKit kit, Func<string, string, string> dd2, Dd1FoeRules rules)
+    private void Stand(Dd1EnemyKit kit, Func<string, string, string> dd2, Dd1FoeRules rules, Func<string, string> foe)
     {
         var growth = Growth(kit.Tier);
         var stats = new List<string>
@@ -187,18 +187,27 @@ public sealed class Dd1Foe
         start.AddRange(rules.AtItsStart(kit.SpawnEffects));
         var effects = new List<string> { "turn_skip_effects,stun_temp_resist_buff_e" };
         if (start.Count > 0) effects.Insert(0, "spawn_effects," + string.Join(",", start));
+        if (dodge >= .35f) effects.Add("turn_start_effects,add_1_dodge");   // a bird is hard to hit all through the fight
         rules.Add("ActorDataEffects", Id, effects.ToArray());
 
         var tags = new List<string> { "monster" };
         tags.AddRange(Tags(dd2("ActorDataClass", Body.Of)).Where(Creatures.Contains));
         if (Size > 1) tags.Add("large");
         tags.AddRange(kit.Kinds.Select(k => "dd1_" + k));
-        rules.Add("ActorDataClass", Id, "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True");
+        var kind = new List<string> { "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True" };
+        if (kit.NeverStalls) kind.Add("m_IsStallInvalidating,True");
+        if (kit.LifeLinkBaseClass != null && foe(kit.LifeLinkBaseClass + "_" + kit.Tier) is { } life)
+        {
+            kind.Add("m_DeathChainIds," + life);
+            kind.Add("m_IsDeathChainDeathClassValid,False");
+        }
+        rules.Add("ActorDataClass", Id, kind.ToArray());
     }
 
     private static readonly Dictionary<string, string> Natures = new()
     {
         ["man"] = "Human", ["beast"] = "Beast", ["unholy"] = "Unholy", ["eldritch"] = "Eldritch", ["stonework"] = "Stonework",
+        ["thatchery"] = "Thatchery",
     };
 
     private static readonly HashSet<string> Creatures = new() { "gaunt", "cadaver", "military", "fanatic", "pillager", "animal", "vermin", "coven", "swine",

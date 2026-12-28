@@ -1381,7 +1381,8 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 5. [?] A way back after a wipe (28 Dec): the Shrieker carries off what the dead leave on the road; with eight in its nest its quest is on the board
    and whoever returns alive brings the eight rarest home. A fallen hero's trinkets lie among the spoils while others live. Tests and
    drawings, never in the game.
-   - [ ] The fight itself: a carrion eater stands in for the bird, the same one at every level. DD1's Shrieker flies off after some rounds.
+   - [?] The fight itself (28 Dec): DD1's own Shrieker and its nest, with DD1's skills, mind, drawing and voice, over a hidden DD2 body; after four
+     rounds it flies off. Whole fights on the bench, every pose drawn in the stand-in, never in the game (MODLOG "The Shrieker itself").
 6. [ ] Money that forces a choice, checked by play.
 7. [?] Pages that read at a glance: the lettering (installed 27 December, 15:56).
 8. [ ] More places per region; the Sluice.

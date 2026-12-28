@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
+using Assets.Code.Combat;
 using Assets.Code.Rendering.MaterialPropertyBlocks;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Runtime;
@@ -17,9 +18,9 @@ internal static class Dd1FoeLooks
     private static readonly Dictionary<ActorBhv, Look> Worn = new();
 
     /// <summary>Every frame of a fight: DD2 brings figures in, takes them away and gives them another body as they fall.</summary>
-    internal static void Tick()
+    internal static void Tick(List<CombatActorBhv> fighters)
     {
-        foreach (var fighter in Dd2Figures.InFight)
+        foreach (var fighter in fighters)
         {
             var figure = fighter.CachedActorBhv;
             if (figure == null || figure.CharacterRoot == null) continue;

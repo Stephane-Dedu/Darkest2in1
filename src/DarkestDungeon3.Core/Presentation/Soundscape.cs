@@ -98,7 +98,11 @@ public sealed class Soundscape
             "amb_dun_town_os_dark_A", "amb_dun_town_os_dark_B", "amb_dun_town_os_dark_E"),
         ["darkestdungeon"] = Halls("darkest_1", -11, new[] { "amb_dun_darkest_1_os_c", "amb_dun_darkest_1_os_d", "amb_dun_darkest_1_os_e" },
             "amb_dun_darkest_1_os_dark_b", "amb_dun_darkest_1_os_a"),
+        [Perch] = Dd1("amb_perch_base", 2, 6, 15, new[] { "amb_town_graveyard_os" }, "amb_perch_dark"),
     };
+
+    /// <summary>The Shrieker's nest, wherever it lies: DD1 gives its quests a sound and a music of their own.</summary>
+    public const string Perch = "perch";
 
     public static readonly Soundscape Hamlet = Dd1("amb_town_gen_base", 3, 8, 20, new[] { "amb_town_gen_base_os" });
 

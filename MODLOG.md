@@ -13559,3 +13559,28 @@ A prefab's `Image` was never found there ("UnityEngine.UI" lost its end as if it
 three "trinkets without a picture" of the old list were this and nothing else.
 
 Checked: 16 tests; the letter, the place, the results after a retreat and after a wipe drawn in the stand-in. Not seen in the game.
+
+## 2026-12-28 · The Shrieker itself: a foe DD1 drew, in DD2's fight
+
+DD2 has nothing like a bird, so this foe is **drawn** (`foes.json`, `'drawn'`): DD1's life, skills and mind as for the others, a hidden and silent DD2
+body (`shared_ghoul`) for DD2's rules and camera, and DD1's own Spine drawing where that body stands. The carrion eater of `zones.json` is only used
+when the bird cannot be made.
+- **Its fight** (`crow_X`, `nest_X`, DD1's own data): two places each, the nest in front. Three turns a round; the caw and the murder of crows only as a
+  round opens (`first_initiative_only`), the beak rests for a turn, at its 12th turn (`performing_turn_min`) it shrieks and flies off, and the quest is won.
+  Its 40 % dodge is a dodge token at every turn (`turn_start_effects`). The nest never acts, heals nobody and dies with the bird (`m_DeathChainIds`, with
+  `m_IsDeathChainDeathClassValid` off). `m_IsStallInvalidating` keeps DD2's stall penalty away.
+- **Whole fights by DD2's rules** (bench, six at each level): five rounds, 30 to 59 % of the party's life, 50 to 70 stress each, nobody dead.
+- **The drawing** (`Dd2/SpineFigure.cs`, `Dd2/DrawnFoes.cs`): a sheet in the world at the body's feet, 30 poses a second (each worked out once and kept:
+  one of the bird's costs .6 ms and 245 KB), in the place's light, under the dark of the torch, over the scene. DD1's rules for what is shown (`Core Dd1/Dd1MonsterArt.cs`): a pose and a burst for each skill, `targchestfx`,
+  `targheadfx`, `targfx` at the chest, the head or the feet of whom it strikes, `deathfx` at the end. It lunges, shakes and flies off by a few lines of ours:
+  DD1 holds a pose while its camera is close. If drawing fails, DD2's body is seen again.
+- Two see-through sheets in one place: Unity draws the farther first, **by the middle of the box round it**. The box is moved, the sheet is not.
+- **Sounds**: DD1's (`/char/enemy/crow_*`, bank `en_weald`, now read too). DD2 finds a figure's sounds by `AudioPathUtils.MakeActorPrefix`; a path that is not
+  there is silence. The perch has DD1's own ambience (`amb_perch_*`) and the music of a fight in the Hamlet's streets, as DD1's events say.
+- The Driver now asks DD1's map for a boss that is named there (`MashName`) in DD2's regions too.
+
+**The bench runs without nuget.org** (`tools/standin/switches/`): .NET 8 is too new for the way the mod's HarmonyX overwrites machine code, so every method
+it patches gets a switch at its start, and HarmonyX fills it. All 129 patch classes hold there, also the 14 that `patches.sh` cannot try under Mono.
+
+Checked: Core tests; the room, every pose, the flight and the end drawn in the stand-in, by the mod's own path from the quest to the fight. Not seen in the
+game: how DD2's camera moves round it, where DD2 writes its numbers, and its sounds.

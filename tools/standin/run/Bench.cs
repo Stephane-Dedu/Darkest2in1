@@ -55,6 +55,7 @@ namespace Run
             Patches();
             Say("patches", watch);
             string what = a[0];
+            if (what == "nothing") return;
             if (what == "teach") Teach(a.Skip(1).ToArray());
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);

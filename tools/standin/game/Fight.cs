@@ -10,6 +10,12 @@ namespace N
         public static ActorInstance get_ActorInstance(CombatActorBhv c) => Troupe.Get(c.m_ActorGuid)?.actor; public static uint GetActorGuid(CombatActorBhv c) => c.m_ActorGuid; public static ActorBhv get_CachedActorBhv(CombatActorBhv c) => c.GetComponent<ActorBhv>();
     }
     public static class Assets_Code_Combat_CombatBhv { public static bool get_IsBattleRunning(CombatBhv b) => Ring.Running; public static bool get_IsRetreatInvalid(CombatBhv b) => false; }
+    /// <summary>DD2's list of creatures is only read for whole fights (run/Bench.cs keeps the mod's own): here every body there is a drawing of is one.</summary>
+    public static class DarkestDungeon3_Dd2_Dd1FoeClasses
+    {
+        public static DarkestDungeon3.Core.Dd1.Dd1FoeBody Body(string monster) => DarkestDungeon3.Dd2.Dd1FoeClasses.Foes?.BodyOf(monster);
+        public static bool Ensure(string classId) => true;
+    }
     public static class DarkestDungeon3_Dd2_Dd2Combat
     {
         /// <summary>The mod asks DD2 for a battle: the pretended one begins (see run/Battle.cs), after the same checkpoint in the save.</summary>

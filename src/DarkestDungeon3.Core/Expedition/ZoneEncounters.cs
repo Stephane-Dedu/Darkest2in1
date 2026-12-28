@@ -24,10 +24,10 @@ public sealed class FightPlan
     public const string BareArena = "combat_arena_hero_story_occultist_origin_2";
 
     /// <summary>The arenas to try, in order. A fight where the party stands hides its arena behind the party's own scene,
-    /// so it takes the emptiest one: a full arena's hundred pieces of scenery only made the fight start late. A boss
-    /// keeps its lair, which may hold more than scenery.</summary>
+    /// so it takes the emptiest one: a full arena's hundred pieces of scenery only made the fight start late. A boss of
+    /// DD2's keeps its lair, which may hold more than scenery.</summary>
     public IEnumerable<string> ArenasToLoad(bool inPlace) =>
-        inPlace && Kind != FightKind.Boss ? new[] { BareArena }.Concat(Arenas) : Arenas;
+        inPlace && (Kind != FightKind.Boss || Enemies != null) ? new[] { BareArena }.Concat(Arenas) : Arenas;
 
     public bool IsTable => Battle != null && Battle.StartsWith("table:", StringComparison.Ordinal);
     public string BattleId => Battle?.Substring(Battle.IndexOf(':') + 1);

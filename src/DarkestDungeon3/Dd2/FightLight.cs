@@ -66,7 +66,8 @@ internal static class FightLight
         Enemies.Clear();
     }
 
-    private static float ScreenX(Vector3 world)
+    /// <summary>Where a point of the fight lies on the page, across, while the camera rests.</summary>
+    internal static float ScreenX(Vector3 world)
     {
         var clip = _rest * new Vector4(world.x, world.y, world.z, 1f);
         if (clip.w <= 0.01f) return 960f;

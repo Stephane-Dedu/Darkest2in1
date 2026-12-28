@@ -12,6 +12,9 @@ namespace DarkestDungeon3.Core.Campaign;
 /// </summary>
 public static class Shrieker
 {
+    /// <summary>The bird and its nest, by DD1's names (every level draws them alike).</summary>
+    public static readonly string[] Monsters = { "nest_A", "crow_A" };
+
     public static bool Steals(PlotQuest plot) => plot.KeepsTrinkets > 0;
 
     /// <summary>Its perch and the prize it shows off: quests in DD1's Weald, or in the region that stands there.</summary>

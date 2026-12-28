@@ -43,6 +43,19 @@ public class SoundscapeTests
     }
 
     [Fact]
+    public void TheShriekersPerchHasASoundAndAMusicOfItsOwn()
+    {
+        var perch = Soundscape.Dungeon(Soundscape.Perch, scene: "room-coven");
+        Assert.Equal(new[] { "amb_perch_base", "amb_perch_dark" }, perch.Beds.Select(bed => bed.Sample));
+        Assert.Same(perch, Soundscape.Dungeon(Soundscape.Perch));
+        Assert.Contains("amb_local_campfire", Soundscape.Dungeon(Soundscape.Perch, camping: true).Beds.Select(bed => bed.Sample));
+        // DD1 plays the fights of the Hamlet's streets there.
+        Assert.Same(Score.Battle("town", false, true), Score.Battle(Soundscape.Perch, false, true));
+        Assert.Same(Score.Battle("town", false, false), Score.Battle(Soundscape.Perch, true, false));
+        Assert.StartsWith("TOWN-Combat-Level2", Score.Battle(Soundscape.Perch, false, true).Parts[0]);
+    }
+
+    [Fact]
     public void APieceGoesRoundItsPartsAfterTheOpening()
     {
         var score = Score.Battle("cove", false, false);

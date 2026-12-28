@@ -105,6 +105,10 @@ _Avoid_: Creature, port, converted enemy
 The Darkest Dungeon II monster whose figure, movements and sounds a foe borrows.
 _Avoid_: Donor model, skin
 
+**Drawn foe**:
+A foe Darkest Dungeon II has nothing like: Darkest Dungeon 1's own drawing stands in the fight, over a body nobody sees or hears.
+_Avoid_: Sprite enemy, billboard
+
 ## Working without the game
 
 **Stand-in**:

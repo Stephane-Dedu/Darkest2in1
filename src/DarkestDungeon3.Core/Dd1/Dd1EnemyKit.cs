@@ -22,7 +22,10 @@ public sealed class Dd1EnemyKit
     public int AliveRoundLimit { get; private set; }
     public string DeathClassId { get; private set; }
     public string Brain { get; private set; }
+    /// <summary>The monster family with which it dies: it need not do anything itself (the Shrieker's nest).</summary>
     public string LifeLinkBaseClass { get; private set; }
+    /// <summary>Nobody is blamed for a long fight while it lives.</summary>
+    public bool NeverStalls { get; private set; }
     public IReadOnlyList<SkillShape> Skills { get; private set; }
     public IReadOnlyDictionary<string, float> Resists { get; private set; }
     public float Dodge { get; private set; }
@@ -49,7 +52,8 @@ public sealed class Dd1EnemyKit
         int size = records.FirstOrDefault(r => r.Type == "display")?.Int("size") ?? 0;
         int hp = stats.Int("hp"), turns = records.FirstOrDefault(r => r.Type == "initiative")?.Int("number_of_turns_per_round", fallback: 1) ?? 1;
         bool corpse = records.Any(r => r.Type == "enemy_type" && r.Str("id") == "corpse");
-        if (hp <= 0 || size < 1 || size > 4 || turns < 0 || (!corpse && (turns == 0 || skills.Count == 0))
+        string bound = records.FirstOrDefault(r => r.Type == "life_link")?.Str("base_class");
+        if (hp <= 0 || size < 1 || size > 4 || turns < 0 || (!corpse && bound == null && (turns == 0 || skills.Count == 0))
             || skills.Any(s => string.IsNullOrEmpty(s.Id)) || skills.Select(s => s.Id).Distinct().Count() != skills.Count) return null;
         var resists = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (var pair in new[] { ("stun", "stun"), ("poison", "blight"), ("bleed", "bleed"), ("debuff", "debuff"), ("move", "move") })
@@ -64,7 +68,8 @@ public sealed class Dd1EnemyKit
             AliveRoundLimit = records.FirstOrDefault(r => r.Type == "life_time")?.Int("alive_round_limit") ?? 0,
             DeathClassId = records.FirstOrDefault(r => r.Type == "death_class" && r.Str("type") == "corpse")?.Str("monster_class_id"),
             Brain = records.FirstOrDefault(r => r.Type == "monster_brain")?.Str("id"),
-            LifeLinkBaseClass = records.FirstOrDefault(r => r.Type == "life_link")?.Str("base_class"),
+            LifeLinkBaseClass = bound,
+            NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),
             Kinds = records.Where(r => r.Type == "enemy_type").Select(r => r.Str("id")).Where(k => k != null && k != "corpse").Distinct().ToList(),
             SpawnEffects = records.Where(r => r.Type == "spawn").SelectMany(r => r.Values("effects")).ToList(),

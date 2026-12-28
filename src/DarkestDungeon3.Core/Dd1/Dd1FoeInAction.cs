@@ -32,7 +32,11 @@ public sealed class Dd1FoeInAction
     public Dd1FoeDeed Deed { get; private set; }
 
     /// <summary>A new round.</summary>
-    public void RoundStarts() => _given = false;
+    public void RoundStarts()
+    {
+        _given = false;
+        _mind.RoundStarts();
+    }
 
     /// <summary>The round is over for everybody else: whether it acts once more, at most once in a round.</summary>
     public bool TakesTheLastTurn(Dd1Fighter self, IReadOnlyList<Dd1Fighter> fighters)

@@ -54,9 +54,11 @@ public sealed class Score
     /// <summary>The music for walking a dungeon, stranger as the torch burns down.</summary>
     public static Score Exploration(float light) => Explorations[light > 75 ? 0 : light > 50 ? 1 : light > 25 ? 2 : 3];
 
-    /// <summary>The music of a fight. In a room it turns fiercer when the torch is low or the enemy a boss.</summary>
+    /// <summary>The music of a fight. In a room it turns fiercer when the torch is low or the enemy a boss. The Shrieker is
+    /// met with the music of a fight in the Hamlet.</summary>
     public static Score Battle(string zone, bool hall, bool fierce) =>
-        Battles.TryGetValue((zone, hall, fierce && !hall), out var score) || Battles.TryGetValue((zone, false, fierce), out score)
+        zone == Soundscape.Perch ? Battle("town", hall, fierce)
+            : Battles.TryGetValue((zone, hall, fierce && !hall), out var score) || Battles.TryGetValue((zone, false, fierce), out score)
             ? score : Battle("crypts", hall, fierce);
 
     public static IEnumerable<Score> All => Explorations.Concat(Battles.Values).Append(Hamlet).Append(Camp);

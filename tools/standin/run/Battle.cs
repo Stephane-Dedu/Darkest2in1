@@ -37,12 +37,24 @@ namespace Run
                 string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family); string info = Session.Current.Dd1.PathOf("monsters", family, id, id + ".info.darkest");
                 int size = System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : 1;
                 var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
-                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a);
+                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
                 if (body is { AsItIs: false }) looks.Add((a, new Dd1FoeLooks.Look(a, body)));
             }
         }
+        static readonly List<ActorBhv> against = new();
+        static CombatActorBhv Fighter(ActorBhv a) => a.GetComponent<CombatActorBhv>();
+        /// <summary>foedo=index,DD1's skill[,hero]: DD2 tells of a foe's skill and whom it struck.</summary>
+        public static void Does(int foe, string skill, int hero)
+        {
+            var self = Fighter(against[foe]); var known = Dd1FoeClasses.Of(self.ActorInstance.ActorDataId); var id = known.Skills.First(s => s.Dd1.Id == skill).Ways[0].Id;
+            Assets.Code.Combat.Events.EventCombatSkillPresentation.Trigger(new Assets.Code.Combat.Presentation.SkillPresentationData(self, 0, id, null, default));
+            if (hero >= 0) Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(self.GetActorGuid(), Fighter(shown[hero]), default);
+        }
+        /// <summary>foehurt=index: a hero strikes it. foedies=index: it falls.</summary>
+        public static void Hurt(int foe) => Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(Fighter(shown[0]).GetActorGuid(), Fighter(against[foe]), default);
+        public static void Falls(int foe) { var f = Fighter(against[foe]); Assets.Code.Combat.Events.EventCombatActorDeath.Trigger(f, default, f.ActorInstance.ActorDataId); }
         static readonly List<ActorBhv> shown = new(); static readonly HashSet<ActorBhv> awake = new();
-        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); awake.Clear(); looks.Clear(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
+        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); against.Clear(); awake.Clear(); looks.Clear(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
         static void Tick()
         {
             if (entersAt >= 0 && Time.unscaledTime >= entersAt) { entersAt = -1; Enter(); }

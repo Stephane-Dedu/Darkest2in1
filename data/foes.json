@@ -6,6 +6,8 @@
     "'tint': what its colours are multiplied by (red, green, blue); 'saturation': how much of them stays (0 is stone);",
     "'corpse': the DD2 class whose figure its corpse has, where the body has none that fits (empty: nothing is left);",
     "'skills': DD1 skill -> the DD2 skill that lends its gesture, camera and sounds.",
+    "'drawn': DD2 has nothing like it: DD1's own drawing stands there and the body moves unseen and unheard;",
+    "'back': how far behind its place such a drawing stands, in DD2's units (DD1 drew some wider than DD2's ranks);",
     "'as': DD2 has this very monster, so its own enemy is used unchanged; 'same': another name DD1's groups use for a family.",
     "FoeTests checks that every name here exists in the installed games and that every DD1 group of the regions is covered."
   ],
@@ -101,6 +103,9 @@
     "bloated_corpse": { "body": "plague_eater_butcher", "tint": [0.66, 0.90, 0.92], "saturation": 0.75, "skills": {
       "bloated_swipe": "butcher_carve_the_flesh", "explode": "butcher_vile_feast" } },
     "drowned_pirate": { "body": "coastal_captain", "skills": {
-      "maddening_shanty": "captain_all_hands_on_deck", "offkilter_jig": "captain_all_hands_on_deck" } }
+      "maddening_shanty": "captain_all_hands_on_deck", "offkilter_jig": "captain_all_hands_on_deck" } },
+    "crow": { "body": "shared_ghoul", "drawn": true, "corpse": "", "skills": {
+      "peck": "ghoul_claw", "caw": "ghoul_howl", "flutter": "ghoul_howl", "distract": "ghoul_howl", "escape": "ghoul_howl" } },
+    "nest": { "body": "shared_ghoul", "drawn": true, "scale": 0.86, "back": 0.28, "corpse": "" }
   }
 }

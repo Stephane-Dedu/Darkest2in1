@@ -102,7 +102,8 @@ internal sealed partial class Driver : MonoBehaviour
         Dd1Audio.Update(Phase, Expedition?.Quest?.Dungeon, view?.SceneName, Expedition?.Camp != null,
                         Expedition?.Light ?? 100f, Expedition is { InRoom: false },
                         boss: Expedition is { InRoom: true } && Crawl?.CurrentRoom?.Content == Core.Dungeon.RoomContent.Boss,
-                        won: LastReport?.Result == "complete", fires: view?.FiresHeard ?? default);
+                        won: LastReport?.Result == "complete", fires: view?.FiresHeard ?? default,
+                        quest: Shrieker.IsPerch(Expedition?.Quest?.PlotId) ? Soundscape.Perch : null);
         Ancestor.Update(Phase);
         Talk.Tick(this);
         if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
@@ -750,6 +751,13 @@ internal sealed partial class Driver : MonoBehaviour
                 plan.Enemies = monsters == null ? null : Dd1FoeClasses.Group(monsters);
                 Plugin.Log.LogInfo($"[combat] {(monsters == null ? "the region's natives" : "DD1 encounter [" + string.Join(", ", monsters) + "]" + (plan.Enemies == null ? ", which could not be made: natives" : ""))}");
             }
+        }
+        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body.
+        else if (kind == FightKind.Boss && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null && Crawl.CurrentRoom?.MashName != null
+            && Crawl.FightMonsters("boss") is var named && Dd1FoeClasses.HaveBodies(named))
+        {
+            plan.Enemies = Dd1FoeClasses.Group(named);
+            Plugin.Log.LogInfo($"[combat] DD1's own [{string.Join(", ", named)}]{(plan.Enemies == null ? ", which could not be made: " + plan.Battle : "")}");
         }
         if (checkpoint != null)
         {

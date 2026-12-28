@@ -49,11 +49,11 @@ public sealed class FmodEvent
 /// </summary>
 public static class FmodEvents
 {
-    /// <summary>What the mod plays from. The heroes' own banks are here for their camp skills.</summary>
+    /// <summary>What the mod plays from. The heroes' own banks are here for their camp skills, the Weald's monsters for the Shrieker.</summary>
     private static readonly string[] Wanted =
     {
         "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
-        "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
+        "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon", "en_weald",
         "hero_abomination", "hero_antiquarian", "hero_arbalest", "hero_bounty_hunter", "hero_crusader", "hero_grave_robber", "hero_hellion",
         "hero_highwayman", "hero_houndmaster", "hero_jester", "hero_leper", "hero_man_at_arms", "hero_occultist", "hero_plague_doctor", "hero_vestal",
     };

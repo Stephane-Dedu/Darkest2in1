@@ -87,6 +87,7 @@ internal sealed class FightScene : MonoBehaviour
         RoadAmbient.Tick();
         if (Driver.Instance is not { Phase: Phase.Fighting }) return;
         Dd1Backdrop.Tick();
+        if (!Dd1Backdrop.Ready && Camera.main is { } camera) DrawnFoes.Draw(camera, LayerMask.NameToLayer("Characters"));
         Dd1MonsterView.Render();
     }
 }

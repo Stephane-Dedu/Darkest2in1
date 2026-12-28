@@ -79,9 +79,11 @@ public sealed class Dd1Brain
     /// <param name="fighters">Everyone in the fight, itself and the corpses of its own side too.</param>
     /// <param name="usable">Those of its skills that reach somebody and need no rest.</param>
     /// <param name="turn">Its first, second, … turn in this fight.</param>
-    public SkillShape Skill(IReadOnlyList<Dd1Fighter> fighters, IReadOnlyList<SkillShape> usable, Func<SkillShape, bool> harderOnTheMarked, int turn, Rng rng)
+    /// <param name="opens">Whether it is its first in this round.</param>
+    public SkillShape Skill(IReadOnlyList<Dd1Fighter> fighters, IReadOnlyList<SkillShape> usable, Func<SkillShape, bool> harderOnTheMarked, int turn, bool opens, Rng rng)
     {
-        var weights = usable.Select(skill => _skills.Where(w => Holds(w, fighters) && Wants(w, skill, fighters, harderOnTheMarked, turn)).Sum(Chance)).ToList();
+        var now = _skills.Where(w => Holds(w, fighters) && turn >= Whole(w, "performing_turn_min", 0) && (opens || !Flag(w, "first_initiative_only", false))).ToList();
+        var weights = usable.Select(skill => now.Where(w => Wants(w, skill, fighters, harderOnTheMarked, turn)).Sum(Chance)).ToList();
         int chosen = Draw(weights, rng);
         return chosen < 0 ? null : usable[chosen];
     }
@@ -202,12 +204,19 @@ public sealed class Dd1Mind
 {
     private readonly Dd1Brain _brain;
     private readonly Dictionary<string, int> _readyAt = new();
-    private int _turn;
+    private int _turn, _ofRound;
 
     public Dd1Mind(Dd1Brain brain) => _brain = brain;
 
+    /// <summary>A new round.</summary>
+    public void RoundStarts() => _ofRound = 0;
+
     /// <summary>Its turn has come.</summary>
-    public void Begin() => _turn++;
+    public void Begin()
+    {
+        _turn++;
+        _ofRound++;
+    }
 
     /// <summary>Whether a skill needs no rest.</summary>
     public bool Ready(string skill) => !_readyAt.TryGetValue(skill, out int turn) || _turn >= turn;
@@ -228,7 +237,7 @@ public sealed class Dd1Mind
         var rested = usable.Where(r => Ready(r.Skill.Id)).ToList();
         if (rested.Count > 0) usable = rested;   // better a skill that should rest than none
         if (usable.Count == 0) return null;
-        var skill = _brain?.Skill(fighters, usable.Select(r => r.Skill).ToList(), harderOnTheMarked, Math.Max(1, _turn), rng) ?? rng.Pick(usable).Skill;
+        var skill = _brain?.Skill(fighters, usable.Select(r => r.Skill).ToList(), harderOnTheMarked, Math.Max(1, _turn), _ofRound <= 1, rng) ?? rng.Pick(usable).Skill;
         var targets = usable.First(r => r.Skill == skill).Targets;
         return (skill, _brain?.Target(skill, targets, rng) ?? rng.Pick(targets));
     }
