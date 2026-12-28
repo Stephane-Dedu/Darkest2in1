@@ -13852,3 +13852,15 @@ creatures, whole, with their skills, bodies and sounds:
 - **What is not told**: chances of friendship and healing in the coach. Nobody here grows fond of anybody, and there is no coach.
 - **"Resolute" and "Meltdown" are Virtue and Affliction here**, in trinkets too. DD2's +10 % Meltdown Chance did nothing in this campaign; it takes as much from the chance of a virtue now (`Dd1Stress`).
 - In every box: "Round Start:" is gold and a hero's class blue, as in DD2 (they stood in its darkest grey, hardly to be read on black); what follows the same trigger stands under one heading; "Block x2", not "Blockx2".
+
+## 2026-12-28 · Objects of our own hand
+
+- The owner, over the giant oyster: "this is low quality". It was a scallop bent out of a coral's paint with a white ball in it. All 68 objects were looked at again at the screen's size; those that had been
+  stretched out of something else are drawn and modelled anew in `tools/artkit/crafted.py`: the oyster (it gapes over its pearl among skulls, and has snapped shut once the pearl is gone), the lurker
+  (its hungry cousin, a shell full of teeth in the sand), the ship's figurehead, the pile of scrolls, the scrawlings (a standing stone with an eye in blood), the shallow grave (whose owner is on
+  the way out), the whirl in the teleporter. The fish idol stands on something now, and every spade lost the lump of black earth that came with it.
+- **How they are made**: `Leaf` is a sheet to paint on in the places' units (ink strokes that swell and taper, `cel` tones with firm edges, washes, hatching); `grid` lays it over a surface computed from a
+  formula, `relief` gives a drawing a body (it swells from its outline, `lift` raises nose, arms and scrolls), `inked` is the black line round a form: the form again, a little larger, turned inside
+  out, so that only its rim shows. The game leaves out what looks away, so ink needs no shader. `bake.py` knows ink: it takes no light and keeps none away.
+- A sheet must look outward (`_side`), or the game does not draw it: the first oyster came out as a lip and a pearl. `view.shot(strict=True)` leaves out what looks away, as the game does.
+- New objects can go to the PC as loose files in `props/` beside the volumes; `props.json` there must name all of them.

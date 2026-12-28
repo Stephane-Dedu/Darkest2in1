@@ -19,6 +19,7 @@ import xatlas
 from scipy import ndimage
 
 import again
+import crafted
 import fresh
 import props
 import soft
@@ -49,7 +50,7 @@ def seen(thing):
                 v = view.project(m.points, x=x, scale=2)
                 v[:, 0] += 750 + x * 200
                 v[:, 1] += 1400 - 900
-                firsts.append(picture.draw(v, m.faces))
+                firsts.append(picture.draw(v, np.where(view.shows(m, x)[:, None], m.faces, 0) if m.paint.ink else m.faces))
             shown = np.unique(picture.face)
             for k, (first, m) in enumerate(zip(firsts, thing.meshes)):
                 if first is not None:
@@ -71,7 +72,7 @@ def seen(thing):
 
 
 def rays_for(thing):
-    corners = np.concatenate([m.points[m.faces].reshape(-1, 9) for m in thing.meshes])
+    corners = np.concatenate([m.points[m.faces].reshape(-1, 9) for m in thing.meshes if not m.paint.ink])
     return soft.Rays(corners)
 
 
@@ -117,12 +118,12 @@ def source(m, faces):
     t = fresh.texture(m.paint)
     has = fresh.density(m, faces)
     has = np.median(has[has > 8]) if (has > 8).any() else DENSITY
-    if has < .9 * DENSITY:
+    if has < .9 * DENSITY and not isinstance(m.paint.reader, crafted.Own):        # what we drew is as fine as we wanted it
         s, ty, ox, oy = m.paint.tiling
         h, w = t.shape[:2]
         name = getattr(m.paint.reader.read(), 'm_Name', 'paint')
         paint = types.SimpleNamespace(paint=(None, types.SimpleNamespace(name=name, path_id=m.paint.reader.path_id)))
-        tiles = again.Again._doubled(types.SimpleNamespace(), paint, t, (0, 0), (m.uv[faces] * [s, ty] + [ox, oy]) % 1., (w, h))
+        tiles = again.Again._doubled(types.SimpleNamespace(reader=lambda model: model.paint[1]), paint, t, (0, 0), (m.uv[faces] * [s, ty] + [ox, oy]) % 1., (w, h))
         return lambda u, v: tiles.sample(u, v) / 255
     while has > 3.2 * DENSITY and min(t.shape[:2]) >= 16:
         t, has = cv2.resize(t, (t.shape[1] // 2, t.shape[0] // 2), interpolation=cv2.INTER_AREA), has / 2

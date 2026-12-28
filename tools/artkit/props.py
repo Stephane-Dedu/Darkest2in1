@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 
+import crafted
 from things import Paint, Thing, block, lathe, library, shape, take, tube
 
 STAGE = {}          # id -> (maker, where it stands: 'hall', 'room', 'block', 'trap'; 'scenery' is only looked at)
@@ -370,11 +371,10 @@ def pile_of_bones():
 
 @prop('occult_scrawlings')
 def occult_scrawlings():
-    pieces = part('farm', 'road_meat_boxes', yaw=180).islands(8)
-    board = Thing([m for i in pieces if i.box[1][0] < -.55 for m in i.meshes]).grounded().size(1.75)
     candles = part('city', 'city_prop_candles_02')
-    a = board.at(0, 0, .1) + candles.size(.55).at(-.85, 0, -.6) + candles.size(.42).at(.85, 0, -.55)
-    return a, used(board.lean(-14).at(0, 0, .1), .55)
+    earth = crafted.heap(2.7, .24, 1.3, seed=7, moss=.1).at(0, 0, .02)
+    a = crafted.scrawled_stone().lean(-4, -3).at(0, -.06, .14) + earth + candles.size(.62).at(-1.0, 0, -.62) + candles.size(-.48, .48, .48).at(1.0, 0, -.66)
+    return a, used(crafted.scrawled_stone().lean(-11, -4).at(0, -.12, .2) + earth, .5)
 
 
 @prop('moonshine_barrel')
@@ -388,16 +388,21 @@ def moonshine_barrel():
 
 @prop('pile_of_scrolls')
 def pile_of_scrolls():
-    long, short, letter = cache(8), cache(10), cache(24)
-    r = np.random.default_rng(5)
-    heap = Thing([])
-    for level, count in enumerate((6, 5, 3, 1)):
+    r = np.random.default_rng(12)
+    stack = Thing([])
+    for level, count in enumerate((7, 6, 4, 2)):
         for k in range(count):
-            x = (k - (count - 1) / 2) * .3 + r.uniform(-.05, .05)
-            heap += long.size(.95, .85, .95).lean(90).turn(r.uniform(-28, 28)).grounded().at(x, level * .2, r.uniform(-.25, .2))
-    a = heap + letter.size(.7).lean(-20).at(-.75, 0, -.45) + letter.size(.6).lean(70).at(.7, .05, -.5) + short.size(1.1).at(.95, 0, .1)
-    b = scattered(long, 3, 1.6, .6, seed=3)
-    return a, used(b, .55)
+            thick = .150 * r.uniform(.86, 1.08)
+            stack += crafted.scroll(r.uniform(.75, 1.05), thick, seed=level * 10 + k, ribbon=k % 2 == 0).turn(90 + r.uniform(-14, 14)).at(
+                (k - (count - 1) / 2) * .315 + r.normal(0, .014) - .05 * level, .14 + level * .255, r.normal(0, .06) + .1)
+    lying = (crafted.scroll(1.05, .14, 91).turn(12).at(.95, .14, -.80) + crafted.seal(.09).at(.88, .20, -.95) + crafted.scroll(.85, .12, 92).turn(-24).at(-1.05, .12, -.74))
+    wax = part('city', 'city_prop_candles_02').size(.5).at(-1.35, 0, -.35)
+    a = (stack + lying + crafted.scroll(.95, .115, 93, ribbon=False).turn(9).at(-.20, 1.06, -.12) + crafted.written_page(.56, .92).lean(8, -16).at(.62, .98, -.46) + wax)
+    rest = Thing([])                           # pulled apart and left
+    for k, (x, z, turn) in enumerate(((-1.1, -.2, 20), (-.55, .25, -48), (-.1, -.45, 8), (.42, .15, 62), (.85, -.35, -18), (.15, .5, -80), (1.25, .2, 35))):
+        rest += crafted.scroll(r.uniform(.7, 1.0), .13, seed=40 + k, ribbon=False).turn(turn).at(x, .13, z)
+    page = crafted.written_page(.56, .92).lean(0, 82).at(-.45, .06, -.1)
+    return a, used(rest + page + wax, .7)
 
 
 @prop('skull_altar', 'animalistic_shrine', kind='room')
@@ -492,15 +497,21 @@ def lost_luggage():
     return a, used(b, .7)
 
 
+def spade():
+    """The gravediggers' own, without the heap it stands in."""
+    pieces = part('common', 'gravestone_07', yaw=180).islands(6)
+    return Thing([m for i in pieces if i.box[0][0] > .4 for m in i.meshes]).grounded()
+
+
 @prop('shallow_grave')
 def shallow_grave():
-    grave = part('common', 'gravestone_07', yaw=180)
-    spade = grave.only((.62, None, None), (None, None, None))
-    board = part('common', 'field_hospital_grave_single_01')
-    earth = part('forest', 'forest_faction_barricade_dirt_pile_03')
-    a = earth.size(.95, .85, 1.1) + board.size(.95).lean(-6).at(-.85, .12, .35)
-    b = earth.size(.95, .5, 1.1) + board.size(.95).lean(-38).at(-.95, .05, .35) + spade.grounded().size(1.1).at(.75, .1, .1)
-    return a, used(b, .75)
+    """Whoever lies there was not dead, or not enough."""
+    cross = plank(1.55, .17, .075).lean(90).at(0, .70, 0) + plank(.92, .15, .07).lean(4).at(0, 1.02, -.06)
+    a = (crafted.heap(2.7, .50, 1.25, seed=4) + cross.lean(-9).at(-.98, .10, .18) + spade().size(1.15).lean(6).at(.98, .16, .02)
+         + crafted.dead_hand(.34).size(1.25).lean(-10).at(.18, .34, -.28))
+    b = (crafted.heap(2.7, .42, 1.25, seed=4, hollow=.34) + cross.lean(-58).at(-1.0, .22, .05) + spade().size(1.15).lean(-9).at(.92, .10, .1)
+         + crafted.heap(1.0, .30, .6, seed=9).at(1.35, 0, .45))
+    return a, used(b, .8)
 
 
 @prop('troubling_effigy', 'protective_ward')
@@ -572,33 +583,36 @@ def eerie_coral():
 
 @prop('fish_idol', kind='room')
 def fish_idol():
-    head = part('coast', 'coast_big_fish_destroyed_01', yaw=180)
-    fork, block_ = part('coast', 'coast_dungeon_fork_02', yaw=180), part('coast', 'coast_coral_05', yaw=180)
-    a = (block_.size(.85, .7, .8) + head.size(.5).lean(82).grounded().at(0, .68, .1) + fork.size(.72).lean(-8).at(-1.05, 0, .1)
-         + fork.size(-.72, .72, .72).lean(8).at(1.05, 0, .1) + part('coast', 'coast_barnacles_cluster_01', yaw=180).size(.8).at(.35, .0, -.95))
+    """The head of the great fish set up on a stump of coral, among tridents and burnt-down candles."""
+    head = part('coast', 'coast_big_fish_destroyed_01', yaw=180).islands(12)[0]
+    foot, fork, wax = part('coast', 'coast_coral_03', yaw=180), part('coast', 'coast_dungeon_fork_01', yaw=180), part('coast', 'coast_candes_04', yaw=180)
+    a = (foot.size(.40, .36, .40) + head.size(.56).lean(84).grounded().tint(.92, 1.02, .95).at(.05, .86, .05)
+         + fork.size(.78).lean(-13).at(-1.12, 0, .55) + fork.size(-.78, .78, .78).lean(13).at(1.12, 0, .55)
+         + wax.size(.40).at(-.72, 1.02, -.36) + wax.size(-.34, .34, .34).at(.72, 1.02, -.32) + wax.size(.5).at(-1.25, 0, -.55) + wax.size(-.42, .42, .42).at(1.22, 0, -.62))
     return a, a.tint(.5)
 
 
 @prop('ships_figurehead', kind='room')
 def ships_figurehead():
-    lady = part('city', 'city_gate_main_bridge_statue_03').tint(.85, 1.0, .95)
-    board = part('coast', 'coast_roads_board_01')
-    hull = part('coast', 'coast_boat_01', yaw=180)
-    bow = hull.only((None, None, None), (None, 2.9, None)).grounded()
-    a = bow.size(.42).at(.35, 0, .55) + lady.size(.72).lean(16, 10).at(-.55, .1, -.2)
+    """She has come ashore with a piece of her bow."""
+    bow = part('coast', 'coast_boat_01', yaw=180).only((None, None, None), (None, 2.9, None)).grounded()
+    crust = part('coast', 'coast_barnacles_cluster_02', yaw=180)
+    a = (bow.size(.42).at(.45, 0, .55) + crafted.maiden().size(.90).lean(-9, 8).at(-.72, 0, -.10) + crust.size(.62).tint(.6).at(-.15, 0, -.55)
+         + crafted.blade([(-1.15, .0, -.55), (-1.35, .22, -.6), (-1.60, .40, -.55), (-1.95, .42, -.6), (-2.15, .22, -.6)], .10, 1, seed=5)
+         + crafted.blade([(-.55, .0, -.75), (-.45, .25, -.8), (-.15, .42, -.75), (.10, .36, -.8)], .09, 0, seed=6)
+         + crafted.blade([(-1.0, .0, -.7), (-1.2, .45, -.65), (-1.15, .85, -.5), (-1.35, 1.15, -.45)], .085, 0, seed=8))
     return a, a.tint(.5)
 
 
 @prop('giant_oyster', kind='room')
 def giant_oyster():
-    pearl = lathe([(.0, 0), (.16, .03), (.25, .13), (.28, .27), (.24, .41), (.14, .51), (0, .55)],
-                  part('coast', 'coast_coral_05', yaw=180).meshes[0].paint.tinted(1.9, 1.9, 2.0).glowing(.3), 18, *spot())
-    rocks = part('coast', 'coast_barnacles_cluster_01', yaw=180)
-    under, over = shell(1.35, .5), shell(1.35, .5).size(1, -1, 1).at(0, 0, -.95)
-    a = (under.at(0, .1, 0) + shell(1.16, .12).tint(1.5, .8, .85).at(0, .45, .05) + pearl.at(0, .48, -.3)
-         + over.lean(front=-52).at(0, .5, .95) + rocks.size(1.2).at(-1.0, 0, -.5) + rocks.size(-1.0, 1, 1).at(1.1, 0, -.35))
-    b = under.at(0, .1, 0) + over.lean(front=-8).at(0, .62, .95) + rocks.size(1.2).at(-1.0, 0, -.5) + rocks.size(-1.0, 1, 1).at(1.1, 0, -.35)
-    return a, used(b, .6)
+    """It gapes over its pearl among the skulls of those who reached for it; whoever takes the pearl hears it shut."""
+    bed = (part('coast', 'coast_coral_small_04', yaw=180).size(.52).at(-1.35, 0, -.55) + part('coast', 'coast_coral_small_02', yaw=180).size(.42, .6, .5).at(1.25, 0, .55)
+           + crafted.blade([(-1.0, .0, -.95), (-1.25, .18, -1.0), (-1.55, .50, -.8), (-1.62, .95, -.7), (-1.45, 1.25, -.7)], .10, 0, seed=1)
+           + crafted.blade([(-1.1, .0, -.75), (-1.45, .12, -.8), (-1.85, .20, -.8), (-2.1, .05, -.85)], .10, 1, seed=2)
+           + crafted.blade([(1.25, .0, -.4), (1.55, .35, -.3), (1.60, .85, -.2), (1.80, 1.30, -.1)], .10, 1, seed=3)
+           + crafted.blade([(1.2, .0, -.8), (1.5, .10, -.9), (1.85, .14, -.95), (2.15, .03, -1.0)], .11, 2, seed=4))
+    return crafted.oyster(50) + bed, used(crafted.oyster(1.2) + bed, .8)
 
 
 def flame(wide, high):
@@ -736,16 +750,8 @@ def poison_cloud():
 
 @prop('lurker', kind='trap')
 def lurker():
-    jaw, rocks = shell(1.05, .42), part('coast', 'coast_barnacles_cluster_01', yaw=180)
-    tooth = part('city', 'city_resist_node_spike_01', yaw=180).only((None, 1.45, None), (None, None, None)).grounded().size(.9, .55, .9).tint(1.5)
-    teeth = Thing([])
-    for a in np.linspace(-1.5, 1.5, 9):
-        teeth += tooth.lean(np.degrees(a) * .25, 18 * np.cos(a)).at(1.0 * np.sin(a), .42, .65 - 1.05 * np.cos(a))
-    under = jaw + teeth
-    over = under.size(1, -1, 1).at(0, 0, -.75)
-    a = under.at(0, 0, 0) + over.lean(front=-24).at(0, .62, .75) + rocks.size(1.2).at(.9, 0, -.45) + rocks.size(-1.2, 1, 1).at(-.95, 0, -.4)
-    b = under.at(0, 0, 0) + over.lean(front=-68).at(0, .5, .75) + rocks.size(1.2).at(.9, 0, -.45)
-    return a.tint(1.1), b.tint(1.1)
+    """It lies in the sand with its mouth open; the sand is the only warning."""
+    return crafted.snapper(118).size(.80), crafted.snapper(16).size(.80)
 
 
 # --- quests and the Old Road -----------------------------------------------------------------------------------------
@@ -794,16 +800,8 @@ def shipment_crates():
 def teleporter():
     ring = loose('common', 'common_story_cosmic_prefab', 26, 'academic_study', yaw=180, least=24).size(1.95, 1.8, 1.8)
     rocks = part('common', 'barricade_military_decor_rocks_02', yaw=180)
-    (u, w), (v, t) = spot()
-    middle = (u + w) / 2, (v + t) / 2
-    pale = part('coast', 'coast_coral_05', yaw=180).meshes[0].paint
-    veil = Thing([])
-    for k, (size, colour) in enumerate(((1, (.05, .2, .45)), (.8, (.1, .4, .75)), (.55, (.25, .75, 1.1)), (.28, (.9, 1.5, 1.6)))):
-        edge = [(-.8, .05), (.8, .05), (.8, 2.35), (0, 3.2), (-.8, 2.35)]
-        points = [(x * size, 1.45 + (y - 1.45) * size, .12 - .01 * k) for x, y in edge]
-        veil += shape(points, [[0, 2, 1], [0, 4, 2], [4, 3, 2]], [middle] * 5, pale.tinted(*colour).glowing(1.0))
     a = ring.tint(1.2) + rocks.size(1.2, .8, 1).at(0, 0, .3)
-    return a + veil, a.tint(.6)
+    return a + crafted.vortex([(-.84, .02), (.84, .02), (.84, 2.40), (.55, 2.86), (0, 3.22), (-.55, 2.86), (-.84, 2.40)]), a.tint(.6)
 
 
 @prop('beacon', kind='room')
@@ -827,9 +825,8 @@ def old_road_coach():
 
 @prop('tutorial_shovel')
 def tutorial_shovel():
-    spade = part('common', 'gravestone_07', yaw=180).only((.62, None, None), (None, None, None)).grounded()
-    earth = part('forest', 'forest_faction_barricade_dirt_pile_01').size(.9)
-    return earth + spade.size(1.25).at(.2, .35, -.35), used(earth.size(1, .5, 1), .75)
+    return (crafted.heap(2.3, .62, 1.3, seed=11) + spade().size(1.25).lean(4).at(.25, .30, -.22),
+            used(crafted.heap(2.3, .40, 1.3, seed=11, hollow=.30), .8))
 
 
 @prop('tutorial_key')

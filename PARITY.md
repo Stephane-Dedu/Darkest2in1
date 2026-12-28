@@ -1422,6 +1422,8 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 8. [ ] More places per region; the Sluice.
    - [?] "each little detail is high quality, in every regions" (27 Dec, 21:24): every room, corridor, camp, gate and object painted again
      from DD2's own paint (28 Dec). Looked at one by one in the viewer, not in the game.
+   - [?] "low quality" (28 Dec, 16:07, the giant oyster): nine objects drawn and modelled by us instead of bent out of other things: oyster, lurker, figurehead, fish idol, scrolls, scrawlings,
+     shallow grave, teleporter, the spade in its heap (MODLOG "Objects of our own hand"). Looked at in their places in the stand-in.
    - [?] The signposts anew from DD2's own, four different boards; a full painting of the region on the loading page (28 Dec).
    - [?] "low quality" (28 Dec, 06:40, the wall with the posters): that front and those of the statue square and the pyre are drawn by us now, two to three
      times as fine (MODLOG "Walls of our own"). Next by `coarse.py`: Foetor's barn, meat hills and farmhouse, the Sprawl's inns and lamp posts.

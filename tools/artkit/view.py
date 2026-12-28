@@ -16,8 +16,15 @@ def project(points, x=0., scale=1.):
     return np.column_stack([p[:, 0] / z * f, -p[:, 1] / z * f, z, 1 / z])
 
 
-def shot(thing, width=420, height=460, ground=(58, 52, 50), back=(92, 96, 104), light=None, ruler=True, big=2, floor=60):
-    """thing in front of a plain wall; ruler: a grey hero of 2.8 beside it."""
+def shows(m, x=0.):
+    """Which triangles of a mesh look at the viewer: the game leaves out the others."""
+    corner = m.points[m.faces]
+    flat = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+    return ((EYE + [x, 0, 0] - corner.mean(1)) * flat).sum(1) > 0
+
+
+def shot(thing, width=420, height=460, ground=(58, 52, 50), back=(92, 96, 104), light=None, ruler=True, big=2, floor=60, strict=False):
+    """thing in front of a plain wall; ruler: a grey hero of 2.8 beside it; strict: without what looks away, as the game draws it."""
     w, h = width * big, height * big
     base = h - floor * big
     picture = soft.Picture(w, h)
@@ -27,7 +34,7 @@ def shot(thing, width=420, height=460, ground=(58, 52, 50), back=(92, 96, 104), 
         # row 680 is where a point at (0,0,0) lands: 450 below the horizon
         v[:, 0] += w / 2
         v[:, 1] += base - 450 * big
-        firsts.append(picture.draw(v, m.faces))
+        firsts.append(picture.draw(v, np.where(shows(m)[:, None], m.faces, 0) if m.paint.ink or strict else m.faces))
     colour = np.zeros((h, w, 3), np.float32) + np.array(back, np.float32) / 255
     colour[base - 40 * big:] = np.array(ground, np.float32) / 255
     if ruler:
