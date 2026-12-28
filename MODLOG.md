@@ -13899,3 +13899,36 @@ creatures, whole, with their skills, bodies and sounds:
   plays a cry; it gets nothing, and DD1's `/char/enemy/<family>_vo_*` is played. Their blows keep the body's own sounds: DD2 has one event a skill, timed to the gesture. The call when he comes
   (`vo_aggro`) follows DD1's `/general/char/summon_enemy`, which is heard as he starts to show out of the dark. `FmodEvents.Wanted` reads the monsters' banks of all four regions now (42 banks, 1360 events).
 - Seen in the stand-in: the dark after the hand on the altar, the black shape before the shining stone, his colours coming back. The pretend player did the whole altar quest (13 fights, the altar, home).
+
+## 2026-12-28 · An altar that lives
+
+- The owner over the altar with horns: "make it look more eldricht like in the darkest dungeon, tentacles, lovecraft"; over the one with teal eyes: "the issue is the blue i think". Of yellow, red and violet he
+  kept red, then asked for "another design that looks more dd1" and took that one.
+- **The design he took** (`tools/artkit/altar.py`): a table of black stone and behind it a tall gothic wall. Its opening was walled up; something has burst it open from behind. A red eye with an hourglass for a
+  pupil looks out of the dark, thin black arms hold on to the stones, torn chains hang from the buttresses, the stones of the arch carry the hours of a clock, skulls and an hourglass stand in the table's
+  arches. When the boss is dead the hole is empty: grey arms hang out of it, candles, hours and sand are out. The design before it (flesh, suckers, a crown of arms round the eye) is the state of
+  `altar.py` in the commit before.
+- **Stone as DD1's painters ink it** (`tools/artkit/hewn.py`): `form` lays a shape in three flat tones. `reach` measures for every dot how far it is to the shape's edge in the light's direction and against it;
+  where that is less than a few hundredths, torn by long streaks of noise, the stone is lit or black. The outline swells in the shadow, `cast` throws a black shadow, `crack` has light on its lower lip.
+  One sheet holds the whole front, and every part (`relief`) takes its paint from its place on it.
+- `flesh.py`: arms along a line of points (`arm`, tips rolled up by `curl`), eyes (`ball`), lids that turn about the corners of the eye (`lids`); `coat` gives them another skin. Thin strokes vanish at the
+  game's size (100 dots a unit): outlines from .02, few tones.
+- **Objects may move** (`bake.py`, file version 2): after the shade follow, for every point, the number of its limb and how far along it lies (0 to 255), then the limbs as eight numbers each: kind (arm, eye, upper
+  lid, lower lid, flame), where, size, sway, phase, eye. A mod that knows only version 1 refuses such a file, so DLL and objects go to the PC together. Triangles nobody can see are dropped, looked at with
+  the eyes turned and the lids shut as well.
+- `Core/Presentation/PropMoves` works the points out: an arm sways from its root, its tip last and a rolled tip as one; an eye turns, its lids follow; a flame shoots up on its wick and never burns twice
+  alike. `Dd2/ExpeditionViewStage.Alive` says when: the party comes in to a sleeping altar, its candles catch fire one after the other, the eye opens, looks at the heroes, follows a pointer that moves,
+  blinks; touched, it stares, and the arms go wild as the light dies.
+- In the dark the altar has a second picture (`SceneStand.InTheDark`, `NightOnAltar`): eye, hours, sand and flames shine, the rest is hardly there, and the old boss stands out before it. Halo, shade and
+  lamps are red like the eye.
+- The line of light round a thing in reach is the thing again, moved a little and pushed back. Pushed as far as for a crate, the line of the arms showed before the dark in the hole: an altar's goes back .9 units.
+
+## 2026-12-28 · DD1's extra turns
+
+- The Swine Prince, the Prophet, the Brigand cannon and the Drowned Crew act out of turn in DD1 (`bonus_initiative_desires` in the brains). `Dd1Brain.Extra` asks at three moments: before a round (`is_round_start`),
+  after every turn (`is_round_in_progress`), after the last (`is_round_finish`). What earns a turn: `guaranteed`, `ally_last_damaged`, `last_skill`, `hp_ratio_threshold`, `ally_actor_class_count` (the
+  skeleton's bearer raising the dead, which was the only one so far). A wish with `is_round_in_progress` may be granted again and again in one round, the others once. `Dd1Brain.Kept`: a skill that no
+  ordinary wish names is kept for such turns.
+- DD2: `EventBattleAddTurn` puts a turn next while a turn is ending; at the start of a round there is nothing to put it after, so `RollTurnOrder` gets a `BattleTurnOrderElement` of the kind DYNAMIC in front.
+- "Hurt" is a blow that damages (`SkillResult.ActorResults`). Whether DD1 counts bleed and blight as well was not found.
+- DD1's `untag` (the Prince's "Clear Marked Target") takes DD2's mark off (`dd3_unmark`); `monsters_size_limit` and `heroes` are conditions of a wish now.

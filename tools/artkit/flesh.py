@@ -7,7 +7,6 @@ import functools
 
 import numpy as np
 
-import masonry
 from crafted import INK, Leaf, _side, cel, grid, inked, mix
 from things import Mesh, Thing, flat_normals
 

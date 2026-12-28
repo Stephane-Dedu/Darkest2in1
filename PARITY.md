@@ -1446,9 +1446,12 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
 - [?] Campaigns from before: every won quest counts (a master met at level 1 or 3 is that step), a master beaten at level 5 gives his trophy, an open Mountain stays open; this week's board gets the new quests.
 - [?] The altar itself: it stands in the last room and nobody else does; the party may leave it and come back, but not camp before it. Touched, it puts out every fire and lamp of the place, the
   Ancestor speaks, and the old boss steps out of the dark before it; when he falls it breaks and the light returns. Who runs from him finds it as it was. Drawn in the stand-in.
+  - [?] Its look, chosen by the owner on 28 Dec, 20:48: a black gothic altar in DD1's drawing, a red eye behind the broken wall, thin black arms, the hours of a clock round it. It sleeps when the party comes in;
+    then the candles catch fire, the eye opens, looks at the heroes and at the pointer, and blinks. Dead, it is an empty dark hole with grey arms hanging from it.
 - [?] The Necromancer with DD1's life, three attacks and mind on one of the Cult's bodies; every attack calls one of his dead, into the rank of a fallen one if need be, and they fall with him. Bench: 16 fights
   of a beginners' party, 10.6 rounds, half its life, one hero lost in ten fights.
 - [?] An old boss calls, cries out and dies with the voice DD1 gave him.
+- [?] DD1's extra turns for monsters: at a round's start, after a turn in which a friend was hurt or a certain skill was used, at its end (for the Swine Prince, the Prophet, the cannon, the Drowned Crew).
 - The mirror of the October plan (Faded Memory) is no longer put into quests: the altar is what it was meant to be.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
@@ -1477,8 +1480,7 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Hunger as rare as in DD1 and never at the start; a corridor walked again is filled once, not square by square.
 - [?] Gold, gems and trinkets as in DD1 and a little more: a trinket for every quest, more loot in the dark, a purse for every
       fight, DD1's own trinkets beside DD2's.
-- [ ] Trinkets against a kind of monster (DD1's man, beast, unholy) and those that change food or stress healing: left out of
-      the finds until they work.
+- [ ] Trinkets that change food or stress healing: left out of the finds until they work. (Those against a kind of monster act since 28 Dec.)
 - [?] Curios, obstacles and traps as 3D objects made of DD2's own models, each before and after use, lit by the region's lamps
       and all in place when a hall is entered; a thin line of light round what the party can use.
 - [?] Finer ground: dirt (Foetor), sand (Shroud) and forest floor (Tangle) painted anew in 17 places and three camps, twice as
