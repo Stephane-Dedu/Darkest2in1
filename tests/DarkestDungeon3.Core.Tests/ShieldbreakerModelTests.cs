@@ -33,6 +33,32 @@ public class ShieldbreakerModelTests
     }
 
     [Fact]
+    public void Corners_that_are_the_same_in_everything_become_one_point_and_every_triangle_stays()
+    {
+        // Two triangles side by side, each with three points of its own; one of the shared corners has another place on the picture.
+        var model = Model();
+        float[] A = { 0f, 0f, 0f }, B = { 1f, 0f, 0f }, C = { 0f, 1f, 0f }, D = { 1f, 1f, 0f };
+        model.Vertices = new[] { A, B, C, B, D, C };
+        model.Normals = Enumerable.Range(0, 6).Select(_ => new[] { 0f, 0f, 1f }).ToArray();
+        model.Uv = Enumerable.Range(0, 6).Select(i => new[] { i == 5 ? .5f : 0f, 0f }).ToArray();
+        model.Weights = Enumerable.Range(0, 6).Select(_ => new[] { 1f, 0f, 0f, 0f }).ToArray();
+        model.Indices = Enumerable.Range(0, 6).Select(_ => new[] { 0, 0, 0, 0 }).ToArray();
+        model.Triangles = new[] { 0, 1, 2, 3, 4, 5 };
+        model.Parts = new[] { new ModelPart { Name = "body", Start = 0, Count = 6 } };
+        string file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, JsonConvert.SerializeObject(model));
+            var read = ShieldbreakerModelData.Read(file);
+            Assert.Equal(5, read.Vertices.Length);
+            Assert.Equal(new[] { read.Vertices.Length }, new[] { read.Normals, read.Uv, read.Weights }.Select(row => row.Length).Append(read.Indices.Length).Distinct());
+            Assert.Equal(model.Triangles.Select(i => (model.Vertices[i][0], model.Vertices[i][1], model.Uv[i][0])),
+                read.Triangles.Select(i => (read.Vertices[i][0], read.Vertices[i][1], read.Uv[i][0])));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void NativeOutlineChannelsRoundTripAndOldPacksRemainReadable()
     {
         var model = Model();

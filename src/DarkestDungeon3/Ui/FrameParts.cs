@@ -75,11 +75,16 @@ internal static class FrameParts
     {
         if (_names == null || Time.frameCount - _frame > 1) return 0;
         const double least = .02;
+        double all = 0, most = 0;
+        int longest = _first;
         for (int i = _first; i < _names.Length; i++)
         {
             double ms = _frames[1][i] * 1000.0 / Stopwatch.Frequency;
             if (ms >= least) tally.Spent(_names[i], ms);
+            all += ms;
+            if (ms > most) (most, longest) = (ms, i);
         }
+        if (all >= FrameTimes.Felt) tally.Slow(FrameTally.Most(1, most / 2) ?? _names[longest]);
         return _first == 0 ? 0 : _frames[1][0] * 1000.0 / Stopwatch.Frequency;
     }
 

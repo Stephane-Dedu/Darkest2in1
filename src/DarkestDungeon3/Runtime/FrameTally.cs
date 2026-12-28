@@ -43,6 +43,15 @@ internal static class FrameTally
         Frames[0][what] = (sum.Count + 1, 0);
     }
 
+    /// <summary>What the mod knows by name of a frame's longest work, if anything took that long.</summary>
+    public static string Most(int before, double least)
+    {
+        string most = null;
+        foreach (var entry in Frames[before])
+            if (entry.Value.Milliseconds >= least) (most, least) = (entry.Key, entry.Value.Milliseconds);
+        return most;
+    }
+
     public static string Of(int before) =>
         string.Join("", Frames[before].Where(entry => entry.Value.Milliseconds is 0 or >= 1.0)
             .OrderByDescending(entry => entry.Value.Milliseconds)

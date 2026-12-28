@@ -36,7 +36,35 @@ public sealed class ShieldbreakerModelData
             new JsonSerializerSettings { MaxDepth = 16 });
         if (model == null) throw new FormatException("Empty Shieldbreaker model");
         model.Validate();
+        model.Weld();
         return model;
+    }
+
+    /// <summary>The file has a point for every corner of every triangle, 35,613 of them, and the bones move each of them in
+    /// every frame. Those that are the same in everything become one: 10,336, and nobody can tell.</summary>
+    internal void Weld()
+    {
+        var rows = new[] { Vertices, Normals, Uv, Weights, Tangents, Colors }.Where(row => row != null).ToArray();
+        var known = new Dictionary<int, int>(new Alike(rows, Indices));
+        var at = new int[Vertices.Length];
+        var kept = new List<int>();
+        for (int i = 0; i < at.Length; i++)
+        {
+            if (!known.TryGetValue(i, out at[i])) { known[i] = at[i] = kept.Count; kept.Add(i); }
+        }
+        T[] Kept<T>(T[] all) => all == null ? null : kept.Select(i => all[i]).ToArray();
+        (Vertices, Normals, Uv, Weights, Tangents, Colors, Indices) = (Kept(Vertices), Kept(Normals), Kept(Uv), Kept(Weights), Kept(Tangents), Kept(Colors), Kept(Indices));
+        Triangles = Triangles.Select(i => at[i]).ToArray();
+        Parts = Array.Empty<ModelPart>();       // they count the file's points
+    }
+
+    private sealed class Alike : IEqualityComparer<int>
+    {
+        private readonly float[][][] _rows;
+        private readonly int[][] _bones;
+        internal Alike(float[][][] rows, int[][] bones) => (_rows, _bones) = (rows, bones);
+        public bool Equals(int a, int b) => _rows.All(row => row[a].SequenceEqual(row[b])) && _bones[a].SequenceEqual(_bones[b]);
+        public int GetHashCode(int i) => _rows[0][i].Concat(_rows[1][i]).Concat(_rows[2][i]).Aggregate(17, (sum, value) => unchecked(sum * 31 + value.GetHashCode()));
     }
 
     public void Validate()

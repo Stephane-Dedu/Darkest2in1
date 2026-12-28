@@ -23,6 +23,10 @@ public sealed class FrameTimesTests
         Assert.Equal(612, times.Under(1));
         Assert.Equal("Hamlet: 200 frames, 19.7 ms each (51 a second), 9.5 of it waiting for the screen; one in a hundred over 17, worst 612; 3 memory clean-ups\n"
             + "    our pages 2.0", times.Tell("Hamlet"));
+        times.Slow("Update");
+        times.Slow("LateUpdate");
+        times.Slow("Update");
+        Assert.EndsWith("    our pages 2.0\n    3 frames over 16 ms, most of each in Update 2, LateUpdate 1", times.Tell("Hamlet"));
     }
 
     [Fact]

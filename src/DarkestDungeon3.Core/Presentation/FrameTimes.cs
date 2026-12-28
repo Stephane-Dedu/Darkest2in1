@@ -12,6 +12,7 @@ public sealed class FrameTimes
     private const double Step = 0.25;
     private readonly int[] _counts = new int[1001];
     private readonly Dictionary<string, double> _parts = new();
+    private readonly Dictionary<string, int> _slow = new();
     private double _total, _waiting, _worst;
     private int _cleanups;
 
@@ -35,6 +36,16 @@ public sealed class FrameTimes
         _parts[part] = sum + milliseconds;
     }
 
+    /// <summary>The processor alone needs longer than this for a frame that is felt.</summary>
+    public const double Felt = 16.0;
+
+    /// <summary>A frame that was felt, by what took most of it.</summary>
+    public void Slow(string most)
+    {
+        _slow.TryGetValue(most, out int count);
+        _slow[most] = count + 1;
+    }
+
     /// <summary>The time that this share of the frames stayed under.</summary>
     public double Under(double share)
     {
@@ -53,7 +64,11 @@ public sealed class FrameTimes
         var parts = _parts.Select(p => (p.Key, Each: p.Value / Frames)).Where(p => p.Each >= .05)
             .OrderByDescending(p => p.Each).ThenBy(p => p.Key, StringComparer.Ordinal).Take(12)
             .Select(p => p.Key + " " + p.Each.ToString("0.0#", CultureInfo.InvariantCulture)).ToList();
-        return parts.Count == 0 ? told : told + "\n    " + string.Join(", ", parts);
+        if (parts.Count > 0) told += "\n    " + string.Join(", ", parts);
+        if (_slow.Count > 0)
+            told += FormattableString.Invariant($"\n    {_slow.Values.Sum()} frames over {Felt:0} ms, most of each in ")
+                + string.Join(", ", _slow.OrderByDescending(s => s.Value).ThenBy(s => s.Key, StringComparer.Ordinal).Take(8).Select(s => s.Key + " " + s.Value));
+        return told;
     }
 }
 

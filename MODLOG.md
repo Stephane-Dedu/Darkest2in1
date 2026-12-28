@@ -13759,4 +13759,7 @@ them two-sided, so 131,892 were skinned on the processor, 90,000 points in 21 pa
   the mail cape sank into it. Then each triangle whose back can be seen gets one.
 - 21,643 triangles, 20,820 points. Beside the full model, enlarged two and a half times, only small folds differ; at the game's size nothing (portraits, three poses of a fight in the stand-in).
 - `SoulsHeroClasses.ModelPath` takes `sir_vilhelm_light.gltf` where it lies beside the export. What it saves is for the next session's `speed.txt` to say.
+- **The Shieldbreaker had a point for every corner of every triangle**: 35,613, each moved by its bones in every frame, where DD2's own heroes have 9,000 to 18,000. Those that are the same in
+  everything are one now as her file is read (`ShieldbreakerModelData.Weld`): 10,420 points for the same 11,871 triangles, corner for corner.
+- The speed report counts the frames that are felt (over 16 ms of the processor's time) for each activity, by what took most of each.
 
