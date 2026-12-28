@@ -1,24 +1,22 @@
-# Handoff, 28 December 2026
+# Handoff, 28 December 2026 (evening edition)
 
-Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (1.2 MB: read its last ten entries, search the rest), the checklist
-is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are in `tools/handoff_history.md`.
+Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten entries, search the rest), the checklist is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are
+in `tools/handoff_history.md`.
 
-## Now (28 December, 03:10; a wake-up message starts here)
-The owner, 27 December evening: "this is still too low quality" (the Sprawl's gate), "you can also iterate so each little detail is high
-quality, in every regions", "can you auto continue, when limits hits then resets? also show me the whole list of the rest of what need to be
-implem". So carry on without asking, commit and push often, and show them pictures drawn at the game's real quality (`DRAFT=1 LEAN=0`).
-1. **Installed 28 December, 03:05:** build `8690e4a` and all the new art (packs `dd2_city`, `dd2_farm`, `dd2_forest`, `dd2_coast`, `camp`, `gates`,
-   `props`). Nobody has played it yet. Back: `rollback-307d155` in the scenery folder and `*.307d155-rollback` beside the plugin, always both.
-2. New in it: sharp places, camps, gates and objects; heroes who speak (road, fire, fights, Hamlet, stagecoach); close-ups; what a curio gives.
-3. Then the list below from "Sharper loading page" downwards.
+## Now (28 December, 14:50; a wake-up message starts here)
+Carry on without asking, commit and push often, install only while the game is closed.
+1. **Installed 28 December, 14:46:** build `af2371a` (plugin, `data/zones.json`). Back: `*.59932f4-rollback` beside the plugin, older ones too.
+2. **The owner played last** at 11:58 to 12:05 with build `a60468f`: one fight with the Highwayman, no error, 10.7 ms a frame. Their word on the pilot is awaited; if they like it, the other heroes follow.
+3. **New since then:** bosses and visitors as strong as the quest's level asks; a second boss in each region, each boss in a place of its own; saving on a thread of its own; bodies learnt while nobody strikes; the
+   Shieldbreaker's points welded.
+4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). Put both beside his export in `game\PrivateHeroModels\sir_vilhelm\`.
+5. **Next:** the Darkest Dungeon's four quests in places of their own, then the list below.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
-- **Source**: `main`, which holds Codex's branch `codex/expedition-continuation` too. Leave the old `mod` checkout on the PC and its local
-  changes intact.
-- **Installed on the owner's PC:** build `8690e4a` with the new art, see "Now". The last one the owner played is `307d155` (27 December, from 18:25).
-- Last checks, in the cloud: Core 1,868 of 1,868, Ui 269 of 270 (one needs Windows), 113 hooks fit and the same 14 cannot be checked under Mono.
-- `[?]` in PARITY means built and checked on drawn pictures, not yet confirmed by the owner. Most of December is `[?]`.
+- **Source**: `main`, which holds Codex's branch `codex/expedition-continuation` too. Leave the old `mod` checkout on the PC and its local changes intact.
+- Last checks, in the cloud: Core 1,956 of 1,956, Ui 269 of 270 (one needs Windows), 119 hooks fit and the same 15 cannot be checked under Mono.
+- `[?]` in PARITY means built and checked on drawn pictures or on the bench, not yet confirmed by the owner. Most of December is `[?]`.
 
 ## The owner's words that rule now
 Newest wins.
@@ -35,42 +33,42 @@ Newest wins.
 - 27 Dec, 09:25 and 09:29: new rooms and corridors are built from DD2's scenery like the present ones. Monsters: "DD1 skills on DD2 bodies
   first". A model made from DD1's drawing only for doubtful ones (gargoyle, Fungal Scratcher, Drowned Thrall, sea snail), and only after
   the owner has liked a test picture.
-- 27 Dec, 10:11, on Sir Vilhelm: "for later on, we need to make him more darkest dungeon 2 style if possible, maybe remaking his entire
-  model if necessary". Show a picture before changing him in the game.
+- 27 Dec, 21:07 and 21:24: "this is still too low quality", "you can also iterate so each little detail is high quality, in every regions". Show pictures at the game's real
+  sharpness (`DRAFT=1 LEAN=0`).
+- 28 Dec, 06:24: skills in the Guild are chosen by a click, as in DD1. 28 Dec, 06:53: no work on new regions of our own for now.
+- 28 Dec, 07:06 and 07:09: "dynamic combat". The Highwayman is the pilot: a breath at the touch and the body thrown, a ball seen in flight, marks that stay, sparks on a shield, a chip out of
+  the wall. Order set then: the pilot, small fixes, a second boss in each region, the Darkest Dungeon's own quests.
+- 28 Dec, 11:02: "will need to see that ingame; for the dodge, maybe sideway would look better than matrix dodge" (built).
+- Sir Vilhelm: the owner asked for a rebuild in his exact design. That is not done here, under any name: his file in the owner's game stays what it is and may be made lighter; a knight of our
+  own ("Osric Vane, the Snuffer") is an idea only. Figures in films are practice figures of our own, and the owner is told so.
 - Saves: estates 1 and 3 are the owner's, and so are slots 9 and 10 (their own test estates). Estate 2 is for tests.
 
 ## After the owner's next test
 Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (beside the estates). Look for:
-1. `[letters] headings and texts in DD1's letters`. This is the first time the real engine opens `letters.bundle`. A `[letters]` warning
-   means DD2's fonts stayed; a file `letters.trying` beside the estates means the engine died while opening it, and the mod leaves it alone
-   from then on.
-2. No `stuck death` lines. In build `0f3fe7b` a DD1 monster killed by blight stood dead for 8 seconds; `Dd2/BorrowedBodies.cs` repairs it.
-3. The end of a mission shows the real place left and right of the page (`ExpeditionViewStage.Farewell`), and on "Quest Complete" the
-   skills underneath no longer react.
-4. `[speed] The longest frames`. Before this build: road 8.5 to 9 ms a frame, fights 10.8 to 11.2, single frames of 0.13 to 0.48 s on
-   loading pages and up to 0.38 s on the results page.
+1. **The long frames of a fight** (145 to 576 ms inside "DD3 expedition fight camera"; cause unknown). The report splits them now: `of it: seeing / its passes / handed over / listeners`, the card's
+   memory, pictures made anew, and how many frames took over 16 ms and why.
+2. "the campaign saved", "DD1's words read", and any click of ours over 20 ms: named in the same report.
+3. A boss: does it stand in its place, does the fight begin at once, is it as hard as it should be (MODLOG, the tables of 28 December).
+4. No `stuck death` lines, no `[letters]` warning.
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **New places** (gap 8). `tools/artkit`: `things.py` takes DD2's models, `fresh.py` bakes them sharp, `gates.py` is the example of a whole
-   scene; `again.py` repaints one that exists. The Sluice and more rooms a region.
-3. `block_move`: an afflicted friend who will not give way when the player moves a hero in a fight (rule in MODLOG "Heroes who speak").
-4. **Sharper loading page.** It shows `preview-<zone>.jpg` (1074 wide) from pack `estate`. Make stills about 2560 wide in the stand-in
-   (`raw=name`) and read them first in `ExpeditionMapArt.Region`.
-5. **A way back for trinkets lost in a wipe** (gap 5): DD1's Shrieker, `plot_trinket_retention_0/1/2`. Today `Core Homecoming.cs` loses them.
-6. **Sir Vilhelm's new look.** He costs 2.5 to 3 ms a frame in fights (65,946 triangles; 15 to 20 thousand would do). Two ways: DD2's
-   proportions and bolder paint on his model, or a new model on DD2's Crusader skeleton with his helmet, mantle and Onyx Blade.
-7. **Speed:** the long frames on loading pages and the results page.
-8. The rest of the nine gaps: money that forces a choice, second bosses, the Mountain's own places.
+2. **The Darkest Dungeon's four quests** in places of their own, played through: DD2's cult arenas and the five bosses of its Mountain.
+3. Lairs built for the bosses alone, from DD2's own arenas; more rooms; the Sluice.
+4. The brigands' attack on the town. DD1's rules still missing: trinkets against one kind of monster and for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`, "monsterType"), experienced recruits
+   with trained skills and steel, a town that stands still when a quest did not count, DD1's question before the provisioner.
+5. The pilot's blows for the other heroes, if the owner likes them.
+6. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY).
+7. The owner's later ideas: Haunting Memories, Faded Memory, DD2's shop supplies on curios, inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant.
 
-Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrificial Host" show their name instead of a picture; plot
-quests' "trinket of rarity" rewards show "?"; the lit beacon's flame stands still; black shapes in front hide heroes at rest in some halls.
+Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrificial Host" show their name instead of a picture; plot quests' "trinket of rarity" rewards show "?"; the lit beacon's flame
+stands still; black shapes in front hide heroes at rest in some halls.
 
 ## Traps
 - **The original checkout on the PC is old.** `C:\Users\Piral\DarkestDungeon3\mod` stands at `b453e9d`
   with local changes and private art. A build from there would overwrite the installed mod. Use the separate
   `dd3-codex` worktree. Leave the owner's original checkout intact.
-- **The PC's C: drive is nearly full** (1.4 GB free on 27 December). Put nothing big there. D: has 9.6 GB.
+- **The PC's C: drive is nearly full** (1.3 GB free on 28 December; the owner was told). Put nothing big there. D: has 8.7 GB.
 - The painted packs are not in Git: `D:\CodexArtifacts\DarkestDungeon3\painted-scenery-1` (config `PaintedSceneryFolder`). Neither are
   Sir Vilhelm's model (`game\PrivateHeroModels`) and the letters (`letters.bundle`, made by `tools/artkit/letters.py`).
 - Never commit game files, extracted art or decompiled code; the repository is public.
