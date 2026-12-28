@@ -248,12 +248,12 @@ public class TrinketPoolTests
         var known = new HashSet<string>(Trinkets.Select(t => t.Id));
         foreach (string zone in new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" })
         {
-            var trophies = ZoneBase.TrophiesOf(zone);
+            var trophies = ZoneBase.BossesOf(zone)[0].Trophies;
             Assert.Equal(2, trophies.Count);
             Assert.All(trophies, id => Assert.True(known.Contains(id) && TrinketPool.HasOwner(id), id));
             var estate = new Estate { Seed = 3 };
             estate.ZoneXp[zone] = dd1.ZoneLevelThresholds.Last();
-            QuestOffer Lair() => QuestBoard.PlotOffers(estate, dd1, new[] { zone }).Single(q => q.Dungeon == zone && q.Type == "kill_boss");
+            QuestOffer Lair() => QuestBoard.PlotOffers(estate, dd1, new[] { zone }).Single(q => q.Dungeon == zone && q.BossId == ZoneBase.BossesOf(zone)[0].Key);
             var weakest = Lair();
             Assert.DoesNotContain(weakest.Rewards, r => r.Id != null && trophies.Contains(r.Id));
             estate.CompletedPlotQuests.Add(weakest.PlotId);
@@ -262,8 +262,8 @@ public class TrinketPoolTests
             Assert.Equal(5, strongest.Difficulty);
             Assert.Contains(Assert.Single(strongest.Rewards, r => r.Type == "trinket" && r.Id != null && r.Id.StartsWith("trinket_")).Id, trophies);
         }
-        Assert.Empty(ZoneBase.TrophiesOf("crypts"));
-        Assert.Empty(ZoneBase.TrophiesOf(null));
+        Assert.Empty(ZoneBase.BossesOf("crypts"));
+        Assert.Empty(ZoneBase.BossesOf(null));
     }
 
     [Fact]

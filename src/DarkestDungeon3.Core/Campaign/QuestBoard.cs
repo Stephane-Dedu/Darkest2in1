@@ -117,23 +117,24 @@ public static class QuestBoard
             yield return PlotOffer(estate, dd1, p);
         }
 
-        // Extra zones (DD2 regions): their lair boss, one tier at a time at zone levels 2, 4 and 6 like DD1's bosses,
-        // paying what the borrowed DD1 zone's boss quest of that tier pays (its boss-only trinket is the lair boss's own).
+        // Extra zones (DD2 regions): their two bosses, each one tier at a time, at the zone levels of DD1's bosses, paying
+        // what the borrowed DD1 zone's boss quest of that tier pays (its boss-only trinket is the lair boss's own).
         foreach (var zone in open.Where(Dungeon.ZoneBase.IsExtra))
+        foreach (var boss in Dungeon.ZoneBase.BossesOf(zone))
         {
-            string boss = Dungeon.ZoneBase.BossOf(zone);
-            if (boss == null) continue;
             int level = dd1.ZoneLevel(estate.ZoneXp.TryGetValue(zone, out var zx) ? zx : 0);
             for (int tier = 1; tier <= 3; tier++)
             {
-                string id = $"region_{zone}_boss_{tier}";
+                string id = boss.QuestId(zone, tier);
                 if (estate.CompletedPlotQuests.Contains(id)) continue;
-                if (level < tier * 2) break;
+                if (level < boss.ZoneLevel(tier)) break;
                 int difficulty = Difficulties[tier - 1];
                 string baseZone = Dungeon.ZoneBase.Of(zone);
-                var model = dd1.Goals.Plot.FirstOrDefault(p => p.Dungeon == baseZone && p.Type == "kill_boss" && p.Progression && p.Difficulty == difficulty);
+                var models = dd1.Goals.Plot.Where(p => p.Dungeon == baseZone && p.Type == "kill_boss" && p.Progression && p.Difficulty == difficulty)
+                    .OrderBy(p => p.ZoneLevel).ToList();
+                var model = models.Count == 0 ? null : models[Math.Min(boss.Second ? 1 : 0, models.Count - 1)];
                 int seed = estate.NextSeed();
-                var trophies = Dungeon.ZoneBase.TrophiesOf(zone);
+                var trophies = boss.Trophies;
                 yield return new QuestOffer
                 {
                     Id = "plot:" + id,
@@ -144,7 +145,7 @@ public static class QuestBoard
                     MapSeed = seed,
                     IsPlot = true,
                     PlotId = id,
-                    BossId = boss,
+                    BossId = boss.Key,
                     ResolveXp = model?.ResolveXp ?? 4 << (tier - 1),
                     Rewards = model?.Rewards.Where(r => !IsTrophy(r) || trophies.Count > 0)
                                   .Select(r => new Reward(r.Type, r.Amount, IsTrophy(r) ? new Rng(seed).Pick(trophies) : r.Id)).ToList()

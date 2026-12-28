@@ -26,17 +26,14 @@ public static class CaretakerGoals
     {
         var goals = new List<CaretakerQuestGoal>();
         foreach (var zone in CampaignRegions.Options.Where(ZoneBase.IsExtra).Distinct())
-        {
-            string boss = ZoneBase.BossOf(zone);
-            if (boss == null) continue;
+        foreach (var boss in ZoneBase.BossesOf(zone))
             for (int tier = 1; tier <= 3; tier++)
             {
-                string id = $"region_{zone}_boss_{tier}";
+                string id = boss.QuestId(zone, tier);
                 bool complete = estate.CompletedPlotQuests.Contains(id);
                 if (CampaignRegions.Enabled(estate, zone) || complete)
-                    goals.Add(new CaretakerQuestGoal { Id = id, Region = zone, BossId = boss, Tier = tier, Complete = complete });
+                    goals.Add(new CaretakerQuestGoal { Id = id, Region = zone, BossId = boss.Key, Tier = tier, Complete = complete });
             }
-        }
         foreach (var plot in dd1.Goals?.Plot ?? Enumerable.Empty<PlotQuest>())
         {
             if (!plot.Progression || (plot.Type == "explore" && plot.MapName == null)) continue;

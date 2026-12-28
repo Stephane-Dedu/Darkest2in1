@@ -74,17 +74,17 @@ internal static class Ancestor
     {
         // DD2 has words for some goals in a region, and DD1 for the zone it stands in for: DD2's first, then either.
         string goal = quest.Type == "inventory_activate" ? RegionNarration.Activate : quest.Type;
-        var own = RegionNarration.Lines(quest.Dungeon, goal);
+        var own = RegionNarration.Lines(quest.Dungeon, goal, quest.BossId);
         bool ownFirst = own.Count > 0 && (!own.Any(Estate.Narrated.ContainsKey) || Luck.Chance(.5));
-        if (ownFirst && RegionLine(quest.Dungeon, goal)) return;
-        if (!Dd1Line(quest, "quest_start", QuestTags(quest))) RegionLine(quest.Dungeon, goal);
+        if (ownFirst && RegionLine(quest.Dungeon, goal, quest.BossId)) return;
+        if (!Dd1Line(quest, "quest_start", QuestTags(quest))) RegionLine(quest.Dungeon, goal, quest.BossId);
     }
 
     /// <summary>A fight begins. <paramref name="lair"/>: with the quest's boss. <paramref name="visitor"/>: with one of
     /// DD1's wandering bosses.</summary>
     public static void Fight(QuestOffer quest, bool lair, string visitor = null)
     {
-        if (lair && ZoneBase.IsExtra(quest.Dungeon)) RegionLine(quest.Dungeon, RegionNarration.LairBattle);
+        if (lair && ZoneBase.IsExtra(quest.Dungeon)) RegionLine(quest.Dungeon, RegionNarration.LairBattle, quest.BossId);
         else Dd1Line(quest, "combat_start", Names(lair ? quest.BossId : visitor), waits: visitor != null);
     }
 
@@ -144,8 +144,8 @@ internal static class Ancestor
         return true;
     }
 
-    private static bool RegionLine(string zone, string occasion) =>
-        Estate != null && RegionNarration.Next(zone, occasion, Estate.Narrated, Luck) is { } entry && Dd2Line(entry);
+    private static bool RegionLine(string zone, string occasion, string boss = null) =>
+        Estate != null && RegionNarration.Next(zone, occasion, Estate.Narrated, Luck, boss) is { } entry && Dd2Line(entry);
 
     private static bool Dd2Line(string entry)
     {

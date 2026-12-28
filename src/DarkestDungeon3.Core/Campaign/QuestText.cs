@@ -17,7 +17,8 @@ public static class QuestText
         ["dd2_city:cleanse3"] = "No more sermons. Clear every street, every cellar and every pulpit.",
         ["dd2_city:gather"] = "Relics of the Light lie in the ash, and the faithful would sooner burn them than share them. Bring them home.",
         ["dd2_city:activate"] = "They have turned the altars into kindling for their new god. Cleanse them before the last one burns.",
-        ["dd2_city:kill_boss"] = "Somewhere in the stacks the Librarian reads on while his books burn around him. Close the last chapter.",
+        ["dd2_city:librarian"] = "Somewhere in the stacks the Librarian reads on while his books burn around him. Close the last chapter.",
+        ["dd2_city:exemplar"] = "The Cult has raised something among the ruins that they call perfect. The faithful climb onto its altar singing. Break it before the song spreads.",
         ["dd2_farm:explore1"] = "The fields are ripe and nobody sane would touch them. Look around, touch nothing, come back.",
         ["dd2_farm:explore2"] = "The rot has a heart somewhere among the barns. Walk the lanes until you know where it beats.",
         ["dd2_farm:explore3"] = "From the mill to the last fence every furrow is fouled. Chart all of it.",
@@ -26,7 +27,8 @@ public static class QuestText
         ["dd2_farm:cleanse3"] = "The tables, the cooks and the guests. Leave no mouth to feed.",
         ["dd2_farm:gather"] = "A little clean grain is left in the lofts. Take it before the rot does, or the Hamlet will starve.",
         ["dd2_farm:activate"] = "They pray to their hunger at shrines of bone and fat. Knock them down.",
-        ["dd2_farm:kill_boss"] = "A child sits in the middle of the harvest, and everyone who looks at it grows hungry. Do not look for long.",
+        ["dd2_farm:harvest_child"] = "A child sits in the middle of the harvest, and everyone who looks at it grows hungry. Do not look for long.",
+        ["dd2_farm:meat_hook"] = "Someone keeps a butcher's yard behind the barns, and the meat on its posts is fresh. Follow the drag marks. Mind the chain.",
         ["dd2_forest:explore1"] = "The old battlefield has grown over, and the roots have kept the dead. Go in a little way. Come out again.",
         ["dd2_forest:explore2"] = "Paths close behind you here. Mark the trees, count the graves, and find a way through.",
         ["dd2_forest:explore3"] = "The forest has swallowed a whole campaign. Walk its lines from end to end and draw what you see.",
@@ -35,7 +37,8 @@ public static class QuestText
         ["dd2_forest:cleanse3"] = "Every root here has a soldier in it. Dig them out, all of them.",
         ["dd2_forest:gather"] = "The army's medicine never reached the front. Find it before the roots do.",
         ["dd2_forest:activate"] = "The fallen lie where they fell, and sickness grows on them like moss. Treat the bodies before it spreads.",
-        ["dd2_forest:kill_boss"] = "The General sleeps beneath the roots, and the forest dreams of war. Wake him.",
+        ["dd2_forest:dreaming_general"] = "The General sleeps beneath the roots, and the forest dreams of war. Wake him.",
+        ["dd2_forest:mother_of_threads"] = "Two sisters share one body where the roots are thickest. One breeds spiders, the other breeds mould, and both are sewing shrouds. Cut the thread.",
         ["dd2_coast:explore1"] = "The fog came in with the tide and never left. Walk the piers as far as you can see, which is not far.",
         ["dd2_coast:explore2"] = "Past the drowned houses a bell still rings. Find out who is ringing it.",
         ["dd2_coast:explore3"] = "Every pier, every cave and every wreck. Draw the coast before the sea takes it.",
@@ -44,7 +47,8 @@ public static class QuestText
         ["dd2_coast:cleanse3"] = "Leave the beach so red that the tide thinks twice.",
         ["dd2_coast:gather"] = "The Ancestor's cargo still washes ashore, crate by crate. Get to it before the fisherfolk do.",
         ["dd2_coast:activate"] = "The old wards along the shore have gone dark. Light them, and the water will keep its distance.",
-        ["dd2_coast:kill_boss"] = "A shadow as long as the pier has been seen beneath it. Bring a long spear." };
+        ["dd2_coast:leviathan"] = "A shadow as long as the pier has been seen beneath it. Bring a long spear.",
+        ["dd2_coast:archduke"] = "A nobleman has taken the caves below the cliffs. His guests arrive by night and never leave, and his glass is never empty. Decline the invitation in person." };
 
     public static string Id(QuestOffer quest)
     {
@@ -57,17 +61,12 @@ public static class QuestText
     {
         string name = text("town_quest_name_" + Id(quest));
         if (name != null && name.Length > 0) return name;
-        if (quest.Type == "kill_boss")
-        {
-            string plotId = quest.PlotId;
-            if (plotId != null && plotId.StartsWith("region_", StringComparison.Ordinal))
-            {
-                string boss = ZoneBase.BossOf(quest.Dungeon);
-                if (boss != null) return "Kill the " + Words(boss);
-            }
-        }
-        return Words(quest.Type);
+        return quest.Type == "kill_boss" && quest.BossId != null && quest.PlotId?.StartsWith("region_", StringComparison.Ordinal) == true
+            ? "Kill the " + Boss(quest.BossId) : Words(quest.Type);
     }
+
+    /// <summary>A boss as the letters, goals and tips call it: "Mother of Threads" for mother_of_threads.</summary>
+    public static string Boss(string key) => Words(Expedition.ZoneEncounters.BossKey(key)).Replace(" Of ", " of ").Replace(" The ", " the ");
 
     public static string Description(QuestOffer quest, Func<string, string> text)
     {
@@ -77,7 +76,7 @@ public static class QuestText
             dd1 = $"{dd1}\n\n{Dd1Format.Fill(text("town_quest_trinket_retention_description_format"), quest.Stolen.Count)}".Trim();
         if (dd1Plot || !ZoneBase.IsExtra(quest.Dungeon)) return string.IsNullOrEmpty(dd1) ? null : dd1;
         string kind = quest.Type is "explore" or "cleanse" ? quest.Type + Math.Max(1, Math.Min(3, quest.Length))
-            : quest.Type == "inventory_activate" ? "activate" : quest.Type;
+            : quest.Type == "inventory_activate" ? "activate" : quest.Type == "kill_boss" ? quest.BossId : quest.Type;
         return Regions.TryGetValue(quest.Dungeon + ":" + kind, out var line) ? line : null;
     }
 

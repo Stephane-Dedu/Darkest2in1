@@ -30,6 +30,10 @@ namespace Run
         /// <summary>Who stands against them (foes=…), front rank first: DD1's monsters on the bodies the mod gives them, or DD2's own by their ids.</summary>
         public static readonly List<string> Foes = new();
         static readonly List<(ActorBhv Figure, Dd1FoeLooks.Look Look)> looks = new();
+        /// <summary>How many ranks one of DD2's own takes.</summary>
+        static int SizeInDd2(string id) => System.IO.Directory.GetFiles(UnityEngine.Application.streamingAssetsPath + "/Excel", "*.csv", System.IO.SearchOption.AllDirectories)
+            .SelectMany(DarkestDungeon3.Core.Dd2Data.Dd2Tables.BlockLines).Where(b => b.Item1 == id && b.Item2 == "ActorDataClass").SelectMany(b => b.Item4)
+            .Where(l => l[0] == "m_Size").Select(l => int.Parse(l[1])).DefaultIfEmpty(1).First();
         static void Oppose()
         {
             // DD2 turns this side like the heroes' and mirrors it.
@@ -37,7 +41,7 @@ namespace Run
             foreach (string id in Foes)
             {
                 string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family); string info = Session.Current.Dd1.PathOf("monsters", family, id, id + ".info.darkest");
-                int size = System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : 1;
+                int size = System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : SizeInDd2(id);
                 var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
                 a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
                 if (body is { AsItIs: false }) looks.Add((a, new Dd1FoeLooks.Look(a, body)));

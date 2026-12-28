@@ -42,7 +42,7 @@ public static class QuestProgress
             case "cleanse":
                 return Say("plural_battle_room", "Complete %.0f%% of room battles.", Share(goal, 1f));
             case "kill_boss":
-                return $"Kill the {Words(ZoneEncounters.BossKey(quest.BossId))}.";
+                return $"Kill the {QuestText.Boss(quest.BossId)}.";
             case "gather" when goal != null:
                 return Counted("gather", "Gather", "str_inventory_title_quest_item" + goal.QuestItem, goal.QuestItem);
             case "activate" or "inventory_activate" when goal != null:

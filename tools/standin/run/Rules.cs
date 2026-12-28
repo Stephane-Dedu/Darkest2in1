@@ -105,13 +105,14 @@ namespace Run
         static Dictionary<string, List<(string, string)>> Texts()
         {
             var all = new Dictionary<string, List<(string, string)>>();
-            foreach (var file in Directory.GetFiles(UnityEngine.Application.streamingAssetsPath + "/Excel", "*.csv", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+            // What a run of the ordinary kind brings (the Cult's great ones, the Bounty Hunter) comes last and takes the place of what is there.
+            foreach (var file in Directory.GetFiles(UnityEngine.Application.streamingAssetsPath + "/Excel", "*.csv", SearchOption.AllDirectories).OrderBy(f => f.Contains("/expedition/")).ThenBy(f => f, StringComparer.Ordinal))
             {
-                if (file.Contains("/kingdom/") || file.Contains("/expedition/")) continue; string id = null, word = null; var lines = new System.Text.StringBuilder();
+                if (file.Contains("/kingdom/")) continue; bool instead = file.Contains("/expedition/"); string id = null, word = null; var lines = new System.Text.StringBuilder();
                 foreach (var line in File.ReadLines(file))
                 {
                     if (line.StartsWith("element_start,", StringComparison.Ordinal)) { var p = line.Split(','); (id, word) = (p[1].Trim(), p[2].Trim()); lines.Clear(); }
-                    else if (line.StartsWith("element_end", StringComparison.Ordinal)) { if (id != null) { if (!all.TryGetValue(word, out var of)) all[word] = of = new(); of.Add((id, lines.ToString())); } id = null; }
+                    else if (line.StartsWith("element_end", StringComparison.Ordinal)) { if (id != null) { if (!all.TryGetValue(word, out var of)) all[word] = of = new(); if (instead) of.RemoveAll(t => t.Item1 == id); of.Add((id, lines.ToString())); } id = null; }
                     else if (id != null) lines.Append(line.TrimEnd(',', ' ', '\r')).Append('\n');
                 }
             }

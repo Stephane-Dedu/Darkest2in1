@@ -16,6 +16,8 @@ public sealed class FightPlan
     public FightKind Kind;
     /// <summary>Keep the native arena, camera lighting and enemy art for a DD2 destination.</summary>
     public bool NativePresentation;
+    /// <summary>The boss needs nothing of its arena but the looks.</summary>
+    public bool ArenaIsScenery;
     /// <summary>DD2 enemies translated from a rolled DD1 encounter (front rank first); when set, they are the
     /// battle and <see cref="Battle"/> is only the fallback.</summary>
     public List<string> Enemies;
@@ -27,7 +29,7 @@ public sealed class FightPlan
     /// so it takes the emptiest one: a full arena's hundred pieces of scenery only made the fight start late. A boss of
     /// DD2's keeps its lair, which may hold more than scenery.</summary>
     public IEnumerable<string> ArenasToLoad(bool inPlace) =>
-        inPlace && (Kind != FightKind.Boss || Enemies != null) ? new[] { BareArena }.Concat(Arenas) : Arenas;
+        inPlace && (Kind != FightKind.Boss || Enemies != null || ArenaIsScenery) ? new[] { BareArena }.Concat(Arenas) : Arenas;
 
     public bool IsTable => Battle != null && Battle.StartsWith("table:", StringComparison.Ordinal);
     public string BattleId => Battle?.Substring(Battle.IndexOf(':') + 1);
@@ -47,8 +49,8 @@ public sealed class ZoneEncounters
         var z = new ZoneEncounters { _root = JObject.Parse(json) };
         foreach (var p in (z._root["zones"] as JObject)?.Properties() ?? Enumerable.Empty<JProperty>())
         {
-            Core.Dungeon.ZoneBase.Register(p.Name, (string)p.Value["dd1_zone"], (string)p.Value["region_boss"]);
-            Core.Dungeon.ZoneBase.RegisterTrophies(p.Name, (p.Value["boss_trinkets"] as JArray)?.Select(t => (string)t).ToList());
+            Core.Dungeon.ZoneBase.Register(p.Name, (string)p.Value["dd1_zone"], (p.Value["lairs"] as JArray)?.Select((lair, i) =>
+                new Core.Dungeon.LairBoss((string)lair["boss"], i > 0, (lair["trinkets"] as JArray)?.Select(t => (string)t).ToList())).ToList());
         }
         return z;
     }
@@ -92,7 +94,7 @@ public sealed class ZoneEncounters
             if (boss["arena"] != null) arenas.Insert(0, (string)boss["arena"]);
             yield return Finish(new FightPlan
             {
-                Battle = (string)boss["battle"], Kind = FightKind.Boss,
+                Battle = (string)boss["battle"], Kind = FightKind.Boss, ArenaIsScenery = (bool?)boss["scenery"] ?? false,
                 NativePresentation = Dungeon.ZoneBase.IsExtra(zone), Arenas = arenas,
             });
         }
@@ -113,6 +115,7 @@ public sealed class ZoneEncounters
         if (kind == FightKind.Boss && z?["bosses"]?[BossKey(dd1Boss) ?? ""] is JObject boss)
         {
             plan.Battle = (string)boss["battle"];
+            plan.ArenaIsScenery = (bool?)boss["scenery"] ?? false;
             if (boss["arena"] != null) plan.Arenas.Add((string)boss["arena"]);
             plan.Arenas.AddRange(Arenas(z, "room"));
             return Finish(plan);

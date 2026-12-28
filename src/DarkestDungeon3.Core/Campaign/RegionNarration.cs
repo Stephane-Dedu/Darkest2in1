@@ -33,6 +33,14 @@ public static class RegionNarration
             halfway: Several("biome_halfway_cave", 1, 3)),
     };
 
+    /// <summary>What is true of a region's second boss, on arrival and before its battle. The Exemplar he greets by himself (DD2's
+    /// narrator, whenever one appears in a fight); of the Mother and the Archduke neither game has a word.</summary>
+    private static readonly Dictionary<string, (string[] Arrival, string[] Battle)> Seconds = new()
+    {
+        ["exemplar"] = (new[] { "node_destination_cultist_territory_01", "node_activate_cultist_territory_general_01" }, Array.Empty<string>()),
+        ["meat_hook"] = (new[] { "kingdom_boss_reveal_beastmen_01" }, new[] { "boss_appear_rot_claw_elite_01", "boss_battle_start_beastmen_alpha_01" }),
+    };
+
     /// <summary>What the Ancestor says of a DD1 zone's halls, tombs and swine that the region has none of.</summary>
     private static readonly Dictionary<string, HashSet<string>> Untrue = new()
     {
@@ -73,8 +81,13 @@ public static class RegionNarration
         Enumerable.Range(first, last - first + 1).Select(n => $"{name}_{n:00}").ToArray();
 
     /// <summary>DD2's narration entries for a region and an occasion, none for a DD1 zone.</summary>
-    public static IReadOnlyList<string> Lines(string zone, string occasion) =>
-        zone != null && occasion != null && Own.TryGetValue(zone, out var lines) && lines.TryGetValue(occasion, out var found) ? found : Array.Empty<string>();
+    /// <param name="boss">Whose lair it is, where the occasion is one of a lair's: what is said of the first boss is not true of the second.</param>
+    public static IReadOnlyList<string> Lines(string zone, string occasion, string boss = null)
+    {
+        if (occasion is Lair or LairBattle && boss != null && Dungeon.ZoneBase.BossesOf(zone).Any(b => b.Second && b.Key == boss))
+            return !Seconds.TryGetValue(boss, out var his) ? Array.Empty<string>() : occasion == Lair ? his.Arrival : his.Battle;
+        return zone != null && occasion != null && Own.TryGetValue(zone, out var lines) && lines.TryGetValue(occasion, out var found) ? found : Array.Empty<string>();
+    }
 
     /// <summary>Whether a line DD1 wrote for the zone that <paramref name="zone"/> borrows is true of it.</summary>
     public static bool Suits(string zone, string audioEvent) =>
@@ -82,9 +95,9 @@ public static class RegionNarration
 
     /// <summary>The line he has said least often in this campaign: the first of them to begin with, any of them later. Null
     /// where DD2 has none.</summary>
-    public static string Next(string zone, string occasion, IReadOnlyDictionary<string, int> said, Rng rng)
+    public static string Next(string zone, string occasion, IReadOnlyDictionary<string, int> said, Rng rng, string boss = null)
     {
-        var lines = Lines(zone, occasion);
+        var lines = Lines(zone, occasion, boss);
         if (lines.Count == 0) return null;
         int Times(string line) => said.TryGetValue(line, out int times) ? times : 0;
         int least = lines.Min(Times);
@@ -100,6 +113,6 @@ public static class RegionNarration
         _ => null,
     };
 
-    public static IEnumerable<string> All => Own.Values.SelectMany(r => r.Values).SelectMany(l => l)
+    public static IEnumerable<string> All => Own.Values.SelectMany(r => r.Values).Concat(Seconds.Values.SelectMany(s => new[] { s.Arrival, s.Battle })).SelectMany(l => l)
         .Concat(new[] { Newcomer("runaway"), Newcomer("flagellant") }).Distinct();
 }

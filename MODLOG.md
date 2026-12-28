@@ -13776,3 +13776,35 @@ them two-sided, so 131,892 were skinned on the processor, 90,000 points in 21 pa
   background shows the same red line as before and is written in the log at the next save.
 - DD1's five tables of words are read ahead with the rest of the data (party names, curios and names of players were read on the first page that needed them).
 - The speed report names three more things: "the campaign saved", "DD1's words read", and the click or page behind any `OnGUI` of ours that took 20 ms or more.
+
+## 2026-12-28 · A second boss in each region
+
+DD1 has two bosses in each region: the first at the region's levels 2, 4 and 6, the second at 3, 5 and 7, each with quests of its own. The four regions had one. The second ones are DD2's own great
+creatures, whole, with their skills, bodies and sounds:
+
+| Region | First | Second | DD2's battle | Why there |
+|---|---|---|---|---|
+| Sprawl | Librarian | the Exemplar | `cultist_guardian_biome_3_boss_1` | The Ruins' second boss preaches too, and the Cult walks the Ruins |
+| Foetor | Harvest Child | the Meat Hook | `beastmen_boss` | A butcher among the barns (the Warrens' bosses are swine and flesh) |
+| Tangle | Dreaming General | the Mother of Threads | `coven_boss` | The Weald's Hag; DD2 fights her in the forest |
+| Shroud | Leviathan | the Archduke | `courtier_boss` | DD2 fights him on the coast |
+
+- `zones.json`: `lairs` (first, second) with the trinkets only they leave, in place of `region_boss` and `boss_trinkets`; `Core Dungeon/LairBoss`. Quests are called `region_<zone>_boss_<tier>` as before and
+  `region_<zone>_second_<tier>`. They pay what DD1's second boss of the borrowed zone pays; at champion level one of DD1's own boss trinkets (Prophet's Eye; Flesh's Heart or Wilbur's Flag; Hag's Ladle or
+  Fuseman's Matchstick; Siren's Conch or Crew's Bell). The Necromancer's Collar waits until trinkets against one kind of monster work.
+- The arenas DD2 made for these fights hold nothing but scenery (looked through: lights, models, mist), so the party fights where it stands, over the bare arena as in any other fight (`"scenery": true`).
+- **The three gangs belong to DD2's Kingdoms**, but their tables, bodies and sounds are read in every game. Two things of the Kingdoms had to be answered (`Dd2/GangsAbroad.cs`): what they do grows with the war's
+  "escalation" (dodge, poison, the Chevalier's dives), here with the quest's level; and the Crimson Curse, which changes by the day, drives out every disease and is spread by inns, is caught by nobody.
+- **The Cult's great ones** (Exemplar, Cardinal, Deacon, altar) are in `Excel/expedition/`, which DD2 reads for an ordinary run and the bench did not.
+- DD2's narrator greets the Exemplar by himself and has lines for the beasts; of the Mother and the Archduke neither game says a word, so on arrival there he keeps quiet.
+- What 24 to 32 fights each cost (life of the party; fights lost), as strong as `strength` makes them:
+
+| | apprentice | veteran | champion |
+|---|---|---|---|
+| Exemplar | 55 %, 0 | 51 %, 0 | 48 %, 0 |
+| Meat Hook | 54 %, 1 | 60 %, 1 | 61 %, 2 |
+| Mother of Threads | 56 %, 1 | 63 %, 1 | 62 %, 0 |
+| Archduke | 55 %, 4 | 45 %, 2 | 46 %, 3 |
+
+  The Archduke is won or lost by whether his guests are kept down.
+- Drawn in the stand-in, one room of each region: all four stand on their ranks and fit into the picture (it knows how many ranks DD2's own creatures take now).

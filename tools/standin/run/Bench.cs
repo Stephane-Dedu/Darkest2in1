@@ -425,6 +425,7 @@ namespace Run
                 }
             }
             ExpeditionCombatBalance._budget = new(ExpeditionCombatBalance._pending, line, ExpeditionCombatBalance._whole);
+            GangsGrowWithTheQuest.Otherwise = level;
             try { return Fight(string.Join(" ", line), line, level); }
             finally { ExpeditionCombatBalance.Clear(); }
         }

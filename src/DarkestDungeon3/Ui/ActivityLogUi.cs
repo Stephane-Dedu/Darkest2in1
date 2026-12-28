@@ -89,7 +89,7 @@ internal sealed class ActivityLogUi
                     if (g.BossId != null)
                     {
                         string tier = g.Tier == 1 ? "Apprentice" : g.Tier == 2 ? "Veteran" : "Champion";
-                        return $"Defeat the {HamletUi.Pretty(ZoneEncounters.BossKey(g.BossId))} in {session.Zones.ZoneName(g.Region)} ({tier}).";
+                        return $"Defeat the {QuestText.Boss(g.BossId)} in {session.Zones.ZoneName(g.Region)} ({tier}).";
                     }
                     if (g.Id == "plot_tutorial_crypts" && g.Region != "crypts")
                         return $"Successfully complete your first foray into {session.Zones.ZoneName(g.Region)}.";

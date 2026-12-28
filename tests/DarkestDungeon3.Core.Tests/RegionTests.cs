@@ -36,7 +36,7 @@ public class RegionTests
     {
         Assert.Equal("table:fanatic_mashes_normal", Zones.Plan("dd2_city", 1, FightKind.Hall, new Rng(1)).Battle);
         Assert.Equal("table:swine_mashes_hard_champions", Zones.Plan("dd2_cave", 5, FightKind.Hall, new Rng(1)).Battle);
-        var boss = Zones.Plan("dd2_city", 3, FightKind.Boss, new Rng(1), ZoneBase.BossOf("dd2_city"));
+        var boss = Zones.Plan("dd2_city", 3, FightKind.Boss, new Rng(1), ZoneBase.BossesOf("dd2_city")[0].Key);
         Assert.Equal("config:city_dungeon_3_a", boss.Battle);
         Assert.Contains("combat_arena_city_dungeon_interior", boss.Arenas);
         Assert.True(boss.NativePresentation);
@@ -71,7 +71,7 @@ public class RegionTests
         var plan = Zones.Plan(crow.Dungeon, crow.Difficulty, FightKind.Boss, new Rng(3), crow.BossId);
         Assert.Equal("config:carrion_my_wayward_son_c", plan.Battle); Assert.True(plan.NativePresentation);
         e.ZoneXp["dd2_cave"] = Dd1.ZoneLevelThresholds[6];
-        Assert.Null(ZoneBase.BossOf("dd2_cave"));
+        Assert.Empty(ZoneBase.BossesOf("dd2_cave"));
         Assert.DoesNotContain(QuestBoard.PlotOffers(e, Dd1, new[] { "dd2_cave" }), q => q.Dungeon == "dd2_cave" && q.Type == "kill_boss");
         // Existing saved Exemplar offers still have their explicit encounter, but new Sluice boards don't create them.
         Assert.Equal("config:cultist_guardian_biome_3_boss_1", Zones.Plan("dd2_cave", 5, FightKind.Boss, new Rng(3), "exemplar").Battle);
@@ -119,7 +119,7 @@ public class RegionTests
         estate.CompletedPlotQuests.Add(first.PlotId);
         Assert.DoesNotContain(QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }), q => q.Dungeon == "dd2_city" && q.Type == "kill_boss");
         estate.ZoneXp["dd2_city"] = Dd1.ZoneLevelThresholds[4];
-        var second = QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }).Single(q => q.Dungeon == "dd2_city" && q.Type == "kill_boss");
+        var second = QuestBoard.PlotOffers(estate, Dd1, new[] { "dd2_city" }).Single(q => q.Dungeon == "dd2_city" && q.BossId == "librarian");
         Assert.Equal(3, second.Difficulty);
     }
 }

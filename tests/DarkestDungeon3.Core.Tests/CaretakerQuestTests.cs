@@ -14,12 +14,14 @@ public class CaretakerQuestTests
     {
         var estate = new Estate();
         var goals = CaretakerGoals.Quests(estate, Dd1);
-        Assert.Equal(17, goals.Count);
+        Assert.Equal(29, goals.Count);
         foreach (var zone in CampaignRegions.Primary)
         {
             var lairs = goals.Where(g => g.Region == zone && g.BossId != null).ToList();
-            Assert.Equal(new[] { 1, 2, 3 }, lairs.Select(g => g.Tier));
-            Assert.All(lairs, g => Assert.Equal($"region_{zone}_boss_{g.Tier}", g.Id));
+            Assert.Equal(new[] { 1, 2, 3, 1, 2, 3 }, lairs.Select(g => g.Tier));
+            Assert.All(lairs.Take(3), g => Assert.Equal($"region_{zone}_boss_{g.Tier}", g.Id));
+            Assert.All(lairs.Skip(3), g => Assert.Equal($"region_{zone}_second_{g.Tier}", g.Id));
+            Assert.Equal(2, lairs.Select(g => g.BossId).Distinct().Count());
         }
         Assert.Equal("librarian", goals.First(g => g.Region == "dd2_city").BossId);
         Assert.Equal("harvest_child", goals.First(g => g.Region == "dd2_farm").BossId);

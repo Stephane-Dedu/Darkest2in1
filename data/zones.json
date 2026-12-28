@@ -10,8 +10,9 @@
     "and 'star_field' when the place gives way to the stars while they are there.",
     "old_road is DD1's opening raid in DD2's Tangle: who waits on the road ('hall') and at its end ('room'), front first.",
     "dd2_* zones are the main destinations, with DD1 areas optional: 'dd1_zone' is the DD1 zone whose maps,",
-    "curios, quest tables and loot they borrow; 'region_boss' is the lair boss their kill-boss quests send you to,",
-    "and 'boss_trinkets' are the DD2 trinkets only that boss leaves (one for its strongest quest, as DD1's bosses do)."
+    "curios, quest tables and loot they borrow; 'lairs' are the two bosses their kill-boss quests send you to (the first at",
+    "zone levels 2, 4 and 6, the second at 3, 5 and 7) with the trinkets only they leave (one for the strongest quest, as",
+    "DD1's bosses do; dd3_dd1_* are DD1's own). A boss's 'arena' with 'scenery' has nothing the fight needs."
   ],
   "zones": {
     "crypts": {
@@ -99,10 +100,12 @@
     },
     "dd2_city": {
       "name": "The Sprawl",
-      "blurb": "Burning streets ruled by the Fanatics. Lair boss: the Librarian.",
+      "blurb": "Burning streets ruled by the Fanatics. Bosses: the Librarian and the Exemplar.",
       "dd1_zone": "crypts",
-      "region_boss": "librarian",
-      "boss_trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"],
+      "lairs": [
+        { "boss": "librarian", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
+        { "boss": "exemplar", "trinkets": ["dd3_dd1_boss_prophet"] }
+      ],
       "arenas": {
         "hall": ["combat_arena_city_dungeon_exterior"],
         "room": ["combat_arena_city_dungeon_interior"]
@@ -113,15 +116,18 @@
         "5": { "hall": ["table:fanatic_mashes_hard_champions"], "room": ["table:fanatic_mashes_brutal_champions"] }
       },
       "bosses": {
-        "librarian": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" }
+        "librarian": { "battle": "config:city_dungeon_3_a", "arena": "combat_arena_city_dungeon_interior" },
+        "exemplar": { "battle": "config:cultist_guardian_biome_3_boss_1", "arena": "combat_arena_city_cultist", "scenery": true }
       }
     },
     "dd2_farm": {
       "name": "The Foetor",
-      "blurb": "Rotting farmland stalked by Plague Eaters. Lair boss: the Harvest Child.",
+      "blurb": "Rotting farmland stalked by Plague Eaters. Bosses: the Harvest Child and the Meat Hook.",
       "dd1_zone": "warrens",
-      "region_boss": "harvest_child",
-      "boss_trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"],
+      "lairs": [
+        { "boss": "harvest_child", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
+        { "boss": "meat_hook", "trinkets": ["dd3_dd1_boss_flesh", "dd3_dd1_boss_wilbur"] }
+      ],
       "arenas": {
         "hall": ["combat_arena_farm_dungeon_exterior"],
         "room": ["combat_arena_farm_dungeon_interior"]
@@ -132,15 +138,18 @@
         "5": { "hall": ["table:plague_eater_mashes_hard_champions"], "room": ["table:plague_eater_mashes_brutal_champions"] }
       },
       "bosses": {
-        "harvest_child": { "battle": "config:farm_dungeon_3", "arena": "combat_arena_farm_dungeon_interior" }
+        "harvest_child": { "battle": "config:farm_dungeon_3", "arena": "combat_arena_farm_dungeon_interior" },
+        "meat_hook": { "battle": "config:beastmen_boss", "arena": "combat_arena_farm_boss_beastmen", "scenery": true }
       }
     },
     "dd2_forest": {
       "name": "The Tangle",
-      "blurb": "War-torn woods haunted by the Lost Battalion. Lair boss: the Dreaming General.",
+      "blurb": "War-torn woods haunted by the Lost Battalion. Bosses: the Dreaming General and the Mother of Threads.",
       "dd1_zone": "weald",
-      "region_boss": "dreaming_general",
-      "boss_trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"],
+      "lairs": [
+        { "boss": "dreaming_general", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
+        { "boss": "mother_of_threads", "trinkets": ["dd3_dd1_boss_hag", "dd3_dd1_boss_cannon"] }
+      ],
       "arenas": {
         "hall": ["combat_arena_forest_dungeon_exterior"],
         "room": ["combat_arena_forest_dungeon_interior"]
@@ -152,6 +161,7 @@
       },
       "bosses": {
         "dreaming_general": { "battle": "config:forest_dungeon_3", "arena": "combat_arena_forest_dungeon_interior" },
+        "mother_of_threads": { "battle": "config:coven_boss", "arena": "combat_arena_forest_boss_coven", "scenery": true },
         "crow": { "battle": "config:carrion_my_wayward_son_c", "arena": "combat_arena_forest_dungeon_exterior" }
       }
     },
@@ -159,7 +169,7 @@
       "name": "The Sluice",
       "blurb": "Flooded tunnels infested with Swine. No lair boss.",
       "dd1_zone": "warrens",
-      "region_boss": null,
+      "lairs": [],
       "arenas": {
         "hall": ["combat_arena_cave_faction", "combat_arena_caves_faction"],
         "room": ["combat_arena_cave_faction", "combat_arena_caves_faction"]
@@ -175,10 +185,12 @@
     },
     "dd2_coast": {
       "name": "The Shroud",
-      "blurb": "A fog-bound shore prowled by coastal crews. Lair boss: the Leviathan.",
+      "blurb": "A fog-bound shore prowled by coastal crews. Bosses: the Leviathan and the Archduke.",
       "dd1_zone": "cove",
-      "region_boss": "leviathan",
-      "boss_trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"],
+      "lairs": [
+        { "boss": "leviathan", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
+        { "boss": "archduke", "trinkets": ["dd3_dd1_boss_siren", "dd3_dd1_boss_crew"] }
+      ],
       "arenas": {
         "hall": ["combat_arena_coast_dungeon_exterior", "combat_arena_coast_faction"],
         "room": ["combat_arena_coast_dungeon_interior"]
@@ -189,7 +201,8 @@
         "5": { "hall": ["table:coastal_mashes_hard_champions"], "room": ["table:coastal_mashes_brutal_champions"] }
       },
       "bosses": {
-        "leviathan": { "battle": "config:coast_dungeon_3", "arena": "combat_arena_coast_dungeon_interior" }
+        "leviathan": { "battle": "config:coast_dungeon_3", "arena": "combat_arena_coast_dungeon_interior" },
+        "archduke": { "battle": "config:courtier_boss", "arena": "combat_arena_coast_boss_courtier", "scenery": true }
       }
     }
   },
@@ -207,6 +220,10 @@
     "farm_dungeon_3":     { "1": [0.68, 0.66], "3": [1.05, 1.0],  "5": [1.35, 1.25] },
     "forest_dungeon_3":   { "1": [0.8, 0.78],  "3": [1.0, 0.95],  "5": [1.25, 1.2] },
     "coast_dungeon_3":    { "1": [0.74, 0.72], "3": [0.95, 0.92], "5": [1.25, 1.2] },
+    "cultist_guardian_biome_3_boss_1": { "1": [0.66, 0.61], "3": [1.22, 1.13], "5": [1.68, 1.57] },
+    "beastmen_boss":      { "1": [0.52, 0.5],  "3": [0.92, 0.88], "5": [1.34, 1.23] },
+    "coven_boss":         { "1": [0.54, 0.51], "3": [0.77, 0.76], "5": [1.0, 0.98] },
+    "courtier_boss":      { "1": [0.42, 0.42], "3": [0.62, 0.62], "5": [0.8, 0.78] },
     "shambler":           { "1": [0.62, 0.6],  "3": [1.0, 0.95],  "5": [1.5, 1.4] },
     "collector_region_1": { "1": [0.6, 0.58],  "3": [1.4, 1.28],  "5": [1.9, 1.7] }
   },

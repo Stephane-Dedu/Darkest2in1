@@ -1,40 +1,57 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
 /// <summary>
+/// One of the two bosses of an extra zone. As in DD1 each has three quests, for apprentices, veterans and champions: the
+/// first boss's come at the zone's levels 2, 4 and 6, the second's at 3, 5 and 7, whatever became of the first.
+/// </summary>
+public sealed class LairBoss
+{
+    /// <summary>Its key in the zone's "bosses" (zones.json).</summary>
+    public readonly string Key;
+    public readonly bool Second;
+    /// <summary>The trinkets it leaves to whoever beats it at its strongest, one of them, as DD1's bosses do (their
+    /// "boss_necromancer" and so on). Empty when it has none of its own.</summary>
+    public readonly IReadOnlyList<string> Trophies;
+
+    public LairBoss(string key, bool second, IReadOnlyList<string> trophies)
+    {
+        (Key, Second) = (key, second);
+        Trophies = trophies ?? Array.Empty<string>();
+    }
+
+    /// <summary>The zone's level that its quest of this tier (1 to 3) waits for.</summary>
+    public int ZoneLevel(int tier) => tier * 2 + (Second ? 1 : 0);
+
+    /// <summary>What the estate remembers a won quest by.</summary>
+    public string QuestId(string zone, int tier) => $"region_{zone}_{(Second ? "second" : "boss")}_{tier}";
+}
+
+/// <summary>
 /// Extra zones (DD2's regions, an estate option) borrow a DD1 zone's data: its maps, curios, quest tables, heirlooms,
-/// loot and art. Filled from data/zones.json ("dd1_zone", "region_boss"); every DD1 lookup by zone goes through
+/// loot and art. Filled from data/zones.json ("dd1_zone", "lairs"); every DD1 lookup by zone goes through
 /// <see cref="Of"/>, so a DD1 zone is its own base.
 /// </summary>
 public static class ZoneBase
 {
     // Written by every ZoneEncounters.Load (the tests load several at once).
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Dd1Zone, string Boss)> Extra = new(
-        new Dictionary<string, (string, string)>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Dd1Zone, IReadOnlyList<LairBoss> Bosses)> Extra = new(
+        new Dictionary<string, (string, IReadOnlyList<LairBoss>)>
         {
-            ["dd2_city"] = ("crypts", "librarian"), ["dd2_farm"] = ("warrens", "harvest_child"),
-            ["dd2_forest"] = ("weald", "dreaming_general"), ["dd2_coast"] = ("cove", "leviathan"),
-            ["dd2_cave"] = ("warrens", null),
+            ["dd2_city"] = ("crypts", Lairs("librarian", "exemplar")), ["dd2_farm"] = ("warrens", Lairs("harvest_child", "meat_hook")),
+            ["dd2_forest"] = ("weald", Lairs("dreaming_general", "mother_of_threads")), ["dd2_coast"] = ("cove", Lairs("leviathan", "archduke")),
+            ["dd2_cave"] = ("warrens", Lairs()),
         });
 
-    public static void Register(string zone, string dd1Zone, string boss)
+    private static IReadOnlyList<LairBoss> Lairs(params string[] keys) => keys.Select((key, i) => new LairBoss(key, i > 0, null)).ToList();
+
+    public static void Register(string zone, string dd1Zone, IReadOnlyList<LairBoss> bosses)
     {
-        if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, boss);
+        if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, bosses ?? Lairs());
     }
-
-    // Region → the trinkets its lair boss leaves (zones.json "boss_trinkets").
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>> Trophies = new();
-
-    public static void RegisterTrophies(string zone, IReadOnlyList<string> trinkets)
-    {
-        if (!string.IsNullOrEmpty(zone) && trinkets is { Count: > 0 }) Trophies[zone] = trinkets;
-    }
-
-    /// <summary>The trinkets the lair boss of an extra zone leaves to whoever beats it at its strongest, as DD1's bosses
-    /// do (their "boss_necromancer" and so on). Empty when the zone has none of its own.</summary>
-    public static IReadOnlyList<string> TrophiesOf(string zone) =>
-        zone != null && Trophies.TryGetValue(zone, out var trinkets) ? trinkets : System.Array.Empty<string>();
 
     /// <summary>The DD1 zone whose data this zone uses (itself for DD1's own zones).</summary>
     public static string Of(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Dd1Zone : zone;
@@ -42,8 +59,8 @@ public static class ZoneBase
     /// <summary>One of the extra zones (DD2 regions): fights there are DD2's own, among them groups of DD1's monsters.</summary>
     public static bool IsExtra(string zone) => zone != null && Extra.ContainsKey(zone);
 
-    /// <summary>The lair boss an extra zone's kill-boss quests lead to (a key of its zones.json "bosses").</summary>
-    public static string BossOf(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Boss : null;
+    /// <summary>The bosses an extra zone's kill-boss quests lead to, the first one first; none for DD1's own zones.</summary>
+    public static IReadOnlyList<LairBoss> BossesOf(string zone) => zone != null && Extra.TryGetValue(zone, out var e) ? e.Bosses : Array.Empty<LairBoss>();
 
     public static IEnumerable<string> ExtraZones => Extra.Keys;
 }

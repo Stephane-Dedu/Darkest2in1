@@ -1422,7 +1422,11 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
    - [?] "low quality" (28 Dec, 06:40, the wall with the posters): that front and those of the statue square and the pyre are drawn by us now, two to three
      times as fine (MODLOG "Walls of our own"). Next by `coarse.py`: Foetor's barn, meat hills and farmhouse, the Sprawl's inns and lamp posts.
    - Four new regions of our own (the Knell, the Rime, the Errata, the Mercy) were asked for as an opinion only (28 Dec, 06:53): no work on them for now.
-9. [ ] The long goal: second bosses, the Mountain's own places, its four quests played through.
+9. [ ] The long goal: the Mountain's own places, its four quests played through.
+   - [?] A second boss in each region (28 Dec), as in DD1 with quests at the region's levels 3, 5 and 7 and a letter, name, reward and trinkets of its own: the Exemplar (Sprawl), the
+     Meat Hook (Foetor), the Mother of Threads (Tangle), the Archduke (Shroud). DD2's own creatures in the room where the party stands; measured on the bench at all three levels
+     (MODLOG "A second boss in each region").
+   - [ ] A lair of its own for each of the eight, made from DD2's own arenas: today the boss waits in one of the region's two battle rooms.
 
 ## The owner's list of 26 December 2026, 22:00 (after playing build 78687c0)
 
