@@ -24,7 +24,10 @@ internal sealed partial class CrawlUi
     private bool _verdictFell, _heroRests, _pageBusy;
 
     /// <summary>The camera is with a hero, on the road or in a fight.</summary>
-    internal bool IsClosingUp => _closeUp != null;
+    internal bool IsClosingUp => Shot != null;
+
+    /// <summary>The close-up that runs.</summary>
+    private ICloseUp Shot => (ICloseUp)_work ?? _closeUp;
 
     private static bool AtCamp(ExpeditionState exp) => ExpeditionViewStage.Seated(exp);
 
@@ -46,13 +49,19 @@ internal sealed partial class CrawlUi
             EndCloseUp();
             return false;
         }
-        float near = view.NearShown, page = _closeUp.Page(_closeTime);
+        DrawShot(crawl, exp, view, party);
+        DrawVerdict();
+        return true;
+    }
+
+    /// <summary>The scene from where the camera is, and what is left of the page round it.</summary>
+    private void DrawShot(Crawl crawl, ExpeditionState exp, ExpeditionViewStage view, Texture party)
+    {
+        float near = view.NearShown, page = Shot.Page(_closeTime);
         if (page < 1f) DrawHeroPicture(exp, view, party, near);
         if (page >= 1f) DrawDuskyPage(crawl, exp, view, party, near);
         else if (page > 0f) Fade(page, () => DrawDuskyPage(crawl, exp, view, party, near));
         Gui.ForgetTip();
-        DrawVerdict();
-        return true;
     }
 
     /// <summary>The road's page, growing dark while the camera is on its way.</summary>
@@ -68,9 +77,9 @@ internal sealed partial class CrawlUi
             DrawNumbers(exp, partyInScene: true);
         });
         var old = GUI.color;
-        float left = 1f - _closeUp.Dark(_closeTime);
+        float left = 1f - Shot.Dark(_closeTime);
         GUI.color = new Color(old.r * left, old.g * left, old.b * left, old.a);
-        DrawFrame(crawl, exp, _closeUp.Torch(_closeTime));
+        DrawFrame(crawl, exp, Shot.Torch(_closeTime));
         GUI.color = old;
     }
 
@@ -143,18 +152,21 @@ internal sealed partial class CrawlUi
     {
         var e = Event.current;
         if (e.type != EventType.MouseDown && !(e.type == EventType.KeyDown && e.keyCode is KeyCode.Space or KeyCode.Return or KeyCode.Escape)) return;
-        _closeTime = _closeUp.Next(_closeTime);
+        _closeTime = Shot.Next(_closeTime);
         e.Use();
+    }
+
+    private void TickCloseTime()
+    {
+        if (_closeFrame == Time.frameCount) return;
+        _closeFrame = Time.frameCount;
+        _closeTime += Mathf.Min(.1f, Time.unscaledDeltaTime);
     }
 
     /// <summary>One frame further. False: it is over.</summary>
     private bool StepCloseUp(ExpeditionState exp, ExpeditionViewStage view, float near)
     {
-        if (_closeFrame != Time.frameCount)
-        {
-            _closeFrame = Time.frameCount;
-            _closeTime += Mathf.Min(.1f, Time.unscaledDeltaTime);
-        }
+        TickCloseTime();
         float t = _closeTime;
         if (t >= _closeUp.Ends) return false;
         if (!_verdictFell && t >= CloseUp.Words)
@@ -193,7 +205,7 @@ internal sealed partial class CrawlUi
     private Rect HeroPictureRect(float near)
     {
         var (x, y, width, height) = CloseUp.Picture(near);
-        var (shakeX, shakeY) = _closeUp.Shudder(_closeTime);
+        var (shakeX, shakeY) = Shot.Shudder(_closeTime);
         float more = .012f * near;
         return new Rect(x - width * more / 2f + shakeX, y - height * more / 2f + shakeY, width * (1f + more), height * (1f + more));
     }

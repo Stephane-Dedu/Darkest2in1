@@ -85,7 +85,8 @@ internal sealed partial class CrawlUi
         return -1;
     }
 
-    private void DrawNumbers(ExpeditionState exp, bool partyInScene)
+    /// <param name="larger">How much larger than on the road the scene shows the heroes.</param>
+    private void DrawNumbers(ExpeditionState exp, bool partyInScene, float larger = 1f)
     {
         if (_numbers.Count == 0 || Event.current.type != EventType.Repaint) return;
         bool camping = ExpeditionViewStage.Seated(exp);
@@ -93,14 +94,14 @@ internal sealed partial class CrawlUi
         {
             int rank = Rank(number.Hero);
             if (rank < 0 || rank > 3) continue;
-            float x = HeroFormation.X(rank, camping);
+            float x = HeroFormation.X(rank, camping) + (HeroStage.Instance?.Aside(D.Party.Guid(number.Hero)) ?? 0f);
             float feet = 680f;
             if (partyInScene && ExpeditionViewStage.Instance?.PartyContact(x) is { } contact) (x, feet) = (contact.x, contact.y);
             float t = (Time.unscaledTime - number.At) / NumberSeconds;
             float up = 1f - (1f - t) * (1f - t);
             var colour = number.Colour;
             colour.a = Mathf.Clamp01(t * 12f) * Mathf.Clamp01((1f - t) * 3f) * GUI.color.a;
-            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f - up * 56f - number.Row * 36f, 260f, 44f),
+            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f * larger - up * 56f - number.Row * 36f, 260f, 44f),
                 number.Text, 36f, colour, TextAnchor.MiddleCenter);
         }
     }

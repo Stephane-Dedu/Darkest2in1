@@ -121,7 +121,112 @@ def city():
                 pools=[((fire[0] + .1, .05, fire[2] - .9), 2.6, (1., .5, .18, .24))])
 
 
-GATES = {'dd2_city': city}
+def parted(thing):
+    """What of a thing is solid, and what can be seen through. DD2 calls a whole model see-through for a few leaves."""
+    solid, clear = [], []
+    spots = np.random.default_rng(1).dirichlet((1, 1, 1), 24)
+    for m in thing.meshes:
+        if not m.paint.cut:
+            solid.append(m)
+            continue
+        t, uv = fresh.texture(m.paint), m.uv[m.faces]
+        s, ty, ox, oy = m.paint.tiling
+        least = np.full(len(m.faces), 255.)
+        for k in spots:
+            at = (uv * k[None, :, None]).sum(1)
+            least = np.minimum(least, soft.sample(t, at[:, 0] * s + ox, at[:, 1] * ty + oy)[:, 3])
+        full = least > 150
+        plain = Paint(m.paint.reader, m.paint.tint, m.paint.tiling, False, m.paint.glow)
+        for mine, paint, into in ((full, plain, solid), (~full, m.paint, clear)):
+            if mine.any():
+                into.append(Mesh(m.points, m.uv, m.normals, m.faces[mine], paint, m.name))
+    return Thing(solid + clear)
+
+
+def middle(thing, x=0., z=0., y=0.):
+    """A thing by the middle of its foot."""
+    low, high = thing.box
+    return thing.at(x=x - (low[0] + high[0]) / 2, y=y - low[1], z=z - (low[2] + high[2]) / 2)
+
+
+def farm():
+    """The Foetor: a barnyard's stone wall, and over the way between it and the barn an arch of flesh."""
+    arch = take('farm', 'farm_meat_tunnel_01')
+    low, high = arch.box
+    arch = arch.at(x=-(low[0] + high[0]) / 2 + .35, y=-low[1] - .12, z=-(low[2] + high[2]) / 2).size(.86)
+    front = stand(arch, -2.15, .3, 36.)
+    wall = take('farm', 'farm_gate_wall_01')
+    low, high = wall.box
+    pillar = Thing([m for i in strip(wall, high[0] - 1.62, high[0]).islands() if i.box[1][0] - i.box[0][0] > .2 for m in i.meshes])
+    pillar = middle(pillar).size(.98, 1.04, .98)
+    front += pillar.turn(-12).at(x=-4.72, z=2.75).tint(1.2, 1.04, .84)
+    lamp = take('common', 'common_prop_lamp_02')
+    low, high = lamp.box
+    lamp = lamp.cut((0, 1, 0), low[1] + (high[1] - low[1]) * .52)[0]                       # without its chain it stands
+    front += middle(lamp).size(1.75).at(x=-4.68, y=pillar.box[1][1] - .03, z=2.6)
+    front += middle(take('farm', 'farm_wood_post_01')).size(.95).turn(-70).at(x=-3.1, z=-6.6).tint(.62, .62, .62)
+    front += box((-.62, 0), (0, 14), (-8., -2.3)) + box((-2.3, 0), (-4, 16), (-19.7, -7.9))
+    # through the arch one sees the barn, lit by a lantern of its own, and what grows at the arch's foot
+    barn = middle(take('farm', 'farm_bigbarn')).size(1.22)
+    face = strip(barn.cut((0, 0, 1), barn.box[0][2] + 1.2)[0], -3., 1.75)
+    low, high = face.box
+    hall = face.at(x=-high[0], z=-low[2] + 3.7)
+    hall += middle(take('farm', 'meat_piece_03')).size(.72).turn(25).at(x=-3.05, z=2.7)
+    hall += hang(take('common', 'common_prop_lamp_01'), -1.75, 4.2, 2.3, 1.35)
+    light = Light(night((.95, .74, .42), (1.5, .95, .36), (1.02, .84, .62), (1.2, .86, .5)),
+                  [Lamp((-1.75, 3.0, 1.9), (7., 3., .85), 2.0, .2), Lamp((-4.68, 3.75, 2.1), (4.2, 2., .7), 1.5, .16)],
+                  ground=(.24, .17, .1))
+    return Gate(front, hall, light, halos=[((-1.75, 3.35, 2.05), 1.6, WARM), ((-1.75, 3.35, 2.0), .55, HOT),
+                                           ((-4.68, 3.75, 2.25), 1.5, WARM), ((-4.68, 3.75, 2.2), .5, HOT)],
+                pools=[((-1.9, .05, 1.2), 2.2, (1., .5, .18, .16))])
+
+
+def forest():
+    """The Tangle: the gate of the forest's own barricade between palisades, a lantern under its roof."""
+    whole = take('forest', 'forest_entrance_gate')
+    frame = whole.only((-9, -1, -9), (9, 10.6, 9)) if hasattr(whole, 'only') else whole
+    frame = Thing([m for m in frame.meshes if 'gate' in m.name])
+    low, high = frame.box
+    front = stand(parted(frame.at(x=-(low[0] + high[0]) / 2, z=-.6).size(.72)), -2.1, .35, 36.)
+    wall = take('forest', 'forest_entrance_wall_02')
+    low, high = wall.box
+    front += middle(parted(strip(wall, high[0] - 1.25, high[0]))).size(.84).turn(-14).at(x=-4.78, z=3.2)
+    side = take('forest', 'forest_entrance_wall_03')
+    front += stand(middle(parted(side)).size(.98, 1.1, .98), -2.55, -6.1, 4.)
+    front += box((-.62, 0), (0, 14), (-8., -2.3)) + box((-2.3, 0), (-4, 16), (-19.7, -7.9))
+    hall = middle(parted(take('forest', 'forest_trench_wall_01'))).size(1.42).at(x=-2.35, z=4.3)
+    hall += hang(take('common', 'common_prop_lamp_01'), -1.95, 4.55, 1.5, 1.4)
+    light = Light(night((.42, .62, .7), (.62, 1.02, 1.12), (.62, .78, .84), (.66, .92, 1.)),
+                  [Lamp((-1.95, 3.3, 1.2), (8.4, 4.2, 1.5), 2.2, .2), Lamp((-4.9, 4.2, 1.2), (3.2, 1.7, .7), 2.0, .25)],
+                  ground=(.12, .17, .17), lens=.42)
+    return Gate(front, hall, light, halos=[((-1.95, 3.66, 1.2), 1.9, WARM), ((-1.95, 3.66, 1.15), .6, HOT)],
+                pools=[((-2., .05, .8), 2.4, (1., .55, .22, .18))])
+
+
+def coast():
+    """The Shroud: the broken gatehouse of the drowned harbour, a house of it behind."""
+    whole = take('coast', 'coast_dungeon_entrance')
+    low, high = whole.box
+    whole = whole.at(x=-(low[0] + high[0]) / 2, y=-low[1] - .1, z=-(low[2] + high[2]) / 2)
+    front = stand(parted(strip(whole, -4.6, 4.6)).size(.74), -2.1, .35, 36.)
+    front += hang(take('common', 'common_prop_lamp_01'), -3.62, 4.7, 1.25, 1.4)
+    side = take('coast', 'coast_building_01')
+    face = parted(middle(side).cut((0, 0, 1), middle(side).box[0][2] + 1.)[0])
+    front += stand(face.size(.98, 1.25, .98), -2.6, -5.9, 3.)
+    front += box((-.62, 0), (0, 14), (-8., -2.3)) + box((-2.3, 0), (-4, 16), (-19.7, -7.9))
+    house = middle(take('coast', 'coast_building_wide_01')).size(1.06)
+    house = parted(house.cut((0, 0, 1), house.box[0][2] + 1.1)[0])
+    low, high = house.box
+    hall = strip(house, low[0], low[0] + 4.7)
+    low, high = hall.box
+    hall = hall.at(x=-4.35 - low[0], z=-low[2] + 3.6)
+    light = Light(night((.44, .53, .64), (.74, .94, 1.14), (.56, .64, .74), (.66, .8, .96)),
+                  [Lamp((-3.62, 3.6, .95), (7.6, 4., 1.5), 2.1, .2)], ground=(.14, .15, .16), lens=.6)
+    return Gate(front, hall, light, halos=[((-3.62, 3.8, .95), 1.9, WARM), ((-3.62, 3.8, .9), .6, HOT)],
+                pools=[((-3.4, .05, .5), 2.4, (1., .55, .22, .18))])
+
+
+GATES = {'dd2_city': city, 'dd2_farm': farm, 'dd2_forest': forest, 'dd2_coast': coast}
 
 
 # ---- light and shadow on the ground, and the fire ----
@@ -177,13 +282,21 @@ def build(packs, folder, region):
     page = out.picture(fresh.paint_file(baked['picture']))
     p, uv, f, mesh = baked['points'], baked['uv'], baked['faces'], baked['mesh']
     hall = mesh >= len(gate.front.meshes)
-    print(f'  {len(f)} triangles, {hall.sum()} of them in the hall ({inside} in front)')
-    for name, mine in (('Painted.Baked.0', ~hall), ('Painted.Hearth.34', hall)):
+    clear = np.array([m.paint.cut for m in whole.meshes])[mesh]
+    print(f'  {len(f)} triangles, {hall.sum()} of them in the hall ({inside} in front), {clear.sum()} see-through')
+
+    def part(name, mine, blend=False):
+        if not mine.any():
+            return
         used, back = np.unique(f[mine], return_inverse=True)
         t = back.reshape(-1, 3)
         q = p[used]
         out.add(name, np.concatenate([q, q * [-1, 1, 1]]), np.concatenate([uv[used], uv[used]]),
-                np.concatenate([t, t[:, ::-1] + len(q)]), page)
+                np.concatenate([t, t[:, ::-1] + len(q)]), page, blend=blend, both=blend)
+    part('Painted.Baked.0', ~hall & ~clear)
+    part('Painted.Hearth.34', hall & ~clear)
+    part('Painted.Hearth.34.cut.1', hall & clear, True)
+    part('Painted.Baked.0.cut.2', ~hall & clear, True)
     shade = ground_shade([whole, other], gate.shade)
     x0, z0, x1, z1 = gate.shade
     out.add('Painted.Shade', [(x0, .03, z0), (x1, .03, z0), (x1, .03, z1), (x0, .03, z1)], [(0, 1), (1, 1), (1, 0), (0, 0)],

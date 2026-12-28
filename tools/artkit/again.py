@@ -151,6 +151,8 @@ class Again:
             q = s.reshape(-1, 3, 2)[here]
             j = np.stack([q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]], 2) @ inverse[here]
             g = np.einsum('nki,nkj->nij', j, j) * fine ** 2
+            # what passes right before the lens is a dark blur: it needs no more than what stands ten steps away
+            g *= np.minimum(1, z.reshape(-1, 3)[here].min(1) / 12.)[:, None, None] ** 2
             size = np.trace(g, axis1=1, axis2=2)
             more = size > most[here]
             self.metric[here[more]], most[here[more]] = g[more], size[more]
@@ -283,7 +285,7 @@ class Again:
         for k, p in enumerate(pages):
             mine = np.flatnonzero(np.isin(self.part, p) & shown_)
             size, page = 1. if self.clear[k] else factor, self.width[k]
-            for attempt in range(14):
+            for attempt in range(30):
                 atlas = xatlas.Atlas()
                 corners = (flat[mine] * size).astype(np.float32)
                 number = np.unique(self.island[mine], return_inverse=True)[1]
@@ -295,9 +297,9 @@ class Again:
                 chart = xatlas.ChartOptions()
                 chart.use_input_mesh_uvs = True
                 atlas.generate(chart, how)
-                if atlas.atlas_count <= 1:
+                if atlas.atlas_count <= 1 and max(atlas.width, atlas.height) <= page:
                     break
-                size *= .97
+                size *= .97 if atlas.atlas_count <= 2 else .9
             back, index, uv = atlas[0]
             out = np.zeros((len(mine) * 3, 2))
             out[back] = uv * [atlas.width, atlas.height]
@@ -586,6 +588,7 @@ class Again:
         mean = np.bincount(region, whole * look.mean(1), count) / np.maximum(area, 1e-9)
         stray = np.bincount(region, whole * (look ** 2).mean(1), count) / np.maximum(area, 1e-9) - mean ** 2
         self.busy = np.sqrt(np.maximum(stray, 0)) / np.maximum(mean, 1e-4) > .5         # has ink of its own already
+        thick = np.where(self.busy, np.minimum(thick, .06), thick)      # only a thin line there, or flesh and corn get a net
         self.region[mine] = region
         self.thick = thick
         self._grain(t, region, whole, count)

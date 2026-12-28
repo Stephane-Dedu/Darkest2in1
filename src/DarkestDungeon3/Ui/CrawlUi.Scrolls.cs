@@ -111,7 +111,7 @@ internal sealed partial class CrawlUi
         if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", CurioWords("str_curio_tooltip_investigate_controller", "Investigate"), tip: how))
         {
             _curioPanel = null;
-            D.Investigate(D.SelectedHeroId, null);
+            Investigate(D.SelectedHeroId, null);
             return;
         }
         if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", CurioWords("curio_tooltip_pass", "Ignore"))) { _curioPanel = null; return; }
@@ -126,7 +126,7 @@ internal sealed partial class CrawlUi
             Gui.Tip(CurioWords(quest ? "curio_tooltip_quest_item_slot" : "curio_tooltip_item_slot", "Drag an item here to use it on this object."));
     }
 
-    private static void DrawObstaclePrompt(ExpeditionState exp, HallTile tile)
+    private void DrawObstaclePrompt(ExpeditionState exp, HallTile tile)
     {
         var page = Page.Sidebar;
         var words = ScenePropIndex.BlockerWords(ExpeditionViewStage.Instance?.NameAt(tile.Index));
@@ -140,7 +140,7 @@ internal sealed partial class CrawlUi
         if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Clear by hand",
             tip: Words("obstacle_tooltip_clear_by_hand", "Clear the obstacle by hand. It will take considerable effort...")))
         {
-            D.ClearObstacle(byHand: true);
+            ClearTheWay(byHand: true);
             return;
         }
         bool shovel = exp.Pack.Count(Supply.Shovel) > 0;
@@ -152,17 +152,17 @@ internal sealed partial class CrawlUi
         if (icon != null && hover) Gui.Fill(new Rect(slot.x + 4f, slot.yMax - 6f, 72f, 3f), Gui.Gold);
         if (hover) Gui.Tip(shovel ? Words("str_inventory_title_supplyshovel", "Shovel") + "\n" + Words("str_inventory_description_supplyshovel", "Use to clear obstacles.")
             : Words("str_user_information_no_shovel", "You don't have a shovel!"));
-        if (shovel && Gui.Hotspot(slot)) D.ClearObstacle();
+        if (shovel && Gui.Hotspot(slot)) ClearTheWay(byHand: false);
     }
 
-    private static void DrawTrapPrompt(Crawl crawl, HallTile tile)
+    private void DrawTrapPrompt(Crawl crawl, HallTile tile)
     {
         var page = Page.Sidebar;
         page.Draw(HamletUi.Pretty(tile.ContentId));
         // DD1: the selected hero tries, on their class's trap skill plus the bonus for having spotted it.
         int chance = Mathf.RoundToInt(crawl.TrapDisarmChance(D.SelectedHeroId, scouted: true) * 100f);
         page.Say($"{SelectedName} has {chance}% to disarm it (select another hero to send them). Failing springs it on them.");
-        if (ScrollButton(page.At(-62f, 240f, 124f, 69f), "byhand.png", "Disarm") || TrapClicked) { TrapClicked = false; D.DisarmTrap(); }
+        if (ScrollButton(page.At(-62f, 240f, 124f, 69f), "byhand.png", "Disarm") || TrapClicked) { TrapClicked = false; Disarm(); }
     }
 
     // ---------------- the hungry party ----------------
@@ -315,6 +315,6 @@ internal sealed partial class CrawlUi
             return;
         }
         _curioPanel = null;
-        D.Investigate(D.SelectedHeroId, item);
+        Investigate(D.SelectedHeroId, item);
     }
 }

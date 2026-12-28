@@ -18,6 +18,10 @@ internal struct CloseView
     /// <summary>What is left of the colours, and how far they have gone over to <see cref="Grade"/>.</summary>
     public float Coloured, Graded;
     public CloseColours.Grade Grade;
+    /// <summary>A hero at work: how much brighter than on the road they and the thing on this square are (0: a tested
+    /// resolve, which has a light of its own), and how far the thing swells as it gives way.</summary>
+    public float Lit, Swell;
+    public int Spot;
 }
 
 internal sealed partial class ExpeditionViewStage
@@ -47,6 +51,7 @@ internal sealed partial class ExpeditionViewStage
     {
         if (!Closing) return light;
         if (hero != _close.Hero) return light.Dimmed(CloseLight);
+        if (_close.Lit > 0f) return light.Scaled(_close.Lit);
         var seen = _close.Grade == CloseColours.Grade.Virtue ? HeroLight.Exalted : HeroLight.Seen;
         return HeroLight.Mix(in light, in seen, _close.Near);
     }
@@ -57,6 +62,18 @@ internal sealed partial class ExpeditionViewStage
 
     /// <summary>What is left of the place's light. DD1 darkens finished colours, a camera's picture is still made of light.</summary>
     private float CloseLight => Closing ? Mathf.Pow(1f - _close.Dark, 2.2f) : 1f;
+
+    /// <summary>The thing the hero lays hands on, which shares their light.</summary>
+    private bool IsAtHand(in SceneStand stand) => Closing && _close.Lit > 0f && stand.Spot == _close.Spot;
+
+    /// <summary>Where the thing on this square (-1: in this room) stands on the road's strip, and how far it reaches from there
+    /// to the left (below 0), to the right and up. Null when the place does not show it.</summary>
+    internal (float X, float Left, float Right, float High)? ThingAt(int spot)
+    {
+        if (_choice == null || !Shows(spot) || !TryStand(spot, out var stand) || stand.Place != _choice
+            || PropIndex?.TryGet(stand.Name, out var size) != true) return null;
+        return (_choice.AnchorX + (stand.X - _viewX) * 1920f / _choice.Width, size.Left, size.Right, size.High);
+    }
 
     /// <summary>The road's camera leaves the fight's place for a hero, and comes back to it.</summary>
     private bool ClosesInFight(Driver driver) => driver is { Phase: Phase.Fighting } && (Closing || _closed);

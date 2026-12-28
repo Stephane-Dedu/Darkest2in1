@@ -2,12 +2,37 @@ using System;
 
 namespace DarkestDungeon3.Core.Presentation;
 
+/// <summary>A close-up second by second: where its camera is, and what it leaves of the light and of the page.</summary>
+public interface ICloseUp
+{
+    float Ends { get; }
+
+    /// <summary>How near the camera is: 0 the road's own view, 1 there.</summary>
+    float Near(float t);
+
+    /// <summary>How much larger than on the road a hero stands once the camera is there.</summary>
+    float Size(float t);
+
+    /// <summary>What the place and those who only look on lose of their light.</summary>
+    float Dark(float t);
+
+    /// <summary>What shows of the page round the scene, and of the torch above it.</summary>
+    float Page(float t);
+    float Torch(float t);
+
+    /// <summary>The picture's shudder in page units.</summary>
+    (float X, float Y) Shudder(float t);
+
+    /// <summary>Where a click takes it.</summary>
+    float Next(float t);
+}
+
 /// <summary>
 /// DD1's close-up of a tested resolve (scripts/timescript/overstressed_*.times): two seconds of "…'s Resolve is Tested…"
 /// while the page grows dark, then in a tenth of a second the camera is at the hero, who shows what it made of them and
 /// says it. Every time is in seconds from the beginning.
 /// </summary>
-public sealed class CloseUp
+public sealed class CloseUp : ICloseUp
 {
     public const float Words = 2f, In = .12f, Out = .3f;
     private const float TopOut = .4f, Creep = .07f, Shudders = 2.25f, Dusk = .5f, Night = .72f;

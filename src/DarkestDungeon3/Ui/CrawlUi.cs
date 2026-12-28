@@ -58,7 +58,7 @@ internal sealed partial class CrawlUi
             return;
         }
 
-        if (DrawCloseUp(crawl, exp)) return;
+        if (DrawWork(crawl, exp) || DrawCloseUp(crawl, exp)) return;
         if (Event.current.type == EventType.Repaint && _curioPanel != null && _curioPanel == CrawlInventoryInput.CurioPanelKey(crawl))
             ExpeditionViewStage.Instance?.Inspect();
         var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;

@@ -348,9 +348,10 @@ internal sealed class HeroStage : MonoBehaviour
                 {
                     var slot = _heroes[i].slot;
                     if (slot == null) continue;
-                    float x = rankX[i] / PixelsPerUnit;
-                    if (stepUp) x = Mathf.MoveTowards(slot.localPosition.x, x, StepUpSpeed * Time.unscaledDeltaTime);
-                    slot.localPosition = new Vector3(x, (720f - FeetY) / PixelsPerUnit, 0f);
+                    float x = rankX[i] / PixelsPerUnit, back = 0f;
+                    if (_directed.TryGetValue(guids[i], out var place)) (x, back) = (x + place.Side / PixelsPerUnit, place.Back);
+                    else if (stepUp && _directed.Count == 0) x = Mathf.MoveTowards(slot.localPosition.x, x, StepUpSpeed * Time.unscaledDeltaTime);
+                    slot.localPosition = new Vector3(x, (720f - FeetY) / PixelsPerUnit, back);
                 }
             return;
         }
@@ -402,6 +403,17 @@ internal sealed class HeroStage : MonoBehaviour
     }
 
     private const float StepUpSpeed = 5.5f;   // a rank in a third of a second
+
+    // Where a close-up has somebody stand: to the side of their own place, in the road's pixels, and away from the viewer.
+    private readonly Dictionary<uint, (float Side, float Back)> _directed = new();
+
+    internal void Direct(uint guid, float side, float back) => _directed[guid] = (side, back);
+
+    /// <summary>Everybody back to their own places.</summary>
+    internal void AtEase() => _directed.Clear();
+
+    /// <summary>How far to the side of their own place this hero stands now.</summary>
+    internal float Aside(uint guid) => _directed.TryGetValue(guid, out var place) ? place.Side : 0f;
 
     private bool AllHere(IReadOnlyList<uint> guids) =>
         _heroes.Count > 0 && guids.Count > 0 && guids.All(g => _heroes.Any(h => h.guid == g && h.slot != null));

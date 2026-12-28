@@ -819,6 +819,9 @@ internal sealed partial class Driver : MonoBehaviour
         S.Persist();
     }
 
+    /// <summary>Whom a trap has just caught, for the page's camera, which takes it from here.</summary>
+    internal string Caught { get; set; }
+
     public void ClearObstacle(bool byHand = false)
     {
         string obstacle = Crawl.CurrentTile?.ContentId;
@@ -833,25 +836,33 @@ internal sealed partial class Driver : MonoBehaviour
     }
     /// <summary>The player's answer to a hungry party: a meal for everyone, or none.</summary>
     public void AnswerHunger(bool eat) => Handle(Crawl.AnswerHunger(eat));
-    /// <summary>DD1: the selected hero tries to disarm the spotted trap.</summary>
-    public void DisarmTrap() => Handle(Crawl.DisarmTrap(SelectedHeroId));
+    /// <summary>DD1: the selected hero tries to disarm the spotted trap. False: it went off.</summary>
+    public bool DisarmTrap()
+    {
+        var events = Crawl.DisarmTrap(SelectedHeroId);
+        bool sprung = events.Any(e => e.Type == CrawlEventType.TrapSprung);
+        Handle(events);
+        Caught = null;   // whoever tried is on the page already
+        return !sprung;
+    }
 
     /// <summary>The curio is heard first, then what it leaves on the hero.</summary>
     private const float QuirkAfter = .9f;
 
-    public void Investigate(string heroId, string itemId)
+    /// <summary>What came of it, or null.</summary>
+    public CurioReport Investigate(string heroId, string itemId)
     {
         if (Crawl?.CurioHere == FadedMemory.CurioId)
         {
-            if (Phase != Phase.Crawling || !Crawl.CanNavigate || Party?.Alive.Contains(heroId) != true) return;
-            if (itemId != null) { Say("No offering is required. Confront the past by hand."); return; }
-            if (!FadedMemoryController.Ready(Expedition, Party)) { Say("This memory cannot yet take form."); return; }
-            if (!FadedMemory.Enter(Expedition, heroId, null)) return;
-            if (!S.Persist()) { Expedition.FadedMemory.Stage = "ready"; return; }
+            if (Phase != Phase.Crawling || !Crawl.CanNavigate || Party?.Alive.Contains(heroId) != true) return null;
+            if (itemId != null) { Say("No offering is required. Confront the past by hand."); return null; }
+            if (!FadedMemoryController.Ready(Expedition, Party)) { Say("This memory cannot yet take form."); return null; }
+            if (!FadedMemory.Enter(Expedition, heroId, null)) return null;
+            if (!S.Persist()) { Expedition.FadedMemory.Stage = "ready"; return null; }
             StopWalking();
             Say("What was buried has endured.");
             StartFight(FightKind.Room, false);
-            return;
+            return null;
         }
         var report = Crawl.InteractCurio(heroId, itemId, out var overflow);
         if (report != null) Dd1Audio.Play("/props/curios/" + S.Content.Curios.SoundOf(report.CurioId), ("item_index", report.ItemNumber), ("result_category", report.Category(S.Catalog.IsPositive)));
@@ -863,7 +874,7 @@ internal sealed partial class Driver : MonoBehaviour
             Announce(report.Text ?? "Something answers from the dark!");
             S.Persist();
             Fight();
-            return;
+            return report;
         }
         if (report != null)
         {
@@ -880,6 +891,7 @@ internal sealed partial class Driver : MonoBehaviour
             else if (report.Loot.Count > 0) Ancestor.On("loot");
         }
         S.Persist();
+        return report;
     }
 
     private void ReturnFromMemory(bool victory)
@@ -1008,6 +1020,7 @@ internal sealed partial class Driver : MonoBehaviour
                 case CrawlEventType.TrapSprung:
                     Dd1Audio.Play("/props/traps/" + (e.ContentId ?? "spikes"));
                     Announce($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "The party"} springs the trap!");
+                    Caught = e.HeroId;
                     FriendsComment(e.HeroId, "comment_trap_triggered", patience: 6f);
                     Ancestor.On("trap");
                     break;

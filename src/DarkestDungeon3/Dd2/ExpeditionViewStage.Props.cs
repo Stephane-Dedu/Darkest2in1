@@ -276,6 +276,11 @@ internal sealed partial class ExpeditionViewStage
             bool pointedAt = stand.Spot == _hoveredTile && !stand.Used && Time.frameCount - _hoveredFrame <= 1;
             var tint = pointedAt ? dark * new Color(1.15f, 1.11f, 1.03f, 1f) : dark;
             var pose = space * Pose(stand);
+            if (IsAtHand(stand))
+            {
+                tint = new Color(_close.Lit, _close.Lit, _close.Lit, 1f);
+                pose *= Matrix4x4.Scale(new Vector3(1f - .5f * _close.Swell, 1f + _close.Swell, 1f - .5f * _close.Swell));
+            }
             _propVeil.SetTexture("_MainTex", prop.Shape.Shade);
             _propVeil.SetColor("_Color", Color.white);
             Draw(prop.Shape.Ground, _propShade, 0, _propVeil);

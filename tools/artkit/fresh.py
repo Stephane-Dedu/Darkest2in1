@@ -91,10 +91,11 @@ class Lamp:
 
 
 class Light:
-    """sky(directions) -> colours: what comes from far away; lamps; how much of the ground's light comes back."""
+    """sky(directions) -> colours: what comes from far away; lamps; how much of the ground's light comes back.
+    lens: how much light what stands close to the lens gets, to frame the picture darkly."""
 
-    def __init__(self, sky, lamps=(), ground=(.05, .045, .04), far=3.5):
-        self.sky, self.lamps, self.ground, self.far = sky, list(lamps), np.asarray(ground, np.float32), far
+    def __init__(self, sky, lamps=(), ground=(.05, .045, .04), far=3.5, lens=1.):
+        self.sky, self.lamps, self.ground, self.far, self.lens = sky, list(lamps), np.asarray(ground, np.float32), far, lens
 
     def on(self, rays, p, n, count=48, many=10):
         n = np.where((np.abs(n).sum(1, keepdims=True) > .1) & np.isfinite(n).all(1, keepdims=True), n, [[0, 1, 0]]).astype(np.float32)
@@ -122,7 +123,7 @@ class Light:
                 clear = rays.reach(np.repeat(q, many, 0), to.reshape(-1, 3).astype(np.float32), far=40.).reshape(-1, many) >= far - .25
                 strength = (turned * clear / (1 + (far / lamp.reach) ** 2)).mean(1)
                 out[a:a + step] += strength[:, None] * lamp.colour
-        return out
+        return out * (1 - (1 - self.lens) * np.clip((-1.6 - p[:, 2:3]) / 2., 0, 1))
 
 
 def around(n, count, seed=3):
@@ -171,7 +172,7 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     keep, near = seen(thing, eyes, others)
     parts = [(m, m.faces[k], d[k]) for m, k, d in zip(thing.meshes, keep, near) if k.any()]
     number = [i for i, k in enumerate(keep) if k.any()]
-    corners = [m.points[m.faces].reshape(-1, 9) for t in (thing, *(blocks or ())) for m in t.meshes]
+    corners = [m.points[m.faces].reshape(-1, 9) for t in (thing, *(blocks or ())) for m in t.meshes if not m.paint.cut]
     rays = soft.Rays(np.concatenate(corners))
     factor = 1.
     for attempt in range(12):
@@ -220,6 +221,7 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
         say(f'  {sum(len(f) for _, f, _ in parts)} of {sum(len(m.faces) for m in thing.meshes)} triangles seen, '
             f'size x{factor:.2f}, {used:.0%} of the page used')
     colour, held = np.zeros((h, w, 3), np.float32), np.zeros((h, w), bool)
+    cover = np.full((h, w), 255, np.uint8)
     low = 4
     lit, lit_held = np.zeros((h // low, w // low, 3), np.float32), np.zeros((h // low, w // low), bool)
     out = []
@@ -232,6 +234,7 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
         paint = texture(m.paint)
         s, ty, ox, oy = m.paint.tiling
         tint, counts = linear(np.array(m.paint.tint, np.float32)), np.zeros((h, w), np.uint8)
+        through = np.zeros((h, w), np.float32) if m.paint.cut else None
         for a in range(2):              # two samples a side, taken one after the other: a page of 8192 is too much at once
             for b in range(2):
                 picture = soft.Picture(w, h)
@@ -239,11 +242,22 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
                 mine = picture.face >= 0
                 f, bary = index[picture.face[mine]], picture.bary[mine][:, :, None]
                 at = (t[f] * bary).sum(1)
-                c = soft.sample(paint, at[:, 0] * s + ox, at[:, 1] * ty + oy)[:, :3] / 255
-                colour[mine] += linear(c) * tint
+                c = soft.sample(paint, at[:, 0] * s + ox, at[:, 1] * ty + oy) / 255
+                if through is None:
+                    colour[mine] += linear(c[:, :3]) * tint
+                else:
+                    a_ = np.clip((c[:, 3] - .5) * 1.7 + .5, 0, 1)
+                    colour[mine] += linear(c[:, :3]) * tint * a_[:, None]
+                    through[mine] += a_
                 counts[mine] += 1
-        colour[counts > 0] /= counts[counts > 0][:, None]
-        held |= counts > 0
+        ours = counts > 0
+        if through is None:
+            colour[ours] /= counts[ours][:, None]
+            held |= ours
+        else:
+            cover[ours] = through[ours] / counts[ours] * 255 + .5
+            colour[ours] /= np.maximum(through[ours], 1e-3)[:, None]
+            held |= through > .3
         picture = soft.Picture(w // low, h // low)
         picture.draw(np.column_stack([uv[:, 0] * w / low, uv[:, 1] * h / low, np.zeros(len(uv)), np.ones(len(uv))]), index)
         mine = picture.face >= 0
@@ -268,7 +282,10 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     first = np.cumsum([0] + [len(p) for p, _, _, _ in out])
     index = np.concatenate([i + a for (_, _, i, _), a in zip(out, first)])
     mesh = np.concatenate([np.full(len(i), k) for (_, _, i, _), k in zip(out, number)])
-    return dict(points=points, uv=uvs, faces=index, mesh=mesh, picture=(np.clip(colour, 0, 1) * 255 + .5).astype(np.uint8))
+    picture = (np.clip(colour, 0, 1) * 255 + .5).astype(np.uint8)
+    if any(m.paint.cut for _, _, _, m in out):
+        picture = np.dstack([picture, cover])
+    return dict(points=points, uv=uvs, faces=index, mesh=mesh, picture=picture)
 
 
 # ---- files ----
