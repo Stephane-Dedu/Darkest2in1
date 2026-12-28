@@ -1142,7 +1142,9 @@ internal sealed partial class Driver : MonoBehaviour
         var exp = Expedition;
         ExpeditionViewStage.Instance?.KeepFarewell(exp);
         var rng = new Rng(exp.Seed * 31 + exp.StepsTaken);
-        LastReport = Homecoming.Report(S.Save.Estate, S.Campaign, exp, outcomes, S.Content.Items, rarity => S.Catalog.RandomTrinket(rarity, rng), EquipmentBuffs);
+        foreach (var hero in outcomes.Where(o => !o.Died)) hero.DiseaseResistance = Party?.Resistance(hero.HeroId, "disease") ?? 0f;
+        LastReport = Homecoming.Report(S.Save.Estate, S.Campaign, exp, outcomes, S.Content.Items, rarity => S.Catalog.RandomTrinket(rarity, rng), EquipmentBuffs,
+            S.Catalog);
         HomecomingLog = LastReport.Log;
         S.Save.Expedition = null;
         ResolveMoments.Clear();

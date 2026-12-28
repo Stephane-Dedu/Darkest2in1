@@ -33,7 +33,7 @@ internal sealed class ResultsUi
     private static Session S => Session.Current;
     private static Texture2D Picture(string name) => Art.Dd1("raid_results", name + ".png");
     private static string Words(string id, string otherwise) => Dd1Text.Get("miscellaneous", "raid_results_" + id) ?? otherwise;
-    private static bool Changed(HeroResult hero) => !hero.Died && hero.NewQuirks.Count + hero.LostQuirks.Count > 0;
+    private static bool Changed(HeroResult hero) => !hero.Died && hero.NewQuirks.Count + hero.LostQuirks.Count + hero.SetQuirks.Count > 0;
 
     public void Draw(Driver d, bool canLeave)
     {
@@ -318,7 +318,8 @@ internal sealed class ResultsUi
     {
         if (alpha <= 0f) return;
         var lines = hero.NewQuirks.Select(q => (Text: HamletUi.QuirkName(q), Colour: S.Catalog.IsPositive(q) ? Gui.Gold : Gui.Blood))
-            .Concat(hero.LostQuirks.Select(q => (Text: $"No longer {HamletUi.QuirkName(q)}", Colour: Gui.Dim))).Take(3).ToList();
+            .Concat(hero.SetQuirks.Select(q => (Text: HamletUi.QuirkName(q) + " (locked)", Colour: Gui.Blood)))
+            .Concat(hero.LostQuirks.Select(q => (Text: $"No longer {HamletUi.QuirkName(q)}", Colour: Gui.Dim))).Take(4).ToList();
         float step = Mathf.Min(30f, stain.height / Mathf.Max(1, lines.Count)), top = stain.center.y - lines.Count * step / 2f;
         for (int i = 0; i < lines.Count; i++)
         {

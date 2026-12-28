@@ -93,6 +93,9 @@ internal sealed class Dd2Catalog : IHeroCatalog
         return pool[(int)((uint)h % (uint)pool.Count)].Id;
     }
 
+    public string QuirkFromQuest(bool positive, bool disease, string classId, IReadOnlyCollection<string> held, Rng rng) =>
+        Core.Dd2Data.QuirkPool.Draw(AllQuirks, _lore.QuirkFoes, positive, disease, classId, held, rng);
+
     public QuirkDefinition QuirkFor(string dd1QuirkId, string classId = null) => Definition(MapDd1Quirk(dd1QuirkId, classId));
 
     public bool IsDisease(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsDisease;

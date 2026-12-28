@@ -302,11 +302,11 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] Quirk limits: DD1 caps 5 positive / 5 negative / 3 diseases (`rules.json` quirks_max_*); over the cap a new quirk replaces a random unlocked one of its kind (`shared/character/quirkreplaced.png`), none gained if all are locked. Was: no cap. Now QuirkLimits (Dd1Campaign.QuirkLimits) in town activities and on the DD2 actor for curio quirks (QuirkLimitTests). In game: a capped hero gaining a quirk logs "[quirks] ... replaces ... (DD1 quirk limit)".
 - [?] 15 Nov: the replaced quirk at the limit is seeded from the hero, the new quirk and the quirks held (QuirkLimits.ReplacementSeed), no longer from the clock, so a replayed gain replaces the same quirk.
 - [?] Locked quirk cap: DD1 `quirks_max_locked_positive` 3. Was: the Sanitarium locked any number. Now Hamlet.WhyCantLock refuses a fourth (HamletTests.AtMostThreeLockedPositiveQuirks); the quirk row greys out with the reason on hover. In game: a hero with 3 locked quirks can't lock a fourth. (`_negative` 3 belongs to the negative auto-lock rule, still missing.)
-- [ ] Negative quirk auto-lock (Q21, native 14057cb40/1404e2e40): result-party quirks age before negative-only/non-disease candidates are checked in list order; age >=2, unlocked, strict roll <0.25, cap3, no RNG for ineligible candidates. This block is gated by town-progress eligibility or a special harvest condition; the exact failed-quest eligibility remains unresolved. Mod lacks ages and auto-lock; do not age idle roster heroes or assume every failed return qualifies.
-- [ ] Disease after a quest (Q21, native 140603520): from pre-XP resolve2, strict roll against max(0.05,0.32-effectiveDiseaseResist*0.33), followed by a weighted disease pick after ordinary quirks. Formula recovered; mod still needs the native pool weights and effective-resistance contract. See the map for positive/negative roll and later application ordering.
+- [?] Bad quirks that set (28 Dec): a quest that counts makes every quirk of the party one older; from the second on a bad one is locked one time in four, at most three (`Core Campaign/AfterQuest.cs`). The results page says "(locked)", the Sanitarium asks its higher price.
+- [?] A disease after a quest (28 Dec): from resolve 2 on, 32 % less a third of the hero's resistance, at least 5 %; one of DD2's general diseases.
 - [x] Dismissing a hero: no stress, as in the mod. DD1 `dismissed_hero_stress_penalties` [{upper_level 4: 5}, {12: 10}, {1000000: 20}] is dead data: the DD1 code map shows Darkest.exe never references `dismissed_hero_stress_penalties`, `upper_level` or `stress_penalty`, and the HeroDismissedEvent listeners are achievements, building slots, the estate's dismissed-hero count and the town UI.
 - [?] 15 Nov: only an available hero can be dismissed (not one in a building, under treatment or missing; Unity port) and never the last one (DD1 str_hero_cant_dismiss_confirm). The sheet shows DD1's confirm text, or str_hero_dismiss_warning_confirm when fewer than four heroes would remain. Hamlet.WhyCantDismiss, HamletTests. Native check: try to dismiss a hero in the tavern and the last hero.
-- [?] Curio/town quirk gain/loss and caps have implementations; native checks remain. Ordinary DD1 post-quest gains are separately missing: Homecoming only compares returned actor snapshots, without using rules.json negStress*/posStress*Success/Failure or a native weighted return pool. REA candidate R4 in tools/rea_investigation_backlog.md needs roll/interpolation/selection order before implementation.
+- [?] Curio/town quirk gain/loss and caps have implementations; native checks remain. Quirks after a quest (28 Dec): a good one with 50 to 40 %, a bad one with 30 to 50 % (lost: 40 to 25 and 40 to 70), by the stress at the end; drawn from DD2's inn quirks, common ones three times as often as rare ones, none that contradicts one they have. A party that turned back before three rooms, two fights, an affliction or a death is spared.
 - [x] Recruits arrive with DD1-style quirks. In game (round 26): Bonel (Man-at-Arms) "Last Stand, Nervous", Veci (Leper) two quirks.
 
 ## Trinkets
@@ -1326,7 +1326,7 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] The Shambler's Altar and the visitors of a hall (Shambler in the dark, Collector to a full pack), with their own loot and DD2's stars behind the fight. Tests; drawn in the stand-in with the way back.
 - [?] Trophies of the champion boss quests (they were never given).
 - [?] DD1's party names on the quest map; scouted squares light up one after the other under DD1's banner.
-- [ ] DD1's moments: the camera goes in on the hero for a curio, a trap, rubble (`scripts/timescript`); for a tested resolve it does (`[?]`, below).
+- [?] DD1's moments: the camera goes in on the hero for a curio, a trap, rubble (`scripts/timescript`) and for a tested resolve (both below).
 - [?] The Sprawl gate's vault was painted black above the arch: the gate is rebuilt from DD2's `city_gate_main` (27 Dec evening).
 
 ## The owner's test of 27 December 2026 (build d075c22)
@@ -1337,11 +1337,10 @@ pictures of the mod's own code (`tools/standin`) and by tests.
 - [?] "still some low quality textures that should be rebuilt like the ground". The Sprawl gate posters fade into
   the arch from both directions. The gate and gatehouse recover fine ink from the city's 2048-square wall.
   Two loose textures installed over the original packs. Checked offline at five camera positions.
-- [ ] Gates seen up close. The Sprawl's is rebuilt sharp from DD2's own gate (`[?]`, not installed yet: it needs the build of the same
-  evening, which moves the signpost). The Foetor's, the Tangle's and the Shroud's still have to be rebuilt the same way.
-- [ ] "this is still too low quality", "you can also iterate so each little detail is high quality, in every regions" (27 Dec, 21:07 and
-  21:24): repaint every room, corridor, entrance and camp with DD2's clean paint and light without grain. Tools: `tools/artkit/origins.py`,
-  `fresh.py`. Weakest first: the Foetor's `hall-lane` and `hall-shambles`, the Shroud's `hall-shore`, the Tangle's `hall-path`.
+- [?] Gates seen up close: all four rebuilt sharp from DD2's own gates, with new signposts (installed 28 Dec with build `8690e4a`; the new
+  signposts wait for the next build).
+- [?] "this is still too low quality", "you can also iterate so each little detail is high quality, in every regions" (27 Dec, 21:07 and
+  21:24): every room, corridor, camp and object repainted from DD2's clean paint, light without grain (28 Dec, installed with `8690e4a`).
 - [?] "no mask if no status change": the results page masks no hero who gained and lost no quirk.
 - [?] "weaponsmithing first, 2nd armor, 3rd furnace": every building's upgrades stand in DD1's order.
 - [?] "font needs a rework i think to be more darkest dungeon and readable" (this replaces the wish for DD2's fonts of October 2026):

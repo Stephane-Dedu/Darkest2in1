@@ -11,6 +11,8 @@ public sealed class Dd2Quirk
     public string Id;
     public List<string> Tags = new();
     public List<string> GenerationAll = new(), GenerationAny = new();
+    /// <summary>The classes that never have it (a Leper needs no leprosy).</summary>
+    public List<string> NotFor = new();
     /// <summary>False only when linked native payloads are fully resolved and limited to absent coach/inn systems.</summary>
     public bool HasExpeditionEffect = true;
     /// <summary>Generation in our expedition host. Unknown mode/actor conditions fail closed.</summary>
@@ -20,7 +22,7 @@ public sealed class Dd2Quirk
             || condition.StartsWith("performer_is_not_", StringComparison.Ordinal) && classId != null && classId != condition.Substring(17)
             || condition.StartsWith("performer_is_", StringComparison.Ordinal) && !condition.StartsWith("performer_is_not_", StringComparison.Ordinal)
                 && classId != null && classId == condition.Substring(13);
-        return HasExpeditionEffect && !Id.StartsWith("quirk_kingdoms_", StringComparison.Ordinal)
+        return HasExpeditionEffect && (classId == null || !NotFor.Contains(classId)) && !Id.StartsWith("quirk_kingdoms_", StringComparison.Ordinal)
             && GenerationAll.All(Satisfied) && (GenerationAny.Count == 0 || GenerationAny.Any(Satisfied));
     }
     public bool IsPositive => Tags.Contains("positive");
@@ -125,6 +127,11 @@ public sealed class Dd2Tables
         foreach (var (id, type, fields) in Blocks(Path.Combine(excelDir, "quirk_data_export.Group.csv")))
             if (type == "Quirk") t.Quirks[id] = new Dd2Quirk { Id = id, Tags = Values(fields, "m_Tags"),
                 GenerationAll = Values(fields, "generation_all_conditions"), GenerationAny = Values(fields, "generation_any_conditions") };
+        const string container = "_quirk_container";
+        foreach (var (id, type, fields) in Blocks(Path.Combine(excelDir, "quirk_data_export.Group.csv")))
+            if (type == "QuirkContainer" && id.EndsWith(container, StringComparison.Ordinal))
+                foreach (string quirk in Values(fields, "invalid_quirks"))
+                    if (t.Quirks.TryGetValue(quirk, out var refused)) refused.NotFor.Add(id.Substring(0, id.Length - container.Length));
         QuirkCompatibility.Apply(t, excelDir);
         foreach (var (id, type, fields) in Blocks(Path.Combine(excelDir, "trinkets_data_export.Group.csv")))
         {

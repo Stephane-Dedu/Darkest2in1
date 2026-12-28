@@ -13513,3 +13513,17 @@ Missing until now: DD1's blessings and curses from curios, their light, their cu
   draws slowly nearer. Without the pack the old band stays.
 
 Checked in the stand-in: the signposts in all four regions, the page for the Sprawl and the Shroud. Not seen in the game.
+
+## 2026-12-28 · What a quest leaves on heroes
+
+DD1's rules, all in its data (`shared/rules.json`, `campaign/quest/quest.types.json`) and read in the private code map; `Core Campaign/AfterQuest.cs`:
+- **When a quest counts** (the open question of Q21): it was won, or one of the four `town_progression` goals was met: three rooms explored, two
+  battles, somebody afflicted, somebody at death's door. Only then quirks age, set, and new ones and diseases come. The mod cannot see death's
+  door afterwards and takes a death for it. Not used yet: a town that stands still when a quest did not count.
+- Order: all quirks one quest older, bad ones may set (from age 2, .25, at most 3), then the new ones: bad before good, then the disease.
+- Stress is the hero's at the end, before the shame of a retreat, 100 at most.
+- DD2 has no return pool; its inns do the same job, so `QuirkPool` draws from `pos_inn_*`/`neg_inn_*` (normal 3, rare 1) and `disease_general`.
+  DD1's `incompatible_quirks` hold for the 47 quirks both games have, and nobody fears whom they hate. DD2's own `invalid_quirks` keep leprosy from
+  the Leper (`Dd2Quirk.NotFor`), for curios too.
+
+Checked: tests with DD1's and DD2's real tables; the results page in the stand-in (`home rich=4 go results=complete`, then `click` on the masks).

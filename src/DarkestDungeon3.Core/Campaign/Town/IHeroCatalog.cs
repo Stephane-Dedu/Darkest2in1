@@ -19,6 +19,9 @@ public interface IHeroCatalog
     /// <summary>The DD2 quirk that stands in for a DD1 quirk (e.g. DD1 "alcoholism"), or null if none fits.</summary>
     string MapDd1Quirk(string dd1QuirkId);
 
+    /// <summary>A quirk a hero of this class can bring home from a quest beside those they <paramref name="held"/>, or null.</summary>
+    string QuirkFromQuest(bool positive, bool disease, string classId, IReadOnlyCollection<string> held, Rng rng);
+
     bool IsDisease(string quirkId);
     bool IsPositive(string quirkId);
 

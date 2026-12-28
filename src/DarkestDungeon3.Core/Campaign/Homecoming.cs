@@ -16,6 +16,8 @@ public sealed class HeroOutcome
     public ResolveState Resolve;
     public List<string> Quirks;     // null = unchanged
     public List<string> Trinkets;   // null = unchanged
+    /// <summary>Their resistance to disease, 0 to 1, with everything they wear and carry.</summary>
+    public float DiseaseResistance;
 }
 
 /// <summary>DD1's return to the Hamlet: rewards, loot, resolve and zone XP, the dead to the graveyard.</summary>
@@ -76,7 +78,8 @@ public static class Homecoming
 
     public static HomecomingReport Report(Estate estate, Dd1Campaign dd1, ExpeditionState expedition, IEnumerable<HeroOutcome> outcomes,
                                           ItemCatalog items = null, Func<string, string> trinketOfRarity = null,
-                                          Func<string, IEnumerable<Dd1Buff>> equipmentBuffs = null)
+                                          Func<string, IEnumerable<Dd1Buff>> equipmentBuffs = null,
+                                          Town.IHeroCatalog catalog = null)
     {
         var report = new HomecomingReport { Quest = expedition.Quest };
         var log = report.Log;
@@ -87,6 +90,7 @@ public static class Homecoming
         bool wiped = outcomeList.Count > 0 && outcomeList.All(o => o.Died);
         bool success = expedition.QuestComplete && !expedition.Retreated && !wiped;
         report.Result = success ? "complete" : wiped ? "defeat" : "retreat";
+        bool marks = catalog != null && dd1 != null && dd1.AfterQuest.Counts(expedition, success, outcomeList);
         report.JournalPages = JournalPages.Collect(estate, expedition.Pack, survived: outcomeList.Any(o => !o.Died));
         foreach (int page in report.JournalPages) log.Add($"Brought home journal page {page}.");
 
@@ -185,6 +189,13 @@ public static class Homecoming
             hero.Resolve = ResolveStress.Home(o.Resolve ?? hero.Resolve,hero.Stress);
             if (o.Quirks != null) hero.Quirks = o.Quirks;
             if (o.Trinkets != null) hero.Trinkets = Town.TrinketEquipment.RestoreSlots(hero.Trinkets, o.Trinkets);
+            if (marks)
+            {
+                var rng = estate.NextRng();
+                result.SetQuirks = dd1.AfterQuest.Grow(hero, catalog, dd1.QuirkLimits.MaxLockedNegative, rng);
+                foreach (string quirk in dd1.AfterQuest.Gains(hero, o, success, hero.ResolveLevel, catalog, rng))
+                    dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, catalog.IsPositive, catalog.IsDisease, rng, out _);
+            }
             result.Stress = hero.Stress;
             result.NewQuirks = hero.Quirks.Except(quirksBefore).ToList();
             result.LostQuirks = quirksBefore.Except(hero.Quirks).ToList();
@@ -251,5 +262,6 @@ public sealed class HeroResult
     public bool Died;
     public int ResolveBefore, ResolveAfter, ResolveXp, XpGained;
     public float Stress;
-    public List<string> NewQuirks = new(), LostQuirks = new();
+    /// <summary>What they came home with or without; and which bad quirks have set for good.</summary>
+    public List<string> NewQuirks = new(), LostQuirks = new(), SetQuirks = new();
 }

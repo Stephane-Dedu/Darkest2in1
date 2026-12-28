@@ -44,6 +44,8 @@ public sealed class HeroRecord
     public Expedition.ResolveState Resolve;
     public List<string> Quirks = new();                    // DD2 quirk ids, positive, negative and diseases
     public List<string> LockedQuirks = new();
+    /// <summary>For how many quests they have had each of their quirks (<see cref="AfterQuest"/>).</summary>
+    public Dictionary<string, int> QuirkAges = new();
 
     // Town.
     public string Activity;                                // e.g. "abbey.prayer"; null = idle

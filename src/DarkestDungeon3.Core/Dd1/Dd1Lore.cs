@@ -12,6 +12,8 @@ public sealed class Dd1Lore
     public List<string> HeroNames { get; } = new();
     /// <summary>DD1 quirk id → (positive, disease).</summary>
     public Dictionary<string, (bool Positive, bool Disease)> Quirks { get; } = new();
+    /// <summary>The quirks nobody has together with this one (incompatible_quirks).</summary>
+    public Dictionary<string, List<string>> QuirkFoes { get; } = new();
     public Dictionary<string, int> TrinketPriceByRarity { get; } = new();
     /// <summary>DD1's English monster names ("skeleton_arbalist_A" → "Bone Arbalist") and monster skill names ("crossbow_shot").</summary>
     public Dictionary<string, string> MonsterNames { get; } = new();
@@ -60,7 +62,10 @@ public sealed class Dd1Lore
         var quirks = dd1.PathOf("shared", "quirk", "quirk_library.json");
         if (File.Exists(quirks))
             foreach (var q in JToken.Parse(File.ReadAllText(quirks))["quirks"] ?? new JArray())
+            {
                 lore.Quirks[(string)q["id"]] = ((bool?)q["is_positive"] ?? false, (bool?)q["is_disease"] ?? false);
+                if (q["incompatible_quirks"] is JArray { Count: > 0 } foes) lore.QuirkFoes[(string)q["id"]] = foes.Select(f => (string)f).ToList();
+            }
 
         var trinkets = dd1.PathOf("trinkets", "base.entries.trinkets.json");
         if (File.Exists(trinkets))
