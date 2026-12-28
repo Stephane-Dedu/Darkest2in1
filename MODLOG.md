@@ -13584,3 +13584,18 @@ it patches gets a switch at its start, and HarmonyX fills it. All 129 patch clas
 
 Checked: Core tests; the room, every pose, the flight and the end drawn in the stand-in, by the mod's own path from the quest to the fight. Not seen in the
 game: how DD2's camera moves round it, where DD2 writes its numbers, and its sounds.
+
+## 2026-12-28 · Every page of paint once on the graphics card
+
+From the owner's `speed.txt` (six sessions): his fights hold one frame of 118 to 188 ms while our camera behind the fight draws, loading pages several of 200
+to 550 ms. The stand-in now tells what the pictures take (`memory[=lines]`):
+- **The same page seven or eight times.** The packs name a page after its content, but every place loaded its own: the flame film (21 MB) and the region's
+  ground and lamps are in all of its places. The Sprawl's places took 669 MB for 430 MB of paint. `Dd2/SharedPaints.cs`: whoever wears a page holds it, the
+  first reads it, it goes with the last (767 pictures, 1147 MB → 724, 876 MB). Three weeks played by the pretend player end with exactly the town's memory.
+- **DD2's pipeline copies the depth for every camera** (`UniversalPipeline_*`: `m_RequireDepthTexture`). None of our paint asks for it: off for the cameras of
+  the Hamlet, the valley, the places, the road and the scenery behind a fight (`requiresDepthTexture`). Party and heroes keep it.
+- The picture before DD2's colours (`SceneColours`) is kept instead of taken from Unity's pool each time.
+- **What the next log will tell**: `CoroutineTally` names every coroutine step of a millisecond or more, DD2's too (one patch on `SetupCoroutine.InvokeMoveNext`,
+  67 ns a step under Mono; only with `SceneryReport` on); long frames also name the scenes that came in, how long the colours took, and Unity's drawing thread.
+
+Checked: the Hamlet, two regions, a road and a fight drawn as before; tests. How much smoother it is only his next session shows.

@@ -16,6 +16,17 @@ internal sealed partial class ExpeditionViewStage
     private sealed class GateData
     {
         internal SceneBytes Frame, Leaf, Horizon, Lanterns, Threshold, Trail, Road, Gate, Post, Board, Passing;
+
+        /// <summary>Nobody builds it any more: the pages it was read for go back.</summary>
+        internal void GiveBack()
+        {
+            foreach (var part in new[] { Trail, Road, Gate, Post, Board, Passing })
+            {
+                if (part?.Pictures == null) continue;
+                foreach (var page in part.Pictures.Values) page.Release();
+                part.Pictures.Clear();
+            }
+        }
     }
     private bool _doubleGate, _outdoors, _hasEntryLamp;
 
@@ -419,10 +430,11 @@ _arrivedAt = -1;
         _roadFailed = false;
         _roadParts.Clear();
         _twoWay = (_reverseRoad = (_paintedRoad = false));
-        ClearCrossing(); _gateRead = null; _gateParts.Clear(); _horizonParts.Clear();
+        ClearCrossing(); _gateParts.Clear(); _horizonParts.Clear();
+        _gateRead?.ContinueWith(read => { if (read.Status == TaskStatus.RanToCompletion) read.Result?.GiveBack(); else _ = read.Exception; }, TaskScheduler.Default);
+        _gateRead = null;
         _hasEntryLamp = _doubleGate = _outdoors = false;
-        foreach (var asset in _gateAssets) if (asset != null) Destroy(asset);
-        _gateAssets.Clear();
+        SharedPaints.Discard(_gateAssets);
     }
 }
 

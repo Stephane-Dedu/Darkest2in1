@@ -74,7 +74,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   pages (needs `home=town film=.1` first). `bot.sh <name> <orders…>` runs them without the noise. Ten seconds a week; no more
   than two at once (memory). Its estates are never the same twice: keep the log of a run that stopped.
 
-`speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
+`memory[=lines]` prints what the pictures would take on the graphics card, the largest first. `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
 
 ## Whole fights by DD2's own rules
 The pretend fight of the pages (`fight`) knows no rules. The bench (`run/Bench.cs`, `run/Captain.cs`) does: DD2's battle, libraries

@@ -240,6 +240,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         var data = cameraObject.AddComponent(urp);
         urp.GetProperty("renderPostProcessing")?.SetValue(data, false);
         urp.GetProperty("renderShadows")?.SetValue(data, false);
+        urp.GetProperty("requiresDepthTexture")?.SetValue(data, false);    // see ExpeditionViewStage.ConfigureUrp
         var pipeline = GraphicsSettings.currentRenderPipeline;
         var rendererData = pipeline?.GetType()
             .GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(pipeline) as Array;

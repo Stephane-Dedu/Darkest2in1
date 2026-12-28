@@ -34,6 +34,7 @@ internal sealed class SpeedReport : MonoBehaviour
     private void Start()
     {
         FrameParts.Begin();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, _) => FrameTally.Add("scene " + scene.name + " came in", System.Diagnostics.Stopwatch.Frequency / 1000);
         _timesGpu = FrameTimingManager.IsFeatureEnabled();
         try { if (System.IO.File.Exists(File)) _earlier = System.IO.File.ReadAllText(File); }
         catch (Exception e) { Plugin.Log.LogWarning("[speed] the earlier sessions can't be read: " + e.Message); }
@@ -77,8 +78,10 @@ internal sealed class SpeedReport : MonoBehaviour
 
     private void Remember(double took, int cleanups)
     {
-        string told = string.Format(CultureInfo.InvariantCulture, "{0:0} ms: {1}, {2:0.0} s in{3}{4}", took, _activity,
-            Time.unscaledTime - _since, cleanups > 0 ? ", with a memory clean-up" : "", FrameParts.Last);
+        double drawing = _timesGpu ? _gpu[0].cpuRenderThreadFrameTime : 0;
+        string told = string.Format(CultureInfo.InvariantCulture, "{0:0} ms: {1}, {2:0.0} s in{3}{4}{5}", took, _activity,
+            Time.unscaledTime - _since, cleanups > 0 ? ", with a memory clean-up" : "", FrameParts.Last,
+            drawing >= 20 ? $", Unity's drawing thread {drawing:0} ms" : "");
         Plugin.Log.LogInfo("[hitch] " + told);
         _longest.Add((took, told));
         if (_longest.Count <= Hitches) return;

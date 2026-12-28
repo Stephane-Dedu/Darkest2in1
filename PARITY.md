@@ -1361,6 +1361,8 @@ pictures of the mod's own code (`tools/standin`) and by tests.
   takes every click and hides the tooltips under it; both choices have a wider area.
 - [?] From the log: a DD1 monster killed by blight or bleeding falls at once, and its kind's corpses go after three rounds.
 - [ ] From the log: single frames of 0.2 to 0.48 s on the loading pages, 0.28 and 0.38 s on the results page.
+  - [?] Every page of paint once on the graphics card instead of seven times (271 MB less in the Sprawl), no depth copy for our own cameras; the next
+    log names whose coroutine held a long frame up (28 Dec, MODLOG "Every page of paint once").
 
 ### What Darkest Dungeon 1 has and this mod lacks (the case study's list; "you can use the case study to improve our game")
 1. [?] The tested resolve as a moment: the camera goes in, colours drain, the verdict, the hero's own line; on the road, at

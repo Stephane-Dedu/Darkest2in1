@@ -60,7 +60,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     {
         public GltfModel Model;
         public Dictionary<string, byte[]> Textures;
-        public Dictionary<string, PaintedPicture> Pictures;
+        public Dictionary<string, SharedPaints.Page> Pictures;
+        public long OwnBytes;           // of pages no other place had read
         public Dictionary<string, Texture2D> Uploaded;
         public List<(Vector3[] Points, Vector2[] Uv)> Shapes;
         public readonly Dictionary<byte[], byte[]> Hd = new();
@@ -74,6 +75,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        SharedPaints.Tick();
         RenderPipelineManager.endCameraRendering += OnCameraEnded;
     }
 
@@ -254,6 +256,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
 
     private void LateUpdate()
     {
+        SharedPaints.Tick();
         if (_roadCamera != null) _roadCamera.enabled = false;
         if (PartyCamera != null) PartyCamera.enabled = false;
         var driver = Driver.Instance;
@@ -622,6 +625,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         var data = cameraObject.AddComponent(type);
         type.GetProperty("renderPostProcessing")?.SetValue(data, false);
         type.GetProperty("renderShadows")?.SetValue(data, false);
+        type.GetProperty("requiresDepthTexture")?.SetValue(data, false);   // DD2 copies the depth for every camera; no paint asks for it
         setRenderer.Invoke(data, new object[] { index });
     }
 
@@ -849,8 +853,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         _shelved = false;
         _hasLandscape = false;
         _waterMaterials.Clear();
-        foreach (var resource in _resources) if (resource != null) Destroy(resource);
-        _resources.Clear();
+        SharedPaints.Discard(_resources);
     }
 
     private void ReleaseCamera()

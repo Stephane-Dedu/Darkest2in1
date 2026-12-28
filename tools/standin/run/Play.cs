@@ -90,6 +90,16 @@ namespace Run
                     case "use": Ring.Begin ??= _ => Battle.Begin(); D.Investigate(D.SelectedHeroId ?? D.Expedition.Party[0], v == "hand" ? null : v); Console.WriteLine($"used {v}: visitor {typeof(Crawl).GetProperty("Visitor")?.GetValue(D.Crawl)} fight waits {D.Crawl.FightWaiting} coming {D.FightComing} light {D.Expedition.Light}"); break;
                     case "visit": Ring.Begin ??= _ => Battle.Begin(); foreach (var c in D.Expedition.Map.Corridors) foreach (var t in c.Tiles) if (t.Content == HallContent.Battle) { typeof(HallTile).GetField("Visitor")?.SetValue(t, v); t.Resolved = false; } break;
                     case "foes": Battle.Foes.Clear(); Battle.Foes.AddRange(a.Where(id => id != "")); break;   // who stands against the party in the next fight
+                    // memory[=lines]: what the pictures would take on the graphics card
+                    case "memory":
+                    {
+                        long Size(STex t) => t.rt ? (long)t.w * t.h * (4 + (t.depth > 0 ? 4 : 0)) : Enumerable.Range(0, Math.Max(1, t.mips)).Sum(m => (long)t.Size(m));
+                        var all = Reg.Snapshot().OfType<STex>().Select(t => (Name: string.IsNullOrEmpty(t.name) ? "(no name)" : t.name, Tex: t, Bytes: Size(t))).ToList();
+                        Console.WriteLine($"memory: {all.Count} pictures {all.Sum(t => t.Bytes) >> 20} MB, {all.Where(t => t.Tex.rt).Sum(t => t.Bytes) >> 20} MB of it drawn by the card");
+                        foreach (var g in all.GroupBy(t => System.Text.RegularExpressions.Regex.Replace(t.Name, "[0-9]+", "#")).OrderByDescending(g => g.Sum(t => t.Bytes)).Take(v == "" ? 25 : I(v)))
+                            Console.WriteLine($"  {g.Sum(t => t.Bytes) >> 20,5} MB  {g.Count(),4} x {g.Key}  {g.First().Tex.w}x{g.First().Tex.h} {(g.First().Tex.rt ? "drawn" : g.First().Tex.fmt.ToString())} {(g.First().Tex.readable && !g.First().Tex.rt ? "and as much in the computer's" : "")}");
+                        break;
+                    }
                     // battles: what the mod asks DD2 for is fought, by the very enemies it asks for
                     case "battles": Ring.Begin = plan => { if (plan.Enemies != null) { Battle.Foes.Clear(); Battle.Foes.AddRange(plan.Enemies.Select(c => Dd1FoeClasses.Of(c)?.Monster ?? c)); } Battle.Begin(); }; break;
                     case "foedo": Battle.Does(I(a[0]), a[1], a.Length > 2 ? I(a[2]) : -1); break; case "foehurt": Battle.Hurt(I(v)); break; case "foedies": Battle.Falls(I(v)); break;

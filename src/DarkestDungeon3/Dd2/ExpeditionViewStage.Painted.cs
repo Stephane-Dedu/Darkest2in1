@@ -165,19 +165,33 @@ internal sealed partial class ExpeditionViewStage
         var model = GltfModel.Load(file);
         LayFloor(model, file);
         CheckStatic(model);
-        var pictures = new Dictionary<string, PaintedPicture>(StringComparer.Ordinal);
-        long unpacked = 0L;
+        var pictures = new Dictionary<string, SharedPaints.Page>(StringComparer.Ordinal);
+        try { return ReadPainted(model, pictures); }
+        catch
+        {
+            foreach (var page in pictures.Values) page.Release();
+            throw;
+        }
+    }
+
+    private static SceneBytes ReadPainted(GltfModel model, Dictionary<string, SharedPaints.Page> pictures)
+    {
+        long unpacked = 0L, own = 0L;
         foreach (var material in model.Materials)
         {
-            if (material.BaseColor == null || pictures.ContainsKey(material.BaseColor)) continue;
-            if (PackFiles.Length(material.BaseColor) is < 0 or > 32L << 20 || pictures.Count >= 20)
-                throw new InvalidDataException("Painted picture missing or over budget: "
-                    + Path.GetFileName(material.BaseColor));
-            using var stream = new BufferedStream(PackFiles.OpenRead(material.BaseColor), 1 << 20);
-            var picture = PaintedPicture.Read(stream, Lend);
-            if ((unpacked += picture.Blocks.Length) > 400L << 20)
+            string file = material.BaseColor;
+            if (file == null || pictures.ContainsKey(file)) continue;
+            if (PackFiles.Length(file) is < 0 or > 32L << 20 || pictures.Count >= 20)
+                throw new InvalidDataException("Painted picture missing or over budget: " + Path.GetFileName(file));
+            var page = pictures[file] = SharedPaints.Hold(file);
+            bool first = page.Read(() =>
+            {
+                using var stream = new BufferedStream(PackFiles.OpenRead(file), 1 << 20);
+                return PaintedPicture.Read(stream, Lend);
+            });
+            if (first) own += page.Bytes;
+            if ((unpacked += page.Bytes) > 400L << 20)
                 throw new InvalidDataException("Painted scene exceeds its texture budget");
-            pictures.Add(material.BaseColor, picture);
         }
         var shapes = new List<(Vector3[], Vector2[])>(model.Primitives.Count);
         foreach (var part in model.Primitives)
@@ -194,7 +208,7 @@ internal sealed partial class ExpeditionViewStage
             }
             shapes.Add((points, uv));
         }
-        return new SceneBytes { Model = model, Pictures = pictures, Shapes = shapes, Textures = new Dictionary<string,
+        return new SceneBytes { Model = model, Pictures = pictures, OwnBytes = own, Shapes = shapes, Textures = new Dictionary<string,
             byte[]>() };
     }
 
@@ -232,20 +246,20 @@ internal sealed partial class ExpeditionViewStage
         if (page.Length >= 1048576) Pages.GetOrAdd(page.Length, _ => new ConcurrentBag<byte[]>()).Add(page);
     }
 
+    /// <summary>One page more on the graphics card; those that are there already come with it. True when the place has them all.</summary>
     private static bool UploadPicture(SceneBytes content, List<UnityEngine.Object> owned)
     {
-        if (content?.Pictures == null || content.Pictures.Count == 0) return true;
-        var(path, picture) = content.Pictures.Select(p => (Key: p.Key, Value: p.Value)).First();
-        content.Pictures.Remove(path);
-        var texture = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips,
-            linear: false) { name = Path.GetFileName(path), wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Trilinear, anisoLevel = 8 };
-        owned.Add(texture);
-        texture.LoadRawTextureData(picture.Blocks);
-        texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        (content.Uploaded ?? (content.Uploaded = new Dictionary<string, Texture2D>(StringComparer.Ordinal)))
-            .Add(path, texture);
-        TakeBack(picture.Blocks);
+        if (content?.Pictures == null) return true;
+        content.Uploaded ??= new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+        bool brought = false;
+        while (content.Pictures.Count > 0 && !brought)
+        {
+            var (path, page) = content.Pictures.Select(p => (p.Key, p.Value)).First();
+            var texture = page.Show(out brought);
+            content.Pictures.Remove(path);
+            owned.Add(texture);            // the place's hold goes on with what it owns
+            content.Uploaded.Add(path, texture);
+        }
         return content.Pictures.Count == 0;
     }
 

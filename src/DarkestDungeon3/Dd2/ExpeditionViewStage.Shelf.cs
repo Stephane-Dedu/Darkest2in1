@@ -32,9 +32,7 @@ internal sealed partial class ExpeditionViewStage
     private static Task<Place> ReadPlace(ExpeditionViewPack.Scene scene) => Load(delegate 
     {
         var sceneBytes = ReadPainted(scene.File);
-        var place = new Place { Content = sceneBytes };
-        foreach (var current in sceneBytes.Pictures.Values) place.Size += current.Blocks.Length;
-        return place;
+        return new Place { Content = sceneBytes, Size = sceneBytes.OwnBytes };
     }, Path.GetFileName(scene.File));
 
     private bool Make(Place place)
@@ -64,10 +62,9 @@ internal sealed partial class ExpeditionViewStage
     private static void Drop(Place place)
     {
         if (place.Content?.Pictures != null)
-            foreach (var value in place.Content.Pictures.Values) TakeBack(value.Blocks);
+            foreach (var page in place.Content.Pictures.Values) page.Release();
         place.Content = null;
-        foreach (var owned in place.Owned) if (owned != null) UnityEngine.Object.Destroy(owned);
-        place.Owned.Clear();
+        SharedPaints.Discard(place.Owned);
     }
 
     private void Stock(ExpeditionState exp, ExpeditionViewPack.Scene here, ExpeditionViewPack.Scene next)

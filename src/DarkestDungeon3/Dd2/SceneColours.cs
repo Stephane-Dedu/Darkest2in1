@@ -21,6 +21,7 @@ internal sealed class SceneColours : IDisposable
     private AsyncOperationHandle<Texture2D> _load;
     private Material _paint;
     private Texture2D _table;
+    private RenderTexture _raw;         // the picture before its colours: kept, for making one can hold a frame up
     private bool _asked, _off, _seen;
 
     /// <summary>The menu's table once it is here, else null.</summary>
@@ -57,9 +58,8 @@ internal sealed class SceneColours : IDisposable
     internal void Finish(RenderTexture picture)
     {
         if (_paint == null || picture == null) return;
-        var plain = picture.descriptor;
-        plain.depthBufferBits = 0;
-        var raw = RenderTexture.GetTemporary(plain);
+        using var _ = FrameTally.Time("DD2's colours laid on");
+        var raw = Raw(picture);
         var active = RenderTexture.active;
         bool encodes = GL.sRGBWrite;
         // The pass reads its table from a global, which a fight points at its own arena's table.
@@ -88,8 +88,26 @@ internal sealed class SceneColours : IDisposable
             Dd2Grading.Table = other;
             GL.sRGBWrite = encodes;
             RenderTexture.active = active;
-            RenderTexture.ReleaseTemporary(raw);
         }
+    }
+
+    private RenderTexture Raw(RenderTexture picture)
+    {
+        if (_raw != null && _raw.IsCreated() && _raw.width == picture.width && _raw.height == picture.height && _raw.graphicsFormat == picture.graphicsFormat) return _raw;
+        LetRawGo();
+        var plain = picture.descriptor;
+        plain.depthBufferBits = 0;
+        _raw = new RenderTexture(plain) { name = "DD3 before its colours", hideFlags = HideFlags.HideAndDontSave };
+        _raw.Create();
+        return _raw;
+    }
+
+    private void LetRawGo()
+    {
+        if (_raw == null) return;
+        _raw.Release();
+        UnityEngine.Object.Destroy(_raw);
+        _raw = null;
     }
 
     private static Color Average(Texture picture)
@@ -123,6 +141,7 @@ internal sealed class SceneColours : IDisposable
     {
         if (_paint != null) UnityEngine.Object.Destroy(_paint);
         _paint = null;
+        LetRawGo();
         _table = null;
         if (_load.IsValid()) Addressables.Release(_load);
         _load = default;
