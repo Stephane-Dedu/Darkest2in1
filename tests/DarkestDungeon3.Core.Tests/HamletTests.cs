@@ -25,7 +25,7 @@ public class FakeCatalog : IHeroCatalog
     public bool IsDisease(string q) => q.StartsWith("disease_");
     public bool IsPositive(string q) => q.StartsWith("pos_");
     public virtual string RandomTrinket(string rarity, Rng rng, string forClass = null) => rarity + "_trinket_" + rng.Next(3);
-    public int TrinketPrice(string trinketId) => 1000;
+    public virtual int TrinketPrice(string trinketId) => 1000;
     public string TrinketRarity(string trinketId) => trinketId.Contains("_trinket_") ? trinketId.Substring(0, trinketId.IndexOf("_trinket_")) : "common";
 }
 
@@ -443,19 +443,47 @@ public class HamletTests
         Assert.NotNull(Dd1.HeroUpgrades.SkillTree("highwayman", "hwm_duelists_advance"));   // DD1: duelist_advance
         Assert.NotNull(Dd1.HeroUpgrades.SkillTree("highwayman", "hwm_grapeshot_blast"));    // DD1: grape_shot_blast
         Assert.Null(Dd1.HeroUpgrades.SkillTree("highwayman", "hwm_highway_robbery"));       // DD2 only
-        Assert.Equal(1000, h.SkillLearnCost(hero, "hwm_wicked_slice"));
-        Assert.Equal(1000, h.SkillMasterCost(hero, "hwm_wicked_slice"));                   // 250 + 750
-        Assert.Equal(1000, h.SkillLearnCost(hero, "hwm_highway_robbery"));
+        Assert.Equal(1000, h.SkillCost(hero, "hwm_open_vein", known: false));
+        Assert.Equal(1000, h.SkillCost(hero, "hwm_highway_robbery", known: false));
 
         h.Estate.QuestsCompleted = 10;
-        h.Estate.Add(Currency.Gold, 5000);
-        Assert.True(h.LearnSkill(hero.Id, "hwm_highway_robbery"));
-        Assert.Equal("Needs a Guild upgrade", h.WhyCantMasterSkill(hero, "hwm_wicked_slice", known: true));
-        h.Estate.Upgrades.Add("guild.skill_levels:a");
-        hero.ResolveLevel = 1;
-        Assert.Equal("Learn it first", h.WhyCantMasterSkill(hero, "hwm_open_vein", known: false));
-        Assert.True(h.MasterSkill(hero.Id, "hwm_wicked_slice", known: true));
-        Assert.Contains("hwm_wicked_slice", hero.MasteredSkills);
+        h.Estate.Add(Currency.Gold, 20000);
+        Assert.True(h.TrainSkill(hero.Id, "hwm_highway_robbery", known: false));
+        Assert.Contains("hwm_highway_robbery", hero.LearnedSkills);
+
+        // DD1's tree: 250, 750, 1250 and 2500 gold, each behind the Guild's next upgrade and a resolve of 1, 2, 3 and 5.
+        foreach (string skill in new[] { "hwm_wicked_slice", "hwm_highway_robbery" })
+        {
+            hero.ResolveLevel = 0;
+            h.Estate.Upgrades.RemoveWhere(u => u.StartsWith("guild."));
+            foreach (var (level, gold, resolve) in new[] { (2, 250, 1), (3, 750, 2), (4, 1250, 3), (5, 2500, 5) })
+            {
+                Assert.Equal($"Needs Instructor Mastery {level - 1}", h.WhyCantTrainSkill(hero, skill, known: true));
+                h.Estate.Upgrades.Add("guild.skill_levels:" + "abcd"[level - 2]);
+                Assert.Equal($"Needs resolve {resolve}", h.WhyCantTrainSkill(hero, skill, known: true));
+                hero.ResolveLevel = resolve;
+                int purse = h.Estate.Get(Currency.Gold);
+                Assert.True(h.TrainSkill(hero.Id, skill, known: true));
+                Assert.Equal(purse - gold, h.Estate.Get(Currency.Gold));
+                Assert.Equal(level, SkillLevels.Of(hero, skill, known: true));
+                Assert.Equal(level >= SkillLevels.Mastered, hero.MasteredSkills.Contains(skill));
+            }
+            Assert.Equal("Nothing left to teach", h.WhyCantTrainSkill(hero, skill, known: true));
+            Assert.False(h.TrainSkill(hero.Id, skill, known: true));
+        }
+        Assert.Single(hero.MasteredSkills, "hwm_wicked_slice");
+    }
+    [Fact]
+    public void A_skill_mastered_in_an_older_save_has_the_third_level()
+    {
+        var h = NewHamlet(12);
+        var hero = h.Estate.Roster[0];
+        hero.ClassId = "highwayman";
+        Assert.Equal(0, SkillLevels.Of(hero, "hwm_open_vein", known: false));
+        Assert.Equal(1, SkillLevels.Of(hero, "hwm_open_vein", known: true));
+        hero.MasteredSkills.Add("hwm_open_vein");
+        Assert.Equal(3, SkillLevels.Of(hero, "hwm_open_vein", known: true));
+        Assert.Equal(1250, h.SkillCost(hero, "hwm_open_vein", known: true));
     }
     [Fact]
     public void Town_events_happen_and_change_the_week()

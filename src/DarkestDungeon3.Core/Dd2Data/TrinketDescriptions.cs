@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using DarkestDungeon3.Core.Campaign.Town;
 
 namespace DarkestDungeon3.Core.Dd2Data;
 
@@ -37,7 +38,7 @@ public sealed class TrinketDescriptions
         foreach (var (id, type, _, lines) in Dd2Tables.BlockLines(Path.Combine(excel, "boss_blessing_data_export.Group.csv")))
             if (type == "Effect" && !data._blocks.ContainsKey((type, id))) data._blocks[(type, id)] = lines;
         if (includeHeroes)
-            foreach (string file in HeroPathCatalog.Files(excel))
+            foreach (string file in HeroPathCatalog.Files(excel).Append(Path.Combine(excel, "token_data_export.Group.csv")))
                 foreach (var (id, type, _, lines) in Dd2Tables.BlockLines(file))
                     data._blocks[(type, id)] = type == "ActorDataEffects" ? OpenStuns.Rewrite(lines) : lines;
         string sources = Path.Combine(streamingAssets, "Localization", "Sources");
@@ -51,6 +52,18 @@ public sealed class TrinketDescriptions
             }
         return data;
     }
+
+    /// <summary>A rule of the mod's own in the words of DD2's files, told from here on like one of DD2's.</summary>
+    public void Add(string type, string id, string text) => _blocks[(type, id)] = text.Replace("\r", "").Split('\n')
+        .Select(line => line.Split(',').Where(cell => cell.Length > 0).ToArray()).Where(line => line.Length > 0).ToList();
+
+    public void Add(IEnumerable<KeyValuePair<string, string>> words)
+    {
+        foreach (var word in words) _english[word.Key] = word.Value;
+    }
+
+    /// <summary>What DD2's files say of an entry, "" when they have none.</summary>
+    public string Source(string type, string id) => _blocks.TryGetValue((type, id), out var lines) ? string.Concat(lines.Select(line => string.Join(",", line) + ",\n")) : "";
 
     public string Text(string key, Func<string, string> localize = null)
     {
@@ -114,6 +127,35 @@ public sealed class TrinketDescriptions
         }
         AddTriggered(Field("ActorDataPath", id, "m_ActorDataEffectsId") ?? id, lines, ref complete, localize);
         return string.Join("\n", lines.Where(s => !string.IsNullOrWhiteSpace(s)));
+    }
+
+    /// <summary>What a skill does, for the Guild's levels while DD2's own libraries are closed. Null for a skill of the mod's own.</summary>
+    public SkillFacts Facts(string skillId)
+    {
+        if (!_blocks.ContainsKey(("ActorDataSkill", skillId))) return null;
+        bool Has(string effect, string key) => Field("Effect", effect, key) != null;
+        var effects = new List<SkillFacts.Effect>();
+        if (_blocks.TryGetValue(("ActorDataEffects", Field("ActorDataSkill", skillId, "m_ActorDataEffectsId") ?? skillId), out var lists))
+            foreach (var list in lists)
+                foreach (string id in list.Skip(1).Where(id => _blocks.ContainsKey(("Effect", id))))
+                {
+                    string token = Field("Effect", id, "m_TokenAddId");
+                    var tags = Values("Token", token, "m_Tags");
+                    effects.Add(new SkillFacts.Effect
+                    {
+                        OnTarget = SkillFacts.FallsOnTarget(list[0]),
+                        Token = token, Count = (int)Number("Effect", id, "m_TokenAddAmount"), Limit = (int)Number("Token", token, "m_Limit"), Dot = Field("Dot", Field("Effect", id, "m_DotAddId"), "m_Type"),
+                        Good = tags.Contains("positive"),
+                        Resist = SkillFacts.ResistOf(tags, Values("Effect", id, "buffs").SelectMany(buff => Values("Buff", buff, "m_Tags"))),
+                        Moves = Has(id, "m_Move") || Has(id, "m_Shuffle"),
+                        Heals = Has(id, "m_HealthHealPercent") || Has(id, "m_HealthHealAmount"), Calms = Has(id, "m_StressHeal"),
+                    });
+                }
+        // Some strike by what the target suffers from and have no damage of their own; most of them take nothing from the hero's.
+        bool damages = Field("ActorDataSkill", skillId, "m_IgnoreDamageMultipliers") != "True" && (Number("ActorDataSkill", skillId, "m_AdditionalDamageValueMultiplier") > 0
+            || _blocks.TryGetValue(("ActorDataStats", Field("ActorDataSkill", skillId, "m_ActorDataStatsId") ?? skillId), out var stats)
+            && stats.Any(line => line[0] == "key_map" && line.Contains("health_damage")));
+        return SkillFacts.Read(damages, Field("ActorDataSkill", skillId, "m_IsFriendly") == "True", effects);
     }
 
     /// <summary>Cold-menu skill preview. Uses native stats, targeting and the shared effect formatter.</summary>
@@ -812,7 +854,8 @@ public sealed class TrinketDescriptions
                 if (type == "token_tag_amount" && (Field("Condition", id, "m_ActorIsNotSource") == "True"
                     || (Field("Condition", id, "m_SourceConditionActorType") ?? "NONE") != "NONE")) return null;
                 bool tokenCondition = type != "dot_tag_amount";
-                string stateName = Text((tokenCondition ? "token_" : "dot_") + value, localize);
+                // A token of the mod's own can wear the sign of one of DD2's: its name tells them apart.
+                string stateName = (tokenCondition ? Text("token_name_" + value, localize) : null) ?? Text((tokenCondition ? "token_" : "dot_") + value, localize);
                 if (stateName == null || !float.TryParse(Field("Condition", id, "m_ConditionNumber"), NumberStyles.Float,
                     CultureInfo.InvariantCulture, out float stateAmount) || float.IsNaN(stateAmount) || float.IsInfinity(stateAmount)) return null;
                 bool nonzero = (numberType == "GREATER_THAN" && stateAmount == 0) || (numberType == "GREATER_THAN_OR_EQUAL" && stateAmount == 1);

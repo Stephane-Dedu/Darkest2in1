@@ -70,8 +70,16 @@ _Avoid_: Roaming boss, random boss
 ## Hamlet
 
 **Academy**:
-The building where a hero takes up a path of their class; the Guild only teaches and masters skills.
+The building where a hero takes up a path of their class; the Guild only teaches and trains skills.
 _Avoid_: Path tab, specialisation page
+
+**Skill level**:
+How far the Guild has trained a hero in one combat skill, from one to five as in Darkest Dungeon 1. The third is Darkest Dungeon II's mastered version.
+_Avoid_: Rank, upgrade, tier
+
+**Step**:
+What every skill level but the third adds to a skill, on top of the version the hero uses.
+_Avoid_: Bonus, grade
 
 **Dark Sigil**:
 Sir Vilhelm's own token. He gains one for striking a foe that burns, for Elfriede's Blackflame and for the Dark Shield, and holds three at most.

@@ -746,7 +746,7 @@ internal sealed partial class CrawlUi
         }
     }
 
-    /// <summary>The selected hero's equipped DD2 combat skills in DD1's five banner slots (upgraded ones marked +).</summary>
+    /// <summary>The selected hero's equipped DD2 combat skills in DD1's five banner slots with their levels.</summary>
     private void DrawSkillRow(Core.Campaign.HeroRecord hero, Assets.Code.Actor.ActorInstance actor)
     {
         var skills = Dd2.HeroSkills.ForClass(hero.ClassId);
@@ -761,12 +761,8 @@ internal sealed partial class CrawlUi
             var icon = skill == null ? null : Dd2.HeroPathBridge.Icon(hero, skill);
             if (icon != null) Art.DrawSprite(r, icon);
             else Gui.Text(r, Dd2.HeroSkills.Name(baseId), 15, Gui.Dd1Text, TextAnchor.MiddleCenter);
-            if (id.EndsWith("_u")) Gui.Text(new Rect(r.x + 40, r.y + 46, 30, 26), "+", 22, Gui.Gold, TextAnchor.MiddleRight, heading: true);
-            if (r.Contains(Event.current.mousePosition))
-            {
-                Gui.Tip(HeroSkills.Name(baseId) + (id.EndsWith("_u") ? " (mastered)" : "") + "\n"
-                    + HeroPathBridge.SkillDescription(id));
-            }
+            if (skill != null) HeroSheet.LevelMarks(r, HeroSkills.Level(hero, skill));
+            if (r.Contains(Event.current.mousePosition)) Gui.Tip(skill != null ? HeroSheet.SkillWords(hero, skill) : HeroSkills.Name(baseId) + "\n" + HeroPathBridge.SkillDescription(id));
         }
     }
 

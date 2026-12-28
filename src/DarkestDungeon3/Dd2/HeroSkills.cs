@@ -97,8 +97,8 @@ internal static class HeroSkills
 
     public static string Name(string id)
     {
-        string visitorName=Core.Campaign.Town.VilhelmKit.Find(id)?.Name;
-        if (visitorName!=null) return visitorName;
+        string own = Core.Campaign.Town.VilhelmKit.Find(id)?.Name ?? (id.StartsWith("dd3__", System.StringComparison.Ordinal) ? Dd1HeroClasses.SkillName(id) : null);
+        if (own != null) return own;
         try
         {
             string name = Tags.Replace(SkillDescription.GetNameText(id) ?? "", "").Trim();
@@ -110,6 +110,13 @@ internal static class HeroSkills
     }
 
     public static bool Knows(HeroRecord hero, Skill skill) => skill.Starting || hero.LearnedSkills.Contains(skill.Id);
+
+    /// <summary>The Guild's level of a skill (0: not learned). What a class of DD2 brings along already mastered counts as such.</summary>
+    public static int Level(HeroRecord hero, Skill skill)
+    {
+        if (skill.MasteredByDefault && SkillTraining.HasMastery(skill.Id) && !hero.MasteredSkills.Contains(skill.Id)) hero.MasteredSkills.Add(skill.Id);
+        return Core.Campaign.Town.SkillLevels.Of(hero, skill.Id, Knows(hero, skill));
+    }
 
     public static List<string> Loadout(HeroRecord hero, IEnumerable<string> requested = null)
     {
@@ -178,6 +185,7 @@ internal static class HeroSkills
                 actor.UnlockSkill(unlock, SourceType.INN);
         }
         HeroPathBridge.Apply(hero, actor);
+        SkillTraining.Apply(hero, actor);
         var chosen = Loadout(hero);
         if (chosen.Count > 0)
         {

@@ -242,9 +242,8 @@ internal static class HeroSheet
                 if (known && equipped.Contains(s.Id)
                     && !ExpeditionSkin.Sprite(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), "ui_frame_ability_selected", CampaignPanelSkin.Brass)
                     && selected != null) GUI.DrawTexture(new Rect(r.x - 10, r.y - 10, r.width + 20, r.height + 20), selected);
-                if (h.MasteredSkills.Contains(s.Id) || s.MasteredByDefault) Gui.Text(new Rect(r.x + 36, r.y + 48, 36, 24), "+", 22, Gui.Gold, TextAnchor.MiddleRight, heading: true);
-                if (r.Contains(Event.current.mousePosition))
-                    Tip($"{Dd2.HeroSkills.Name(s.Id)}{(h.MasteredSkills.Contains(s.Id) ? " (mastered)" : "")}\n{(known ? equipped.Contains(s.Id) ? "Brought on expeditions" : "Known" : "Learn it at the Guild")}\n" + Dd2.HeroPathBridge.SkillDescription(Dd2.HeroPathBridge.SkillId(h, s.Id)));
+                if (known) LevelMarks(r, Dd2.HeroSkills.Level(h, s));
+                if (r.Contains(Event.current.mousePosition)) Tip(SkillWords(h, s, !known ? "Learn it at the Guild" : equipped.Contains(s.Id) ? "Brought on expeditions" : "Known"));
             }
         }
         Title(1060, 346, "Camping skills");
@@ -259,6 +258,24 @@ internal static class HeroSheet
                 Tip($"{Dd1Text.CampSkillName(h.CampingSkills[i])} ({cs?.Cost} respite)\n" + string.Join("\n", S.Content.Camping.DescribeAll(cs)));
             }
         }
+    }
+
+    /// <summary>The Guild's five levels as marks along the foot of a skill's picture, the reached ones in gold.</summary>
+    public static void LevelMarks(Rect icon, int level)
+    {
+        float step = icon.width / (Core.Campaign.Town.SkillLevels.Top + 1f);
+        Gui.Fill(new Rect(icon.x + 3, icon.yMax - 12, icon.width - 6, 9), new Color(0, 0, 0, .75f));
+        for (int i = 0; i < Core.Campaign.Town.SkillLevels.Top; i++)
+            Gui.Fill(new Rect(icon.x + step * (i + 1) - 4, icon.yMax - 10, 8, 5), i < level ? Gui.Gold : new Color(.27f, .25f, .22f));
+    }
+
+    /// <summary>A hero's skill in words: its level, what the level adds, and what DD2 says of the version they use.</summary>
+    public static string SkillWords(HeroRecord hero, Dd2.HeroSkills.Skill skill, string state = null)
+    {
+        int level = Dd2.HeroSkills.Level(hero, skill);
+        string version = Dd2.HeroPathBridge.SkillId(hero, skill.Id, level), added = Dd2.SkillTraining.Words(skill.Id, version, level);
+        return Dd2.HeroSkills.Name(skill.Id) + (level > 0 ? $"\nLevel {level}" + (state == null ? "" : ", " + char.ToLowerInvariant(state[0]) + state.Substring(1)) : state == null ? "" : "\n" + state)
+            + (added.Length > 0 ? "\n" + added : "") + "\n" + Dd2.HeroPathBridge.SkillDescription(version);
     }
 
     private static readonly (string Key, string Name)[] Resist =

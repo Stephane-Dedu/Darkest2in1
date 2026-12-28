@@ -262,9 +262,7 @@ public sealed class Hamlet
         return true;
     }
 
-    // ---- Guild: learn DD2 skills a hero hasn't unlocked, master (upgrade) the ones they know ----
-    // Prices follow the DD1 skill tree that matches: learning is DD1's "code 0" (1000 gold for most), mastering
-    // is DD1's first two levels together, behind the Guild's first skill-level upgrade and resolve 1.
+    // ---- Guild: DD1's five levels of a combat skill (SkillLevels), the first of which teaches it ----
 
     private float GuildDiscount => Tiers.TotalDiscount(Buildings.Data(Buildings.Guild)["combat_skill_cost_discount_upgrades"], Estate);
     private int Discounted(int gold) => (int)System.Math.Round(gold * System.Math.Max(0f, 1f - GuildDiscount));
@@ -277,57 +275,37 @@ public sealed class Hamlet
     public bool TrainPath(string heroId, Core.Dd2Data.HeroPathCatalog catalog, string pathId, bool expeditionActive) =>
         HeroPaths.Train(Estate, Estate.Hero(heroId), catalog, pathId, expeditionActive, Buildings.IsOpen(Buildings.Academy, Estate), PathTrainingCost);
 
-    public int SkillLearnCost(HeroRecord hero, string skillId)
-    {
-        var tree = Dd1.HeroUpgrades?.SkillTree(hero.ClassId, skillId);
-        return Discounted(tree != null && tree.Count > 0 ? System.Math.Max(250, tree[0].Gold) : 1000);
-    }
+    /// <summary>What the next level of a hero's skill asks for; null when the Guild has nothing left to teach.</summary>
+    /// <param name="known">The hero has the skill (one of DD2's starting skills, or learned here).</param>
+    public HeroUpgradeLevel NextSkillLevel(HeroRecord hero, string skillId, bool known) =>
+        SkillLevels.Next(Dd1.HeroUpgrades, hero.ClassId, skillId, SkillLevels.Of(hero, skillId, known));
 
-    public int SkillMasterCost(HeroRecord hero, string skillId)
-    {
-        var tree = Dd1.HeroUpgrades?.SkillTree(hero.ClassId, skillId);
-        return Discounted(tree != null && tree.Count > 2 ? tree[1].Gold + tree[2].Gold : 1000);
-    }
+    public int SkillCost(HeroRecord hero, string skillId, bool known) => Discounted(NextSkillLevel(hero, skillId, known)?.Gold ?? 0);
 
-    public string WhyCantLearnSkill(HeroRecord hero, string skillId)
+    public string WhyCantTrainSkill(HeroRecord hero, string skillId, bool known)
     {
         if (!Buildings.IsOpen(Buildings.Guild, Estate)) return "The Guild is not open";
         if (hero.MissingWeeks > 0) return "Missing";
-        if (hero.LearnedSkills.Contains(skillId)) return "Known";
-        if (Estate.Get(Currency.Gold) < SkillLearnCost(hero, skillId)) return "Not enough gold";
+        var next = NextSkillLevel(hero, skillId, known);
+        if (next == null) return "Nothing left to teach";
+        // DD1's own name for the Guild's upgrades that open the levels.
+        if (!next.Prerequisites.All(Estate.Upgrades.Contains)) return "Needs Instructor Mastery " + next.Code;
+        if (hero.ResolveLevel < next.Resolve) return $"Needs resolve {next.Resolve}";
+        if (Estate.Get(Currency.Gold) < SkillCost(hero, skillId, known)) return "Not enough gold";
         return null;
     }
 
-    public bool LearnSkill(string heroId, string skillId)
+    public bool TrainSkill(string heroId, string skillId, bool known)
     {
         var hero = Estate.Hero(heroId);
-        if (hero == null || WhyCantLearnSkill(hero, skillId) != null) return false;
-        Estate.Add(Currency.Gold, -SkillLearnCost(hero, skillId));
-        hero.LearnedSkills.Add(skillId);
-        CampaignJournal.Town(Estate, $"The Guild teaches {hero.Name} a new technique.", hero);
-        return true;
-    }
-
-    /// <param name="known">The hero knows the skill (DD2 starting skill, or learned here).</param>
-    public string WhyCantMasterSkill(HeroRecord hero, string skillId, bool known)
-    {
-        if (!Buildings.IsOpen(Buildings.Guild, Estate)) return "The Guild is not open";
-        if (hero.MissingWeeks > 0) return "Missing";
-        if (hero.MasteredSkills.Contains(skillId)) return "Mastered";
-        if (!known) return "Learn it first";
-        if (!Estate.Upgrades.Contains("guild.skill_levels:a")) return "Needs a Guild upgrade";
-        if (hero.ResolveLevel < 1) return "Needs resolve 1";
-        if (Estate.Get(Currency.Gold) < SkillMasterCost(hero, skillId)) return "Not enough gold";
-        return null;
-    }
-
-    public bool MasterSkill(string heroId, string skillId, bool known)
-    {
-        var hero = Estate.Hero(heroId);
-        if (hero == null || WhyCantMasterSkill(hero, skillId, known) != null) return false;
-        Estate.Add(Currency.Gold, -SkillMasterCost(hero, skillId));
-        hero.MasteredSkills.Add(skillId);
-        CampaignJournal.Town(Estate, $"The Guild masters {hero.Name}'s technique.", hero);
+        if (hero == null || WhyCantTrainSkill(hero, skillId, known) != null) return false;
+        int level = SkillLevels.Of(hero, skillId, known) + 1;
+        Estate.Add(Currency.Gold, -SkillCost(hero, skillId, known));
+        if (level == 1) hero.LearnedSkills.Add(skillId);
+        else hero.SkillRanks[skillId] = level;
+        if (level == SkillLevels.Mastered) hero.MasteredSkills.Add(skillId);
+        CampaignJournal.Town(Estate, level == 1 ? $"The Guild teaches {hero.Name} a new technique."
+            : level == SkillLevels.Mastered ? $"The Guild masters {hero.Name}'s technique." : $"The Guild trains {hero.Name}'s technique (level {level}).", hero);
         return true;
     }
 

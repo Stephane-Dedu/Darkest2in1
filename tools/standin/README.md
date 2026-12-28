@@ -62,6 +62,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - the Shrieker: `nest=rare:6,very_rare:3` (so many trinkets of these rarities lie in its nest, and a new board is out), `letter=<part of a quest's plot id,
   type or region>` (the quest map with that letter open), `quest=perch,x` before `go` (the party sets out for its perch)
 - packs: `readall=<file with lines pack/name.gltf>` (the mod's loader reads each place), `lightall` (reads and lights every object); both print times
+- the Hamlet's pages: `page=<building>|hero[,<class or place in the roster>[,<skill>:<level>…]]` opens one with that hero on it, trained so far (`page=guild,vestal`)
 - pages: `click=x,y`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)
 - fights: `fight[=seconds]`, `fightend`; `battles` before `go`: what the mod itself asks DD2 for is fought, by the enemies it asks for;
@@ -88,7 +89,8 @@ hold: here all of them do, also those `patches.sh` cannot try.
   48 fights of one region and level take 90 s; three run at once.
 - `./fights.sh tell <level> <seed> "<monsters>" ...`: these groups turn by turn (`tell 1 3 "maggot_A maggot_A cultist_witch_A"`).
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
-  `bench=traits[,n]`: fights of heroes with each affliction and virtue.
+  `bench=traits[,n]`: fights of heroes with each affliction and virtue; `bench=levels[,class…]`: every skill at each of the Guild's levels, and whether
+  the town, the fight and DD2's own sums say the same. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills.
 - In the pages' own fight `foes=<id>,<id>,...` (before `fight`) sets the enemies: DD1 monsters (`skeleton_common_A`) or DD2 classes, on
   their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another
   (`fight film=1.5 fightend film=.6 fight film=3 shot=name`).

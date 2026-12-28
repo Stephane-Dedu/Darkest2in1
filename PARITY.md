@@ -119,7 +119,8 @@ Owner's later overhaul tracks, 2026-10-09. Refine one at a time using [tools/ove
 - [?] Round 166 corridor floor placement: the owner's screenshot showed road strips at different heights. Extracted the actual road draw to CorridorGroundUi and applied its quarter-turn within the virtual canvas before the screen transform. Eight cases reproduced displacement with the old transform; eleven now cover five window sizes, both travel directions, negative/scrolled coordinates, adjacent edges, mirrored UVs and matrix restoration on draw failure. All 710 Core + 100 UI tests and Release pass; DD2 stopped, both deployed hashes match. Unity RaidHallway.LoadHallway's direction ordering and [Unity's GUIUtility source](https://github.com/Unity-Technologies/UnityCsReference/blob/master/Modules/IMGUI/GUIUtility.cs) are references. Native visual checks remain [?]: walk/reverse through the Sprawl and other DD2 regions at a scaled/letterboxed window, check continuous ground beneath the party and room/combat transitions.
 
 Later owner ideas, after the main quest flow:
-- [ ] Audit and implement DD1-style resolve levels and tiered combat-skill upgrades, including damage and utility scaling, instead of DD2's single mastery upgrade; preserve existing campaign progress.
+- [?] DD1-style tiered combat-skill upgrades, with damage and utility scaling, instead of DD2's single mastery upgrade (28 Dec): five levels at the Guild, tied to resolve and the Guild's upgrades; a skill mastered before is at the third. Checked on the bench and in drawings.
+- [ ] Experienced recruits (Stagecoach): DD1 may send them with trained skills and better steel, for their upgrade asks for the smith's and the Guild's first. Ours come with resolve and quirks only. Look it up in the code map.
 - [ ] Support trinkets from DD1 and DD2 with clear effects and appropriate equip rules.
 - [ ] Fit the trinket UI into the DD1-style layout, with a central main button consistent with the other panels.
 
@@ -1385,7 +1386,9 @@ pictures of the mod's own code (`tools/standin`) and by tests.
    drawings, never in the game.
    - [?] The fight itself (28 Dec): DD1's own Shrieker and its nest, with DD1's skills, mind, drawing and voice, over a hidden DD2 body; after four
      rounds it flies off. Whole fights on the bench, every pose drawn in the stand-in, never in the game (MODLOG "The Shrieker itself").
-6. [ ] Money that forces a choice, checked by play.
+6. [?] Money that forces a choice, checked by play (28 Dec): whole campaigns played by the mod's own rules showed gold piling up late, because a skill had
+   one upgrade where DD1 has four. The Guild teaches DD1's five levels now, at its prices; the purse pays for 15 to 30 % of what there is to buy, week after week
+   (MODLOG "Five levels for every skill").
 7. [?] Pages that read at a glance: the lettering (installed 27 December, 15:56).
 8. [ ] More places per region; the Sluice.
    - [?] "each little detail is high quality, in every regions" (27 Dec, 21:24): every room, corridor, camp, gate and object painted again

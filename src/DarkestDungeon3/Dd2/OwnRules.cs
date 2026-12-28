@@ -25,7 +25,8 @@ internal static class OwnRules
             case "ActorDataStats": { var rule = new ActorDataStats(id, text); rule.Init(id); Put(rule); break; }
             case "ActorDataEffects": { var rule = new ActorDataEffects(id, text); rule.Init(id); Put(rule); break; }
             case "ActorDataSkill": { var rule = new ActorDataSkill(id, text); rule.Init(id); rule.PostInit(); Put(rule); break; }
-            case "Buff": { var rule = new BuffDefinition(id, text); rule.Init(); Put(rule); break; }
+            // A buff takes the effects of its own name, and DD2 hands them out in a step of their own.
+            case "Buff": { var rule = new BuffDefinition(id, text); rule.Init(); if (Has<ActorDataEffects>(id)) rule.PostLibraryLoadInit(); Put(rule); break; }
             case "Dot": { var rule = new DotDefinition(id, text); rule.Init(); Put(rule); break; }
             case "Effect": { var rule = new EffectDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }
             case "Token": { var rule = new TokenDefinition(id, text); rule.Init(); rule.PostInit(); Put(rule); break; }

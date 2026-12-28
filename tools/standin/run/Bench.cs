@@ -19,6 +19,7 @@ using Assets.Code.Skill;
 using Assets.Code.Utils;
 using LoadingSequencer.Src;
 using DarkestDungeon3.Core;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
@@ -58,6 +59,7 @@ namespace Run
             if (what == "nothing") return;
             if (what == "teach") Teach(a.Skip(1).ToArray());
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
+            else if (what == "levels") Levels(a.Skip(1).ToArray());
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
             Say("done", watch);
         }
@@ -221,6 +223,83 @@ namespace Run
             Console.WriteLine($"bench: {monsters.Count} monsters taught in {times.Sum(t => t.Ms)} ms, {bad} failed; the middle one {slow[slow.Count / 2].Ms} ms; the slowest {string.Join(", ", slow.Take(6).Select(t => $"{t.Monster} {t.Ms}"))}");
         }
 
+        /// <summary>
+        /// The Guild's levels on every skill of every class (or of those named): what the town reads in the tables is what the fight
+        /// finds in the libraries, and DD2 reckons it in while that skill is used and for no other.
+        /// </summary>
+        private static void Levels(string[] only)
+        {
+            Troupe.Hosting = true;
+            var skills = SingletonMonoBehaviour<Library<string, ActorDataSkill>>.Instance;
+            var tables = DarkestDungeon3.Core.Dd2Data.TrinketDescriptions.Load("/home/user/dd2/Darkest Dungeon II_Data/StreamingAssets", includeHeroes: true);
+            int seen = 0, bad = 0;
+            foreach (string cls in only.Length > 0 ? only : Session.Current.Catalog.RecruitableClasses.ToArray())
+            {
+                var known = HeroSkills.ForClass(cls);
+                if (known == null || LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor(cls))?.ActorDataClass == null) { Console.WriteLine($"bench: {cls} cannot be made here ({known?.Count ?? 0} skills)"); continue; }
+                foreach (var skill in known)
+                    for (int level = 1; level <= 5; level++)
+                    {
+                        var actor = LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor(cls));
+                        var hero = Trained(actor, level, skill.Id);
+                        string id = HeroPathBridge.SkillId(hero, skill.Id, level), other = known.First(k => k != skill).Id;
+                        if (!skills.GetHasLibraryKey(id)) { Console.WriteLine($"bench: {id} is not in DD2's library"); bad++; continue; }
+                        var words = SkillTraining.Words(skill.Id, id, level);
+                        var told = tables.Facts(id) is { } facts ? string.Join(", ", SkillLevels.Gains(facts, SkillLevels.Steps(level, SkillTraining.HasMastery(skill.Id)), HeroPathBridge.TokenName).Words) : words;
+                        string with = Reckoned(actor, skills.GetLibraryElement(id)), without = Reckoned(actor, skills.GetLibraryElement(other));
+                        seen++;
+                        if (words != told || with != Expected(words) || without != "") { bad++; Console.WriteLine($"bench: {id} level {level}: fight [{words}] town [{told}] DD2 [{with}] with {other} [{without}]"); }
+                        else if (only.Length > 0) Console.WriteLine($"bench: {id} level {level}: {words} = {with}; in the fight's own words: " + SkillDescription.GetTopBarString(skills.GetLibraryElement(id), actor).Replace("\n", " / "));
+                    }
+            }
+            Console.WriteLine($"bench: {seen} skills at a level, {bad} wrong");
+        }
+
+        /// <summary>What DD2 adds up for a hero while they use a skill, as far as levels touch it.</summary>
+        private static string Reckoned(ActorInstance actor, ActorDataSkill skill)
+        {
+            actor.BuffContainer.RefreshActiveBuffs(new Assets.Code.Condition.ConditionCalculation.Input(actor, actor, skill));
+            float Of(ActorStatType type, string sub = null) => (float)Math.Round(actor.GetStatValue(type, sub, null, 0f, false, false), 3);
+            var parts = new List<string>();
+            void Add(float value, string text) { if (Math.Abs(value) > .001f) parts.Add(text); }
+            float damage = Of(ActorStatType.HEALTH_DAMAGE_DEALT_PERCENT) - 1, crit = Of(ActorStatType.CRIT_CHANCE), heal = Of(ActorStatType.HEALTH_HEAL_DEALT_PERCENT, "skill") - 1;
+            Add(damage, $"+{damage * 100:0}% DMG");
+            Add(crit, $"+{crit * 100:0}% CRIT");
+            Add(heal, $"+{heal * 100:0}% Healing Given");
+            foreach (string resist in new[] { "bleed", "blight", "burn", "debuff", "move", "stun" }) { float pierce = Of(ActorStatType.RESISTANCE_IGNORE, resist); Add(pierce, $"+{pierce * 100:0}% {resist} Piercing"); }
+            foreach (string dot in new[] { "bleed", "blight", "burn", "hot" }) { float more = Of(ActorStatType.DOT_EFFECT_VALUE_DEALT_CHANGE, dot); Add(more, $"+{more:0} {(dot == "hot" ? "healing" : dot)} each turn"); }
+            Add(Of(ActorStatType.DOT_EXTRA_DURATION_DEALT, "hot"), "one turn longer");
+            foreach (var group in actor.ActorData.GetDataContainerSum<ActorDataEffects>(null, null)?.EffectGroups ?? new List<Assets.Code.Effect.EffectGroup<ActorDataEffectType>>())
+                foreach (var effect in group.SourceEffects.Select(e => e.Definition).Where(e => e.m_Id.StartsWith("dd3_level_")))
+                    parts.Add(effect.HasStressHeal ? $"-10 Stress ({effect.m_Chance * 100:0}% chance)" : $"+1 {HeroPathBridge.TokenName(effect.m_TokenAddId)} ({effect.m_Chance * 100:0}% chance)");
+            actor.BuffContainer.RefreshActiveBuffs();
+            return string.Join(", ", parts);
+        }
+
+        private static string Expected(string words)
+        {
+            var order = new[] { "DMG", "CRIT", "Healing Given", "bleed Piercing", "blight Piercing", "burn Piercing", "debuff Piercing", "move Piercing", "stun Piercing", "bleed each", "blight each", "burn each", "healing each", "one turn", "chance" }.ToList();
+            return string.Join(", ", words.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries).Select(w => new[] { "Bleed", "Blight", "Burn", "Debuff", "Move", "Stun" }.Aggregate(w, (t, r) => t.Replace(r + " ", r.ToLower() + " ")))
+                .OrderBy(w => order.FindIndex(w.Contains)));
+        }
+
+        /// <summary>A hero of ours for this actor, with one skill (or all of them) at a level of the Guild's.</summary>
+        private static DarkestDungeon3.Core.Campaign.HeroRecord Trained(ActorInstance actor, int level, string only = null)
+        {
+            var hero = Session.Current.Hamlet.MakeHero(actor.ActorDataId, new Rng((int)actor.ActorGuid), 0);
+            hero.PathId = null;
+            foreach (var skill in HeroSkills.ForClass(hero.ClassId).Where(s => only == null || s.Id == only))
+            {
+                if (!skill.Starting) hero.LearnedSkills.Add(skill.Id);
+                hero.SkillRanks[skill.Id] = level;
+                if (level >= SkillLevels.Mastered) hero.MasteredSkills.Add(skill.Id);
+            }
+            if (only != null) { hero.EquippedSkills.Clear(); hero.EquippedSkills.Add(only); }
+            Dd1Stress.Bind(actor, hero, null);
+            HeroSkills.Apply(hero, actor);
+            return hero;
+        }
+
         // ---- Fights ----
 
         private static readonly string[] Party = { "man_at_arms", "highwayman", "plague_doctor", "vestal" };   // from the front
@@ -307,6 +386,7 @@ namespace Run
                 Dd1Stress.Bind(hero, Session.Current.Hamlet.MakeHero(hero.ActorDataId, new Rng((int)g), 0),
                     _trait == null ? null : new() { TraitId = _trait.Id, Virtuous = _trait.Virtuous });
                 if (_trait != null) hero.m_Stress = _trait.Virtuous ? 4.5f : 12f;
+                if (Taught > 0) Trained(hero, Taught);
                 Dd1Stress.CompleteRestore(hero);
                 Grown(hero, level);
             }
@@ -366,6 +446,9 @@ namespace Run
             float left = party.Except(dead).Sum(h => h.HpRaw);
             return (group, rounds, 100f * (1f - left / all), party.Except(dead).Sum(h => h.Stress * 10) / 4f, dead.Count, end);
         }
+
+        // SKILLS=<level>: the heroes' skills as the Guild teaches them (DD2's own first version without it).
+        private static readonly int Taught = int.TryParse(Environment.GetEnvironmentVariable("SKILLS"), out int taught) ? taught : 0;
 
         /// <summary>The weapon and the armour of a hero who goes to a region of this level.</summary>
         private static void Grown(ActorInstance hero, int level)

@@ -167,6 +167,21 @@ public static class VilhelmKit
     public static string EffectsText(string donorText, Skill skill, bool mastered) =>
         (mastered ? skill.Mastered : skill.First).Effects is { } own ? Joined(own) : donorText;
 
+    /// <summary>His skills for the pages of the town: DD2 itself learns them only when an expedition begins.</summary>
+    public static void Tell(Dd2Data.TrinketDescriptions dd2)
+    {
+        foreach (var (kind, id, text) in Rules) dd2.Add(kind, id, text);
+        foreach (var skill in Skills)
+            foreach (bool mastered in new[] { false, true })
+            {
+                string id = skill.Id + (mastered ? "_u" : ""), donor = skill.Donor + (mastered ? "_u" : "");
+                dd2.Add("ActorDataSkill", id, SkillText(dd2.Source("ActorDataSkill", donor), skill, mastered));
+                dd2.Add("ActorDataStats", id, StatsText(dd2.Source("ActorDataStats", donor), skill, mastered));
+                dd2.Add("ActorDataEffects", id, EffectsText(dd2.Source("ActorDataEffects", donor), skill, mastered));
+            }
+        dd2.Add(Words);
+    }
+
     private static string Key(string line) => line.Split(',')[0];
     private static IEnumerable<string> Lines(string text) => text.Replace("\r", "").Split('\n').Where(l => !string.IsNullOrWhiteSpace(l));
     private static string Joined(IEnumerable<string> lines) => string.Join("\n", lines) + "\n";

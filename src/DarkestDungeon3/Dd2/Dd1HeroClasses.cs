@@ -92,6 +92,22 @@ internal static class Dd1HeroClasses
         return kit.SkillIds.Select(id => (Dd1SkillToDd2.GeneratedId(BaseSkill(kit.Shape(id)), classId, id), id)).ToList();
     }
 
+    /// <summary>Their skills for the pages of the town: DD2 itself learns them only when an expedition begins.</summary>
+    internal static void Tell(Core.Dd2Data.TrinketDescriptions dd2)
+    {
+        if (Session.Current?.Content is not { Effects: not null } content) return;
+        foreach (string classId in RecruitClasses.Dd1Only)
+            foreach (var (id, dd1Skill) in Skills(classId))
+            {
+                var shape = Kit(classId).Shape(dd1Skill);
+                string lends = Dd1SkillToDd2.BaseOf(id);
+                var effects = Dd1SkillToDd2.Effects(shape, content.Effects.Get, null, content.Buffs != null ? content.Buffs.Get : null);
+                dd2.Add("ActorDataSkill", id, Dd1SkillToDd2.SkillText(dd2.Source("ActorDataSkill", lends), shape));
+                dd2.Add("ActorDataStats", id, Dd1SkillToDd2.StatsText(dd2.Source("ActorDataStats", lends), shape, 1f));
+                dd2.Add("ActorDataEffects", id, Dd1SkillToDd2.EffectsText(effects.Target, effects.Performer));
+            }
+    }
+
     internal static IEnumerable<string> BorrowedSkills(string classId) =>
         Skills(classId).Select(skill => Dd1SkillToDd2.BaseOf(skill.Id)).Distinct();
 

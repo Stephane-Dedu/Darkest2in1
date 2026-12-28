@@ -19,7 +19,7 @@ internal static class HeroPathBridge
 {
     public static HeroPathCatalog Catalog => Session.Current?.HeroPaths;
     private static Task<TrinketDescriptions> _descriptions;
-    private static bool _warned;
+    private static bool _warned, _told;
 
     public static List<HeroPathCatalog.PathDefinition> ForClass(string classId) =>
         ActorResources.Has(classId) == true ? Catalog?.ForClass(classId) ?? new() : new();
@@ -46,7 +46,15 @@ internal static class HeroPathBridge
                 _descriptions = Task.Run(() => TrinketDescriptions.Load(assets, includeHeroes: true));
             }
             if (!_descriptions.IsCompleted) return null;
-            try { return _descriptions.GetAwaiter().GetResult(); }
+            try
+            {
+                var dd2 = _descriptions.GetAwaiter().GetResult();
+                if (_told) return dd2;
+                _told = true;
+                Core.Campaign.Town.VilhelmKit.Tell(dd2);
+                Dd1HeroClasses.Tell(dd2);
+                return dd2;
+            }
             catch (Exception e)
             {
                 if (!_warned) Plugin.Log.LogWarning("[paths] descriptions: " + e.Message);
@@ -86,8 +94,16 @@ internal static class HeroPathBridge
     }
 
     public static string SkillId(HeroRecord hero, string baseId, string previewPath = null, bool preview = false) =>
-        Catalog?.SkillId(hero.ClassId, preview ? previewPath : hero.PathId, baseId, IsMastered(hero, baseId))
-        ?? (hero.MasteredSkills.Contains(baseId) ? baseId + "_u" : baseId);
+        Version(hero, baseId, IsMastered(hero, baseId), preview ? previewPath : hero.PathId);
+
+    /// <summary>The version of a skill that a hero uses at a level of the Guild's.</summary>
+    public static string SkillId(HeroRecord hero, string baseId, int level) => Version(hero, baseId, level >= Core.Campaign.Town.SkillLevels.Mastered, hero.PathId);
+
+    private static string Version(HeroRecord hero, string baseId, bool mastered, string path)
+    {
+        mastered &= SkillTraining.HasMastery(baseId);
+        return Catalog?.SkillId(hero.ClassId, path, baseId, mastered) ?? (mastered ? baseId + "_u" : baseId);
+    }
 
     public static bool IsMastered(HeroRecord hero, string baseId) => hero.MasteredSkills.Contains(baseId)
         || HeroSkills.ForClass(hero.ClassId)?.Any(s => s.Id == baseId && s.MasteredByDefault) == true;
@@ -99,6 +115,11 @@ internal static class HeroPathBridge
         return resource?.m_StartingCombatSkills.Concat(resource.m_AdditionalCombatSkills)
             .FirstOrDefault(s => s != null && s.GetSkillId() == id)?.m_SkillSprite ?? skill.Icon;
     }
+
+    /// <summary>What a skill does, from DD2's tables; null while they are read.</summary>
+    public static Core.Campaign.Town.SkillFacts Facts(string id) => Descriptions?.Facts(id);
+
+    public static string TokenName(string id) => Plain(Localize("token_name_" + id) ?? Descriptions?.Text("token_name_" + id)) ?? Ui.HamletUi.Pretty(id);
 
     public static string SkillDescription(string id)
     {

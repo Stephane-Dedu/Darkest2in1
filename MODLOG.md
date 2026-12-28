@@ -13599,3 +13599,32 @@ to 550 ms. The stand-in now tells what the pictures take (`memory[=lines]`):
   67 ns a step under Mono; only with `SceneryReport` on); long frames also name the scenes that came in, how long the colours took, and Unity's drawing thread.
 
 Checked: the Hamlet, two regions, a road and a fight drawn as before; tests. How much smoother it is only his next session shows.
+
+## 2026-12-28 · Five levels for every skill, and gold that stays short
+
+The case study's sixth gap: in DD1 gold is always a little short, so every week picks between rest, steel and skill.
+- **Played, not guessed**: `CampaignWalk` (tests) plays whole campaigns by the mod's own rules: the board, a sensible pack of provisions, a quest walked to its
+  end (`QuestWalk`, which now gives up the poorest stack for a better find), what it pays, what the week's gold goes into. Fights are won; what they cost in
+  stress is what the bench measured.
+- **What it showed**: with skills that could only be mastered once, gold was short until the fifties and then piled up (90,000 in the purse in week 80, 74,000 of
+  it unspent). DD1's own prices were missing half of what a hero costs: 1,000 of 4,750 gold for a skill. Worse, the Guild's upgrades two to four
+  (72 portraits, 182 crests) opened **nothing**.
+- **DD1's five levels** (`Core Campaign/Town/SkillLevels.cs`): 1,000 to learn, then 250, 750, 1,250 and 2,500 gold, each behind the Guild's next upgrade
+  ("Instructor Mastery") and a resolve of 1, 2, 3 and 5. The third is DD2's mastered version (250 + 750 is what mastering cost before, so whoever mastered a
+  skill in an older save has the third level). Every other level is a step.
+- **A step** is DD1's own step in DD2's terms. DD1: +5 accuracy and +1 critical for all its 77 blows, ten points more chance for what they inflict, buffs a fifth
+  stronger. Here: +5 % damage and +2 % critical, +10 % piercing of the resistance the skill meets (bleed, blight, burn, move, stun, debuff; one more point a turn
+  at the third step), +10 % healing, or a 20 % chance of ten more stress calmed or of one token more, one that DD2's limits have room for. `SkillFacts`
+  reads what a skill does from DD2's own data, so all 155 skills with a mastered version have their steps, add-on classes too.
+- **In the fight** (`Dd2/SkillTraining.cs`) a step is a hidden lasting buff of DD2's own that holds while that skill is used (condition `skill`, by the name all
+  versions and paths of a skill share). A buff takes the effects of its own name, but only in `PostLibraryLoadInit`: `OwnRules` calls it now.
+  DD2's tip of a skill gets a line "Level 4: +10% DMG, +4% CRIT" (`SkillDescription.GetTopBarString`).
+- **The Guild's page** shows DD1's five signs in each row and what the next level brings; the sheet and the road show five marks under each skill.
+- **In the town DD2's libraries are closed**: what a skill does comes from its tables (`TrinketDescriptions`). Vilhelm's and the Shieldbreaker's skills stood there as
+  "Preparing skill details…" until the first expedition. `VilhelmKit.Tell` and `Dd1HeroClasses.Tell` write them beside DD2's.
+
+By the same campaigns afterwards: the purse pays for 15 to 30 % of what there is to buy from the second month to the end, DD1's own loot and prices
+would leave 10 to 15 %; provisions can always be paid. `MoneyTests` holds that. A campaign meets Veteran quests around week 20 and Champion ones around week 45.
+
+On the bench: 605 skills at a level, and what the town says, what the fight says and what DD2 adds up are the same (`bench=levels[,class…]`). `SKILLS=5 ./fights.sh cost …`
+trains the party: from the third to the fifth level a Champion fight takes half a round less and a little less stress, not less life. Not seen in the real game.
