@@ -129,10 +129,11 @@
     },
     "dd2_farm": {
       "name": "The Foetor",
-      "blurb": "Rotting farmland stalked by Plague Eaters. Bosses: the Harvest Child and the Meat Hook.",
+      "blurb": "Rotting farmland stalked by Plague Eaters. Bosses: the Swine Prince, the Harvest Child and the Meat Hook.",
       "dd1_zone": "warrens",
       "lairs": [
-        { "boss": "harvest_child", "tiers": [1, 2, 3], "place": "room-feast", "trophy": "trophy_plague_eater_harvest_table", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
+        { "boss": "swine_prince", "altar": true, "tiers": [1], "place": "room-barricade", "trinkets": ["dd3_dd1_boss_wilbur"] },
+        { "boss": "harvest_child", "tiers": [2, 3], "place": "room-feast", "trophy": "trophy_plague_eater_harvest_table", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
         { "boss": "meat_hook", "beside": true, "tiers": [3], "place": "room-yard", "trinkets": ["dd3_dd1_ancestors_pistol", "dd3_dd1_ancestors_musket_ball"] }
       ],
       "arenas": {
@@ -145,6 +146,7 @@
         "5": { "hall": ["table:plague_eater_mashes_hard_champions"], "room": ["table:plague_eater_mashes_brutal_champions"] }
       },
       "bosses": {
+        "swine_prince": { "battle": "config:farm_dungeon_3", "arena": "combat_arena_farm_dungeon_interior", "scenery": true },
         "harvest_child": { "battle": "config:farm_dungeon_3", "arena": "combat_arena_farm_dungeon_interior" },
         "meat_hook": { "battle": "config:beastmen_boss", "arena": "combat_arena_farm_boss_beastmen", "scenery": true }
       }

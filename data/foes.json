@@ -8,6 +8,7 @@
     "'skills': DD1 skill -> the DD2 skill that lends its gesture, camera and sounds.",
     "'drawn': DD2 has nothing like it: DD1's own drawing stands there and the body moves unseen and unheard;",
     "'voice': it cries out as in DD1 when it comes, strikes hard, is struck and falls; its blows keep the body's sounds;",
+    "whoever an altar of the past calls stands there as DD1 drew it anyway: 'scale', 'tint' and 'voice' are for when that fails;",
     "'back': how far behind its place such a drawing stands, in DD2's units (DD1 drew some wider than DD2's ranks);",
     "'as': DD2 has this very monster, so its own enemy is used unchanged; 'same': another name DD1's groups use for a family.",
     "FoeTests checks that every name here exists in the installed games and that every DD1 group of the regions is covered."
@@ -37,6 +38,11 @@
       "accusation": "pillager_antiquarian_vapor_attack_2", "doomsay": "pillager_antiquarian_vapor_attack_1" } },
     "necromancer": { "body": "cultist_evangelist", "voice": true, "scale": 1.12, "tint": [1.30, 1.45, 1.12], "saturation": 0.38, "skills": {
       "unholy_smite": "evangelist_rush_judgement", "unholy_judgement": "evangelist_nocturne_commune", "unholy_curse": "evangelist_worship" } },
+    "swine_prince": { "body": "cave_swine_brute_b", "voice": true, "scale": 1.26, "tint": [1.12, 1.0, 0.96], "skills": {
+      "obliterate_marked_one": "swine_brute_b_obliterate_body", "obliterate_marked_two": "swine_brute_b_obliterate_masses",
+      "obliterate_enraged": "swine_brute_b_shattering_squeal", "obliterate_blind": "swine_brute_b_savage_gore" } },
+    "swine_piglet": { "body": "cave_swine_skulker", "voice": true, "scale": 0.72, "tint": [1.75, 1.22, 1.18], "skills": {
+      "squeal": "swine_skulker_end_this_one", "squeal_single": "swine_skulker_end_this_one", "wilbur_mark_1": "swine_skulker_end_this_one", "wilbur_mark_2": "swine_skulker_end_this_one" } },
     "gargoyle": { "body": "cultist_cherub", "tint": [0.78, 0.84, 0.92], "saturation": 0.12, "skills": {
       "claw_flurry": "cherub_brisk_bedevilment", "tail_whip": "cherub_sightless_miasma" } },
     "maggot": { "body": "shared_carrion_eater", "scale": 0.55, "tint": [1.25, 1.2, 0.98], "saturation": 0.55, "skills": {

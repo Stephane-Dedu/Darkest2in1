@@ -56,6 +56,13 @@ namespace Run
             Assets.Code.Combat.Events.EventCombatSkillPresentation.Trigger(new Assets.Code.Combat.Presentation.SkillPresentationData(self, 0, id, null, default));
             if (hero >= 0) Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(self.GetActorGuid(), Fighter(shown[hero]), default);
         }
+        public static readonly List<string> Also = new();
+        /// <summary>foelies=index: DD2 has made a corpse of it: its class is another now.</summary>
+        public static void Lies(int foe)
+        {
+            var it = Troupe.Get(Fighter(against[foe]).GetActorGuid()); string old = it.cls; it.cls = Dd1FoeClasses.Of(old).CorpseId;
+            System.Console.WriteLine($"{old} is {it.cls} now");
+        }
         /// <summary>foehurt=index: a hero strikes it. foedies=index: it falls.</summary>
         public static void Hurt(int foe) => Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(Fighter(shown[0]).GetActorGuid(), Fighter(against[foe]), default);
         public static void Falls(int foe) { var f = Fighter(against[foe]); Assets.Code.Combat.Events.EventCombatActorDeath.Trigger(f, default, f.ActorInstance.ActorDataId); }

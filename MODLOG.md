@@ -13932,3 +13932,18 @@ creatures, whole, with their skills, bodies and sounds:
 - DD2: `EventBattleAddTurn` puts a turn next while a turn is ending; at the start of a round there is nothing to put it after, so `RollTurnOrder` gets a `BattleTurnOrderElement` of the kind DYNAMIC in front.
 - "Hurt" is a blow that damages (`SkillResult.ActorResults`). Whether DD1 counts bleed and blight as well was not found.
 - DD1's `untag` (the Prince's "Clear Marked Target") takes DD2's mark off (`dd3_unmark`); `monsters_size_limit` and `heroes` are conditions of a wish now.
+
+## 2026-12-28 · Whom an altar calls stands there as DD1 drew him
+
+- The owner, 21:11 to 21:24: first a 3D copy of DD1's bosses (not made: they are Red Hook's characters), then "no" to a switch between two looks, then "ok for raw". So at an altar of the past everybody is DD1's own
+  drawing with DD1's own poses, bursts and sounds, read from the player's DD1 as the Shrieker is: the boss, whoever comes with him, whoever he calls, and their corpses. In DD2's regions only; DD2's bodies carry
+  the fight unseen (`foes.json` still says which) and are seen if a drawing fails.
+- `DrawnFoes.AsTheyWere()` is said beside `Dd1FoeLooks.FromTheDark()` when the altar's fight begins, and holds for that fight. `DrawnFoes.Stands(foe)` is the one question everybody asks (cries, looks, the sheet).
+- They come out of the dark black (`Dd1FoeLooks.Lit` dims the sheet's light), and call when they are seen. By the altar their paint is laid on at .82: DD1's is lighter than what the altar's light leaves of DD2's.
+- **Corpses**: DD2 changes the class of the fallen to `<foe>_corpse`. DD1's `<family>.sprite.dead` is shown then, crumbles when struck once more (`death` of the same file) or when DD2 takes it away; a raised one stands up.
+- **Tall ones** are drawn smaller until 3.3 units fit (the Swine Prince: .85), and their own bursts with them.
+- DD1 holds one pose for a whole attack; a melee blow carries the drawing .55 units forward. Their pictures (the Prince's are 90 MB) are read while the quest begins, with those of everyone he may call
+  (`Dd1FoeClasses.AndWhomTheyCall`).
+- **The Swine Prince** waits at the barricade of the Foetor (level 1). DD2's crowned brute carries him: he takes three ranks, Wilbur stands behind and marks, the marked are hit twice as hard, and whenever Wilbur is hurt the Prince
+  strikes out of turn at everybody. Bench, 32 fights of a beginners' party: who spares Wilbur loses 49 % of its life and always wins; who does not loses 72 % and every fourth fight. His letter warns.
+- Stand-in: `also=<monsters>` (who has been called already), `foelies=<index>` (DD2 has made a corpse of it), bench `SPARES=<family>`.

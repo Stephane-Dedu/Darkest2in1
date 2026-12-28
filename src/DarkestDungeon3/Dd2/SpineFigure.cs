@@ -26,6 +26,11 @@ internal sealed class SpineFigure
         public SpineAtlas Atlas;
         public Material Paint;
         private readonly Dictionary<(string Clip, int Pose), Posed> _posed = new();
+        private float _high;
+
+        /// <summary>How high it reaches in its first pose, in DD1's units.</summary>
+        public float High => _high > 0f ? _high
+            : _high = Skeleton.Animations.FirstOrDefault() is { } first ? Mathf.Max(1f, At(first.Name, 0f, loop: true).High) : 1f;
 
         public Posed At(string clip, float seconds, bool loop)
         {
@@ -46,7 +51,7 @@ internal sealed class SpineFigure
         public readonly Color[] Paint;
         public readonly float[] Across;      // 0 at its left edge, 1 at its right
         public readonly int[] Faces;
-        public readonly float Middle, Wide;
+        public readonly float Middle, Wide, High;
 
         public Posed(List<SpineSkeleton.Piece> pieces, Texture picture)
         {
@@ -65,6 +70,7 @@ internal sealed class SpineFigure
                     float x = -piece.Positions[i];
                     left = Mathf.Min(left, x);
                     right = Mathf.Max(right, x);
+                    High = Mathf.Max(High, piece.Positions[i + 1]);
                     Corners[at] = new Vector3(x, piece.Positions[i + 1], 0f);
                     Places[at] = new Vector2(piece.PagePixels[i] / pw, 1f - piece.PagePixels[i + 1] / ph);
                     Paint[at] = paint;

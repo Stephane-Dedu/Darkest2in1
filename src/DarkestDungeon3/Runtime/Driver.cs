@@ -795,7 +795,11 @@ internal sealed partial class Driver : MonoBehaviour
             Phase = Phase.Fighting;
             _lair = kind == FightKind.Boss;
             bool old = _lair && Altar.Boss(quest) != null;
-            if (old) Dd1FoeLooks.FromTheDark();
+            if (old)
+            {
+                Dd1FoeLooks.FromTheDark();
+                DrawnFoes.AsTheyWere();
+            }
             if (!memory && !old) Ancestor.Fight(quest, _lair, visitor);      // of an old boss he spoke when the altar was touched
             S.Persist();
         }

@@ -56,14 +56,23 @@ internal static partial class Art
     {
         var session = Session.Current;
         if (session == null || estate == null || expedition == null || _listing != null || expedition == _place) return;
+        var drawn = AsDd1DrewThem(session, expedition).ToArray();
         List(expedition, estate.Week, "the expedition's screens", delegate 
         {
             var source = expedition.Party.Select(estate.Hero).Where(hero => hero != null).ToList();
             return ScreenPictures.Expedition(session.Dd1,
                 source.Select(hero => (session.Campaign.HeroUpgrades.Dd1Class(hero.ClassId), WeaponRank: hero.WeaponRank,
                 ArmorRank: hero.ArmorRank)), source.SelectMany(hero => hero.CampingSkills))
-                .Concat(Shrieker.IsPerch(expedition.Quest?.PlotId) ? Dd1MonsterArt.Pictures(session.Dd1, Shrieker.Monsters) : Enumerable.Empty<string>());
+                .Concat(Dd1MonsterArt.Pictures(session.Dd1, drawn));
         });
+    }
+
+    // Whom this quest shows in DD1's own drawings: the Shrieker on its perch, and whoever an altar of the past calls back.
+    private static IEnumerable<string> AsDd1DrewThem(Session session, ExpeditionState expedition)
+    {
+        if (Shrieker.IsPerch(expedition.Quest?.PlotId)) return Shrieker.Monsters;
+        return Altar.Boss(expedition.Quest) is { } old && expedition.Map is { } map && session.Content?.Battles is { } groups
+            ? Dd1FoeClasses.AndWhomTheyCall(groups.OnMap(map, expedition.Quest.Dungeon, expedition.Quest.Difficulty, old.Monster)) : Enumerable.Empty<string>();
     }
 
     private static void List(object place, int week, string name, Func<IEnumerable<string>> files)

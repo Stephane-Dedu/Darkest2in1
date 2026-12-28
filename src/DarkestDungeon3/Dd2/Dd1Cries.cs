@@ -28,7 +28,7 @@ internal static class Dd1Cries
     private static bool Prefix(uint actorGuid, string suffix, ref EventReference __result)
     {
         if (!Dd2Combat.InFight || suffix?.StartsWith("vo_", StringComparison.Ordinal) != true) return true;
-        if (Dd2Api.Actor(actorGuid)?.ActorDataId is not { } id || Dd1FoeClasses.Of(id) is not { Body: { Voice: true, Drawn: false } } foe) return true;
+        if (Dd2Api.Actor(actorGuid)?.ActorDataId is not { } id || Dd1FoeClasses.Of(id) is not { Body.Voice: true } foe || DrawnFoes.Stands(foe)) return true;
         string cry = suffix.StartsWith("vo_death", StringComparison.Ordinal) ? "vo_death" : suffix;
         if (Known.Contains(cry)) Dd1Audio.Play(Event(foe.Family, cry));
         __result = default;

@@ -137,6 +137,17 @@ internal static class Dd1FoeClasses
 
     private static bool IsClass(Dd1Foe foe, string id) => id == foe.Id || id == foe.CorpseId;
 
+    /// <summary>These DD1 monsters and everyone they may call into the fight.</summary>
+    internal static IReadOnlyCollection<string> AndWhomTheyCall(IEnumerable<string> monsters)
+    {
+        var all = new HashSet<string>();
+        var ask = new Queue<string>(monsters);
+        while (ask.Count > 0)
+            if (ask.Dequeue() is { } one && all.Add(one) && Foes?.Of(one) is { } foe)
+                foreach (string called in foe.Calls) ask.Enqueue(called);
+        return all;
+    }
+
     private static void WithThoseItCalls(Dd1Foe foe, List<Dd1Foe> all)
     {
         if (all.Contains(foe) || foe != null && Resource(foe.Id) != null && OwnRules.Has("ActorDataClass", foe.Id)) return;

@@ -25,7 +25,8 @@ internal static class Dd1FoeLooks
     /// of the altar finds them.</summary>
     internal static void FromTheDark() => (_dark, _seen) = (true, -1f);
 
-    private static float Lit
+    /// <summary>How much of the light is back on whom an altar has called: 0 black, 1 all of it.</summary>
+    internal static float Lit
     {
         get
         {
@@ -83,7 +84,7 @@ internal static class Dd1FoeLooks
             Foe = foe;
             _size = figure.CharacterRoot.localScale;
             _saturation = new MaterialPropertyOverride("_Saturation", Body.Saturation);
-            _called = !Body.Voice || Body.Drawn;    // a drawing calls by itself
+            _called = !Body.Voice || DrawnFoes.Stands(foe);     // a drawing calls by itself
             if (!_called) Dd1Cries.Expect(foe);
         }
 

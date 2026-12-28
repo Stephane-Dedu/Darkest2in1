@@ -21,6 +21,8 @@ namespace Run
     {
         private static Rng _rng = new(1);
         private static uint _target;
+        // SPARES=swine_piglet: a captain who knows whom better not to strike
+        private static readonly string Spares = Environment.GetEnvironmentVariable("SPARES");
 
         internal static void Begin(int seed) => _rng = new Rng(seed);
 
@@ -69,6 +71,7 @@ namespace Run
             foreach (var foe in struck)
             {
                 if (Left(foe) <= 0 || foe.ActorDataClass.ContainsTag("corpse")) continue;
+                if (Spares != null && foe.ActorDataId.Contains(Spares)) { worth -= 9f; continue; }
                 float blow = (low + high) / 2f;
                 worth += Math.Min(blow, foe.HpRaw) + (blow > 0 && low >= foe.HpRaw ? 6f : 0f) + (1f - Left(foe));
                 if (effects.Contains("skill_dot") || effects.Contains("add_1_stun")) worth += 3f;
