@@ -33,6 +33,23 @@ public class BossMotionTests
         Assert.Equal("special", BossMotion.ActionFor(art.Of("unholy_judgement").Pose, false));
     }
 
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
+    public void FleshHeadBitesAndYieldsToTheMutationFilm(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "formless_melee", tier);
+        Assert.NotNull(art);
+        string pose = art.Of("formless_melee_attack").Pose;
+        Assert.True(BossMotion.UsesMesh(pose));
+        Assert.Equal("melee", BossMotion.ActionFor(pose, false));
+        Assert.False(BossMotion.UsesMesh("mutate"));
+        Assert.True(BossMotion.UsesMesh("combat"));
+        Assert.True(BossMotion.UsesMesh("defend"));
+        Assert.False(BossMotion.UsesMesh("dead"));
+    }
+
     // One asymmetric triangle. Each pose has a different first vertex.
     private static byte[] Triangle()
     {

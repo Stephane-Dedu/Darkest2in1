@@ -1,5 +1,7 @@
 # Campaign parity and refactor checklist
 
+- [?] The Flesh's head (`formless_melee`) uses the owner's 3D model for combat, bite, recoil and death. The other three forms, shared health and all twelve mutation films are unchanged. Tested the A/B/C bite mappings and return from a mutation offline. Check overlapping ranks, regrowth and blood effects in the Foetor fight.
+
 - [?] The 3D Necromancer uses the owner's assembled model, a moving scroll, swinging jars, melee and casting motions, recoil and collapse. All three tiers are mapped offline. Check the Sprawl altar, summons, spell effects, light and silhouette in game. Both bosses can replace DD1 monsters in memory encounters. Hero sprites are unchanged.
 
 - [?] The 3D Swine Prince replaces the drawn boss when the private model is available. The combat sampler, DD1 skill poses for A/B/C, recorded sounds and a 306-frame preview were checked offline. Confirm the Foetor altar fight, camera, contact, light and death in game. Wilbur keeps his own presentation.

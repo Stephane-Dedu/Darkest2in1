@@ -29,9 +29,14 @@ internal sealed class BossFigure
     internal static BossFigure Begin(string family)
     {
         // Only known families can resolve private files. Heights stay fixed throughout each fight.
-        if (family is not ("swine_prince" or "necromancer")) return null;
-        var (stem, name, height) = family == "swine_prince" ? ("prince", "Swine Prince", 3.3f)
-            : ("necromancer", "Necromancer", 2.85f);
+        var (stem, name, height) = family switch
+        {
+            "swine_prince" => ("prince", "Swine Prince", 3.3f),
+            "necromancer" => ("necromancer", "Necromancer", 2.85f),
+            "formless_melee" => ("head", "Flesh head", 2.15f),
+            _ => (null, null, 0f)
+        };
+        if (stem == null) return null;
         try
         {
             string root = Plugin.HeroModelPath?.Value;

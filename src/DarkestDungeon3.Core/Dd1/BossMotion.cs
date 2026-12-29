@@ -65,6 +65,9 @@ public sealed class BossMotion
         return values;
     }
 
+    // The Flesh has twelve different transitions. Keep the whole original sequence until combat resumes.
+    public static bool UsesMesh(string pose) => pose is not ("mutate" or "dead");
+
     // DD1 also uses defend during death. The fall takes precedence over that pose.
     public static string ActionFor(string pose, bool falling) => falling ? "death" : pose switch
     {

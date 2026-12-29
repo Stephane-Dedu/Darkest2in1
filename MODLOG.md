@@ -14107,3 +14107,9 @@ The owner's second GLB contained separate parts in the layout of the Necromancer
 - `BossFigure` and `BossMotion` now serve both families using the same DD3P format. The Necromancer's 44,114 vertices and 85,739 triangles are in `HeroModelFolder/necromancer/necromancer.bin` with `necromancer.png`. Both files stay local. The Prince's existing pair works unchanged.
 - Smite uses the melee motion. Judgement and Curse share the casting motion with their original separate effects. DD1 poses select motions on both drawing paths, including enemy figures in memories. Hero selection, AI and skill rules are unchanged.
 - All 2,091 Core and 270 Ui tests passed on Windows. The release assembly read both models offline. Check placement, spell timing and summoning in the owner's next fight.
+
+## 29 December 2026 · The Flesh's head
+
+- The owner's GLB contains the head, neck, base, tongue and limbs in the arrangement of the combat atlas. Eight pieces form the body. The separate flat shadow was omitted. The private mesh adds articulated eyes, teeth and connecting tissue. Its 48,485 vertices and 85,994 triangles use the GLB's paint at 2048 pixels in the existing unlit renderer.
+- `HeroModelFolder/formless_melee/head.bin` and `head.png` are local. Only the head takes this model. `BossMotion.UsesMesh` yields to DD1 during mutation and the original corpse pose. `DrawnFoes` holds detached heads until another rank needs one and releases all of them at the end of combat. Two live heads never share a mutable mesh.
+- Offline checks passed all 2,094 Core and 270 Ui tests. Check a change into and out of the head, two simultaneous heads, the bite and a shared kill during the owner's next fight. No game launch.
