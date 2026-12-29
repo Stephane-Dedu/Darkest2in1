@@ -130,3 +130,12 @@ and acceptance cases here or in a linked design. Then implement it through the n
 loop. Existing authorization covers local investigation and prototypes; owner preferences
 still determine unresolved feature choices. This document records ideas, not a blanket claim
 that they are implemented or verified in the game.
+
+## The last thing to face (an ending of our own)
+
+An idea the owner wants (29 December 2026), to be decided by him: at the very end the player behind the screen has to face something, with a parallel to real life. A boss is a
+challenge, and one gets past it by not giving up. Nothing is built. Do not build it before he has chosen.
+
+Sketch offered to him, "The Sixth Confession: Indifference": after Cowardice the Mountain stays open and the Hamlet's graves are empty. A quest without a title leads up past signposts with the names of the
+campaign's own dead, their week and what killed them (`HeroRecord.CauseOfDeath`, `WeekDied`, the graveyard). They come as a procession, then as one body, which then stops fighting and asks who they were.
+Naming them ends it. DD2's `boss_body_failure_*` could lend bodies for eleven classes; whether they fight alone has to be checked. The narrator's new lines would be text only.

@@ -95,7 +95,8 @@ independent. Do not move contracts into a separate strip below the map.
   here (full pack).
 - Boss test fights (`BossTrial`), on an expedition in one of DD2's regions, estates 2, 9 and 10 only, no loot and no progress:
   Ctrl+1 Necromancer, 2 Prophet, 3 Swine Prince, 4 Flesh, 5 Hag, 6 Brigand cannon, 7 Siren, 8 Drowned Crew. Ctrl+Shift+1
-  Librarian, 2 Exemplar, 3 Harvest Child, 4 Meat Hook, 5 Dreaming General, 6 Mother of Threads, 7 Leviathan, 8 Archduke.
+  Librarian, 2 Exemplar, 3 Harvest Child, 4 Meat Hook, 5 Dreaming General, 6 Mother of Threads, 7 Leviathan, 8 Archduke. Ctrl+Alt+1 to 5
+  the Mountain's: Denial, Resentment, Obsession, Ambition, Cowardice.
 - Git Bash eats `\\n` in heredocs: write patch scripts with the Write tool.
 
 ## Skills (universal-modder plugin)

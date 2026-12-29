@@ -14,6 +14,7 @@ public class DarkestPartsTests
     [InlineData("plot_darkest_dungeon_2", "darkestdungeon_2")]
     [InlineData("plot_darkest_dungeon_3", "darkestdungeon_3")]
     [InlineData("plot_darkest_dungeon_4", "darkestdungeon_4")]
+    [InlineData(Confessions.Added, "darkestdungeon_2")]
     [InlineData("plot_darkest_dungeon_9", "darkestdungeon_1")]
     [InlineData(null, "darkestdungeon_1")]
     public void EachQuestLeadsThroughItsOwnPart(string plot, string places)

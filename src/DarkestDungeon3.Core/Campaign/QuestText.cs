@@ -67,21 +67,27 @@ public static class QuestText
 
     public static string Name(QuestOffer quest, Func<string, string> text)
     {
+        if (Confessions.Of(quest) is { } confession) return confession.Title;
         string name = text("town_quest_name_" + Id(quest));
         if (name != null && name.Length > 0) return name;
         return quest.Type == "kill_boss" && quest.BossId != null && quest.PlotId?.StartsWith("region_", StringComparison.Ordinal) == true
             ? "Kill the " + Boss(quest.BossId) : Words(quest.Type);
     }
 
+    /// <summary>Whom a quest is after. On the Mountain that is DD2's boss, whatever DD1 has there.</summary>
+    public static string Target(QuestOffer quest) => Boss(Confessions.Of(quest)?.Id ?? quest.BossId);
+
     /// <summary>A boss as the letters, goals and tips call it: "Mother of Threads" for mother_of_threads.</summary>
     public static string Boss(string key) => Expedition.ZoneEncounters.BossKey(key) is var own && own != null && Called.TryGetValue(own, out string name) ? name
         : Words(own).Replace(" Of ", " of ").Replace(" The ", " the ");
 
-    // DD1 calls the Mountain's two otherwise than its files do.
-    private static readonly Dictionary<string, string> Called = new() { ["shuffler"] = "Shuffling Horror", ["ancestor_heart"] = "Heart of Darkness" };
+    // DD1 calls the Mountain's two otherwise than its files do. Behind DD2's five confessions: its names for their bosses.
+    private static readonly Dictionary<string, string> Called = new() { ["shuffler"] = "Shuffling Horror", ["ancestor_heart"] = "Heart of Darkness",
+        ["denial"] = "Shackles of Denial", ["resentment"] = "Seething Sigh", ["obsession"] = "Focused Fault", ["ambition"] = "Ravenous Reach", ["cowardice"] = "Body of Work" };
 
     public static string Description(QuestOffer quest, Func<string, string> text)
     {
+        if (Confessions.Of(quest) is { } confession) return confession.Letter;
         string dd1 = text("town_quest_description_" + Id(quest));
         bool dd1Plot = quest.IsPlot && quest.PlotId?.StartsWith("region_", StringComparison.Ordinal) != true;
         if (quest.Stolen.Count > 0)

@@ -27,7 +27,7 @@ public class QuestGoalTests
         Assert.Equal("inventory_activate_corrupted_altar", Dd1.Goals.For("inventory_activate", "crypts").Id);
         Assert.True(Dd1.Goals.For("inventory_activate", "crypts").NeedsItem);
         Assert.Equal("explore_all_rooms", Dd1.Goals.For("explore", "weald").Id);
-        Assert.Equal(34, Dd1.Goals.Plot.Count);
+        Assert.Equal(35, Dd1.Goals.Plot.Count);          // DD1's 34, and the Mountain's fifth (Confessions)
     }
 
     [Fact]

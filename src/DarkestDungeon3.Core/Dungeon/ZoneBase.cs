@@ -63,7 +63,8 @@ public static class ZoneBase
         if (!string.IsNullOrEmpty(zone) && !string.IsNullOrEmpty(dd1Zone)) Extra[zone] = (dd1Zone, bosses);
     }
 
-    /// <summary>The Darkest Dungeon's four quests: each has places and sounds of its own, by these names.</summary>
+    /// <summary>The Darkest Dungeon's parts, one for each of DD1's four quests: each has places and sounds of its own, by these names. Our own fifth
+    /// quest goes through one of them (<see cref="Campaign.Confession.Part"/>).</summary>
     public static readonly IReadOnlyList<string> DarkestParts =
         Enumerable.Range(1, 4).Select(part => Campaign.QuestBoard.DarkestDungeon + "_" + part).ToArray();
 

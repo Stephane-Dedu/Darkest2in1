@@ -52,7 +52,7 @@ public class ZoneEncounterTests
         foreach (var plot in Dd1.Goals.Plot.Where(p => p.Type == "kill_boss" && (p.Progression || p.Id == "plot_crow_trinket")))
         {
             var goal = Dd1.Goals.Goals[plot.GoalIds[0]];
-            string boss = goal.MonsterClasses.First();
+            string boss = Confessions.OfPlot(plot.Id)?.Id ?? goal.MonsterClasses.First();
             var plan = Zones.Plan(plot.Dungeon, plot.Difficulty, FightKind.Boss, new Rng(1), boss);
             Assert.True(plan.Kind == FightKind.Boss && plan.Battle != null, $"{plot.Id}: {boss}");
             Assert.DoesNotContain("faction_mashes_road", plan.Battle);   // not the generic fallback

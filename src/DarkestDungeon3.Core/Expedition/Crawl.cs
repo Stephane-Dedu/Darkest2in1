@@ -697,6 +697,10 @@ public sealed class Crawl
     /// <summary>Where the party stands, as a key for the fight waiting there.</summary>
     private string FightSpot => State.InRoom ? "room:" + State.RoomId : $"hall:{State.CorridorId}:{State.TileIndex}";
 
+    /// <summary>The confession whose boss waits in this room, or null: DD2's fight for it takes the place of DD1's there. DD1's group
+    /// still says what is found when it is won.</summary>
+    public Campaign.Confession ConfessionIn(Room room) => Campaign.Confessions.In(State.Quest, Map, room);
+
     /// <summary>The DD1 monsters of the fight about to start here: a hand-made map's set fight (its named mash row), else
     /// DD1's encounter table for the zone and quest difficulty (hall, room, boss). After a retreat the same group is still
     /// waiting at that spot.</summary>

@@ -183,6 +183,7 @@ public static class Embark
             map = PlotMap.Load(dd1.Install, quest.MapName, quest.Dungeon, quest.Type, quest.MapSeed, dd1.Props(quest.Dungeon),
                                goalArea: goal?.Type == "tutorial_room" ? goal.RoomId : null);
             PlotMap.PlaceGoal(map, goal);
+            if (Confessions.Of(quest) is { TurnsMap: true }) PlotMap.TurnAround(map);
         }
         else map = MapGenerator.Generate(dd1.MapGen.Find(quest.Dungeon, quest.Size, quest.Type), quest.MapSeed, dd1.Props(quest.Dungeon), goal);
         Altar.Place(map, quest);

@@ -3,14 +3,15 @@
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten entries, search the rest), the checklist is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are
 in `tools/handoff_history.md`.
 
-## Now (29 December)
+## Now (29 December, night)
 Carry on without asking, commit and push often, install only while the game is closed.
-1. **PC baseline** was `930c376`. The updates include Claude's work through `166b36e`, the private Swine Prince in `9c68756`, the Necromancer in `b0008c5` and the Flesh head in `bef22cd`. The three remaining forms now have private models. Check the installed DLL's ProductVersion for the deployed commit. Previous builds are under `local-art` in `SwinePrince-Pilot/rollback-930c376`, `Necromancer/rollback-9c68756` `Flesh/rollback-b0008c5` and `Flesh/rollback-bef22cd` outside Git.
-2. **The owner played last** at 11:58 to 12:05 with build `a60468f`: one fight with the Highwayman, no error, 10.7 ms a frame. Their word on the pilot is awaited; if they like it, the other heroes follow.
-3. **New since then:** bosses and visitors as strong as the quest's level asks; a second boss in each region, each boss in a place of its own; saving on a thread of its own; bodies learnt while nobody strikes; the
-   Shieldbreaker's points welded.
-4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). Put both beside his export in `game\PrivateHeroModels\sir_vilhelm\`.
-5. **Next** check the owner's Foetor and Sprawl altar fights. Look for `[drawn] Flesh head in 3D`, `[drawn] Swine Prince in 3D` and `[drawn] Necromancer in 3D`. Check each form, especially a duplicate after a mutation, the slam, healing pulse, ranged lash and shared death. The private pairs under `HeroModelFolder` are `formless_melee/head.bin`, `formless_guard/spine.bin`, `formless_weak/heart.bin`, `formless_ranged/rear.bin`, `swine_prince/prince.bin`, `necromancer/necromancer.bin` and their matching PNGs. The fallback is automatic. Keep models, paint and previews out of Git.
+1. **Branch `claude/bosses-3d`** is ahead of main: DD3 Studio, the 3D Prophet, Siren and Hag, the boss keys, the 3D bosses' shader, size and motion, Escape on an expedition, and the Mountain's five confessions.
+   Read the last six entries of `MODLOG.md`. Check the installed DLL's ProductVersion for the deployed commit. This branch also changes `data/zones.json`: it has to go into the plugin's `data` folder with the DLLs.
+2. **The owner played last** on 29 December, 18:17 to 18:20, with `0ecfb86`: the Hag, the Prophet and the Swine Prince were seen in 3D, no error of ours. The motion that came after (`22ee5ff`) and the Mountain have not been played.
+3. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
+4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
+5. **His to decide:** the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"). DD2's close-up cuts off tall bosses' heads (offered, no answer).
+6. **Next**, unless he reports something: a map and places for the fifth quest; the confession bosses measured on the bench; then the list below. DD1's question before the provisioner is built (`SecondThoughts`).
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
@@ -53,10 +54,10 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **The Darkest Dungeon's four quests** are implemented through `166b36e`. Check the remaining private Mountain scenery packs on the PC and await the owner's playthrough.
+2. **The Mountain's five quests** are there. Check the remaining private Mountain scenery packs on the PC and await the owner's playthrough.
 3. Lairs built for the bosses alone, from DD2's own arenas; more rooms; the Sluice.
 4. The brigands' attack on the town. DD1's rules still missing: trinkets against one kind of monster and for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`, "monsterType"), experienced recruits
-   with trained skills and steel, a town that stands still when a quest did not count, DD1's question before the provisioner.
+   with trained skills and steel, a town that stands still when a quest did not count.
 5. The pilot's blows for the other heroes, if the owner likes them.
 6. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY).
 7. The owner's later ideas: Haunting Memories, Faded Memory, DD2's shop supplies on curios, inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant.

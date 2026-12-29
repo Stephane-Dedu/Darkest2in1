@@ -100,14 +100,19 @@ public class LairLineTests
         foreach (string zone in All) estate.ZoneXp[zone] = Dd1.ZoneLevelThresholds[7];
         Assert.Null(Mountain(estate, All));
         int part = 0;
+        string[] quests = Confessions.All.Select(c => c.Plot).ToArray();
         foreach (string zone in new[] { "dd2_coast", "dd2_city", "dd2_forest", "dd2_farm" })
         {
             estate.CompletedPlotQuests.Add($"region_{zone}_boss_3");
             Assert.Equal(++part, LairLine.Trophies(estate).Count);
-            Assert.Equal("plot_darkest_dungeon_" + part, Mountain(estate, All));
-            estate.CompletedPlotQuests.Add("plot_darkest_dungeon_" + part);
-            Assert.Null(Mountain(estate, All));
+            Assert.Equal(quests[part - 1], Mountain(estate, All));
+            estate.CompletedPlotQuests.Add(quests[part - 1]);
+            if (part < 4) Assert.Null(Mountain(estate, All));
         }
+        // There is no fifth trophy: the fourth quest itself opens the last.
+        Assert.Equal(quests[4], Mountain(estate, All));
+        estate.CompletedPlotQuests.Add(quests[4]);
+        Assert.Null(Mountain(estate, All));
         Assert.Equal(All.OrderBy(z => z), LairLine.Trophies(estate).Select(t => t.Zone).OrderBy(z => z));
         Assert.Equal(4, LairLine.Trophies(estate).Select(t => t.Item).Distinct().Count());
         // Two trophies at once wait for one another: the Mountain still sends one quest at a time.

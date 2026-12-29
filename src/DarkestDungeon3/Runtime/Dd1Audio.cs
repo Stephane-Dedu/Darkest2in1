@@ -233,6 +233,10 @@ internal static partial class Dd1Audio
                 Surround(Place(quest ?? region, camping, scene), darkness, av, fires: fires);
                 QuietDd2(sfx: true);
                 break;
+            case Phase.Fighting when Dd2.Dd2Combat.OwnArena:        // one of DD2's confessions sounds as in DD2
+                Silence();
+                RestoreDd2();
+                break;
             case Phase.Fighting:
                 _battle ??= Score.Battle(quest ?? zone, hallFight, boss || light <= 50f);
                 PlayMusic(_battle, mv);

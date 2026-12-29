@@ -87,6 +87,7 @@ internal static class Ancestor
     /// DD1's wandering bosses. <paramref name="first"/>: the monster in front, where the boss begins as another than he ends.</summary>
     public static void Fight(QuestOffer quest, bool lair, string visitor = null, string first = null)
     {
+        if (lair && Confessions.Of(quest) != null) return;      // DD2's own narrator speaks there
         if (lair && ZoneBase.IsExtra(quest.Dungeon) && quest.Tale == null) RegionLine(quest.Dungeon, RegionNarration.LairBattle, quest.BossId);
         else Dd1Line(quest, "combat_start", Names(lair ? OldBoss(quest) ?? first ?? quest.BossId : visitor), waits: visitor != null || quest.Tale != null || first != null);
     }
@@ -94,7 +95,7 @@ internal static class Ancestor
     /// <summary>It is won. His word on a dead boss is worth waiting for, whatever DD2 says of the last blow.</summary>
     public static void Win(QuestOffer quest, bool lair, string visitor = null)
     {
-        string dead = !lair ? visitor : ZoneBase.IsExtra(quest.Dungeon) ? OldBoss(quest) : quest.BossId;
+        string dead = !lair ? visitor : ZoneBase.IsExtra(quest.Dungeon) ? OldBoss(quest) : Confessions.Of(quest) != null ? null : quest.BossId;
         if (dead == null || !Dd1Line(quest, "kill_monster", Names(dead), waits: true)) Dd1Line(quest, "victory", None);
     }
 

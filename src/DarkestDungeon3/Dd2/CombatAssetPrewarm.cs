@@ -92,8 +92,9 @@ internal static class CombatAssetPrewarm
             _started = Time.unscaledTime;
             var quest = expedition.Quest;
             var zones = Session.Current?.Zones;
+            var confession = Core.Campaign.Confessions.Of(quest);
             bool oldRoad = quest.MapName == Core.Dungeon.PlotMap.Opening && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon);
-            var plans = zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, quest.BossId).ToList() ?? new List<FightPlan>();
+            var plans = zones?.PrewarmPlans(quest.Dungeon, quest.Difficulty, confession?.Id ?? quest.BossId).ToList() ?? new List<FightPlan>();
             var old = Altar.Boss(quest);
             QueueBeats();
             QueueScene("combat");
@@ -123,7 +124,7 @@ internal static class CombatAssetPrewarm
                     foreach (string monster in groups.OnMap(its, quest.Dungeon, quest.Difficulty, old.Monster)) Foes.Enqueue(monster);
             }
             else if (quest.Dungeon == Core.Campaign.QuestBoard.DarkestDungeon && expedition.Map is { } map && Session.Current?.Content?.Battles is { } set)
-                foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, quest.BossId)) Foes.Enqueue(monster);
+                foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, confession != null ? null : quest.BossId)) Foes.Enqueue(monster);
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
         }
 

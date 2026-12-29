@@ -13,7 +13,7 @@ public sealed class FightCheckpoint
     public FightKind Kind;
     public string BattleId, Arena;
     public List<string> Enemies;
-    public bool NativePresentation, HeroesSurprised, MonstersSurprised;
+    public bool NativePresentation, OwnArena, HeroesSurprised, MonstersSurprised;
     public float Light;
     public Dictionary<string, ExpeditionHeroState> PartyStates = new();
     /// <summary>Absent in legacy checkpoints, which retain the pack/status state they already saved.</summary>
@@ -22,7 +22,7 @@ public sealed class FightCheckpoint
 
     public FightPlan Plan() => new()
     {
-        Kind = Kind, Battle = "config:" + BattleId, NativePresentation = NativePresentation,
+        Kind = Kind, Battle = "config:" + BattleId, NativePresentation = NativePresentation, OwnArena = OwnArena,
         Arenas = Arena == null ? new List<string>() : new List<string> { Arena },
         Enemies = Enemies?.ToList()
     };
@@ -53,7 +53,7 @@ public static class ExpeditionFight
         {
             RoomId = state.RoomId, CorridorId = state.CorridorId, TileIndex = state.TileIndex,
             Kind = plan.Kind, BattleId = battle, Arena = arena, Enemies = plan.Enemies?.ToList(),
-            NativePresentation = plan.NativePresentation, Light = state.Light,
+            NativePresentation = plan.NativePresentation, OwnArena = plan.OwnArena, Light = state.Light,
             HeroesSurprised = heroesSurprised, MonstersSurprised = monstersSurprised,
             PartyStates = state.Party.ToDictionary(id => id, id => ExpeditionParty.Copy(state.PartyStates[id])),
             Pack = Copy(state.Pack), TravelEffects = Copy(state.TravelEffects)

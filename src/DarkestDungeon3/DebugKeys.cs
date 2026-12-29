@@ -47,6 +47,11 @@ public class DebugKeys : MonoBehaviour
                 for (int i = 0; i < 8; i++)
                     if (kb[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame)
                         Runtime.Driver.Instance?.DebugBossFight(i, dd1s: !kb.shiftKey.isPressed);
+            // Ctrl+Alt+1 to 5: the bosses of the Mountain, one for each of DD2's confessions.
+            if (kb.ctrlKey.isPressed && kb.altKey.isPressed)
+                for (int i = 0; i < 5; i++)
+                    if (kb[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame)
+                        Runtime.Driver.Instance?.DebugBossFight(i, dd1s: false, confessions: true);
             if (kb.f8Key.wasPressedThisFrame) DumpState();
             if (kb.f9Key.wasPressedThisFrame) StartTestCombat();
             if (kb.f10Key.wasPressedThisFrame && kb.ctrlKey.isPressed) KillFront();

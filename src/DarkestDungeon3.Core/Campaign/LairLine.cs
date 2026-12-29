@@ -42,12 +42,13 @@ public static class LairLine
         where boss.Trophy != null
         select (zone, boss);
 
-    /// <summary>Whether the Darkest Dungeon's next quest is open: a trophy for each. DD1's own dungeons have none; there it
+    /// <summary>Whether the Darkest Dungeon's next quest is open: a trophy for each but the last. DD1's own dungeons have none; there it
     /// opens as in DD1, with the first of them that has reached its last levels.</summary>
     public static bool MountainReady(Estate estate, Dd1Campaign dd1, IEnumerable<string> open)
     {
-        int won = dd1.Goals.Plot.Count(p => p.Dungeon == QuestBoard.DarkestDungeon && p.Progression && estate.CompletedPlotQuests.Contains(p.Id));
-        return estate.MountainOpen || Trophies(estate).Count > won
+        // Four masters, five quests: the last trophy opens the fourth quest, and that one the last.
+        int needed = Math.Min(Confessions.Won(estate) + 1, Math.Max(1, Masters().Count()));
+        return estate.MountainOpen || Trophies(estate).Count >= needed
             || open.Any(z => !ZoneBase.IsExtra(z) && Level(estate, dd1, z) >= QuestBoard.DarkestDungeonAt);
     }
 

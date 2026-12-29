@@ -27,6 +27,10 @@ public sealed class BossTrial
     public static IReadOnlyList<BossTrial> All(ZoneEncounters zones, bool dd1s) =>
         zones.Zones.Where(ZoneBase.IsExtra).SelectMany(zone => ZoneBase.BossesOf(zone).Where(b => b.Altar == dd1s).Select(b => new BossTrial(zone, b))).ToList();
 
+    /// <summary>The bosses behind DD2's five confessions, in the order of the Mountain's quests.</summary>
+    public static IReadOnlyList<BossTrial> Confessions { get; } =
+        Campaign.Confessions.All.Select(c => new BossTrial(Campaign.QuestBoard.DarkestDungeon, new LairBoss(c.Id, null))).ToList();
+
     public FightPlan Plan(ZoneEncounters zones, int difficulty, Rng rng) => zones.Plan(Zone, difficulty, FightKind.Boss, rng, Boss.Key);
 
     /// <summary>One of DD1's with whoever stands by it; null for DD2's own, whose battle says who fights.</summary>

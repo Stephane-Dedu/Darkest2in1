@@ -232,6 +232,16 @@ public static class PlotMap
         return map;
     }
 
+    /// <summary>The same map walked the other way round: the party comes in where the boss waited, and he waits where it came in.</summary>
+    public static void TurnAround(DungeonMap map)
+    {
+        if (map.BossRoomId < 0 || map.BossRoomId == map.EntranceRoomId) return;
+        Room door = map.Room(map.EntranceRoomId), lair = map.Room(map.BossRoomId);
+        (door.Content, door.IsQuestGoal) = (RoomContent.Boss, true);
+        (lair.Content, lair.IsQuestGoal, lair.MashName, lair.CurioId) = (RoomContent.Entrance, false, null, null);
+        (map.EntranceRoomId, map.BossRoomId) = (lair.Id, door.Id);
+    }
+
     /// <summary>
     /// An activate/gather goal's curios on a hand-made map (DD_map2's three beacons, DD_map3's teleporter). The map file
     /// doesn't mark them: they go in the curio rooms (code 6) held by a set fight of their own (a miniboss or the

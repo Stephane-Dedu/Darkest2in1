@@ -114,7 +114,7 @@ public class PlotMapTests
     [Fact]
     public void TheLastQuestHasNoTorchAndEndsWithAFilm()
     {
-        var parts = Dd1.Goals.Plot.Where(p => p.Dungeon == QuestBoard.DarkestDungeon && p.Progression).ToList();
+        var parts = Dd1.Goals.Plot.Where(p => p.Dungeon == QuestBoard.DarkestDungeon && p.Progression && p.Id != Confessions.Added).ToList();
         Assert.Equal(new[] { true, true, true, false }, parts.Select(p => p.TorchBurns));
         Assert.Equal(new[] { null, null, null, "epilog" }, parts.Select(p => p.Film));
         Assert.False(parts[3].CanRetreat);

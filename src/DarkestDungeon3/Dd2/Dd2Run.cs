@@ -41,8 +41,9 @@ internal static class Dd2Run
     }
 
     /// <summary>DD2 developer settings that keep the road out of the way while we host.</summary>
-    private static void Configure(bool hosting)
+    private static void Configure(bool hosting, string boss = null)
     {
+        TextBasedEditorPrefsBaseType.RUN_TEST_BOSS.SetValue(boss ?? "");
         TextBasedEditorPrefsBaseType.MAP_GENERATION_SKIP_VALLEY.SetValue(hosting);
         TextBasedEditorPrefsBaseType.RUN_TEST_SKIP_PROLOGUE.SetValue(hosting);
         TextBasedEditorPrefsBaseType.DRIVING_DISABLE_COMBATS.SetValue(hosting);
@@ -51,7 +52,8 @@ internal static class Dd2Run
     }
 
     /// <summary>Start a DD2 expedition run; <paramref name="onReady"/> fires once DD2 is on the road with a party.</summary>
-    public static bool Start(Action onReady, Action onFailed = null)
+    /// <param name="boss">Whom DD2 takes for the boss of this run (<see cref="Core.Campaign.Confession.Boss"/>); null leaves it to DD2.</param>
+    public static bool Start(Action onReady, Action onFailed = null, string boss = null)
     {
         var modes = Dd2Api.Modes;
         if (modes == null || modes.IsChangingState()) { Plugin.Log.LogWarning("[run] can't start: mode change in progress"); return false; }
@@ -62,7 +64,7 @@ internal static class Dd2Run
             catch (Exception e) { Plugin.Log.LogError("[run] party retry failed: " + e); onFailed?.Invoke(); return false; }
         }
 
-        Configure(true);
+        Configure(true, boss);
         _roadReady = null;
         Hosting = true;
         Singleton<GameTypeMgr>.Instance.SetGameType(GameType.EXPEDITION);

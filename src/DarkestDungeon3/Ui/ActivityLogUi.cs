@@ -91,6 +91,7 @@ internal sealed class ActivityLogUi
                         string tier = g.Tier == 1 ? "Apprentice" : g.Tier == 2 ? "Veteran" : "Champion";
                         return $"Defeat the {QuestText.Boss(g.BossId)} in {session.Zones.ZoneName(g.Region)} ({tier}).";
                     }
+                    if (Confessions.OfPlot(g.Id) is { } confession) return $"{confession.Title}: face the {QuestText.Boss(confession.Id)} under the Mountain.";
                     if (g.Id == "plot_tutorial_crypts" && g.Region != "crypts")
                         return $"Successfully complete your first foray into {session.Zones.ZoneName(g.Region)}.";
                     return lore.Text("str_caretaker_goal_" + g.Id) ?? HamletUi.Pretty(g.Id);

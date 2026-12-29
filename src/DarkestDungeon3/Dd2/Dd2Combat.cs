@@ -107,6 +107,7 @@ internal static class Dd2Combat
         if (_wounds != null) Dd1FoeFights.Wounded(_wounds);
         _wounds = null;
         Dd1FoeFights.RoundStarts();
+        ConfessionFights.RoundStarts();
     }
 
     public static string LastBattleId { get; private set; }
@@ -169,6 +170,8 @@ internal static class Dd2Combat
 
     /// <summary>The current fight started DD1's way, where the party stands (Look.FightStartsInPlace).</summary>
     public static bool InPlace { get; private set; }
+    /// <summary>The fight is one of DD2's confessions, in its own arena with its own music.</summary>
+    public static bool OwnArena { get; private set; }
 
     private static float _returnStart = -1f;
     private static bool _returnPending;
@@ -307,11 +310,13 @@ internal static class Dd2Combat
             Plugin.Log.LogError($"[combat] unknown battle '{battle}' from {plan}");
             return false;
         }
-        string arena = plan.ArenasToLoad(Plugin.FightInPlace.Value).FirstOrDefault(ArenaExists);
+        bool inPlace = Plugin.FightInPlace.Value && !plan.OwnArena;
+        string arena = plan.ArenasToLoad(inPlace).FirstOrDefault(ArenaExists);
 
         // Not CAMP_AMBUSH: after its results DD2 goes to the Inn or the Embark screen instead of back to the road.
         var source = plan.Kind == FightKind.CampAmbush || heroesSurprised ? CombatSource.AMBUSH : CombatSource.DUNGEON;
         var scenario = new CombatScenarioData(battle, arena, source, party);
+        ConfessionFights.KeepTheRoad(scenario);
         long scenarioMs = setupWatch.ElapsedMilliseconds;
         // Save the actual rolled configuration before native combat can change either team.
         if (onPrepared != null && !onPrepared(battle, scenario.BackgroundSceneName)) return false;
@@ -323,6 +328,7 @@ internal static class Dd2Combat
         CombatSupplies.Begin();
         ExplorationDots.Begin();
         Dd1FoeFights.Begin();
+        ConfessionFights.Begin();
         MonsterMarks.Set();
         Retreated = false;
         CarriedOff = null;
@@ -343,7 +349,8 @@ internal static class Dd2Combat
         // switch until the fight is ready (see CoverAlpha). In place, DD2 neither fades nor plays its battle intro,
         // every fight happens in front of the corridor or room the crawl was showing, and the heroes turn to the
         // enemy and step to their battle places before the fight shows (FightTransition).
-        InPlace = Plugin.FightInPlace.Value;
+        InPlace = inPlace;
+        OwnArena = plan.OwnArena;
         _returnStart = -1f;
         _returnPending = false;
         _clock = 0f;
@@ -393,6 +400,7 @@ internal static class Dd2Combat
     private static void TakeDown()
     {
         InFight = false;
+        OwnArena = false;
         _returnPending = false;
         CombatSupplies.End();
         ExplorationDots.End();

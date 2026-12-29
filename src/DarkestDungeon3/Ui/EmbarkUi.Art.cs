@@ -148,12 +148,12 @@ internal sealed partial class EmbarkUi
     {
         if (zone == QuestBoard.DarkestDungeon)
         {
-            int behind = S.Campaign.Goals.Plot.Count(p => p.Dungeon == zone && p.Progression && E.CompletedPlotQuests.Contains(p.Id));
-            if (behind >= 4) return ("Silence", "Nothing is left to be done under the mountain.");
+            int behind = Confessions.Won(E);
+            if (behind >= Confessions.All.Count) return ("Silence", "Nothing is left to be done under the mountain.");
             if (LairLine.MountainReady(E, S.Campaign, CampaignRegions.Open(E, S.Campaign)))
                 return ("The way is open", "Word of what waits there comes with the next week.");
             return behind == 0 ? ("Not yet", "The mountain opens to a trophy: what the master of a region leaves to the champions who kill him.")
-                : ("Another trophy", $"{(behind == 1 ? "One of its four quests is" : behind == 2 ? "Two of its four quests are" : "Three of its four quests are")} behind you. The next waits for the trophy of another region's master.");
+                : ("Another trophy", $"{(behind == 1 ? "One of its five quests is" : behind == 2 ? "Two of its five quests are" : "Three of its five quests are")} behind you. The next waits for the trophy of another region's master.");
         }
         if (zone != QuestBoard.DarkestDungeon && !CampaignRegions.Unlocked(E, S.Campaign, zone))
             return ("The road is closed", $"Word of this place comes after {CampaignRegions.UnlockAfter(S.Campaign, zone)} finished quests. "

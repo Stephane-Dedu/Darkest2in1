@@ -18,6 +18,9 @@ public sealed class FightPlan
     public bool NativePresentation;
     /// <summary>The boss needs nothing of its arena but the looks.</summary>
     public bool ArenaIsScenery;
+    /// <summary>The fight happens in the boss's own arena, seen whole, with DD2's music and camera: the party is taken there. Every other
+    /// fight begins where the party stands.</summary>
+    public bool OwnArena;
     /// <summary>DD2 enemies translated from a rolled DD1 encounter (front rank first); when set, they are the
     /// battle and <see cref="Battle"/> is only the fallback.</summary>
     public List<string> Enemies;
@@ -29,7 +32,7 @@ public sealed class FightPlan
     /// so it takes the emptiest one: a full arena's hundred pieces of scenery only made the fight start late. A boss of
     /// DD2's keeps its lair, which may hold more than scenery.</summary>
     public IEnumerable<string> ArenasToLoad(bool inPlace) =>
-        inPlace && (Kind != FightKind.Boss || Enemies != null || ArenaIsScenery) ? new[] { BareArena }.Concat(Arenas) : Arenas;
+        inPlace && !OwnArena && (Kind != FightKind.Boss || Enemies != null || ArenaIsScenery) ? new[] { BareArena }.Concat(Arenas) : Arenas;
 
     public bool IsTable => Battle != null && Battle.StartsWith("table:", StringComparison.Ordinal);
     public string BattleId => Battle?.Substring(Battle.IndexOf(':') + 1);
@@ -97,7 +100,7 @@ public sealed class ZoneEncounters
             yield return Finish(new FightPlan
             {
                 Battle = (string)boss["battle"], Kind = FightKind.Boss, ArenaIsScenery = (bool?)boss["scenery"] ?? false,
-                NativePresentation = Dungeon.ZoneBase.OnDd2sStage(zone), Arenas = arenas,
+                OwnArena = (bool?)boss["own_arena"] ?? false, NativePresentation = Dungeon.ZoneBase.OnDd2sStage(zone), Arenas = arenas,
             });
         }
     }
@@ -118,6 +121,7 @@ public sealed class ZoneEncounters
         {
             plan.Battle = (string)boss["battle"];
             plan.ArenaIsScenery = (bool?)boss["scenery"] ?? false;
+            plan.OwnArena = (bool?)boss["own_arena"] ?? false;
             if (boss["arena"] != null) plan.Arenas.Add((string)boss["arena"]);
             plan.Arenas.AddRange(Arenas(z, "room"));
             return Finish(plan);

@@ -148,6 +148,7 @@ public sealed class QuestGoals
                 pq.Rewards.Add(new Reward("trinket", (int?)t["amount"] ?? 1, (string)t["rarity"]));
             q.Plot.Add(pq);
         }
+        Confessions.AddTo(q);
         return q;
     }
 

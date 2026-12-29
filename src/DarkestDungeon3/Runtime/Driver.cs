@@ -328,7 +328,7 @@ internal sealed partial class Driver : MonoBehaviour
         RegionSceneryArt.Prepare(scenery, ExpeditionViewStage.Paints(scenery));
         NativeCurioArt.Prepare(Expedition);
         Say("Returning to the saved expedition.");
-        if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Retry when the game is ready.")))
+        if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Retry when the game is ready."), Confessions.Of(Expedition.Quest)?.Boss))
             RecoveryFailed("The game is still changing scenes. Your expedition is saved; try again in a moment.");
     }
 
@@ -377,7 +377,7 @@ internal sealed partial class Driver : MonoBehaviour
         Say($"The party sets out: {quest}.");
         _setsOut = true;
         Ancestor.SetOut(quest);
-        if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.")))
+        if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure."), Confessions.Of(quest)?.Boss))
             RecoveryFailed("The dungeon could not open. Re-open the estate to cancel this departure.");
         return null;
     }
@@ -730,7 +730,7 @@ internal sealed partial class Driver : MonoBehaviour
             Room room = inRoom ? Crawl.CurrentRoom : null;
             var pending = Expedition.PendingEncounter;
             var kind = pending != null && pending.Type == CrawlEventType.Ambush && pending.ContentId == "camp"
-                ? FightKind.CampAmbush : (room != null && room.Content == RoomContent.Boss && !room.Cleared ? FightKind.Boss
+                ? FightKind.CampAmbush : (room != null && (room.Content == RoomContent.Boss || Crawl.ConfessionIn(room) != null) && !room.Cleared ? FightKind.Boss
                 : (inRoom ? FightKind.Room : FightKind.Hall));
             StartWhenReady(kind, pending?.HeroesSurprised ?? false, pending?.MonstersSurprised ?? false);
         }
@@ -760,9 +760,9 @@ internal sealed partial class Driver : MonoBehaviour
 
     private BossTrial _calling, _trial;   // the test fight being started, and the one that is on; null for every other
 
-    /// <summary>Testing (Ctrl+1 to 8 for DD1's bosses, with Shift for DD2's): a fight with that boss right here, as strong as
+    /// <summary>Testing (Ctrl+1 to 8 for DD1's bosses, with Shift for DD2's, Ctrl+Alt+1 to 5 for those of the confessions): a fight with that boss right here, as strong as
     /// this quest is hard. The expedition does not count it. Test estates only.</summary>
-    public void DebugBossFight(int number, bool dd1s)
+    public void DebugBossFight(int number, bool dd1s, bool confessions = false)
     {
         if (Ui.PauseMenu.Up || Phase is Phase.Fighting or Phase.Embarking) return;
         if (Phase != Phase.Crawling || Expedition == null) { RefuseBoss("Start an expedition in one of DD2's regions first, then call the boss."); return; }
@@ -773,7 +773,7 @@ internal sealed partial class Driver : MonoBehaviour
             RefuseBoss("Finish what is happening here first, then call the boss.");
             return;
         }
-        var bosses = BossTrial.All(S.Zones, dd1s);
+        var bosses = confessions ? BossTrial.Confessions : BossTrial.All(S.Zones, dd1s);
         if (number < 0 || number >= bosses.Count) return;
         StopWalking();
         _calling = bosses[number];
@@ -793,7 +793,8 @@ internal sealed partial class Driver : MonoBehaviour
     {
         var quest = Expedition.Quest;
         var rng = new Rng(Expedition.Seed * 7 + Expedition.BattlesWon * 131 + Expedition.StepsTaken);
-        var plan = _calling?.Plan(S.Zones, quest.Difficulty, rng) ?? S.Zones.Plan(quest.Dungeon, quest.Difficulty, kind, rng, quest.BossId);
+        var confession = kind == FightKind.Boss && _calling == null && Expedition.InRoom && !FadedMemory.Active(Expedition) ? Crawl.ConfessionIn(Crawl.CurrentRoom) : null;
+        var plan = _calling?.Plan(S.Zones, quest.Difficulty, rng) ?? S.Zones.Plan(quest.Dungeon, quest.Difficulty, kind, rng, confession?.Id ?? quest.BossId);
         if (_calling == null && quest.MapName == Core.Dungeon.PlotMap.Opening && plan.NativePresentation) plan.Enemies = S.Zones.OldRoadEnemies(kind);
         if (_exportedBossFight) plan.Enemies = new List<string> { ExportedBoss.Donor };
         var checkpoint = _exportedBossFight || _calling != null ? null : ExpeditionFight.Current(Expedition);
@@ -831,6 +832,12 @@ internal sealed partial class Driver : MonoBehaviour
                 Plugin.Log.LogInfo($"[combat] {(monsters == null ? "the region's natives" : "DD1 encounter [" + string.Join(", ", monsters) + "]" + (plan.Enemies == null ? ", which could not be made: natives" : ""))}");
             }
         }
+        // One of DD2's confessions: its own battle. DD1's group of that room only says what is found there (Crawl.ResolveBattle).
+        else if (confession != null)
+        {
+            if (checkpoint == null) Crawl.FightMonsters(Crawl.CurrentRoom.Content == RoomContent.Boss ? "boss" : "room");
+            Plugin.Log.LogInfo($"[confession] {confession.Id}: {plan.Battle}");
+        }
         // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's
         // and those an altar of the past calls back.
         else if (kind == FightKind.Boss && _calling == null && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null
@@ -846,6 +853,7 @@ internal sealed partial class Driver : MonoBehaviour
             heroesSurprised = checkpoint.HeroesSurprised;
             monstersSurprised = checkpoint.MonstersSurprised;
         }
+        ConfessionFights.Ready(confession ?? Confessions.Find(_calling?.Boss.Key));
         Dd2Combat.WoundedAlready(_calling == null && kind is FightKind.Room or FightKind.Boss or FightKind.Hall ? Crawl.FoesLeft : null);
         CapturePartyState();
         var guids = Standing.Select(Party.Guid).ToList();
@@ -1152,11 +1160,12 @@ internal sealed partial class Driver : MonoBehaviour
                 case CrawlEventType.Battle:
                     // DD1 starts the fight the moment the party walks into it.
                     var room = e.RoomId >= 0 ? Expedition.Map.Room(e.RoomId) : null;
-                    fight = room?.Content == Core.Dungeon.RoomContent.Boss ? FightKind.Boss : e.RoomId >= 0 ? FightKind.Room : FightKind.Hall;
+                    var asked = Crawl.ConfessionIn(room);
+                    fight = asked != null || room?.Content == Core.Dungeon.RoomContent.Boss ? FightKind.Boss : e.RoomId >= 0 ? FightKind.Room : FightKind.Hall;
                     surprised = e.HeroesSurprised;
                     monstersSurprised = e.MonstersSurprised;
                     Announce(e.HeroesSurprised ? "Ambush! The heroes are surprised!" : e.MonstersSurprised ? "The enemy is caught unawares!"
-                        : room?.CurioId == Altar.CurioId ? "The past answers!" : "Enemies ahead!");
+                        : room?.CurioId == Altar.CurioId ? "The past answers!" : asked != null ? $"The mountain asks for a confession: {asked.Title}." : "Enemies ahead!");
                     break;
                 case CrawlEventType.Ambush:
                     fight = e.ContentId == "camp" ? FightKind.CampAmbush : FightKind.Hall;
