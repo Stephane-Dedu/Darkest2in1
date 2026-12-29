@@ -14143,3 +14143,15 @@ The owner's second GLB contained separate parts in the layout of the Necromancer
 - **Escape on an expedition** (`Ui/PauseMenu.cs`): resume, DD2's settings, main menu, desktop. DD2's `PauseMenu` action lies in its `Default` input map, which stays on, so its own menu opened behind our page and stopped DD2's clock there. `HandleInputPauseMenu` is now left alone only in fights and in plain DD2. The main menu goes through `Session.PersistNow`, `Driver.PutAway` and `Dd2Run.End`; a save that fails keeps the player on the road.
 - A boss key that is refused says so on screen, not only in the log.
 - Check in game: size and light of each 3D boss and how it fades in and out; settings opened from the road, closed by button and by Escape; the main menu and back into the same expedition.
+
+## 29 December 2026 · How the 3D bosses move (branch claude/bosses-3d)
+
+- The owner's second session: "Hag in 3D", "Prophet in 3D". The meshes are seen, and stood stiffly: every corner went straight from one of the thirteen poses to the next, all at once, and a blow was in the body .34 s after its victim was hurt.
+- **What DD2's own figures do** (CombatPresentationBhv.RunSkill, CombatActorBhv): `EventSkillSelectionChanged` starts `select_skill_<id>`, the wind-up, for enemies as well (`SelectSkillNode`). `EventCombatSkillPresentation` and `EventCombatPresentationSkillTarget` come in the same frame as the cut of the camera: the blow has no way there. `hit_reaction` holds until the timeline calls `FinishHitReaction`, which plays `hit_recovery`.
+- `BossLife` (Core) does the same with the thirteen poses. Actions: idle, ready_melee, ready_special, melee, special, hurt, dodge, death. Each is a row of legs to a mix of two poses, held with a slow drift until `LetGo`, then a row back. An action begins from the mix that is on screen, so nothing jumps when one breaks off another. A blow is in the body at .08 s and everything stands still for .09 s.
+- **Loose parts come late.** The mix of the last moments is kept. A corner reads it up to .16 s back, by how far it goes in the action poses: hands, heads and hems trail the body. Blows shorten that to .03 s.
+- **Struck**: `BlowRules` of the Highwayman's pilot (stand still, shudder, thrown, home and a little past it), .7 of the way and .6 of the lean, bent along the height of the body. While DD2 looks at it, .42 of the lean stays. A miss is a step back (dodge), not a wound.
+- Idle: in faster than out, weight from foot to foot, now and then a stir of the wind-ups. No two breathe together.
+- `DrawnFoes` hands on DD2's choice, blow, wound and `FinishHitReaction`/`EndSkill`. A mesh keeps its pose until then, at most 2.4 s; DD1's drawings keep their old times. `BossFigure` shapes a mesh once a frame on six threads.
+- `BossMotion.Sample` and its keys are gone. The clips in `tools/dd3studio/figure.py` follow the new times roughly.
+- Tests: `BossLifeTests`. Check in game: the wind-up when a boss's turn begins, the step into a blow, how long the hurt is held, two hits in one skill, and frames per second with four forms of the Flesh.

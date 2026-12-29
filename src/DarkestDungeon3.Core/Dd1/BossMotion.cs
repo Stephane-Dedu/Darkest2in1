@@ -87,42 +87,4 @@ public sealed class BossMotion
         "attack_season" or "attack_spell" or "attack_taste" => "special",
         "attack_melee" or "attack_tenderize" => "melee", "defend" => "hurt", _ => "idle"
     };
-
-    // Repeated keys hold the contact pose while the victim reacts.
-    private static readonly (float At, int Pose)[] Idle = { (0, 0), (1.35f, 1), (3, 0) };
-    private static readonly (float At, int Pose)[] Melee =
-    {
-        (0, 0), (.22f, 2), (.29f, 3), (.34f, 4), (.51f, 4), (.64f, 5),
-        (.82f, 4), (.94f, 3), (1.06f, 2), (1.25f, 0)
-    };
-    private static readonly (float At, int Pose)[] Special =
-        { (0, 0), (.19f, 6), (.28f, 7), (.45f, 7), (.68f, 8), (1.25f, 0) };
-    private static readonly (float At, int Pose)[] Hurt =
-        { (0, 0), (.10f, 9), (.37f, 10), (.85f, 0) };
-    private static readonly (float At, int Pose)[] Death =
-        { (0, 0), (.15f, 9), (1.04f, 11), (1.8f, 12) };
-
-    /// <summary>Blend two vertex arrays at the elapsed seconds since this action began. Only breathing repeats.</summary>
-    public (int From, int To, float Blend) Sample(string action, float seconds)
-    {
-        var keys = action switch
-        {
-            "melee" => Melee, "special" => Special, "hurt" => Hurt, "death" => Death, _ => Idle
-        };
-        if (!(seconds > 0)) return (0, 0, 0);
-        if (keys == Idle) seconds %= 3f;
-        for (int i = 1; i < keys.Length; i++)
-        {
-            var (end, to) = keys[i];
-            if (seconds >= end) continue;
-            var (start, from) = keys[i - 1];
-            if (from == to || !(seconds > start)) return (from, from, 0);
-            float t = (seconds - start) / (end - start);
-            // Ease the long movements, but keep the strike moving through the halfway pose.
-            if (from != 3 && to != 3) t = t * t * (3 - 2 * t);
-            return (from, to, t);
-        }
-        int last = keys[keys.Length - 1].Pose;
-        return (last, last, 0);
-    }
 }

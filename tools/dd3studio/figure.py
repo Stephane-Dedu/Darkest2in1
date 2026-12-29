@@ -190,10 +190,12 @@ def pack(sheets,U,width=2048):
     print(f'  paint at {k:.0%} of the drawing')
     return out,V
 
-# The timing the mod plays, Core/Dd1/BossMotion.cs
-CLIPS={'Idle':[(0,0),(1.35,1),(3,0)],
- 'Strike':[(0,0),(.22,2),(.29,3),(.34,4),(.51,4),(.64,5),(.82,4),(.94,3),(1.06,2),(1.25,0)],
- 'Second strike':[(0,0),(.19,6),(.28,7),(.45,7),(.68,8),(1.25,0)],'Hurt':[(0,0),(.10,9),(.37,10),(.85,0)],'Death':[(0,0),(.15,9),(1.04,11),(1.8,12)]}
+# Roughly what the mod plays (Core/Dd1/BossLife.cs): the wind-up, the blow, the wait for the camera and the way home.
+# The game adds what a clip of whole poses cannot hold: loose parts that come late, and the throw of a blow.
+CLIPS={'Idle':[(0,0),(1.3,1),(3.1,0)],
+ 'Strike':[(0,0),(.32,2),(.75,2),(.80,3),(.83,4),(.92,4),(1.05,5),(1.75,5),(2.05,2),(2.45,0)],
+ 'Second strike':[(0,0),(.36,6),(.80,6),(.88,7),(1.0,7),(1.75,7),(2.03,8),(2.45,0)],
+ 'Hurt':[(0,0),(.09,0),(.17,9),(.45,9),(.95,10),(1.55,0)],'Death':[(0,0),(.09,0),(.17,9),(.40,10),(.95,11),(1.32,12),(1.7,12)]}
 
 def save_bin(path,uv,f,frames):
     n,t=len(uv),len(f)

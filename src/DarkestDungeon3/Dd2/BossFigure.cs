@@ -19,14 +19,19 @@ internal sealed class BossFigure
 
     private BossFigure(string name, float height) => (_name, _height) = (name, height);
 
-    private Task<(BossMotion Motion, byte[] Picture)> _reading;
-    private BossMotion _motion;
+    private const int Shares = 6;
+    private static int _made;
+
+    private Task<(BossMotion Motion, BossLife Life, byte[] Picture)> _reading;
+    private BossLife _life;
+    private float[] _places;
+    private Action<int> _share;
+    private int _frame = -1;
     private Mesh _mesh;
     private Texture2D _picture;
     private Material _solid, _fade;
     private MaterialPropertyBlock _tint;
     private Vector3[] _points;
-    private (int From, int To, float Blend) _last = (-1, -1, 0f);
 
     internal static BossFigure Begin(string family)
     {
@@ -55,6 +60,7 @@ internal sealed class BossFigure
             string mesh = Path.Combine(folder, stem + ".bin"), png = Path.Combine(folder, stem + ".png");
             if (!File.Exists(mesh) || !File.Exists(png)) return null;
             // Read while the fight is coming in. Only the main thread touches Unity objects.
+            float own = _made++ * .618f % 1f;
             return new BossFigure(name, height) { _reading = Task.Run(() =>
             {
                 using var file = File.OpenRead(mesh);
@@ -65,7 +71,7 @@ internal sealed class BossFigure
                 if (bytes.Length < 33 || Size(0) != unchecked((int)0x89504e47) || Size(4) != 0x0d0a1a0a
                     || Size(8) != 13 || Size(12) != 0x49484452 || Size(16) is < 1 or > 2048 || Size(20) is < 1 or > 2048)
                     throw new InvalidDataException("Expected a boss PNG at most 2048 pixels per side");
-                return (motion, bytes);
+                return (motion, new BossLife(motion, own), bytes);
             }) };
         }
         catch (Exception e) { Warn(e); return null; }
@@ -94,7 +100,7 @@ internal sealed class BossFigure
         throw new InvalidOperationException("Missing unlit paint shader");
     }
 
-    private void Build(BossMotion motion, byte[] png)
+    private void Build(BossMotion motion, BossLife life, byte[] png)
     {
         var shader = _shader;
         _picture = new Texture2D(2, 2, TextureFormat.RGBA32, true, false)
@@ -120,34 +126,52 @@ internal sealed class BossFigure
         _fade.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
         _tint = new MaterialPropertyBlock();
 
-        _motion = motion;
+        _life = life;
         _points = new Vector3[motion.UV.Length / 2];
+        _places = new float[motion.UV.Length / 2 * 3];
         var uv = new Vector2[_points.Length];
         for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(motion.UV[i * 2], motion.UV[i * 2 + 1]);
         _mesh = new Mesh { name = _name, hideFlags = HideFlags.HideAndDontSave };
         _mesh.MarkDynamic();
-        Pose("idle", 0f);
+        for (int i = 0, j = 0; i < _points.Length; i++, j += 3) _points[i] = new Vector3(motion.Poses[0][j], motion.Poses[0][j + 1], motion.Poses[0][j + 2]);
+        _mesh.vertices = _points;
         _mesh.uv = uv;
         _mesh.triangles = motion.Indices;
+        _mesh.bounds = new Bounds(new Vector3(0f, .6f, 0f), Vector3.one * 5f);      // no pose leaves it
         Plugin.Log.LogInfo($"[drawn] {_name} in 3D, {_points.Length} vertices and {motion.Indices.Length / 3} triangles");
     }
 
-    private void Pose(string action, float seconds)
+    /// <summary>The mesh is what is seen, not DD1's drawing.</summary>
+    internal bool Lives => _mesh != null && _life != null;
+
+    internal void LetGo(float at) => _life?.LetGo(at);
+
+    /// <param name="units">How far it is thrown, where a man is 1.9 tall.</param>
+    internal void Struck(float at, float units, float degrees, float stands) => _life?.Struck(at, units / _height, degrees, stands);
+
+    /// <summary>It waits for another turn in this fight, and comes back as if it had never moved.</summary>
+    internal void Rest() => _life?.Reset();
+
+    // Once a frame, whichever camera asks first. Sixty thousand corners are shared out among the processor's threads.
+    private void Pose(string action, float since)
     {
-        var sample = _motion.Sample(action, seconds);
-        if (sample == _last) return;     // held poses and the other cameras use the same vertices
-        var a = _motion.Poses[sample.From];
-        var b = _motion.Poses[sample.To];
-        float At(int i) => a[i] + (b[i] - a[i]) * sample.Blend;
-        for (int i = 0, j = 0; i < _points.Length; i++, j += 3)
-            _points[i] = new Vector3(At(j), At(j + 1), At(j + 2));
-        _mesh.vertices = _points;
-        _mesh.RecalculateBounds();
-        _last = sample;
+        _life.Act(action, since);
+        if (_frame == Time.frameCount) return;
+        _frame = Time.frameCount;
+        _life.Step(Time.unscaledTime);
+        Parallel.For(0, Shares, _share ??= Shape);
+        _mesh.SetVertices(_points, 0, _points.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+    }
+
+    private void Shape(int part)
+    {
+        int from = (int)((long)_points.Length * part / Shares), to = (int)((long)_points.Length * (part + 1) / Shares);
+        _life.Shape(from, to, _places);
+        for (int i = from, j = from * 3; i < to; i++, j += 3) _points[i] = new Vector3(_places[j], _places[j + 1], _places[j + 2]);
     }
 
     /// <summary>False keeps DD1's drawing visible while loading or if this one figure fails.</summary>
-    internal bool Draw(string action, float seconds, Vector3 feet, HeroLight light, float seen, Camera camera, int layer)
+    internal bool Draw(string action, float since, Vector3 feet, HeroLight light, float seen, Camera camera, int layer)
     {
         try
         {
@@ -156,14 +180,14 @@ internal sealed class BossFigure
                 if (!_reading.IsCompleted || !PaintReady()) return false;
                 var data = _reading.GetAwaiter().GetResult();
                 _reading = null;
-                Build(data.Motion, data.Picture);
+                Build(data.Motion, data.Life, data.Picture);
             }
-            if (_motion == null) return false;
+            if (_life == null) return false;
             if (seen <= .004f) return true;
             var paint = seen < 1f ? _fade : _solid;
             if (_mesh == null || _picture == null || paint == null || paint.shader == null || !paint.shader.isSupported)
                 throw new InvalidOperationException("Boss mesh or paint became unavailable");
-            Pose(action, seconds);
+            Pose(action, since);
             var (r, g, b) = light.Even(.9f, .225f, 0f, 1.6f);
             float exposure = Mathf.Pow(2f, -FightEffects.RestExposure);
             _tint.SetColor("_BaseColor", new Color(r * exposure, g * exposure, b * exposure, seen).gamma);
@@ -184,7 +208,8 @@ internal sealed class BossFigure
         if (_solid != null) Object.Destroy(_solid);
         if (_picture != null) Object.Destroy(_picture);
         _reading = null;
-        _motion = null;
+        _life = null;
         _points = null;
+        _places = null;
     }
 }

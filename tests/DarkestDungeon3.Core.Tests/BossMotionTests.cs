@@ -192,66 +192,6 @@ public class BossMotionTests
         }
     }
 
-    [Theory]
-    [InlineData("melee", .22f, 2)]
-    [InlineData("melee", .29f, 3)]
-    [InlineData("melee", .34f, 4)]
-    [InlineData("melee", .50f, 4)]
-    [InlineData("melee", .64f, 5)]
-    [InlineData("melee", .82f, 4)]
-    [InlineData("melee", .94f, 3)]
-    [InlineData("melee", 1.06f, 2)]
-    [InlineData("melee", 1.25f, 0)]
-    [InlineData("special", .19f, 6)]
-    [InlineData("special", .28f, 7)]
-    [InlineData("special", .44f, 7)]
-    [InlineData("special", .68f, 8)]
-    [InlineData("special", 1.25f, 0)]
-    [InlineData("hurt", .10f, 9)]
-    [InlineData("hurt", .37f, 10)]
-    [InlineData("hurt", .85f, 0)]
-    [InlineData("death", .15f, 9)]
-    [InlineData("death", 1.04f, 11)]
-    [InlineData("death", 1.8f, 12)]
-    [InlineData("death", 80f, 12)]
-    [InlineData("idle", 1.35f, 1)]
-    [InlineData("idle", 3f, 0)]
-    public void KeyPosesAndContacts(string action, float at, int pose)
-    {
-        var motion = BossMotion.Read(new MemoryStream(Triangle()));
-        Assert.Equal((pose, pose, 0f), motion.Sample(action, at));
-    }
-
-    [Fact]
-    public void BreathingLoopsSmoothlyAndOnlyTheIdleRepeats()
-    {
-        var motion = BossMotion.Read(new MemoryStream(Triangle()));
-        Assert.Equal((0, 1, .5f), motion.Sample("idle", .675f));
-        Assert.Equal(motion.Sample("idle", .5f), motion.Sample("idle", 3.5f));
-        Assert.Equal(motion.Sample("idle", .5f), motion.Sample("unknown", .5f));
-        Assert.Equal((0, 0, 0f), motion.Sample("special", 3.5f));
-        Assert.Equal((0, 0, 0f), motion.Sample("death", -1));
-        Assert.Equal((0, 0, 0f), motion.Sample("hurt", float.NaN));
-        var swing = motion.Sample("melee", .315f);
-        Assert.Equal((3, 4), (swing.From, swing.To));
-        Assert.Equal(.5f, swing.Blend, 5);
-    }
-
-    [Fact]
-    public void SamplingDoesNotAllocatePerFrame()
-    {
-        var motion = BossMotion.Read(new MemoryStream(Triangle()));
-        string[] actions = { "idle", "melee", "special", "hurt", "death" };
-        foreach (var action in actions) motion.Sample(action, .05f);
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        float total = 0;
-        for (int frame = 0; frame < 600; frame++)
-            foreach (var action in actions) total += motion.Sample(action, frame / 120f).Blend;
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
-        Assert.True(total > 0);
-        Assert.Equal(0, allocated);
-    }
-
     [Fact]
     public void Only_the_forms_of_the_Flesh_are_made_smaller()
     {

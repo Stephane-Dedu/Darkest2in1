@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Assets.Code.Actor.Events;
 using Assets.Code.Audio;
 using Assets.Code.Combat;
 using Assets.Code.Combat.Events;
 using Assets.Code.Events;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
@@ -42,6 +44,11 @@ internal static class DrawnFoes
         public string Pose = "combat", Clip = "combat", Skill, Class;
         public float Since, Came, NextLook, Seen, Reach, Size, Turns, From;     // From: how large it was before it became this
         public bool Loop = true, There, Called, Falls, Flies;
+        // A mesh only: when DD2's camera let go of it, what it winds up for since when and until when, and whether a blow went by.
+        public float? Let;
+        public string Winds;
+        public float WindsSince, WindsUntil;
+        public bool Missed;
         public bool Lies, Rests;             // DD2 has made a corpse of it; DD1's picture of that is shown
 
         public float Age => Time.unscaledTime - Since;
@@ -170,7 +177,10 @@ internal static class DrawnFoes
     {
         foreach (var part in one.Hidden) if (part.Key != null) part.Key.forceRenderingOff = part.Value;
         if (one.Boss != null && one.Foe.Shapes.Count > 0 && !SpareForms.ContainsKey(one.Foe.Family))
+        {
+            one.Boss.Rest();
             SpareForms.Add(one.Foe.Family, one.Boss);
+        }
         else one.Boss?.Release();
         one.Sheet.Release();
         Standing.Remove(guid);
@@ -190,6 +200,7 @@ internal static class DrawnFoes
         EventManager.RemoveListener<EventCombatSkillPresentation>(HearSkill);
         EventManager.RemoveListener<EventCombatPresentationSkillTarget>(HearBlow);
         EventManager.RemoveListener<EventCombatActorDeath>(HearDeath);
+        EventManager.RemoveListener<EventSkillSelectionChanged>(HearChoice);
         _listens = _stumbled = false;
     }
 
@@ -199,12 +210,45 @@ internal static class DrawnFoes
         EventManager.AddListener<EventCombatSkillPresentation>(HearSkill);
         EventManager.AddListener<EventCombatPresentationSkillTarget>(HearBlow);
         EventManager.AddListener<EventCombatActorDeath>(HearDeath);
+        EventManager.AddListener<EventSkillSelectionChanged>(HearChoice);
         _listens = true;
     }
 
     private static void HearSkill(EventCombatSkillPresentation e) => Hear(() => OnSkill(e));
     private static void HearBlow(EventCombatPresentationSkillTarget e) => Hear(() => OnStruck(e));
     private static void HearDeath(EventCombatActorDeath e) => Hear(() => OnDeath(e));
+    private static void HearChoice(EventSkillSelectionChanged e) => Hear(() => OnChoice(e));
+
+    /// <summary>DD2's camera goes back from whoever struck or was struck.</summary>
+    [HarmonyPatch(typeof(CombatActorBhv), nameof(CombatActorBhv.FinishHitReaction))]
+    private static class CameraLeaves { private static void Postfix(CombatActorBhv __instance) => LetsGo(__instance); }
+
+    [HarmonyPatch(typeof(CombatActorBhv), nameof(CombatActorBhv.EndSkill))]
+    private static class SkillEnds { private static void Postfix(CombatActorBhv __instance) => LetsGo(__instance); }
+
+    private static void LetsGo(CombatActorBhv actor)
+    {
+        if (Standing.Count == 0 || _failed) return;
+        Hear(() =>
+        {
+            if (Of(actor) is not { Boss.Lives: true, Loop: false, Falls: false, Let: null, Age: > .1f } one) return;
+            one.Let = Time.unscaledTime;
+            one.Boss.LetGo(Time.unscaledTime);
+        });
+    }
+
+    // A mesh winds up as DD2's own enemies do: from the moment it has chosen what to do.
+    private static void OnChoice(EventSkillSelectionChanged e)
+    {
+        if (!Standing.TryGetValue(e.m_ActorGuid, out var one) || one.Boss is not { Lives: true } || one.Falls) return;
+        float now = Time.unscaledTime;
+        if (!e.m_IsSelected) { one.WindsUntil = Mathf.Min(one.WindsUntil, now + .6f); return; }      // the blow comes right after this
+        var skill = one.Foe.Skills.FirstOrDefault(s => s.Ways.Any(w => w.Id == e.m_SkillId));
+        if (skill == null || one.Art.Of(skill.Dd1.Id) is not { } deed || !BossMotion.UsesMesh(deed.Pose)) return;
+        string winds = "ready_" + BossMotion.ActionFor(deed.Pose, false);
+        if (one.Winds != winds || now > one.WindsUntil) one.WindsSince = now;
+        (one.Winds, one.WindsUntil) = (winds, now + 6f);
+    }
 
     // A pose that is not shown is nothing to DD2's fight.
     private static void Hear(Action what)
@@ -316,7 +360,7 @@ internal static class DrawnFoes
     {
         if (e.m_SkillPresentationData is not { } data || !Standing.TryGetValue(data.PerformerGuid, out var one) || one.Falls) return;
         var skill = one.Foe.Skills.FirstOrDefault(s => s.Ways.Any(w => w.Id == data.SkillId));
-        if (skill == null || one.Skill == skill.Dd1.Id && one.Age < StrikeSeconds) return;       // DD2 tells some of them twice
+        if (skill == null || one.Skill == skill.Dd1.Id && one.Let == null && one.Age < (Lives(one) ? BossLife.Longest : StrikeSeconds)) return;       // DD2 tells some of them twice
         var deed = one.Art.Of(skill.Dd1.Id);
         one.Skill = skill.Dd1.Id;
         one.Reach = skill.Dd1.Ranged || skill.Dd1.Friendly ? 0f : Lunge;
@@ -334,6 +378,13 @@ internal static class DrawnFoes
             Blow(one.Foe.Family, deed.Strike, e.m_Actor, e.m_Actor.transform.position, SpineFigure.Unit, deed.Height * HeroHeight);
         if (Of(e.m_Actor) is not { Falls: false, Flies: false } struck || struck.Actor.GetActorGuid() == e.m_PerformerGuid) return;
         Show(struck, "defend", loop: false);
+        struck.Missed = !hit;
+        if (hit && struck.Boss != null && e.m_CombatResult is { } result)
+        {
+            // Large as they are, a blow moves them less than a man.
+            var (units, degrees) = BlowRules.Throw(BlowKind.Cut, result.HealthDamagePercent, result.IsCrit, result.IsBlocked);
+            struck.Boss.Struck(Time.unscaledTime, units * .7f, degrees * .6f, BlowRules.Stands(BlowKind.Cut, result.IsCrit, result.IsKill));
+        }
         if (hit) Dd1Audio.Play(Dd1Cries.Event(struck.Foe.Family, "vo_hurt"));
     }
 
@@ -372,6 +423,8 @@ internal static class DrawnFoes
     {
         if (Pose(one.Foe.Family, pose) is not { } film) return false;
         (one.Film, one.Pose, one.Clip, one.Loop, one.Since) = (film, pose, clip ?? pose, loop, Time.unscaledTime);
+        (one.Let, one.Missed) = (null, false);
+        if (!loop) one.Winds = null;
         return true;
     }
 
@@ -430,7 +483,7 @@ internal static class DrawnFoes
         if (one.Actor != null && (!one.Falls || one.Rests)) one.Feet = one.Actor.transform.position;
         float age = one.Age, lit = _asTheyWere ? Dd1FoeLooks.Lit * ByTheAltar : 1f;
         if (one.Flies && !one.Falls && age > CrySeconds + FlightSeconds + 3f) one.Flies = false;      // DD2 has kept it: it is back
-        if (!one.Falls && !one.Flies && !one.Loop && age > (one.Pose == "defend" ? HurtSeconds : one.Pose == "mutate" ? one.Turns : StrikeSeconds)) Show(one, "combat", loop: true);
+        if (!one.Falls && !one.Flies && !one.Loop && age > Over(one)) Show(one, "combat", loop: true);
         if (one.Flies && age > CrySeconds + FlightSeconds) return;
         if (one.Falls && !one.Rests && !one.Flies && age > FallSeconds)
         {
@@ -446,11 +499,29 @@ internal static class DrawnFoes
         if (one.Boss != null && BossMotion.UsesMesh(one.Pose))
         {
             string action = BossMotion.ActionFor(one.Pose, one.Falls);
+            float since = one.Since;
+            if (action == "hurt" && one.Missed) action = "dodge";
+            else if (action == "idle" && one.Winds != null)
+            {
+                if (Time.unscaledTime < one.WindsUntil) (action, since) = (one.Winds, one.WindsSince);
+                else one.Winds = null;
+            }
             float seen = one.Falls ? one.Seen * Mathf.Clamp01((FallSeconds - one.Age) / .2f) : one.Seen;
-            if (one.Boss.Draw(action, one.Age, feet, light, seen, camera, layer)) return;
+            if (one.Boss.Draw(action, since, feet, light, seen, camera, layer)) return;
         }
         one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, light, one.Seen, camera, layer,
             nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
+    }
+
+    private static bool Lives(One one) => one.Boss is { Lives: true } && BossMotion.UsesMesh(one.Pose);
+
+    // How long a pose is shown. A mesh stays in it until DD2's camera leaves, as DD2's own figures do, and has time to come back.
+    private static float Over(One one)
+    {
+        if (one.Pose == "mutate") return one.Turns;
+        if (!Lives(one)) return one.Pose == "defend" ? HurtSeconds : StrikeSeconds;
+        if (one.Missed) return BossLife.Returns;
+        return Mathf.Min(BossLife.Longest, one.Let is { } let ? Mathf.Max(let - one.Since, .55f) + BossLife.Returns : BossLife.Longest);
     }
 
     // DD1 holds a pose while its camera is close. Here the camera sees the whole fight, so the pose has some life of its own.
@@ -463,6 +534,8 @@ internal static class DrawnFoes
             return Shiver(age, CrySeconds, .025f) + Vector3.up * (7f * flight * flight) + right * (2.6f * flight);
         }
         if (one.Falls || one.Loop || one.Pose == "mutate") return Vector3.zero;
+        // A mesh bends and shudders by itself: only the step into the blow is left.
+        if (Lives(one)) return one.Pose == "defend" ? Vector3.zero : right * (-one.Reach * BossLife.Steps(age, one.Let is { } let ? Time.unscaledTime - Mathf.Max(let, one.Since + .55f) : null));
         if (one.Pose == "defend") return right * (.12f * Mathf.Exp(-age * 6f)) + Shiver(age, .25f, .03f);
         float reach = Mathf.Max(one.Reach, .08f);
         float lunge = age < .1f ? age / .1f : Mathf.Clamp01(1f - (age - .1f) / (StrikeSeconds - .1f));
