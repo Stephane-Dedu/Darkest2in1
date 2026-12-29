@@ -14056,3 +14056,29 @@ creatures, whole, with their skills, bodies and sounds:
 - When it does it: a wish of 4 and 7 more with every turn it has had, never in its first (`Dd1Brain.Chance` reads `per_round_chance`).
 - DD2 ends such a fight as it does when a party runs (`EventBattleRetreat`), without its word and without the shame (`SourceType.RETREAT` stress).
 - Stand-in and bench know it too; the pretend player walks back by himself.
+- A fight they were carried out of in a hall waits as one in a room does (`HallTile.Left`).
+- **Its places** (`tools/artkit/belly.py`, baked as `darkestdungeon_3`): the inside of something alive. Two halls, five rooms, a camp, and a gate of ribs with an eye that watches (`gates.gullet`). Made of DD2's flesh of the
+  Foetor and of the Mountain, with growths, hands and eyes of our own (`Gut`). In a baked place nothing is culled: a thing with an ink hull goes through `belly.facing` first, or the ink covers it.
+- **The Locus Beacon** (`props.teleporter`): two ribs with teeth and a night full of stars between them, gone out once it is used. It was a blue cartoon portal.
+- The pretend player has done the quest: ten fights, four camps, carried off twice, home with the reward. A party that looks into all 31 rooms dies after some twenty fights.
+
+## 2026-12-29 · The Mountain's last fight
+
+- **Four forms, one after the other** (`Dd1EnemyKit.NextForm`): DD1 lets a monster turn into another when it dies. DD2 has that as `death class`, with what comes with it in `m_DeathFrontActorClassIds`; the classes are taught in two passes, for
+  the class that comes must exist before one names it. The next form begins with what DD1 says is left of its life, or all of it.
+- The first form cannot be hurt. DD2 lets nobody act on himself who is no target, so he is one, and takes 100 % less; each perfect image that dies takes one of his five lives (`death effects` on the family). DD1's lights for them stand over him
+  (`LivesSign`).
+- **"Come Unto Your Maker"** (`kill_pill`, `SkillShape.PlayerChooses`): the heart asks twice for one of the party, and the player says who (`Ui/Offering`). The fight waits (`CombatBhv.MoveNext`). Nobody survives it.
+- What is seen: DD1's own drawings, each form growing out of the one before (`attack_transform`), and the class change goes by DD2's `EventActorChangeClass`, which is internal and is patched by its name.
+- Bench: 12 of 12 won, 27 rounds, 64 % of the party's life, 28 stress each, and always the two the heart takes. It is DD1's own numbers.
+
+## 2026-12-29 · The Mountain's fourth quest
+
+- **Its places** (`tools/artkit/adrift.py`, baked as `darkestdungeon_4`): ruins of the church adrift over a red light without a bottom, and far behind them something that turns, with stars in its arms (`Stage.stars`, `Stage.hung`). The
+  entrance with a dead beacon, one hall, the last room, a hidden churchyard. A hidden room has the role "treasure" in `view.json`.
+- **No torch** (`burn_down_enabled` in `raid_settings.json`): the light stays as it is and the bar is not shown. **The film** at the end (`post_raid_video`) plays when the party is home and has won, and the narrator is silent then.
+- The three things in the way are not rubble: DD_map4 names them itself (`obstacle` on the square, a hash as for curios), and it is the **Ancestor's own image**. "Listen..." costs nothing, he says something else each time, and is gone. DD1 has the
+  figure (`props/shared/obstacles/ancestor_ghost`); `ExpeditionViewStage.Image` lets him come out of the dark when they are near.
+- He speaks at the beginning of the last fight and between his forms too (`change_monster_class`). A boss that begins as another than he ends is named to the narrator as he begins; `_D` is a level like A to C.
+- A boss's group is found by what its monsters turn into (`BattleLoot.Forms`): before, the last room would have had the Shuffling Horror in it.
+- Stand-in: `front=<monsters>` stand before the boss, `lives=<foe>,<left>,<all>`, `asks` (the heart's question), `foeis=` moves a foe to the ranks of its new size.

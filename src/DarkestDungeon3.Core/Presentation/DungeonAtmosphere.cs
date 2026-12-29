@@ -70,7 +70,7 @@ public static class DungeonAtmosphere
         ["darkestdungeon_1"] = new Air("smoke", 5, .40f, .12f, .12f, .20f, rises: true, sparks: 26, spark: (1f, .36f, .12f)),
         ["darkestdungeon_2"] = new Air("smoke", 6, .46f, .13f, .14f, .22f, rises: true, sparks: 32, spark: (1f, .32f, .12f)),
         ["darkestdungeon_3"] = new Air("gas", 8, .50f, .20f, .28f, .17f, sparks: 18, spark: (.95f, .52f, .58f), life: 2.6f),
-        ["darkestdungeon_4"] = new Air("mist", 5, .30f, .30f, .52f, .11f, sparks: 24, spark: (.66f, .78f, 1f), life: 3.4f),
+        ["darkestdungeon_4"] = new Air("mist", 5, .42f, .26f, .38f, .11f, sparks: 24, spark: (1f, .72f, .74f), life: 3.4f),
     };
 
     public static void Fill(List<Particle> output, string region, int seed, float seconds, float light,

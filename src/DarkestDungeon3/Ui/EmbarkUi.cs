@@ -185,8 +185,11 @@ internal sealed partial class EmbarkUi
         }
     }
 
-    private void Provision() =>
+    private void Provision()
+    {
         TurnPage(() => { _provisioning = true; _error = null; HeroSheet.RealmOpen = false; Ancestor.On("enter_provision_select"); });
+        if (!Preview && Driver.FilmOf(_quest) is { } film) CinematicCache.Prepare(S.Dd1, new[] { film });      // it has to be there when they win
+    }
 
     /// <summary>A hero dropped on a rank: from the roster it joins (whoever held the rank goes back), from another
     /// rank the two swap. They stay where they were put; the party closes ranks when it sets out.</summary>

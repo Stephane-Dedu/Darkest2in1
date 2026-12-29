@@ -248,6 +248,8 @@ public class LairLineTests
         }
         Assert.Equal("Mother of Threads", QuestText.Boss("mother_of_threads"));
         Assert.Equal("Necromancer", QuestText.Boss("necromancer_A"));
+        Assert.Equal("Shuffling Horror", QuestText.Boss("shuffler_D"));
+        Assert.Equal("Heart of Darkness", QuestText.Boss("ancestor_heart_D"));
         Assert.NotEmpty(RegionNarration.Lines("dd2_farm", RegionNarration.LairBattle, "meat_hook"));
     }
 }

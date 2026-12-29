@@ -53,6 +53,10 @@ public sealed class PlotQuest
     public int RosterBuffMinResolve;
     /// <summary>What DD1 says a party should wear there, or fail (`suggested_trinkets`).</summary>
     public List<(string Id, int Amount)> SuggestedTrinkets = new();
+    /// <summary>Whether a torch lights the way and burns down on it (`torch_setting`): where DD1's last quest leads there is none.</summary>
+    public bool TorchBurns = true;
+    /// <summary>The film DD1 shows when the quest has been won (`post_raid_video`), or null.</summary>
+    public string Film;
     /// <summary>DD1's hand-made map for the quest (maps/&lt;name&gt;.dm), e.g. the Darkest Dungeon's DD_map1; null = generated.</summary>
     public string MapName;
 }
@@ -68,6 +72,9 @@ public sealed class QuestGoals
     {
         var q = new QuestGoals();
         var types = JToken.Parse(File.ReadAllText(dd1.PathOf("campaign", "quest", "quest.types.json")));
+        string raid = dd1.PathOf("scripts", "raid_settings.json");
+        var unlit = new HashSet<string>((File.Exists(raid) ? JToken.Parse(File.ReadAllText(raid))["torch_settings_data_table"] as JArray : null ?? new JArray())
+            .Where(t => (bool?)t["data"]?["burn_down_enabled"] == false).Select(t => (string)t["key"]));
         foreach (var g in types["goals"])
         {
             var data = g["data"] as JObject ?? new JObject();
@@ -120,6 +127,8 @@ public sealed class QuestGoals
                 RosterBuffsOnFailure = (p["roster_buffs_to_apply_on_failure"] as JArray ?? new JArray()).Select(x => (string)x).ToList(),
                 RosterBuffMinResolve = (int?)p["roster_buff_on_failure_minimum_party_resolve_level"] ?? 0,
                 MapName = string.IsNullOrEmpty((string)quest["map_name"]) ? null : (string)quest["map_name"],
+                TorchBurns = !unlit.Contains((string)quest["torch_setting"] ?? ""),
+                Film = string.IsNullOrEmpty((string)p["post_raid_video"]) ? null : (string)p["post_raid_video"],
                 KeepsTrinkets = (int?)p["trinket_retention_count"] ?? 0,
                 KeepsFrom = (string)p["trinket_retention_minimum_rarity"],
                 MarksWon = Marks(p["party_quirks_to_apply_on_completion"]),

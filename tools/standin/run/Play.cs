@@ -103,8 +103,10 @@ namespace Run
                         break;
                     }
                     // battles: what the mod asks DD2 for is fought, by the very enemies it asks for
-                    case "battles": Ring.Begin = plan => { if (plan.Enemies != null) { Battle.Foes.Clear(); Battle.Foes.AddRange(plan.Enemies.Select(c => Dd1FoeClasses.Of(c)?.Monster ?? c)); Battle.Foes.AddRange(Battle.Also); } Battle.Begin(); }; break;
+                    case "battles": Ring.Begin = plan => { if (plan.Enemies != null) { Battle.Foes.Clear(); Battle.Foes.AddRange(Battle.Front); Battle.Foes.AddRange(plan.Enemies.Select(c => Dd1FoeClasses.Of(c)?.Monster ?? c)); Battle.Foes.AddRange(Battle.Also); } Battle.Begin(); }; break;
                     case "also": Battle.Also.Clear(); Battle.Also.AddRange(a); break;   // who has been called to a boss already
+                    case "front": Battle.Front.Clear(); Battle.Front.AddRange(a); break;   // and who stands before him
+                    case "lives": if (v == "none") Battle.Lives(-1, 0, 0); else Battle.Lives(I(a[0]), I(a[1]), I(a[2])); break; case "asks": Battle.Asks(); break;
                     case "aim": Battle.Aim(v == "none" ? new int[0] : a.Select(I).ToArray()); break;
                     case "holds": Battle.Holds(a[0] == "none" ? -1 : I(a[0]), I(a[1])); break;
                     case "foeis": Battle.Is(I(a[0]), a[1]); break; case "captive": if (v == "none") Battle.Captive(-1, 0, 0); else Battle.Captive(I(a[0]), I(a[1]), F(a[2])); break;

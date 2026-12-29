@@ -95,7 +95,7 @@ namespace N
         public static string PurgeNegative(Dd2Party p, string hero) => Lose(p, hero); public static string CureDisease(Dd2Party p, string hero) => Lose(p, hero);
         static string Lose(Dd2Party p, string hero) { var h = Troupe.Get(p.Guid(hero)); if (h == null || h.quirks.Count == 0) return null; var q = h.quirks[h.quirks.Count - 1]; h.quirks.RemoveAt(h.quirks.Count - 1); return q; }
     }
-    public static class DarkestDungeon3_Dd2_Dd1FoeFights { public static (ActorInstance Hero, float Life, bool LetsGo, ActorInstance Pot)? get_Captive() => Sim.Flags.Captive?.Invoke(); }
+    public static class DarkestDungeon3_Dd2_Dd1FoeFights { public static (ActorInstance Hero, float Life, bool LetsGo, ActorInstance Pot)? get_Captive() => Sim.Flags.Captive?.Invoke(); public static (uint Guid, int Left, int All)? get_Lives() => Sim.Flags.Lives; }
     public static class DarkestDungeon3_Dd2_SoulsHeroClasses { public static bool get_Available() => Sim.Flags.Vilhelm; }
     public static class DarkestDungeon3_Dd2_HeroSkills { public static (float Low, float High) DamageRange(ActorInstance a) => (4, 8); public static void Equip(DarkestDungeon3.Core.Campaign.HeroRecord hero, ActorInstance a) { var h = Troupe.Of(a); if (h == null) return; h.skills.Clear(); h.skills.AddRange(DarkestDungeon3.Dd2.HeroSkills.Loadout(hero)); } }
     public static class Assets_Code_Actor_ActorCreateGameObjectBhv { public static ActorBhv CreateActorGameObject(ActorCreateGameObjectBhv c, uint guid, Transform parent, int layer, string pose, bool sub) => Figures.Make(guid, parent, layer, pose); public static void Initialize(ActorCreateGameObjectBhv c) { } }
@@ -107,4 +107,4 @@ namespace N
 }
 namespace N { public static class DarkestDungeon3_Dd2_ExpeditionViewStage { static readonly float Draft = float.Parse(System.Environment.GetEnvironmentVariable("DRAFT") ?? "1", System.Globalization.CultureInfo.InvariantCulture); public static float get_Detail(DarkestDungeon3.Dd2.ExpeditionViewStage s) => s._painted ? Draft : 0f; } }
 
-namespace Sim { public static class Flags { public static bool Vilhelm; public static System.Func<(Assets.Code.Actor.ActorInstance Hero, float Life, bool LetsGo, Assets.Code.Actor.ActorInstance Pot)?> Captive; } }
+namespace Sim { public static class Flags { public static bool Vilhelm; public static (uint Guid, int Left, int All)? Lives; public static System.Func<(Assets.Code.Actor.ActorInstance Hero, float Life, bool LetsGo, Assets.Code.Actor.ActorInstance Pot)?> Captive; } }

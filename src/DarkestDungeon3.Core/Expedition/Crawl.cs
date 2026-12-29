@@ -779,6 +779,17 @@ public sealed class Crawl
         return spoils;
     }
 
+    /// <summary>The Ancestor's image stands before the party (the Mountain's last hall): DD1's name for what he says this time, by how many of his images have
+    /// been heard; null where nobody of the kind stands.</summary>
+    public string ImageSpeaks
+    {
+        get
+        {
+            bool Is(HallTile tile) => tile?.Content == HallContent.Obstacle && _content?.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true;
+            return CurrentTile is { Resolved: false } here && Is(here) ? "ancestor_talk_" + CurrentCorridor.Tiles.Count(tile => tile.Resolved && Is(tile)) : null;
+        }
+    }
+
     /// <summary>Clear the obstacle ahead: with a shovel, or by hand (damage and stress, as in DD1). A party that would
     /// rather keep its shovel can choose to do it by hand.</summary>
     public List<CrawlEvent> ClearObstacle(bool byHand = false)
@@ -1380,6 +1391,7 @@ public sealed class Crawl
 
     private void ChangeLight(float delta)
     {
+        if (State.Quest?.TorchBurns == false) return;
         float before = State.Light;
         State.Light = Math.Max(0f, Math.Min(100f, State.Light + delta));
         if (Math.Abs(State.Light - before) > 0.001f) Emit(CrawlEventType.LightChanged, amount: State.Light);

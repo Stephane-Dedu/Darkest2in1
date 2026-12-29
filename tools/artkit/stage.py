@@ -13,6 +13,7 @@ import json
 import os
 import sys
 
+import cv2
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -149,6 +150,7 @@ class Stage:
         self.thing, self.light, self.haze, self.sky, self.floor, self.hall = thing, light, haze, sky, floor, hall
         self.glows, self.fires, self.shafts, self.cards = list(glows), list(fires), list(shafts), list(cards)
         self.role, self.width, self.pages, self.clouds, self.party, self.rim = role, width, pages, clouds, party, rim
+        self.stars, self.hung = 0, []       # how many stars stand in the sky; what else: (its middle x, y, how wide, turned by, its picture, its cover)
         self._rays = None
 
     @property
@@ -259,6 +261,11 @@ def glimpse(stage, x=0., scale=.5, rows=720, floor=None, count=20, many=4):
         laid.append(Mesh(points, uv, np.tile(np.array([[0, 1, 0]], np.float32), (len(points), 1)), faces, Paint(_Shown(picture), glow=1.), 'floor'))
     y = (np.arange(h) + .5) / scale
     out = np.repeat(stage.sky_at(y / 230)[:, None], w, 1).astype(np.float32)
+    if stage.stars or stage.clouds:
+        card = firmament(stage).picture[..., :3]
+        up, across = 4.5 + (230 - y) / 2300 * 120, x + ((np.arange(w) + .5) / scale - 960) / 2300 * 120
+        v, u = np.meshgrid((43. - up) / 65. * card.shape[0] - .5, (across + 125.) / 260. * card.shape[1] - .5, indexing='ij')
+        out = np.stack([ndimage.map_coordinates(card[..., k], [v, u], order=1, mode='nearest') for k in range(3)], -1).astype(np.float32)
     seen = soft.Picture(w, h)
     firsts = [(seen.draw(fresh.placed(m.points, x, scale), m.faces), m) for m in stage.solid + laid]
 
@@ -382,6 +389,27 @@ def firmament(stage, seed=5):
         much = much * np.clip((1.04 - (230 - (up - 4.5) / (z + 23) * 2300) / 230) / .34, 0, 1)[:, None, None]     # none where the ground ends: it would show its edge
         body = ground.ramp(low, .46, .62)[..., None]
         picture = picture * (1 - body * much * .55) + np.array(colour, np.float32) * (np.clip(rim, 0, 1) * ground.ramp(low, .42, .55))[..., None] * much * .5
+    if stage.stars:
+        # few of them large, the large ones with four rays; fewer where the glow at the horizon is
+        r = np.random.default_rng(seed + 77)
+        for _ in range(stage.stars):
+            cx, cy, big = r.uniform(4, w - 4), h * r.random() ** 1.35, r.random() ** 7
+            colour = np.array([(1., .92, .80), (1., .74, .62), (.88, .80, 1.)][int(r.choice(3, p=(.55, .3, .15)))], np.float32) * (.35 + .65 * r.random())
+            reach = int(3 + 15 * big)
+            x0, y0 = int(cx) - reach, int(cy) - reach
+            v, u = np.mgrid[max(0, y0):min(h, y0 + 2 * reach + 1), max(0, x0):min(w, x0 + 2 * reach + 1)].astype(np.float32)
+            u, v = np.abs(u - cx), np.abs(v - cy)
+            body = np.exp(-(u * u + v * v) / (2 * (.62 + 1.7 * big) ** 2))
+            rays = (np.exp(-v / .8) * np.clip(1 - u / reach, 0, 1) ** 2 + np.exp(-u / .8) * np.clip(1 - v / reach, 0, 1) ** 2) * min(1., big * 6)
+            part = picture[max(0, y0):min(h, y0 + 2 * reach + 1), max(0, x0):min(w, x0 + 2 * reach + 1)]
+            part += np.clip(body + .8 * rays, 0, 1)[..., None] * (colour - part)
+    for cx, cy, wide, turned, what, cover in stage.hung:
+        rows, columns = what.shape[:2]
+        k = wide / columns * w / 260
+        to = cv2.getRotationMatrix2D((columns / 2, rows / 2), turned, k)
+        to[:, 2] += [(cx - x[0]) / 260 * w - columns / 2, (y[1] - cy) / 65 * h - rows / 2]
+        there = cv2.warpAffine(cover.astype(np.float32), to, (w, h), flags=cv2.INTER_AREA)[..., None]
+        picture = picture * (1 - there) + cv2.warpAffine(what.astype(np.float32), to, (w, h), flags=cv2.INTER_AREA) * there
     return Card(np.dstack([picture, np.ones((h, w), np.float32)]), x, y, z, 'Painted.Firmament')
 
 

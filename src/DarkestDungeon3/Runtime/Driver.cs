@@ -801,7 +801,7 @@ internal sealed partial class Driver : MonoBehaviour
                 Dd1FoeLooks.FromTheDark();
                 DrawnFoes.AsTheyWere();
             }
-            if (!memory && !old) Ancestor.Fight(quest, _lair, visitor);      // of an old boss he spoke when the altar was touched
+            if (!memory && !old) Ancestor.Fight(quest, _lair, visitor, _lair ? plan.Enemies?.Select(c => Dd1FoeClasses.Of(c)?.Monster).FirstOrDefault(m => m != null) : null);      // of an old boss he spoke when the altar was touched
             S.Persist();
         }
         else if (memory) RecoveryFailed("The memory could not open. Retry the saved expedition when the game is ready.");
@@ -859,10 +859,11 @@ internal sealed partial class Driver : MonoBehaviour
 
     public void ClearObstacle(bool byHand = false)
     {
-        string obstacle = Crawl.CurrentTile?.ContentId;
+        string obstacle = Crawl.CurrentTile?.ContentId, image = Crawl.ImageSpeaks;
         bool shovel = !byHand && Expedition.Pack.Count(Supply.Shovel) > 0;
         var events = Crawl.ClearObstacle(byHand);
-        if (events.Any(e => e.Type == CrawlEventType.ObstacleCleared))
+        if (image != null) Ancestor.Speak("ancestor_talk", image);
+        else if (events.Any(e => e.Type == CrawlEventType.ObstacleCleared))
         {
             Dd1Audio.Play("/props/obstacles/" + obstacle + (shovel ? "" : "_by_hand"));
             if (byHand) Ancestor.On("obstacle_clear_no_item");
@@ -1087,11 +1088,12 @@ internal sealed partial class Driver : MonoBehaviour
                 // These open a scroll of their own, which says it all.
                 case CrawlEventType.Trap: Interrupt("A trap lies ahead."); break;
                 case CrawlEventType.Obstacle:
+                    if (Crawl.ImageSpeaks != null) { Interrupt("Somebody stands in the way."); break; }
                     Interrupt("The way is blocked.");
                     Ancestor.On("obstacle", Core.Dungeon.ZoneBase.Of(Expedition.Quest.Dungeon));
                     break;
                 case CrawlEventType.Hunger: Interrupt("The party is hungry."); break;
-                case CrawlEventType.ObstacleCleared: Say("The way is clear."); break;
+                case CrawlEventType.ObstacleCleared: if (S.Content.Obstacles?.Get(e.ContentId)?.AncestorTalk != true) Say("The way is clear."); break;
                 case CrawlEventType.Curio: _interrupts++; Say($"There is something here: {e.ContentId}."); break;
                 case CrawlEventType.Ate:
                     Dd1Audio.Play("/general/party/eat");
@@ -1208,9 +1210,14 @@ internal sealed partial class Driver : MonoBehaviour
         Party = null;
         HeroStage.Instance?.Clear();
         Phase = Phase.Homecoming;
-        Ancestor.Judge(exp.Quest, LastReport.Result == "complete");
+        // DD1 ends with a film, which speaks for itself; the results wait behind it.
+        if (LastReport.Result == "complete" && FilmOf(exp.Quest) is { } film) Ui.CinematicPlayer.Play(film);
+        else Ancestor.Judge(exp.Quest, LastReport.Result == "complete");
         if (Dd2Run.Hosting) Dd2Run.End();
     }
+
+    /// <summary>The film DD1 shows when this quest is won, or null.</summary>
+    internal static string FilmOf(Core.Campaign.QuestOffer quest) => quest?.IsPlot == true ? Session.Current?.Campaign?.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId)?.Film : null;
 
     public void BackToHamlet() => Phase = Phase.Hamlet;
 }

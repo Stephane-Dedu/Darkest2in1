@@ -74,7 +74,11 @@ public static class QuestText
     }
 
     /// <summary>A boss as the letters, goals and tips call it: "Mother of Threads" for mother_of_threads.</summary>
-    public static string Boss(string key) => Words(Expedition.ZoneEncounters.BossKey(key)).Replace(" Of ", " of ").Replace(" The ", " the ");
+    public static string Boss(string key) => Expedition.ZoneEncounters.BossKey(key) is var own && own != null && Called.TryGetValue(own, out string name) ? name
+        : Words(own).Replace(" Of ", " of ").Replace(" The ", " the ");
+
+    // DD1 calls the Mountain's two otherwise than its files do.
+    private static readonly Dictionary<string, string> Called = new() { ["shuffler"] = "Shuffling Horror", ["ancestor_heart"] = "Heart of Darkness" };
 
     public static string Description(QuestOffer quest, Func<string, string> text)
     {

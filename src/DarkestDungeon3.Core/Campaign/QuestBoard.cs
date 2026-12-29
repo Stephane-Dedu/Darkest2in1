@@ -86,6 +86,7 @@ public static class QuestBoard
             RetreatEnds = p.RetreatEnds,
             SurpriseEnabled = p.SurpriseEnabled,
             ScoutingEnabled = p.ScoutingEnabled,
+            TorchBurns = p.TorchBurns,
             ClearsRosterStress = p.ClearsRosterStress,
             RosterBuffsOnFailure = p.RosterBuffsOnFailure.ToList(),
             RosterBuffMinResolve = p.RosterBuffMinResolve,

@@ -96,7 +96,7 @@ internal sealed partial class ExpeditionViewStage
         && _standing.All(stand => _props.TryGetValue(stand, out var prop) && (prop.Failed || prop.Picture != null)));
 
     /// <summary>Whether the place itself shows what stands on this square of the hall (-1: in this room), or is about to.</summary>
-    internal bool Shows(int spot) => TryStand(spot, out var stand) && !(_props.TryGetValue(stand, out var prop) && prop.Failed);
+    internal bool Shows(int spot) => ImageOn(spot) || TryStand(spot, out var stand) && !(_props.TryGetValue(stand, out var prop) && prop.Failed);
 
     /// <summary>The name of the object the place shows on this square, or null.</summary>
     internal string NameAt(int spot) => Shows(spot) && TryStand(spot, out var stand) ? stand.Name : null;
@@ -261,7 +261,9 @@ internal sealed partial class ExpeditionViewStage
     /// <summary>The objects of the place on show, for a camera that sees it through <paramref name="space"/>.</summary>
     private void DrawProps(Matrix4x4 space, Camera cam)
     {
-        if (_atCamp || _choice == null || _standing.Count == 0) return;
+        if (_atCamp || _choice == null) return;
+        DrawImages(space, cam);
+        if (_standing.Count == 0) return;
         if (_propSolid == null)
         {
             var veil = Shader.Find("Sprites/Default");

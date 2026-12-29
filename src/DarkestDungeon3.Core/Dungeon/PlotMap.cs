@@ -34,14 +34,14 @@ public static class PlotMap
         name == Opening
             ? FromJson(JToken.Parse(Regex.Replace(File.ReadAllText(PathOf(dd1, name)), @",(\s*[}\]])", "$1"))["data"]?["map"],
                        dd1, dungeon, questType, seed, props, entranceArea, goalArea)
-            : From(Dd1Binary.Load(PathOf(dd1, name)), dungeon, questType, seed, props, CurioNames(dd1));
+            : From(Dd1Binary.Load(PathOf(dd1, name)), dungeon, questType, seed, props, PropNames(dd1));
 
     // ---- the areas as read from either file ----
 
     private sealed class Square
     {
         public int Content;
-        public string Mash, Prop, DoorTo;
+        public string Mash, Prop, Block, DoorTo;   // Block: what stands in the way, where the map says so
         public float X, Y;
         public bool AlwaysAccessible;
     }
@@ -70,11 +70,12 @@ public static class PlotMap
                 var (x, y) = t["mappos"].Vector;
                 string mash = state?["mash_name"]?.String;
                 int content = state?["content"]?.Int ?? 0;
-                uint propHash = unchecked((uint)(t["curio_prop"]?.Int ?? 0));
+                uint propHash = unchecked((uint)(t["curio_prop"]?.Int ?? 0)), block = unchecked((uint)(t["obstacle"]?.Int ?? 0));
                 area.Squares.Add(new Square
                 {
                     Content = content,
                     Prop = content == SecretRoom && curios != null && curios.TryGetValue(propHash, out var prop) ? prop : null,
+                    Block = content == Obstacle && curios != null && curios.TryGetValue(block, out var inTheWay) ? inTheWay : null,
                     Mash = string.IsNullOrEmpty(mash) ? null : mash,
                     X = x, Y = y,
                     DoorTo = nameOf.TryGetValue(t.At("door_to", "area_to")?.Int ?? 0, out var n) ? n : null,
@@ -96,7 +97,7 @@ public static class PlotMap
     private static DungeonMap FromJson(JToken map, Dd1Install dd1, string dungeon, string questType, int seed, ZoneProps props,
                                        string entranceArea, string goalArea)
     {
-        var curios = CurioNames(dd1);
+        var curios = PropNames(dd1);
         var areas = new List<Area>();
         foreach (var p in (map?["areas"] as JObject ?? new JObject()).Properties())
         {
@@ -122,8 +123,8 @@ public static class PlotMap
 
     private static int TileIndex(string name) => int.TryParse(name.Replace("tile", ""), out var i) ? i : 0;
 
-    /// <summary>DD1's curio names by their string hash (props/shared/curios).</summary>
-    private static Dictionary<uint, string> CurioNames(Dd1Install dd1)
+    /// <summary>DD1's curios (props/shared/curios) and obstacles by the string hash of their names.</summary>
+    private static Dictionary<uint, string> PropNames(Dd1Install dd1)
     {
         var names = new Dictionary<uint, string>();
         foreach (var prop in Core.Expedition.CurioLibrary.LoadPropSprites(dd1).Keys)
@@ -131,6 +132,7 @@ public static class PlotMap
         string dir = dd1.PathOf("props", "shared", "curios");
         if (Directory.Exists(dir))
             foreach (var d in Directory.GetDirectories(dir)) names[Dd1Binary.Hash(Path.GetFileName(d))] = Path.GetFileName(d);
+        foreach (string id in Core.Expedition.ObstacleLibrary.Load(dd1).Ids) names[Dd1Binary.Hash(id)] = id;
         return names;
     }
 
@@ -196,7 +198,7 @@ public static class PlotMap
                 {
                     case Battle: hall.Content = HallContent.Battle; break;
                     case Trap: hall.Content = HallContent.Trap; hall.ContentId = props.Pick(ZoneProps.Traps, rng, "spikes"); break;
-                    case Obstacle: hall.Content = HallContent.Obstacle; hall.ContentId = props.Pick(ZoneProps.Obstacles, rng, "rubble"); break;
+                    case Obstacle: hall.Content = HallContent.Obstacle; hall.ContentId = s.Block ?? props.Pick(ZoneProps.Obstacles, rng, "rubble"); break;
                     case HallCurio: hall.Content = HallContent.Curio; hall.ContentId = s.Prop ?? props.Pick(ZoneProps.HallCurios, rng, "crate"); break;
                     case Hunger: hall.Content = HallContent.Hunger; break;
                     default: hall.Content = hall.MashName != null ? HallContent.Battle : HallContent.Empty; break;

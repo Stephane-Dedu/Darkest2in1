@@ -9,7 +9,7 @@ namespace Run
         public static void Begin(bool tell = false)
         {
             if (!hooked) { hooked = true; var before = Loop.Before; Loop.Before = () => { before?.Invoke(); Tick(); }; }
-            Dd2Combat.InFight = true; Dd2Combat.InPlace = true; Dd2Combat.Retreated = false; Dd2Combat._requestedAt = Time.unscaledTime; Dd2Combat._returnStart = -1f; Dd2Combat._returnPending = false; Dd2Combat._clock = 0f; Dd2Combat._readyClock = -1f; Dd2Combat._returnClock = -1f; Dd2Combat._clockFrame = Time.frameCount; Dd2Combat._revealedAt = -1f; Dd2Combat._revealStart = -1f; Dd2Combat._nativePresentation = true;
+            Dd2Combat.InFight = true; Dd2Combat.InPlace = true; Dd2Combat.Retreated = false; Dd2Combat.CarriedOff = null; Dd2Combat._requestedAt = Time.unscaledTime; Dd2Combat._returnStart = -1f; Dd2Combat._returnPending = false; Dd2Combat._clock = 0f; Dd2Combat._readyClock = -1f; Dd2Combat._returnClock = -1f; Dd2Combat._clockFrame = Time.frameCount; Dd2Combat._revealedAt = -1f; Dd2Combat._revealStart = -1f; Dd2Combat._nativePresentation = true;
             Dd1Backdrop.Reset(true, true); Ring.Running = false; Ring.To = To; entersAt = Time.unscaledTime + Load; runsAt = entersAt + .45f; if (tell) D.Announce("Enemies ahead!"); D.Phase = Phase.Fighting;
         }
         static void To(GameModeType mode) { if (mode != GameModeType.DRIVING) return; Leave(); Dd2Combat.OnFightOver(false); }
@@ -40,14 +40,19 @@ namespace Run
             var team = new GameObject("Team 1").transform; team.SetParent(scene.transform, false); team.localRotation = Quaternion.Euler(0, 90, 0); team.localScale = new Vector3(1, 1, -1); int rank = 0; uint guid = 900;
             foreach (string id in Foes)
             {
-                string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family); string info = Session.Current.Dd1.PathOf("monsters", family, id, id + ".info.darkest");
-                int size = System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : SizeInDd2(id);
+                string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family);
+                int size = SizeOf(id);
                 var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
-                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
+                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; Sizes[a] = size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
                 if (body is { AsItIs: false } && Dd1FoeClasses.Of(Dd1FoeClasses.ClassOf(id)) is { } made) looks.Add((a, new Dd1FoeLooks.Look(a, made)));
             }
         }
-        static readonly List<ActorBhv> against = new();
+        static readonly List<ActorBhv> against = new(); static readonly Dictionary<ActorBhv, int> Sizes = new();
+        static int SizeOf(string id)
+        {
+            string info = Session.Current.Dd1.PathOf("monsters", Dd1Bestiary.Split(id).Family, id, id + ".info.darkest");
+            return System.IO.File.Exists(info) ? DarkestDungeon3.Core.Dd1.DarkestFile.Load(info).First(r => r.Type == "display").Int("size", 0, 1) : SizeInDd2(id);
+        }
         static CombatActorBhv Fighter(ActorBhv a) => a.GetComponent<CombatActorBhv>();
         /// <summary>foedo=index,DD1's skill[,hero]: DD2 tells of a foe's skill and whom it struck.</summary>
         public static void Does(int foe, string skill, int hero)
@@ -58,9 +63,15 @@ namespace Run
         }
         /// <summary>aim=hero,…: the ranks something will come down on; aim=none: it has.</summary>
         public static void Aim(int[] heroes) { DarkestDungeon3.Ui.AimSign.Forget(); foreach (int h in heroes) DarkestDungeon3.Ui.AimSign.Over(Fighter(shown[h])); }
-        public static readonly List<string> Also = new();
+        public static readonly List<string> Also = new(), Front = new();
+        /// <summary>lives=foe,left,all: how many lives he has left whom no blow can hurt; lives=none.</summary>
+        public static void Lives(int foe, int left, int all) => Sim.Flags.Lives = foe < 0 ? null : (Fighter(against[foe]).GetActorGuid(), left, all);
+        /// <summary>asks: the heart wants one of the party, and the player is asked who.</summary>
+        public static void Asks() => DarkestDungeon3.Ui.Offering.Ask(shown.Where(s => against.IndexOf(s) < 0).Select(s => Fighter(s).GetActorGuid()).ToList(), named => System.Console.WriteLine($"the heart takes {named}"));
         /// <summary>foeis=index,monster: DD2 has made it another one (a pot with somebody in it, a pot knocked over).</summary>
-        public static void Is(int foe, string monster) { var it = Troupe.Get(Fighter(against[foe]).GetActorGuid()); it.cls = Dd1FoeClasses.ClassOf(monster); System.Console.WriteLine($"{it.cls} stands there now"); }
+        public static void Is(int foe, string monster) { var it = Troupe.Get(Fighter(against[foe]).GetActorGuid()); it.cls = Dd1FoeClasses.ClassOf(monster); System.Console.WriteLine($"{it.cls} stands there now");
+            // as in DD2 he takes the ranks his new size asks for
+            int size = Sizes[against[foe]] = SizeOf(monster), before = against.Take(foe).Sum(f => Sizes[f]); against[foe].transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(before, 3)] + Ranks[Math.Min(before + size - 1, 3)]) / 2); }
         /// <summary>captive=hero,foe,life: who sits in it and how much of him is left; captive=none: he is back.</summary>
         public static void Captive(int hero, int foe, float life)
         {

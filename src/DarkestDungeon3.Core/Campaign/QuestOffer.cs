@@ -21,6 +21,7 @@ public sealed class QuestOffer
     public int RetreatKillCount;    // heroes who die covering a retreat (Darkest Dungeon: 1)
     public bool RetreatEnds;        // to run from a fight is to go home (the Shrieker's perch)
     public bool SurpriseEnabled = true, ScoutingEnabled = true;   // the Darkest Dungeon has neither
+    public bool TorchBurns = true;  // the Mountain's last part has no torch, and no dark that could close in
     public bool ClearsRosterStress; // a Darkest Dungeon win clears the whole roster's stress
     public List<string> RosterBuffsOnFailure = new();   // a seasoned party's failure inspires the roster (DD1)
     public int RosterBuffMinResolve;

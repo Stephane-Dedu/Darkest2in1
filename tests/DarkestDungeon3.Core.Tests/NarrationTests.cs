@@ -148,6 +148,12 @@ public class NarrationTests
         Assert.Equal("", Assert.Single(Heard("victory", None, last)).Key);
         Assert.NotEqual("", Heard("victory", None, "plot_darkest_dungeon_3").Keys.First(k => k != ""));
         Assert.Equal("/vo/bad/darkest_boss_01", Assert.Single(Heard("combat_start", new[] { "ancestor_small" }, last)).Key);
+        // His images in the hall, and one form of his after the other.
+        Assert.Equal(new[] { "/vo/neutral/darkest_04_obstacle_02", "/vo/neutral/darkest_04_obstacle_01", "/vo/neutral/darkest_04_obstacle_03" },
+            Enumerable.Range(0, 3).Select(n => Assert.Single(Heard("ancestor_talk", new[] { "ancestor_talk_" + n }, last)).Key));
+        Assert.Equal(new[] { "/vo/bad/darkest_boss_02", "/vo/bad/darkest_boss_03", "/vo/bad/darkest_boss_04" },
+            new[] { ("ancestor_small_D", "ancestor_big_D"), ("ancestor_big_D", "ancestor_pod_D"), ("ancestor_pod_D", "ancestor_heart_D") }
+                .Select(f => Assert.Single(Heard("change_monster_class", new[] { Narration.BossClass(f.Item1), Narration.BossClass(f.Item2) }, last)).Key));
     }
 
     [Fact]

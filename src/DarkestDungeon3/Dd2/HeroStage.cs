@@ -236,7 +236,7 @@ internal sealed class HeroStage : MonoBehaviour
                 "dd2_coast" => new Color(1.12f, 1.24f, 1.33f),
                 "darkestdungeon_1" or "darkestdungeon_2" => new Color(1.32f, 1.16f, 1.24f),
                 "darkestdungeon_3" => new Color(1.32f, 1.12f, 1.2f),
-                "darkestdungeon_4" => new Color(1.14f, 1.18f, 1.38f),
+                "darkestdungeon_4" => new Color(1.38f, 1.16f, 1.22f),
                 _ => Color.white
             };
         }

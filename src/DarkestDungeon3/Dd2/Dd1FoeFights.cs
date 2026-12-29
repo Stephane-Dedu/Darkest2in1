@@ -344,6 +344,7 @@ internal static class Dd1FoeFights
             float left = _left;
             _left = 0f;
             Plugin.Log.LogInfo($"[forms] {was.Monster} becomes {was.Next}");
+            Runtime.Ancestor.Speak("change_monster_class", Narration.BossClass(was.Monster), Narration.BossClass(was.Next));
             if (was.NextLife <= 0f) return;
             Life(actor) = Math.Max(1f, Mathf.Round(actor.CurrentHpMax * Mathf.Clamp01(Math.Max(was.NextLife, left))));
             EventActorHealthHeal.Trigger(actor.ActorGuid, actor.TeamIndex, 0f, 0f, false, SourceType.STATUS, true);

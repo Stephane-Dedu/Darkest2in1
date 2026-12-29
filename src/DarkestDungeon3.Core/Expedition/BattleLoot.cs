@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -24,6 +25,7 @@ public sealed class BattleLoot
     // DD1's "named:" rows (the hand-made maps' set fights): zone -> level -> name -> entries.
     private readonly Dictionary<string, Dictionary<int, Dictionary<string, List<Encounter>>>> _named = new();
     private readonly Dictionary<string, List<(string Code, int Count)>> _monsterLoot = new();
+    private readonly Dictionary<string, string> _next = new();     // what a monster turns into when its life is out: the Ancestor, up to the heart
 
     /// <summary>A row of DD1's conditional files: a rare visitor who takes an ordinary fight over when its condition is
     /// met. The Shambler wants total darkness, the Collector a pack that is nearly full.</summary>
@@ -71,6 +73,7 @@ public sealed class BattleLoot
                     .Select(r => (Code: r.Str("code", ""), Count: r.Int("count")))
                     .Where(c => c.Code.Length > 0 && c.Code != "NONE" && c.Count > 0).ToList();
                 loot._monsterLoot[id] = codes;
+                if (info.FirstOrDefault(r => r.Type == "death_class" && r.Str("type") != "corpse")?.Str("monster_class_id") is { } next && !next.StartsWith("corpse", StringComparison.Ordinal)) loot._next[id] = next;
                 if (info.FirstOrDefault(r => r.Type == "battle_modifier") is { } modifier)
                     loot._surprise[id] = new SurpriseRule(Yes(modifier, "can_surprise", true),
                         Yes(modifier, "can_be_surprised", true), Yes(modifier, "always_surprise", false));
@@ -194,7 +197,13 @@ public sealed class BattleLoot
         zone = Core.Dungeon.ZoneBase.Of(zone);
         if (zone == null || boss == null || !_mash.TryGetValue(zone, out var levels) || levels.Count == 0) return null;
         return levels[Level(levels.Keys, difficulty)].TryGetValue("boss", out var list)
-            ? list.Where(e => e.Monsters.Any(m => m == boss || Dd1Bestiary.Split(m).Family == boss)).ToList() : null;
+            ? list.Where(e => e.Monsters.SelectMany(Forms).Any(m => m == boss || Dd1Bestiary.Split(m).Family == boss)).ToList() : null;
+    }
+
+    // Itself and everything it turns into before it is really dead.
+    private IEnumerable<string> Forms(string monster)
+    {
+        for (int i = 0; monster != null && i < 9; monster = _next.TryGetValue(monster, out string next) ? next : null, i++) yield return monster;
     }
 
     /// <summary>Everyone who waits somewhere on a hand-made map, the quest's boss among them.</summary>

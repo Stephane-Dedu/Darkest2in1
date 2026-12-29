@@ -463,7 +463,9 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] Darkest Dungeon quest chain (`campaign/quest/plot`), DD art per quest folder, resolve 5 gate.
 - [?] The Darkest Dungeon's four quests in places of their own (28 Dec, begun): each part its own scenery region (`darkestdungeon_1` to `_4`), air and ambience; the first part's seven places, gate and
   signpost and camp from DD2's black church on the Mountain, with DD1's groups and the Shuffling Horror on DD2's bodies. The second part (29 Dec): the church in ruins, the three
-  iron crowns that burn, the templars' eye and the Talismans of the Flame. Seen in the stand-in and on the bench only. To do: parts 3 and 4, the cells that carry the party off, the last fight.
+  iron crowns that burn, the templars' eye and the Talismans of the Flame. The third (29 Dec): the inside of something alive, the
+  cyst's white cell that carries the party off, a Locus Beacon of our own. The fourth (29 Dec): ruins adrift before something that turns, no torch, the Ancestor's image that wants to be heard three times, his four forms,
+  the heart that asks for two of the party, DD1's film at the end. Seen in the stand-in and on the bench only. To do: an endless hall for the fourth part, the pretend player through it.
 - [ ] Hand-made plot maps: DD1 `quest.plot_quests.json` `map_name` — Darkest Dungeon parts 1-4 (DD_map1-4), the town invasion (town_invasion_0), the crow quests (crow_map1), the tutorial — load DD1's own `maps/<name>.dm` (binary data, magic 0xB101: header, object table, pre-order field table, data; `map.static_dynamic.static_save` is a nested file with the areas' doors and tile positions, `map.static_dynamic.areas` the tiles' content/traps/mash_name). Mod: generates a random map for them. Split:
   - [x] a) Core reader for DD1's binary files: Dd1Binary (round 21). Reads all six plot maps and their nested static_save (Dd1BinaryTests: DD_map1's rooA → corA doors, tile content, mash_name dd_quest_1_mash_07, mappos (28,1)). Core only, no in-game part.
   - [x] b) .dm → DungeonMap: PlotMap (round 22). Rooms at their mappos, corridors between their end doors, square codes (1 battle, 3 trap, 4 obstacle, 6 room curio, 7 hall curio, 8 hunger, 10 room treasure; 9/13 secret room/door), named battles kept as MashName, entrance and boss room from entrance_id/final_room_id, props drawn from the zone tables. PlotMapTests: DD_map1 15 rooms / 18 corridors / 3 hunger squares / Shuffler room, DD_map4's 28-square corridor with 3 obstacles, town invasion, crow lair, DD_map2/3 whole and connected. Core only.
@@ -1428,7 +1430,7 @@ All of it is built for the Highwayman only, drawn in the stand-in, never seen in
    - [?] "low quality" (28 Dec, 06:40, the wall with the posters): that front and those of the statue square and the pyre are drawn by us now, two to three
      times as fine (MODLOG "Walls of our own"). Next by `coarse.py`: Foetor's barn, meat hills and farmhouse, the Sprawl's inns and lamp posts.
    - Four new regions of our own (the Knell, the Rime, the Errata, the Mercy) were asked for as an opinion only (28 Dec, 06:53): no work on them for now.
-9. [ ] The long goal: the Mountain's own places, its four quests played through.
+9. [?] The long goal: the Mountain's own places, its four quests played through (all four are there since 29 December, none seen in the game).
    - [?] A second boss in each region (28 Dec; since the boss plan below he has one quest), as in DD1 with quests at the region's levels 3, 5 and 7 and a letter, name, reward and trinkets of its own: the Exemplar (Sprawl), the
      Meat Hook (Foetor), the Mother of Threads (Tangle), the Archduke (Shroud). DD2's own creatures in the room where the party stands; measured on the bench at all three levels
      (MODLOG "A second boss in each region").

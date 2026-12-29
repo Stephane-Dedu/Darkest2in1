@@ -12,7 +12,7 @@ namespace DarkestDungeon3.Ui;
 /// The fight stands still until somebody was named.</summary>
 internal static class Offering
 {
-    private const float Wide = 188f, High = 470f, Appear = .5f;
+    private const float Wide = 188f, High = 380f, Appear = .5f;
     private static List<(uint Guid, string Name, CombatActorBhv Figure)> _party;
     private static Action<uint> _then;
     private static float _since;
@@ -37,25 +37,45 @@ internal static class Offering
         float seen = Mathf.Clamp01((Time.unscaledTime - _since) / Appear);
         var old = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, old.a * seen);
-        Gui.Fill(new Rect(0f, 0f, 1920f, 250f), new Color(0f, 0f, 0f, .55f));
+        if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(0f, 0f, 1920f, 330f), Shade);
         Gui.Text(new Rect(360f, 62f, 1200f, 76f), "Come Unto Your Maker", 62f, new Color(.86f, .16f, .10f), TextAnchor.MiddleCenter, heading: true);
         Gui.Text(new Rect(360f, 140f, 1200f, 44f), "It will have one of them. Say who goes.", 28f, Gui.Dd1Text, TextAnchor.MiddleCenter);
         foreach (var (guid, name, figure) in _party)
         {
             if (figure == null || FightTalk.OnPage(figure.transform.position) is not { } feet) continue;
-            var body = new Rect(feet.x - Wide / 2f, feet.y - High, Wide, High + 26f);
+            float top = FightTalk.Head(guid) is { } head ? Mathf.Clamp(head.y - 74f, 200f, feet.y - 160f) : feet.y - High;
+            var body = new Rect(feet.x - Wide / 2f, top, Wide, feet.y - top + 26f);
             bool over = !AskBox.Open && body.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
                 float beat = .5f + .5f * Mathf.Sin((Time.unscaledTime - _since) * 5.2f);
                 if (Art.Overlay(over ? "target_h_1.png" : "target_1.png") is { } frame)
                     GUI.DrawTexture(new Rect(feet.x - frame.width / 2f, feet.y - frame.height * .62f, frame.width, frame.height), frame);
-                Gui.Text(new Rect(feet.x - 160f, feet.y - High - 40f, 320f, 40f), name, over ? 34f : 28f, over ? new Color(1f, .30f + .25f * beat, .22f) : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+                Gui.Text(new Rect(feet.x - 160f, top - 34f, 320f, 40f), name, over ? 34f : 28f, over ? new Color(1f, .30f + .25f * beat, .22f) : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
             }
             if (!Gui.Hotspot(body) || seen < 1f || AskBox.Open) continue;
             AskBox.Ask($"Give {name} to the Heart?", "So be it", "Not yet", () => Name(guid));
         }
         GUI.color = old;
+    }
+
+    private static Texture2D _shade;
+
+    // Dark behind the words, and nothing any more where the heroes stand.
+    private static Texture2D Shade
+    {
+        get
+        {
+            if (_shade) return _shade;
+            _shade = new Texture2D(1, 64, TextureFormat.RGBA32, false) { name = "Offering shade", wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 64; y++)
+            {
+                float up = (y + .5f) / 64f;
+                _shade.SetPixel(0, y, new Color(.02f, .01f, .02f, .84f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(up * 1.35f))));
+            }
+            _shade.Apply(false, true);
+            return _shade;
+        }
     }
 
     private static void Name(uint guid)

@@ -61,7 +61,7 @@ namespace Run
             var start = Now; double fightEnds = -1; string going = null; last = ""; int visits = 0; var skipped = new HashSet<string>();
             while (D.Phase is Phase.Crawling or Phase.Fighting)
             {
-                Steps(1); var s = State(); if (s != last) { last = s; since = Now; } if (Now - since > Patience) { Halt("dungeon"); break; } if (Now - start > 2400) { Halt("a very long expedition"); break; }
+                Steps(1); var s = State(); if (s != last) { if (Environment.GetEnvironmentVariable("TRACE") == "1" && (D.Phase == Phase.Fighting) != last.StartsWith("Fighting") | D.Expedition?.RoomId != at) { at = D.Expedition?.RoomId ?? -9; Tell($"   {s} {string.Join('+', D.Expedition?.FightMonsters ?? new List<string>())}"); } last = s; since = Now; } if (Now - since > Patience) { Halt("dungeon"); break; } if (Now - start > 2400) { Halt("a very long expedition"); break; }
                 var x = D.Expedition; var c = D.Crawl; if (x == null) break;
                 if (D.Phase == Phase.Fighting)
                 {
@@ -69,7 +69,7 @@ namespace Run
                     if (!Ring.Running) { fightEnds = -1; continue; } if (fightEnds < 0) { fightEnds = Now + Fight; continue; } if (Now < fightEnds || Dd2Combat.Returning) continue; fightEnds = double.MaxValue; fights++; bool flee = dice.Next(12) == 0 && !x.QuestComplete;
                     foreach (var g in Troupe.Party.ToArray()) { var hero = Troupe.Get(g); if (hero.dead) continue; float hurt = (float)dice.NextDouble() * hero.hpMax * .3f * Harm; if (hero.hp <= 0 && dice.Next(3) == 0) { hero.dead = true; Count("a hero died"); } else hero.hp = Math.Max(0, hero.hp - hurt); hero.stress = Math.Min(hero.stressMax, hero.stress + dice.Next(3)); }
                     if (Troupe.Party.All(g => Troupe.Get(g).dead)) { Count("party lost in a fight"); Battle.Lost(); continue; }
-                    if (flee) { Dd2Combat.Retreated = true; Count("fled a fight"); } Battle.End(); continue;
+                    if (flee) { Dd2Combat.Retreated = true; Count("fled a fight"); } else if (x.FightMonsters?.Contains("cell_white_D") == true && dice.Next(3) > 0 && ++carried < 4) { Dd2Combat.CarriedOff = x.FightMonsters.Select(m => new LeftFoe { Monster = m, Life = .2f + .8f * (float)dice.NextDouble() }).ToList(); Dd2Combat.Retreated = true; Count("carried off"); } Battle.End(); continue;
                 }
                 if (D.Phase != Phase.Crawling || c == null) continue;
                 if (QuitOneIn > 0 && dice.Next(QuitOneIn * (D.IsMovingNow ? 40 : 6)) == 0) { if (!Quit(x.Camp != null ? "a camp" : x.PendingSpoils != null ? "loot" : x.PendingCurio != null ? "a curio's result" : x.Hungry ? "hunger" : D.FightComing ? "a coming fight" : ExpeditionViewStage.Instance?.IsCrossing(x) == true ? "a gate" : x.InRoom ? "a room" : D.IsMovingNow ? "walking" : "a hall")) break; continue; }
@@ -100,11 +100,11 @@ namespace Run
             Troupe.Hosting = false; Steps(dice.Next(20)); D.EnterHamlet(2); double end = Now + 60; while (D.Phase == Phase.Embarking || D.Phase == Phase.Crawling && D.Arriving) { Steps(1); if (D.Arriving) System.Threading.Thread.Sleep(12); if (Now > end) { Halt("coming back from " + where); return false; } }
             if (D.Expedition == null || D.Phase is not (Phase.Crawling or Phase.Fighting)) { Halt("coming back from " + where + " to " + D.Phase + " " + D.RecoveryMessage); return false; } var after = Mark(D.Expedition); if (after != before && where != "a fight") Tell($"after {where} the party came back to something else:\n      was {before}\n      now {after}"); return true;
         }
-        static int quits; public static int QuitOneIn = 0; public static bool Bosses;
+        static int quits, carried, at = -9; static readonly bool Straight = Environment.GetEnvironmentVariable("STRAIGHT") == "1"; public static int QuitOneIn = 0; public static bool Bosses;
         /// <summary>The nearest room that still has something to do.</summary>
         static int Next(ExpeditionState x)
         {
-            var from = new Dictionary<int, int> { [x.RoomId] = -1 }; var q = new Queue<int>(); q.Enqueue(x.RoomId); while (q.Count > 0) { int r = q.Dequeue(); var room = x.Map.Room(r); if (r != x.RoomId && (!room.Visited || room.HasBattle && !room.Cleared || room.IsQuestGoal && room.CurioId != null && !room.CurioTaken)) { while (from[r] != x.RoomId) r = from[r]; return r; } foreach (var n in x.Map.Neighbours(r)) if (!from.ContainsKey(n)) { from[n] = r; q.Enqueue(n); } }
+            var from = new Dictionary<int, int> { [x.RoomId] = -1 }; var q = new Queue<int>(); q.Enqueue(x.RoomId); while (q.Count > 0) { int r = q.Dequeue(); var room = x.Map.Room(r); if (r != x.RoomId && (!room.Visited && !Straight || room.HasBattle && !room.Cleared && !Straight || room.IsQuestGoal && room.CurioId != null && !room.CurioTaken)) { while (from[r] != x.RoomId) r = from[r]; return r; } foreach (var n in x.Map.Neighbours(r)) if (!from.ContainsKey(n)) { from[n] = r; q.Enqueue(n); } }
             foreach (var h in x.Map.Corridors) if (h.Tiles.Any(t => t.IsQuestGoal && !t.Resolved)) { foreach (var n in x.Map.Neighbours(x.RoomId)) if (n == h.RoomA || n == h.RoomB) return n; } return -1;
         }
         static void Night(ExpeditionState x, Crawl c)

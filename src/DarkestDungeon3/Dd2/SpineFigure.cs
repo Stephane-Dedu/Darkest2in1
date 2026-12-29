@@ -118,8 +118,9 @@ internal sealed class SpineFigure
     /// <param name="size">World units for one of DD1's.</param>
     /// <param name="seen">1 is all of it, 0 nothing.</param>
     /// <param name="nearer">Which is over which where two meet: the higher number.</param>
+    /// <param name="paint">Its picture drawn otherwise, and not in a fight of DD2's, whose exposure is made up for.</param>
     /// <param name="stays">DD1 hides some figures while its camera is on whom they strike (the Prophet's stones). Here they stay in sight, as they are when the clip ends.</param>
-    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false)
+    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false, Material paint = null)
     {
         if (film?.Paint == null || seen <= .004f) return;
         var posed = film.At(clip, seconds, loop);
@@ -130,11 +131,11 @@ internal sealed class SpineFigure
         var box = new Bounds(new Vector3(posed.Middle, 300f, -400f * nearer), new Vector3(posed.Wide + 200f, 1400f, 1800f));
         if (_sheet.bounds != box) _sheet.bounds = box;
         // DD2 brightens the whole picture by its resting exposure, and the scene behind it goes in as much darker: so does this.
-        float bright = Headroom * Mathf.Pow(2f, -FightEffects.RestExposure);
+        float bright = paint != null ? Headroom : Headroom * Mathf.Pow(2f, -FightEffects.RestExposure);
         _shine.SetColor("_Color", new Color(bright, bright, bright, seen));
         var ahead = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
         if (ahead.sqrMagnitude < 1e-4f) ahead = camera.transform.forward;
-        Graphics.DrawMesh(_sheet, Matrix4x4.TRS(feet, Quaternion.LookRotation(ahead), Vector3.one * size), film.Paint, layer, camera, 0, _shine,
+        Graphics.DrawMesh(_sheet, Matrix4x4.TRS(feet, Quaternion.LookRotation(ahead), Vector3.one * size), paint ?? film.Paint, layer, camera, 0, _shine,
             ShadowCastingMode.Off, receiveShadows: false);
     }
 

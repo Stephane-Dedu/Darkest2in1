@@ -66,7 +66,7 @@ internal sealed partial class CrawlUi
         var partyScene = view?.PartyTextureFor(exp);
         // What hangs over the scene goes before the gates behind it.
         var mouse = Event.current.mousePosition;
-        bool scene = _curioPanel == null && _sheetHeroId == null && !_quest.Under(mouse) && !_torch.Under(mouse);
+        bool scene = _curioPanel == null && _sheetHeroId == null && !_quest.Under(mouse) && (D.Expedition?.Quest?.TorchBurns == false || !_torch.Under(mouse));
         DrawScene(crawl, exp, zone, doorInput: scene, partyScene: partyScene);
         float partyAlpha = view != null ? view.PartyVisibility(exp) * view.Marks(exp) : 1f;
         if (partyScene == null) DrawModels(partyAlpha);
@@ -141,7 +141,7 @@ internal sealed partial class CrawlUi
     {
         var old = GUI.color;
         GUI.color = new Color(old.r, old.g, old.b, old.a * (top ?? 1f));
-        if (exp.Camp == null) _torch.Draw(exp, S.Rules, input: top == null && !_quest.Asking);
+        if (exp.Camp == null && exp.Quest?.TorchBurns != false) _torch.Draw(exp, S.Rules, input: top == null && !_quest.Asking);
         GUI.color = old;
         _quest.Draw(crawl, exp, top);
         try { DrawHud(exp); }

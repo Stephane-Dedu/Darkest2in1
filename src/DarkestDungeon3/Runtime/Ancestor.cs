@@ -63,6 +63,9 @@ internal static class Ancestor
     /// <summary>Something happens that he may have a word for, on this expedition or in the Hamlet.</summary>
     public static void On(string occasion, params string[] tags) => Dd1Line(Expedition?.Quest, occasion, tags);
 
+    /// <summary>What he says there is what happens there: it waits for his other words.</summary>
+    public static void Speak(string occasion, params string[] tags) => Dd1Line(Expedition?.Quest, occasion, tags, waits: true);
+
     /// <summary>The way to a quest: a boss's story, or DD2's words about the region.</summary>
     public static void SetOut(QuestOffer quest)
     {
@@ -81,11 +84,11 @@ internal static class Ancestor
     }
 
     /// <summary>A fight begins. <paramref name="lair"/>: with the quest's boss. <paramref name="visitor"/>: with one of
-    /// DD1's wandering bosses.</summary>
-    public static void Fight(QuestOffer quest, bool lair, string visitor = null)
+    /// DD1's wandering bosses. <paramref name="first"/>: the monster in front, where the boss begins as another than he ends.</summary>
+    public static void Fight(QuestOffer quest, bool lair, string visitor = null, string first = null)
     {
         if (lair && ZoneBase.IsExtra(quest.Dungeon) && quest.Tale == null) RegionLine(quest.Dungeon, RegionNarration.LairBattle, quest.BossId);
-        else Dd1Line(quest, "combat_start", Names(lair ? OldBoss(quest) ?? quest.BossId : visitor), waits: visitor != null || quest.Tale != null);
+        else Dd1Line(quest, "combat_start", Names(lair ? OldBoss(quest) ?? first ?? quest.BossId : visitor), waits: visitor != null || quest.Tale != null || first != null);
     }
 
     /// <summary>It is won. His word on a dead boss is worth waiting for, whatever DD2 says of the last blow.</summary>

@@ -353,6 +353,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
         Stock(exp, scene, _nightfall ? _next : (IsCrossing(exp) && !_arriving ? BehindTheGate(exp) : null));
         TickProps(exp, hurry: Shade >= 1f);
+        TickImages(exp);
         if (scene != null && scene.Painted && _geometry == null && !_plateFailed)
         {
             try
@@ -434,7 +435,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
         bool dark = _void > 0f || _past > 0f;
-        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark || AltarGlows
+        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark || AltarGlows || ImageMoves
             || TickCloseUp();
         _gatesChanged = false;
         if (moved)
@@ -875,6 +876,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     {
         ReleaseStars();
         ReleaseHalo();
+        ReleaseImages();
         ReleaseGates();
         ReleaseScene();
         ReleaseCamera();

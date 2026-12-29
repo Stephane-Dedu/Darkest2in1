@@ -79,7 +79,8 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - a pretend player: `bot=weeks[,seed[,harm[,quit one in[,boss]]]]` plays whole weeks through the driver and pages (Hamlet,
   embarking, halls, curios, traps, fights, camps, results) and prints where it stops; with the fourth number it also leaves for
   the menu anywhere and compares the party after resuming. `monkey=n[,seed]` clicks, drags and presses keys anywhere on the
-  pages (needs `home=town film=.1` first). `bot.sh <name> <orders…>` runs them without the noise. Ten seconds a week; no more
+  pages (needs `home=town film=.1` first). `bot.sh <name> <orders…>` runs them without the noise. `STRAIGHT=1`
+  sends it straight to the goal, `TRACE=1` prints its way. Ten seconds a week; no more
   than two at once (memory). Its estates are never the same twice: keep the log of a run that stopped.
 
 `memory[=lines]` prints what the pictures would take on the graphics card, the largest first. `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.

@@ -132,7 +132,7 @@ public sealed class Narration
     private static string[] Tags(JToken tags) => (tags as JArray)?.Select(t => (string)t).ToArray() ?? Array.Empty<string>();
 
     /// <summary>The boss he has words for: necromancer_B is a necromancer, whatever its tier.</summary>
-    public static string BossClass(string bossId) => bossId == null ? null : Regex.Replace(bossId, "_[A-C]$", "");
+    public static string BossClass(string bossId) => bossId == null ? null : Regex.Replace(bossId, "_[A-D]$", "");
 
     /// <summary>
     /// His first lessons speak of the Old Road and of the first day in the Hamlet. A campaign that is past them, or has

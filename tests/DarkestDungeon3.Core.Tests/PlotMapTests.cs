@@ -54,7 +54,8 @@ public class PlotMapTests
         Assert.Equal(2, map.QuestRooms.Count());
         var corridor = Assert.Single(map.Corridors);
         Assert.Equal(28, corridor.Tiles.Count);
-        Assert.Equal(3, corridor.Tiles.Count(t => t.Content == HallContent.Obstacle && t.ContentId == "rubble"));
+        // What stands in the way there is no rubble: the map names the Ancestor's own image, three times.
+        Assert.Equal(new[] { (5, "ancestor"), (12, "ancestor"), (21, "ancestor") }, corridor.Tiles.Where(t => t.Content == HallContent.Obstacle).Select(t => (t.Index, t.ContentId)));
         Assert.Equal(map.EntranceRoomId, corridor.RoomA);
         Assert.Equal(map.BossRoomId, corridor.RoomB);
         Assert.Equal((20, 2), (map.Room(map.BossRoomId).X, map.Room(map.BossRoomId).Y));
@@ -110,6 +111,47 @@ public class PlotMapTests
 
     /// <summary>The third part of the Darkest Dungeon: the white cell beside the great cyst sends the party into one of the map's dead ends.
     /// Whoever comes back finds both as hurt as they were.</summary>
+    [Fact]
+    public void TheLastQuestHasNoTorchAndEndsWithAFilm()
+    {
+        var parts = Dd1.Goals.Plot.Where(p => p.Dungeon == QuestBoard.DarkestDungeon && p.Progression).ToList();
+        Assert.Equal(new[] { true, true, true, false }, parts.Select(p => p.TorchBurns));
+        Assert.Equal(new[] { null, null, null, "epilog" }, parts.Select(p => p.Film));
+        Assert.False(parts[3].CanRetreat);
+        Assert.All(Dd1.Goals.Plot.Except(parts.Skip(3)), p => Assert.True(p.TorchBurns && p.Film == null));
+
+        var last = parts[3];
+        var heroes = new[] { "a", "b", "c", "d" }.Select(id => new HeroRecord { Id = id, Name = id, ClassId = "crusader", ResolveLevel = 6 }).ToList();
+        var quest = new QuestOffer { Id = last.Id, PlotId = last.Id, IsPlot = true, Dungeon = last.Dungeon, Type = last.Type, Length = last.Length, Difficulty = last.Difficulty, MapSeed = 3, GoalId = last.GoalIds[0],
+            MapName = last.MapName, TorchBurns = last.TorchBurns, CanRetreat = last.CanRetreat, BossId = "ancestor_heart_D" };
+        var state = Campaign.Embark.Create(Dd1, quest, heroes, new Inventory());
+        var crawl = new Crawl(state, CrawlRules.FromDd1(Dd1.Rules), new FakeParty("a", "b", "c", "d"), Content);
+        crawl.Begin();
+        float light = state.Light;
+        crawl.Darken(40);
+        Assert.Equal(light, state.Light);
+        Assert.Equal(new[] { 3, 28 }, new[] { state.Map.Corridors[0].Tiles.Count(t => t.Content == HallContent.Obstacle), state.Map.Corridors[0].Tiles.Count });
+        // Three times he stands in the way and only wants to be heard: it costs nothing, not even the shovel, and he says something else each time.
+        Assert.Null(crawl.ImageSpeaks);
+        state.Pack.Add(Supply.Shovel, 1);
+        (state.RoomId, state.CorridorId, state.HeadingRoomId) = (-1, 0, state.Map.Corridors[0].RoomB);
+        var said = new List<string>();
+        foreach (var tile in state.Map.Corridors[0].Tiles.Where(t => t.Content == HallContent.Obstacle))
+        {
+            state.TileIndex = tile.Index;
+            said.Add(crawl.ImageSpeaks);
+            Assert.Single(crawl.ClearObstacle(byHand: true), e => e.Type == CrawlEventType.ObstacleCleared);
+            Assert.Null(crawl.ImageSpeaks);
+        }
+        Assert.Equal(new[] { "ancestor_talk_0", "ancestor_talk_1", "ancestor_talk_2" }, said);
+        Assert.Equal(1, state.Pack.Count(Supply.Shovel));
+        state.CorridorId = -1;
+        state.RoomId = state.Map.Rooms.Single(r => r.Content == RoomContent.Boss).Id;
+        Assert.Equal(new[] { "ancestor_small_D" }, crawl.FightMonsters("boss"));
+        crawl.ResolveBattle();
+        Assert.True(state.QuestComplete);
+    }
+
     [Fact]
     public void TheWhiteCellCarriesThePartyOff()
     {
