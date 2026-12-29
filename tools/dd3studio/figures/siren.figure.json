@@ -1,0 +1,36 @@
+{
+ "name": "siren",
+ "cell": 5.6,
+ "waist": [0.2, 0.5],
+ "clips": {"Strike": "Claw", "Second strike": "Conch call"},
+ "parts": {
+  "tail": {"z": -26, "half": 20},
+  "dorsal_fins": {"z": -6, "slab": [4, 4], "coarse": 1.35},
+  "left_fins": {"z": -52, "slab": [4, 4]},
+  "left_arm": {"z": -44, "half": 18},
+  "body": {"z": 0, "half": 56, "coarse": 1.1, "back": "plain"},
+  "tail_fins": {"z": -24, "slab": [4, 4]},
+  "right_fins": {"z": 50, "slab": [4, 4]},
+  "head": {"z": 14, "half": 44, "coarse": 0.55},
+  "conch": {"z": 76, "half": 24, "coarse": 0.9},
+  "right_arm": {"z": 80, "half": 22},
+  "starfish": {"z": 80, "half": 6},
+  "right_hair": {"z": 60, "half": 15, "twin": 6},
+  "left_hair": {"z": -30, "half": 8}
+ },
+ "poses": [
+  {"at": 0},
+  {"at": 0.7, "bones": {"spine03": 1, "spine05": 2, "right_arm": -2}},
+  {"at": 0.1, "turn": -10, "slide": -12, "bones": {"spine03": 6, "spine05": 7, "head": 6, "jaw": -10, "left_arm": 4, "left_forearm": 48, "left_hand": 15}},
+  {"at": 0.1, "turn": 2, "slide": 12, "bones": {"spine03": -3, "spine05": -4, "head": 4, "jaw": -14, "left_arm": 8, "left_forearm": 6}},
+  {"at": 0.1, "turn": 12, "slide": 44, "bones": {"spine01": -4, "spine03": -9, "spine05": -13, "head": 14, "jaw": -20, "left_arm": 14, "left_forearm": -58, "left_hand": -14, "right_arm": -10}},
+  {"at": 0.2, "turn": 9, "slide": 28, "bones": {"spine01": -4, "spine03": -9, "spine05": -11, "head": 4, "jaw": -8, "left_arm": 4, "left_forearm": -66, "left_hand": -24, "right_arm": -6}},
+  {"at": 0.3, "turn": -5, "slide": -8, "bones": {"spine03": 5, "spine05": 8, "head": 14, "jaw": -16, "right_arm": 34, "right_forearm": 14, "left_arm": 6, "left_forearm": 10}},
+  {"at": 0.3, "turn": 5, "slide": 10, "bones": {"spine03": -10, "spine05": -18, "head": -14, "jaw": 4, "right_arm": 68, "right_forearm": 30, "right_hand": -12, "left_arm": 10, "left_forearm": 30, "left_hand": 10}},
+  {"at": 0.7, "turn": 1, "slide": 4, "bones": {"spine03": -4, "spine05": -6, "head": -4, "right_arm": 34, "right_forearm": 12, "left_arm": 5, "left_forearm": 10}},
+  {"at": 0.2, "turn": -9, "slide": -22, "bones": {"spine01": 3, "spine03": 9, "spine05": 12, "head": 18, "jaw": -22, "right_arm": 26, "right_forearm": 12, "left_arm": 6, "left_forearm": 14}},
+  {"at": 0.4, "turn": -4, "slide": -10, "bones": {"spine03": 2, "spine05": -4, "head": -10, "right_arm": 8, "left_arm": 3, "left_forearm": 0}},
+  {"at": 0.2, "turn": 4, "slide": 8, "bones": {"spine01": -10, "spine03": -18, "spine05": -24, "head": -18, "jaw": -12, "right_arm": 40, "right_forearm": 8, "left_arm": 10, "left_forearm": -34}},
+  {"at": 0.2, "turn": 6, "slide": 10, "sink": 6, "ground": true, "flat": 0.72, "bones": {"spine01": -34, "spine02": -14, "spine03": -26, "spine04": -12, "spine05": -10, "head": 10, "jaw": -18, "right_arm": 76, "right_forearm": 20, "left_arm": 20, "left_forearm": -40}}
+ ]
+}

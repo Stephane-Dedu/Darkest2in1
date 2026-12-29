@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob:">
+<title>%%TITLE%% · DD3 Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5cbaa;background:#140f13;font:15px system-ui}
+main{width:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 4%;flex-wrap:wrap}
+small{color:#df9e70;text-transform:uppercase;letter-spacing:.21em;font-weight:600}h1{font:normal clamp(22px,3vw,34px) Georgia;margin:6px 0}
+#stage{min-height:0;border-block:1px solid #63392b;background:radial-gradient(ellipse at 50% 46%,#a56b51,#503234 41%,#21171d 78%,#171217)}
+canvas{height:100%;width:100%;display:block;touch-action:none}nav{display:flex;gap:7px;flex-wrap:wrap}
+button{color:#f6dab7;background:#2c2023;border:1px solid #6f4a3c;font:inherit;border-radius:4px;padding:9px 16px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#783522;color:#fff4d6;border-color:#d99458}
+#status{font:italic 16px Georgia;color:#cdaf99}
+</style>
+<main><header><div><small>DD3 Studio &nbsp; / &nbsp; Local proof</small><h1>%%TITLE%%</h1></div>
+<nav id="angles"><button data-angle="0">Front</button><button data-angle="35">¾ view</button><button data-angle="90">Side</button><button id="spin" aria-pressed="false">Turntable</button></nav>
+</header><div id="stage"><canvas></canvas></div>
+<footer><span id="status">Loading the model…</span><nav id="clips"></nav></footer></main>
+<script>/* %%LICENSE%% */
+%%JS%%
+</script>
+<script>
+const T=Prince3D, statusLine=document.getElementById('status');
+async function boot(){
+ const canvas=document.querySelector('canvas'), screen=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,100);
+ const orbit=new T.OrbitControls(camera,canvas);
+ orbit.enableDamping=true;orbit.enablePan=false;orbit.minZoom=.42;orbit.maxZoom=3.5;orbit.autoRotateSpeed=1.6;
+ const bytes=Uint8Array.from(atob('%%BINARY%%'),c=>c.charCodeAt(0));
+ const {scene:model,animations}=await new T.GLTFLoader().parseAsync(bytes.buffer,'');
+ scene.add(model);model.updateMatrixWorld(true);
+ // The resting pose only. Counting every animated pose would shrink the figure to a stamp.
+ const bounds=new T.Box3();
+ model.traverse(o=>{if(o.isMesh)bounds.union(new T.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld))});
+ const center=bounds.getCenter(new T.Vector3()),extent=bounds.getSize(new T.Vector3());
+ const mixer=new T.AnimationMixer(model),spin=document.getElementById('spin');
+ orbit.target.copy(center);
+ function setSpin(on){orbit.autoRotate=on;spin.setAttribute('aria-pressed',String(on))}
+ function angle(deg){
+   const a=deg*Math.PI/180;setSpin(false);
+   camera.position.copy(center).add(new T.Vector3(Math.sin(a)*10,0,Math.cos(a)*10));
+   camera.zoom=1;camera.updateProjectionMatrix();orbit.update();
+ }
+ angle(0);
+ function fit(){
+   const w=Math.max(2,canvas.clientWidth),h=Math.max(2,canvas.clientHeight);
+   screen.setPixelRatio(Math.min(2,window.devicePixelRatio||1));screen.setSize(w,h,false);
+   const r=(animations.length?.72:.58)*Math.max(extent.y,extent.x*h/w,extent.z*h/w);
+   camera.top=r;camera.bottom=-r;camera.right=r*w/h;camera.left=-camera.right;camera.updateProjectionMatrix();
+ }
+ new ResizeObserver(fit).observe(document.getElementById('stage'));fit();
+ for(const button of document.querySelectorAll('[data-angle]'))button.onclick=()=>angle(+button.dataset.angle);
+ spin.onclick=()=>setSpin(!orbit.autoRotate);
+ for(const clip of animations){
+   const btn=document.createElement('button');btn.textContent=clip.name;
+   btn.onclick=()=>{mixer.stopAllAction();mixer.clipAction(clip).reset().play();
+     for(const other of btn.parentNode.children)other.setAttribute('aria-pressed',String(other===btn))};
+   document.getElementById('clips').append(btn);
+ }
+ statusLine.textContent='Drag to orbit · Scroll to zoom';
+ let last=performance.now();
+ screen.setAnimationLoop(time=>{const dt=Math.min(.1,(time-last)/1000);last=time;mixer.update(dt);orbit.update(dt);screen.render(scene,camera)});
+}
+boot().catch(err=>statusLine.textContent='Preview unavailable. '+err.message);
+</script></html>

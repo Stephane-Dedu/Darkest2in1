@@ -1,0 +1,9 @@
+# results and private pictures
+output/
+pictures/
+*.glb
+*.bin
+*.png
+*.jpg
+*.npy
+*.npz
