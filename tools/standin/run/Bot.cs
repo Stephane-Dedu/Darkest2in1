@@ -104,7 +104,7 @@ namespace Run
         /// <summary>The nearest room that still has something to do.</summary>
         static int Next(ExpeditionState x)
         {
-            var from = new Dictionary<int, int> { [x.RoomId] = -1 }; var q = new Queue<int>(); q.Enqueue(x.RoomId); while (q.Count > 0) { int r = q.Dequeue(); var room = x.Map.Room(r); if (r != x.RoomId && (!room.Visited && !Straight || room.HasBattle && !room.Cleared && !Straight || room.IsQuestGoal && room.CurioId != null && !room.CurioTaken)) { while (from[r] != x.RoomId) r = from[r]; return r; } foreach (var n in x.Map.Neighbours(r)) if (!from.ContainsKey(n)) { from[n] = r; q.Enqueue(n); } }
+            var from = new Dictionary<int, int> { [x.RoomId] = -1 }; var q = new Queue<int>(); q.Enqueue(x.RoomId); while (q.Count > 0) { int r = q.Dequeue(); var room = x.Map.Room(r); if (r != x.RoomId && (!room.Visited && !Straight || room.HasBattle && !room.Cleared && !Straight || room.IsQuestGoal && (room.CurioId != null && !room.CurioTaken || room.HasBattle && !room.Cleared))) { while (from[r] != x.RoomId) r = from[r]; return r; } foreach (var n in x.Map.Neighbours(r)) if (!from.ContainsKey(n)) { from[n] = r; q.Enqueue(n); } }
             foreach (var h in x.Map.Corridors) if (h.Tiles.Any(t => t.IsQuestGoal && !t.Resolved)) { foreach (var n in x.Map.Neighbours(x.RoomId)) if (n == h.RoomA || n == h.RoomB) return n; } return -1;
         }
         static void Night(ExpeditionState x, Crawl c)
