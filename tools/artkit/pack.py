@@ -45,6 +45,14 @@ class Pack:
     def __init__(self, name, loose=None):
         self.name = name
         self.loose = loose
+        if not os.path.isfile(f'{name}.000'):
+            # A new scene can be inspected before its first pack is assembled.
+            if loose and not os.path.isdir(name):
+                self.name = loose
+            with os.scandir(self.name) as entries:
+                self.files = {f.name: (0, f.stat().st_size) for f in entries if f.is_file()}
+            self.volume = None
+            return
         with open(f'{name}.000', 'rb') as first:
             kind, version, index, self.volume = HEAD.unpack(first.read(HEAD.size))
             assert kind == b'DD3V' and version == 1, name
@@ -57,6 +65,11 @@ class Pack:
             if os.path.isfile(path):
                 with open(path, 'rb') as part:
                     return part.read()
+        if self.volume is None:
+            if os.path.basename(file) != file or file not in self.files:
+                raise FileNotFoundError(file)
+            with open(os.path.join(self.name, file), 'rb') as part:
+                return part.read()
         at, size = self.files[file]
         at += self.start
         out = bytearray()

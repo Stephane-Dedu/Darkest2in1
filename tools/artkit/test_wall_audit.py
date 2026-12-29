@@ -1,13 +1,48 @@
 """Synthetic checks for wall_audit.py. No packs or game data needed."""
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import numpy as np
 
+import pack
 import wall_audit as audit
 
 
 class WallAuditTests(unittest.TestCase):
+    def test_loose_manifest_adds_a_shared_gate_and_an_unpacked_room(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, loose = root / 'source', root / 'candidate'
+            source.mkdir()
+            (source / 'gates.json').write_text('{"gates":[{"gate":"old.gltf"}]}')
+            pack.write(source, root / 'gates')
+            (loose / 'gates').mkdir(parents=True)
+            (loose / 'gates/gates.json').write_text('{"gates":[{"gate":"new.gltf"},{"gate":"new.gltf"}]}')
+            (loose / 'darkestdungeon_1').mkdir()
+            (loose / 'darkestdungeon_1/view.json').write_text(
+                '{"rooms":[{"file":"room-altar.gltf","start":0}],"corridors":[]}')
+            self.assertEqual([f for _, f, _ in audit.views(root)], ['old.gltf'])
+            self.assertEqual([f for _, f, _ in audit.views(root, loose)], ['room-altar.gltf', 'new.gltf'])
+            self.assertEqual(list(audit.views(loose)), list(audit.views(root, loose)))
+
+    def test_loose_overlay_falls_back_to_unpacked_files_in_its_own_folder(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, loose = root / 'source', root / 'candidate'
+            source.mkdir()
+            loose.mkdir()
+            (source / 'model.bin').write_bytes(b'geometry')
+            (source / 'page.dd3t').write_bytes(b'old')
+            (loose / 'page.dd3t').write_bytes(b'new')
+            original, candidate = pack.Pack(source), pack.Pack(source, loose)
+            self.assertEqual(original.read('page.dd3t'), b'old')
+            self.assertEqual(candidate.read('page.dd3t'), b'new')
+            self.assertEqual(candidate.read('model.bin'), b'geometry')
+            with self.assertRaises(FileNotFoundError):
+                candidate.read('../source/model.bin')
+
     def setUp(self):
         self.uv = np.array([[0., 0.], [1., 0.], [0., 1.], [1., 1.]])
         self.part = SimpleNamespace(points=np.column_stack([self.uv, np.ones(4)]),

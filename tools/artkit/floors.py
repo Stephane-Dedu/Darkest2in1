@@ -228,16 +228,22 @@ def write(folder, name, page, solid, cards, old, place):
 
 def picture(page):
     """The page as the mod's packed picture: BC7 with its smaller sizes, lowest row first."""
+    height, width = page.shape[:2]
+    if page.shape != (height, width, 4) or page.dtype != np.uint8:
+        raise ValueError('Expected an RGBA8 page')
+    if any(n < 4 or n > 4096 or n % 4 for n in (width, height)):
+        raise ValueError('BC7 page sides must be multiples of four between 4 and 4096')
+    levels = min(MIPS, max(width, height).bit_length())  # End at 1x1 on the smallest pages.
     image, blocks = Image.fromarray(page[::-1].copy(), 'RGBA'), []
-    for k in range(MIPS):
-        small = image if k == 0 else image.resize((max(4, WIDE >> k), max(4, page.shape[0] >> k)), Image.BOX)
+    for k in range(levels):
+        small = image if k == 0 else image.resize((max(1, width >> k), max(1, height >> k)), Image.BOX)
         w, h = small.size
         if w % 4 or h % 4:
             small = Image.fromarray(np.pad(np.asarray(small), ((0, -h % 4), (0, -w % 4), (0, 0)), 'edge'), 'RGBA')
         blocks.append(etcpak.compress_bc7(small.tobytes(), *small.size))
     raw = b''.join(blocks)
     packer = zlib.compressobj(6, zlib.DEFLATED, -15)
-    return struct.pack('<4s6i', b'DD3T', 1, WIDE, page.shape[0], MIPS, 1, len(raw)) + packer.compress(raw) + packer.flush()
+    return struct.pack('<4s6i', b'DD3T', 1, width, height, levels, 1, len(raw)) + packer.compress(raw) + packer.flush()
 
 
 def index(folder):

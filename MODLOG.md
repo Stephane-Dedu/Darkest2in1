@@ -14085,3 +14085,7 @@ creatures, whole, with their skills, bodies and sounds:
 - He speaks at the beginning of the last fight and between his forms too (`change_monster_class`). A boss that begins as another than he ends is named to the narrator as he begins; `_D` is a level like A to C.
 - A boss's group is found by what its monsters turn into (`BattleLoot.Forms`): before, the last room would have had the Shuffling Horror in it.
 - Stand-in: `front=<monsters>` stand before the boss, `lives=<foe>,<left>,<all>`, `asks` (the heart's question), `foeis=` moves a foe to the ranks of its new size.
+
+## 29 December 2026 · Scenery tools
+
+The wall audit now accepts `--loose` for overrides and reads unpacked scenes. Shared Mountain camp and gate files count once. The BC7 writer pads each mip to whole blocks while preserving the original page dimensions. All 14 art kit tests passed. A read-only audit found 33 visible part views across five installed scenes.

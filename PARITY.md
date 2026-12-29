@@ -1,5 +1,7 @@
 # Campaign parity and refactor checklist
 
+- [?] The wall audit reads loose scene overrides and Mountain views. Rectangular BC7 floor pages keep their actual width and all mip levels down to one pixel. Verified offline with 14 art kit tests and five installed scenes. No scenery was repacked.
+
 - [?] Round238 standard3D Hamlet/embark and eastern rock face: mode fields, UI switches and preview overrides removed; camera motion/reset/retry remain, and returning-estate torch loading waits for real3D readiness. Core eastern cliff preserves service/road heights. Release+1,138 Core+188 UI and19 cliff/layout cases pass; matching source/install hashes. Interrupted native run opened all ten services, but full Hamlet lifecycle/resize/keyboard/motion, native cliff capture, default map/provisioning and torch-prewarm checks remain pending. No game launch before2026-10-13 19:26:19 UTC /21:26:19 Paris. Evidence:local-art/ui-overhaul/hamlet-embark-default-v11; tools/hamlet_3d.md and tools/expedition_map3d.md.
 - [x] Round238 legacy view-setting migration: interrupted native startup removes only Look.Hamlet3D and Look.ExpeditionMap3D; all other config values retained. No estate accessed. This verifies config migration, not complete native UI acceptance.
 

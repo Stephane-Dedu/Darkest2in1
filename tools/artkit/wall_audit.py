@@ -23,10 +23,17 @@ from pack import Pack
 from place import Place, _place
 
 
-def views(packs):
+def views(packs, loose=None):
     """Camera x in the original model and the pixel column of its anchor."""
-    for region in ('dd2_city', 'dd2_farm', 'dd2_forest', 'dd2_coast'):
-        pack = Pack(f'{packs}/{region}')
+    def open_pack(region):
+        return Pack(Path(packs) / region, Path(loose) / region if loose else None)
+
+    roots = [Path(packs)] + ([Path(loose)] if loose else [])
+    names = {p.stem for p in Path(packs).glob('*.000')}
+    for root in roots:
+        names.update(p.parent.name for p in root.glob('*/view.json'))
+    for region in sorted(n for n in names if n.startswith(('dd2_', 'darkestdungeon_'))):
+        pack = open_pack(region)
         manifest = json.loads(pack.read('view.json'))
         for room in manifest['rooms']:
             yield region, room['file'], [(room['start'], 960)]
@@ -36,13 +43,15 @@ def views(packs):
             yield region, hall['file'], [(x, col) for x in track for col in (600, 1320)]
         # Older exits still stand in when a gate pack is absent.
         for name, positions in [('entry.gltf', [0]), ('travel.gltf', [-6, 3, 12])]:
-            if name in pack.files:
+            if name in pack.files or (loose and (Path(loose) / region / name).is_file()):
                 yield region, name, [(x, 960) for x in positions]
-    for camp in json.loads(Pack(f'{packs}/camp').read('camps.json'))['camps']:
-        yield 'camp', camp['file'], [(0, 960)]
-    for gate in json.loads(Pack(f'{packs}/gates').read('gates.json'))['gates']:
-        # GatePassage's room distances and two closer approaches. At 0 the lens is inside the wall.
-        yield 'gates', gate['gate'], [(x, 960) for x in (-9.7, -5, 5, 10.2)]
+    # Several Mountain quests can share a single camp and gate.
+    for region, key, field, positions in [('camp', 'camps', 'file', [0]), ('gates', 'gates', 'gate', [-9.7, -5, 5, 10.2])]:
+        manifest = key + '.json'
+        if region in names or any((root / region / manifest).is_file() for root in roots):
+            entries = json.loads(open_pack(region).read(manifest))[key]
+            for file in dict.fromkeys(entry[field] for entry in entries):
+                yield region, file, [(x, 960) for x in positions]
 
 
 def dimensions(pack, image):
@@ -132,14 +141,15 @@ def main():
     parser.add_argument('packs', type=Path)
     parser.add_argument('places', nargs='*')
     parser.add_argument('--csv', type=Path, required=True)
+    parser.add_argument('--loose', type=Path, help='Root of loose scene overrides to read ahead of packed data')
     args = parser.parse_args()
     rows, found = [], set()
-    for region, file, cameras in views(args.packs):
+    for region, file, cameras in views(args.packs, args.loose):
         name = f'{region}/{Path(file).stem}'
         if args.places and name not in args.places:
             continue
         found.add(name)
-        for result in audit(Place(args.packs, region, file), cameras):
+        for result in audit(Place(args.packs, region, file, args.loose), cameras):
             rows.append(dict(place=name, **result))
     missing = set(args.places) - found
     if missing:
