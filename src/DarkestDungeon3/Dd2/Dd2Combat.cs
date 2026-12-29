@@ -33,6 +33,9 @@ internal static class Dd2Combat
 
     /// <summary>The fight ended because the party fled.</summary>
     public static bool Retreated { get; private set; }
+    /// <summary>A foe has sent the party away: whoever it left behind, as they stand. Null in every other fight.</summary>
+    public static List<Core.Dungeon.LeftFoe> CarriedOff { get; private set; }
+    private static IReadOnlyList<float> _wounds;               // what is left of the enemies' life when the fight goes on
     private static int _retreatTries, _round, _triedRound = -1;
     private static readonly System.Random RetreatRng = new();
 
@@ -73,9 +76,36 @@ internal static class Dd2Combat
         return true;
     }
 
+    /// <summary>The fight is over for now: DD2 ends it as it does when a party runs, but nobody has run.</summary>
+    internal static void CarryOff(List<Core.Dungeon.LeftFoe> left)
+    {
+        if (!InFight || Retreated) return;
+        (Retreated, CarriedOff) = (true, left);
+        var scenario = Singleton<GameTypeMgr>.Instance.CombatScenarioData;
+        Assets.Code.Combat.Events.EventBattleRetreat.Trigger(scenario != null && scenario.BattleConfigurations.Count > 1);
+        Plugin.Log.LogInfo("[combat] the party is carried off; left: " + string.Join(", ", left.Select(f => $"{f.Monster} {f.Life:0.00}")));
+    }
+
+    /// <summary>Those who wait in the next fight have fought this party before.</summary>
+    internal static void WoundedAlready(IReadOnlyList<float> life) => _wounds = life;
+
+    [HarmonyLib.HarmonyPatch(typeof(ActorInstance), nameof(ActorInstance.ApplyStressDamage))]
+    private static class NoShameInThat
+    {
+        private static void Prefix(ref float damage, Assets.Code.Source.SourceType sourceType) { if (CarriedOff != null && sourceType == Assets.Code.Source.SourceType.RETREAT) damage = 0f; }
+    }
+
+    [HarmonyLib.HarmonyPatch(typeof(Assets.Code.UI.PopTextManager), "HandleEventBattleRetreat")]
+    private static class NobodyRan
+    {
+        private static bool Prefix() => CarriedOff == null;
+    }
+
     private static void OnRound(Assets.Code.Combat.Events.EventBattleStartRound e)
     {
         _round = e.m_Round;
+        if (_wounds != null) Dd1FoeFights.Wounded(_wounds);
+        _wounds = null;
         Dd1FoeFights.RoundStarts();
     }
 
@@ -295,6 +325,7 @@ internal static class Dd2Combat
         Dd1FoeFights.Begin();
         MonsterMarks.Set();
         Retreated = false;
+        CarriedOff = null;
         _retreatTries = 0;
         _round = 0;
         _triedRound = -1;

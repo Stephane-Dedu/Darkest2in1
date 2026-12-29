@@ -107,7 +107,7 @@ public sealed class Dd1Brain
     public SkillShape Skill(IReadOnlyList<Dd1Fighter> fighters, IReadOnlyList<SkillShape> usable, Func<SkillShape, bool> harderOnTheMarked, int turn, bool opens, Rng rng)
     {
         var now = _skills.Where(w => Holds(w, fighters) && turn >= Whole(w, "performing_turn_min", 0) && (opens || !Flag(w, "first_initiative_only", false))).ToList();
-        var weights = usable.Select(skill => now.Where(w => Wants(w, skill, fighters, harderOnTheMarked, turn)).Sum(Chance)).ToList();
+        var weights = usable.Select(skill => now.Where(w => Wants(w, skill, fighters, harderOnTheMarked, turn)).Sum(w => Chance(w, turn))).ToList();
         int chosen = Draw(weights, rng);
         return chosen < 0 ? null : usable[chosen];
     }
@@ -254,6 +254,8 @@ public sealed class Dd1Brain
     }
 
     private static float Chance(JObject w) => (float?)w["base_chance"] ?? 0f;
+    // Some wishes grow with every turn it has had (the white cell's to be rid of the party).
+    private static float Chance(JObject w, int turn) => Chance(w) + ((float?)w["per_round_chance"] ?? 0f) * (turn - 1);
     private static int Whole(JObject w, string key, int otherwise) => (int?)w[key] ?? otherwise;
     private static bool Flag(JObject w, string key, bool otherwise) => (bool?)w[key] ?? otherwise;
     private static bool Same(JObject w, string key, bool value) => (bool?)w[key] is not { } asked || asked == value;

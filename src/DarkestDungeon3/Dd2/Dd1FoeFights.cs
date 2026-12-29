@@ -19,6 +19,7 @@ using Assets.Code.UI;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
@@ -41,7 +42,7 @@ internal static class Dd1FoeFights
     /// <summary>The round the fight is in, from 1, and DD1's name of the skill one of its monsters is using in this turn (null: none).</summary>
     internal static int Round => _rounds;
     internal static string LastSkill => _lastSkill;
-    private static bool _reported, _spent;
+    private static bool _reported, _spent, _carries;
     private static int _rounds;
 
     /// <summary>A new fight: nobody in it has made up its mind.</summary>
@@ -54,7 +55,7 @@ internal static class Dd1FoeFights
         Ui.AimSign.Forget(anotherFight: true);
         _lastSkill = null;
         _rng = new Rng(Environment.TickCount);
-        _reported = _spent = false;
+        _reported = _spent = _carries = false;
         _rounds = 0;
     }
 
@@ -228,6 +229,7 @@ internal static class Dd1FoeFights
             if (Of(Dd2Api.Actor(skillResult.m_PerformerActorGuid)) is not { Deed: { } deed } foe || deed.Id != skillResult.m_SkillId) return;
             _lastSkill = deed.Skill.Dd1.Id;
             foe.Acts();
+            _carries |= deed.Skill.Dd1.Teleports;
             if (deed.Skill.Dd1.Aims) AimAt(deed.Targets);
             else if (deed.Skill.Dd1.StrikesTheAimed) Lower();
             if (deed.Skill.Torch > 0 && skillResult.ActorResults.Any(r => r.IsHit)) Driver.Instance?.Darken(deed.Skill.Torch);
@@ -242,6 +244,12 @@ internal static class Dd1FoeFights
         private static void Prefix(BattleTurnOrder __instance, BattleTeams ___m_BattleTeams)
         {
             if (!Dd2Combat.InFight) return;
+            if (_carries)
+            {
+                _carries = false;
+                Dd2Combat.CarryOff(Foes(___m_BattleTeams).OrderBy(f => f.Actor.GetFrontRank()).Select(f => new LeftFoe { Monster = f.Foe.Foe.Monster, Life = Dd2Api.HpFraction(f.Actor) }).ToList());
+                return;
+            }
             foreach (uint one in Next(__instance.GetIsOnLastTurn() ? Dd1Moment.RoundOver : Dd1Moment.TurnOver, ___m_BattleTeams))
                 EventBattleAddTurn.Trigger(one, 1, isEndRound: false, isValidOnExtraTurn: true);
             JustHurt.Clear();
@@ -366,6 +374,17 @@ internal static class Dd1FoeFights
         {
             Life(other) = Math.Max(.01f, Life(one));
             EventActorHealthHeal.Trigger(other.ActorGuid, other.TeamIndex, 0f, 0f, false, SourceType.STATUS, true);     // its bar goes down with the struck one's
+        }
+    }
+
+    /// <summary>They have fought this party before, and stand there as it left them.</summary>
+    internal static void Wounded(IReadOnlyList<float> life)
+    {
+        if (FightState.Teams is not { } teams) return;
+        foreach (var ((actor, _), left) in Foes(teams).OrderBy(f => f.Actor.GetFrontRank()).Zip(life, (foe, left) => (foe, left)).Where(p => p.left < 1f))
+        {
+            Life(actor) = Math.Max(1f, Mathf.Round(actor.CurrentHpMax * left));
+            EventActorHealthHeal.Trigger(actor.ActorGuid, actor.TeamIndex, 0f, 0f, false, SourceType.STATUS, true);
         }
     }
 

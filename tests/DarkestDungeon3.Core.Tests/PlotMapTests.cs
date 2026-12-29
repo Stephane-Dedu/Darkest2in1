@@ -108,6 +108,63 @@ public class PlotMapTests
         Assert.Equal(new[] { "cultist_shrouded_D", "cultist_warlord_D", "cultist_harpy_D", "cultist_harpy_D" }, crawl.FightMonsters("room"));
     }
 
+    /// <summary>The third part of the Darkest Dungeon: the white cell beside the great cyst sends the party into one of the map's dead ends.
+    /// Whoever comes back finds both as hurt as they were.</summary>
+    [Fact]
+    public void TheWhiteCellCarriesThePartyOff()
+    {
+        var part = Dd1.Goals.Plot.Single(p => p.Id == "plot_darkest_dungeon_3");
+        var heroes = new[] { "a", "b", "c", "d" }.Select(id => new HeroRecord { Id = id, Name = id, ClassId = "crusader", ResolveLevel = 5 }).ToList();
+        var quest = new QuestOffer { Id = part.Id, PlotId = part.Id, Dungeon = part.Dungeon, Type = part.Type, Length = part.Length, Difficulty = part.Difficulty, MapSeed = 3, GoalId = part.GoalIds[0], MapName = part.MapName };
+        var landed = new HashSet<int>();
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            var state = Campaign.Embark.Create(Dd1, quest, heroes, new Inventory());
+            state.Seed = seed;
+            var crawl = new Crawl(state, CrawlRules.FromDd1(Dd1.Rules), new FakeParty("a", "b", "c", "d"), Content);
+            crawl.Begin();
+            var lair = state.Map.Rooms.Single(r => r.MashName == "dd_quest_3_teleport");
+            state.RoomId = lair.Id;
+            Assert.Equal(new[] { "cyst_D", "cell_white_D" }, crawl.FightMonsters("room"));
+            Assert.Null(crawl.FoesLeft);
+
+            var events = crawl.CarryOff(new[] { new LeftFoe { Monster = "cyst_D", Life = .4f }, new LeftFoe { Monster = "cell_white_D", Life = 1f } });
+            Assert.Equal(CrawlEventType.CarriedOff, events[0].Type);
+            Assert.False(lair.Cleared);
+            Assert.True(state.InRoom && state.RoomId != lair.Id);
+            Assert.Single(crawl.CurrentRoom.CorridorIds);
+            landed.Add(state.RoomId);
+            if (crawl.CurrentRoom.HasBattle)
+            {
+                Assert.Contains(events, e => e.Type == CrawlEventType.Battle);
+                Assert.NotEqual(new[] { "cyst_D", "cell_white_D" }, crawl.FightMonsters("room"));
+                crawl.FleeBattle();                                             // and there is a way out of there
+                Assert.False(state.InRoom);
+            }
+
+            var saved = Newtonsoft.Json.JsonConvert.DeserializeObject<ExpeditionState>(Newtonsoft.Json.JsonConvert.SerializeObject(state));
+            (saved.RoomId, saved.CorridorId, saved.TileIndex) = (lair.Id, -1, -1);
+            var again = new Crawl(saved, CrawlRules.FromDd1(Dd1.Rules), new FakeParty("a", "b", "c", "d"), Content);
+            Assert.Equal(new[] { "cyst_D", "cell_white_D" }, again.FightMonsters("room"));
+            Assert.Equal(new[] { .4f, 1f }, again.FoesLeft);
+            again.ResolveBattle();
+            Assert.Null(again.FoesLeft);
+
+            // In a hall it is the same: the fight stays on its square.
+            var hall = state.Map.Corridors.First(c => c.Tiles.Any(t => t.Content == HallContent.Battle));
+            var tile = hall.Tiles.First(t => t.Content == HallContent.Battle);
+            (state.RoomId, state.CorridorId, state.TileIndex, state.HeadingRoomId) = (-1, hall.Id, tile.Index, hall.RoomB);
+            crawl.CarryOff(new[] { new LeftFoe { Monster = "cell_white_D", Life = .5f } });
+            Assert.True(state.InRoom && !tile.Resolved);
+            (state.RoomId, state.CorridorId, state.TileIndex, state.HeadingRoomId) = (-1, hall.Id, tile.Index, hall.RoomB);
+            Assert.Equal(new[] { "cell_white_D" }, crawl.FightMonsters("hall"));
+            Assert.Equal(new[] { .5f }, crawl.FoesLeft);
+            crawl.ResolveBattle();
+            Assert.True(tile.Resolved && tile.Left == null);
+        }
+        Assert.Equal(new[] { 0, 5, 6, 14, 20, 29, 30 }, landed.OrderBy(id => id));
+    }
+
     [Fact]
     public void TheDarkestDungeonEmbarksOnDd1sOwnMaps()
     {

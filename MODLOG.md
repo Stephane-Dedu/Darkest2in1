@@ -14048,3 +14048,11 @@ creatures, whole, with their skills, bodies and sounds:
   (`suggested_trinkets`: the three talismans), a quest without a way back, the Darkest Dungeon's price for a retreat, the brigands before the town, fewer than four heroes, a hero who could bring another skill.
 - The Talismans of the Flame cannot be sold: "This item is needed for a Darkest Dungeon quest."
 - Food, torches and empty trinket slots are asked about where they were before, when the party leaves the provisioner.
+
+## 2026-12-29 · The Mountain's third quest, first step: the white cell sends the party away
+
+- DD1's `cell_teleport` (skill type "teleport", beside the great cyst before the beacon): the whole party finds itself in one of the map's dead ends (`Crawl.CarryOff`), with whatever waits there. **The fight stays as it stands**: the room keeps who
+  was in it and how hurt they were (`Room.Left`), saved with the journey; whoever comes back finds them so (`Dd1FoeFights.Wounded`).
+- When it does it: a wish of 4 and 7 more with every turn it has had, never in its first (`Dd1Brain.Chance` reads `per_round_chance`).
+- DD2 ends such a fight as it does when a party runs (`EventBattleRetreat`), without its word and without the shame (`SourceType.RETREAT` stress).
+- Stand-in and bench know it too; the pretend player walks back by himself.

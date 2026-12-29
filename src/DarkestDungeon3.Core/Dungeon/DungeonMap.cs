@@ -26,6 +26,13 @@ public enum HallContent
     Hunger,           // a hunger check when the party steps here
 }
 
+/// <summary>A foe of a fight that was broken off: DD1's monster and what is left of its life (0 to 1).</summary>
+public sealed class LeftFoe
+{
+    public string Monster;
+    public float Life = 1f;
+}
+
 /// <summary>A DD1 room. Rooms sit on a coarse grid; X/Y are fine coordinates (grid * spacing + nudge).</summary>
 public sealed class Room
 {
@@ -44,6 +51,8 @@ public sealed class Room
 
     // Expedition state.
     public bool Visited, Scouted, Cleared, CurioTaken;
+    /// <summary>Who still waits here, and how hurt, after the party was carried off in the middle of the fight; null everywhere else.</summary>
+    public List<LeftFoe> Left;
 
     public bool HasBattle => Content is RoomContent.Battle or RoomContent.GuardedCurio or RoomContent.GuardedTreasure or RoomContent.Boss;
 }
@@ -61,6 +70,8 @@ public sealed class HallTile
     /// <summary>The rare visitor who took this square's fight over (a DD1 monster class: the Shambler, the Collector),
     /// else null. He stays until he is beaten.</summary>
     public string Visitor;
+    /// <summary>A fight here that was broken off, with everybody as it left them (DD1's white cell sends a party away), or null.</summary>
+    public List<LeftFoe> Left;
     /// <summary>Plot-map secret door target; -1 for ordinary squares and older saves.</summary>
     public int SecretRoomId = -1;
     public bool SecretDoorAlwaysAccessible;

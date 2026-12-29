@@ -379,6 +379,7 @@ def firmament(stage, seed=5):
         n = noise(46, 9, 5)
         low = ground.even(n)
         rim = np.clip(low - np.roll(low, 6, 0), 0, 1) * 9
+        much = much * np.clip((1.04 - (230 - (up - 4.5) / (z + 23) * 2300) / 230) / .34, 0, 1)[:, None, None]     # none where the ground ends: it would show its edge
         body = ground.ramp(low, .46, .62)[..., None]
         picture = picture * (1 - body * much * .55) + np.array(colour, np.float32) * (np.clip(rim, 0, 1) * ground.ramp(low, .42, .55))[..., None] * much * .5
     return Card(np.dstack([picture, np.ones((h, w), np.float32)]), x, y, z, 'Painted.Firmament')

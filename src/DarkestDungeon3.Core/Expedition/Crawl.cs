@@ -504,6 +504,39 @@ public sealed class Crawl
         return Flush();
     }
 
+    /// <summary>
+    /// The Mountain's white cell sends the whole party away. The fight stays as it stands, with everybody as hurt as they are, and the
+    /// party finds itself in one of the map's dead ends, with whatever waits there.
+    /// </summary>
+    public List<CrawlEvent> CarryOff(IEnumerable<LeftFoe> left)
+    {
+        _events.Clear();
+        if (State.Ended) return Blocked();
+        var ends = Map.Rooms.Where(r => !r.IsSecret && !r.IsQuestGoal && r.Id != State.RoomId && r.CorridorIds.Count == 1).ToList();
+        if (ends.Count == 0) return FleeBattle();
+        State.ProvisionsConsumed.Clear();
+        var waiting = left?.Where(f => f?.Monster != null).ToList() is { Count: > 0 } foes ? foes : null;
+        if (State.InRoom) { if (CurrentRoom.HasBattle) CurrentRoom.Left = waiting; }
+        else if (CurrentTile is { Content: HallContent.Battle } tile) tile.Left = waiting;
+        State.PendingEncounter = null;
+        State.FightCheckpoint = null;
+        State.FightMonsters = null;
+        State.FightAt = null;
+        var room = NextRng().Pick(ends);
+        var way = Map.Corridor(room.CorridorIds[0]);
+        // Should they have to run from what is there, they run into the one hall there is.
+        (State.RoomId, State.CorridorId, State.TileIndex, State.HeadingRoomId) = (room.Id, -1, -1, -1);
+        (State.CameFromCorridorId, State.CameFromTileIndex) = (way.Id, way.RoomA == room.Id ? 0 : way.Tiles.Count - 1);
+        Emit(CrawlEventType.CarriedOff, roomId: room.Id);
+        EnterRoom(room);
+        return Flush();
+    }
+
+    /// <summary>What is left of the life of those who wait here, from the front, or null where they are unhurt.</summary>
+    public IReadOnlyList<float> FoesLeft => Waiting?.Select(f => f.Life).ToList();
+
+    private List<LeftFoe> Waiting => (State.InRoom ? CurrentRoom?.Left : CurrentTile?.Left) is { Count: > 0 } left ? left : null;
+
     /// <summary>Report a won fight at the party's current spot.</summary>
     /// <summary>The last battle or camping loot batch, including drops that still need pack space.</summary>
     public BattleSpoils LastSpoils { get => State.PendingSpoils; private set => State.PendingSpoils = value; }
@@ -538,6 +571,7 @@ public sealed class Crawl
         {
             var room = CurrentRoom;
             room.Cleared = true;
+            room.Left = null;
             if (room.Content is RoomContent.GuardedCurio or RoomContent.GuardedTreasure && room.CurioId != null)
                 Emit(CrawlEventType.Curio, roomId: room.Id, contentId: room.CurioId);
         }
@@ -545,6 +579,7 @@ public sealed class Crawl
         {
             CurrentTile.Resolved = true;
             CurrentTile.Visitor = null;
+            CurrentTile.Left = null;
         }
         CheckQuest();
         return Flush();
@@ -665,6 +700,7 @@ public sealed class Crawl
         string named = State.InRoom ? CurrentRoom?.MashName : CurrentTile?.MashName;
         int difficulty = State.Quest?.Difficulty ?? 1;
         State.FightMonsters = Visitor is { } visitor ? new List<string> { visitor }
+            : Waiting is { } left ? left.Select(f => f.Monster).ToList()
             : (named != null ? _content?.Battles?.NamedEncounter(State.Quest?.Dungeon, difficulty, named, NextRng()) : null)
               ?? (kind == "boss" ? _content?.Battles?.BossEncounter(State.Quest?.Dungeon, difficulty, Altar.Boss(State.Quest)?.Monster ?? State.Quest?.BossId, NextRng()) : null)
               ?? _content?.Battles?.RollEncounter(State.Quest?.Dungeon, difficulty, kind, NextRng()) ?? new List<string>();

@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+import flesh
 import fresh
 import soft
 import texture2ddecoder  # noqa: F401  (place.picture needs it)
@@ -259,7 +260,36 @@ def church(ruin=0.):
                 pools=[((-1.9, .05, 1.3), 1.9, (1., .48, .16, .20)), ((-1.5, .05, .4), 2.6, (1., .14, .10, .16))])
 
 
-GATES = {'dd2_city': city, 'dd2_farm': farm, 'dd2_forest': forest, 'dd2_coast': coast, 'darkestdungeon_1': church, 'darkestdungeon_2': church}
+def gullet(ruin=0.):
+    """The third part of the Darkest Dungeon: a way through the flesh, held open by ribs. Something above it watches who goes in."""
+    from belly import facing, raw       # which stands on this file itself
+
+    def meat(name, size, yaw=0.):
+        return middle(take('farm', name)).size(size).turn(yaw)
+    front = stand(meat('farm_meat_tunnel_02', .86), -2.35, .25, 34.).at(y=-.12)
+    front += stand(meat('farm_meat_tunnel_01', .98, 180), -1.35, -.5, 22.).at(y=-.15)
+    for name, size, yaw, x, z in (('meat_piece_01', .52, 20, -4.9, 2.7), ('meat_piece_09', .44, -40, -3.7, -2.6), ('meat_piece_12', .60, 70, -1.6, -6.2), ('meat_piece_03', .46, 10, -5.9, 5.2)):
+        front += meat(name, size, yaw).at(x=x, z=z, y=-.1)
+    front += meat('farm_skirt_meat_model_01', .62, 110).at(x=-1.2, z=-9.5, y=-.4)
+    look, radius = (-3.15, 4.15, .55), .52
+    watcher = flesh.ball((0, 0, 0), radius, 'gate eye', seed=4, glow=.8) + flesh.lids((0, 0, 0), radius, 'gate lid', opened=33, low=23, seed=4, lashes=(5, 4), coat=raw('lid'), skin_=raw('skin'), dark=.36)
+    front += facing(watcher.lean(-9).turn(32), (.28, 0, 1)).at(*look)
+    front += box((-.62, 0), (0, 14), (-8., -2.3)) + box((-2.3, 0), (-4, 16), (-19.7, -7.9))
+    # in there: more of it, and the light it lives by
+    hall = meat('farm_meat_tunnel_01', .80, 6).at(x=-1.2, z=4.4, y=-.1)
+    hall += meat('farm_meat_tunnel_02', .92, -8).at(x=-2.6, z=6.6, y=-.1)
+    hall += meat('farm_floor_meat', .40, 30).at(x=-2.0, z=2.4, y=-.05) + meat('farm_floor_meat', .34, -70).at(x=-.7, z=2.0, y=-.05)
+    hall += meat('farm_skirt_meat_model_02', .74, 25).tint(.62, .5, .55).at(x=-3.5, z=9.6, y=-.3) + meat('farm_skirt_meat_model_03', .80, -60).tint(.62, .5, .55).at(x=-.6, z=10.4, y=-.3)
+    hall += box((-2.6, 0), (0, 6.2), (10.6, 10.8))
+    light = Light(night((.80, .55, .56), (1.45, .40, .27), (.78, .56, .60), (.80, .46, .46)),
+                  [Lamp((-1.7, 1.3, 3.4), (15., 5.2, 2.0), 2.8, .5), Lamp((look[0] - .55, look[1] - .1, look[2] - 1.0), (5.4, 2.6, .8), 1.9, .2)], ground=(.17, .07, .06))
+    return Gate(front, hall, light, halos=[((-1.7, 1.5, 3.6), 2.5, (1., .36, .13, .30)), ((-1.7, 1.2, 3.55), 1.1, (1., .62, .26, .34)),
+                                           ((look[0] - .4, look[1] - .05, look[2] - .6), 1.5, (1., .52, .15, .17))],
+                pools=[((-1.7, .05, 1.6), 2.6, (1., .36, .13, .22))])
+
+
+GATES = {'dd2_city': city, 'dd2_farm': farm, 'dd2_forest': forest, 'dd2_coast': coast, 'darkestdungeon_1': church, 'darkestdungeon_2': church,
+         'darkestdungeon_3': gullet}
 
 
 # ---- light and shadow on the ground, and the fire ----

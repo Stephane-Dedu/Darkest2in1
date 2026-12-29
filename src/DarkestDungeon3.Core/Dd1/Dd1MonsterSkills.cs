@@ -38,6 +38,9 @@ public sealed class SkillShape
     /// the ranks that were aimed at, and nobody else (`clear_rank_target`).</summary>
     public bool Aims, StrikesTheAimed;
 
+    /// <summary>It carries the whole party off to another place, and the fight is left as it stands (type "teleport").</summary>
+    public bool Teleports;
+
     /// <summary>"friendly", "ranged" or "melee".</summary>
     public string Kind => Friendly ? "friendly" : Ranged ? "ranged" : "melee";
 
@@ -85,7 +88,8 @@ public static class Dd1MonsterSkills
             skills.Add(new SkillShape
             {
                 Id = r.Str("id"),
-                Ranged = r.Str("type") == "ranged",
+                Ranged = r.Str("type") is "ranged" or "teleport",
+                Teleports = r.Str("type") == "teleport",
                 Friendly = target.Length == 0 || target.Contains('@'),
                 LaunchRanks = Ranks(string.Concat(r.Values("launch"))),
                 TargetRanks = Ranks(target),

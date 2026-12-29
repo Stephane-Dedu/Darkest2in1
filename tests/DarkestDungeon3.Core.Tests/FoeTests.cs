@@ -578,6 +578,18 @@ public class FoeTests
         Assert.Null(First("drowned_anchored_B", "drowned_captain_B"));
     }
 
+    /// <summary>The Mountain's white cell wants the party gone more with every turn, but never in its first.</summary>
+    [Fact]
+    public void TheWhiteCellGrowsTiredOfTheParty()
+    {
+        Assert.True(Foes.Of("cell_white_D").Skills.Single(s => s.Dd1.Id == "cell_teleport").Dd1.Teleports);
+        var line = Line(new[] { "cyst_D", "cell_white_D" });
+        int At(int turn) => Habits("cell_white_D", Party(), line, turn).TryGetValue("cell_teleport", out int times) ? times : 0;
+        Assert.Equal(0, At(1));
+        Assert.InRange(At(2), 130, 230);        // 11 of 61
+        Assert.InRange(At(6), 370, 510);        // 39 of 89
+    }
+
     /// <summary>DD1's Flesh is four parts with one life. Before every round each of them becomes another, and what it is then says how well it is
     /// armoured, whom it reaches and where it can stand.</summary>
     [Fact]

@@ -768,6 +768,7 @@ internal sealed partial class Driver : MonoBehaviour
             heroesSurprised = checkpoint.HeroesSurprised;
             monstersSurprised = checkpoint.MonstersSurprised;
         }
+        Dd2Combat.WoundedAlready(kind is FightKind.Room or FightKind.Boss or FightKind.Hall ? Crawl.FoesLeft : null);
         CapturePartyState();
         var guids = Standing.Select(Party.Guid).ToList();
         var buffs = Crawl.FightBuffs().Select(b => (Party.Guid(b.Hero), b.Buff)).Where(b => b.Item1 != 0).ToList();
@@ -816,6 +817,15 @@ internal sealed partial class Driver : MonoBehaviour
             Say("The party has fallen.");
             Expedition.Ended = true;
             FinishExpedition();
+            return;
+        }
+        if (Dd2Combat.CarriedOff is { } left && !FadedMemory.Active(Expedition))
+        {
+            // DD1's white cell: the party is somewhere else, and whoever it fought is still where it was.
+            Phase = Phase.Crawling;
+            Announce("The party is torn away...");
+            Handle(Crawl.CarryOff(left));
+            S.Persist();
             return;
         }
         if (Dd2Combat.Retreated)

@@ -712,3 +712,49 @@ def slabs(sheet, seed, wide=2.5, deep=1.75, worn=.35, glow=0., tone=(.175, .18, 
         burn = np.clip(heat * (core * .95 + halo * .55), 0, 1.2)
         ink = ink * (1 - np.clip(heat * core, 0, 1) * .8)
     return paint, ink, t, burn, sheen * (1 - ink) * (1 - .55 * where)
+
+
+def hide(sheet, seed, ropes=3.4, wet=.45, glow=0., tone=(.275, .108, .112), fat=(.40, .235, .185), deep=(.150, .048, .082)):
+    """The floor of a belly: sinews lying side by side under a skin, ink in the folds between them, pale fat here and dark
+    blood there, blisters, and wet places. Gives what `slabs` gives."""
+    h, w = sheet.height, sheet.width
+    # The sinews follow the heights of a gentle country: between two of its contour lines lies one of them.
+    land = sheet.noise(seed + 1, 4.6, 2.3, 3, bent=1.6) + .10 * sheet.noise(seed + 2, 1.1, .5, 2)
+    bands = even(land) * ropes * (sheet.bottom - sheet.top) / 220
+    gy, gx = np.gradient(bands)
+    slope = np.sqrt(gx * gx + gy * gy) + 1e-6
+    into = bands - np.floor(bands)
+    rope = np.floor(bands).astype(np.int32) % 97
+    gap = np.minimum(into, 1 - into) / slope / sheet.fine                                      # pixels of the picture to the next fold
+    pen = .75 + 1.9 * sheet.noise(seed + 3, .9, .4, 2) ** 1.4
+    ink = np.clip(pen + .5 - gap, 0, 1)
+    up = np.where(gy > 0, into, 1 - into)                                                      # 0 at the fold away from the eye, 1 at the near one
+    lip = np.clip(1.3 - np.abs((up / slope / sheet.fine) - pen - 2.1), 0, 1) * over(sheet.noise(seed + 4, .8, .4, 2), .47, 5.)
+    dice = np.random.default_rng(seed)
+    each = dice.uniform(.78, 1.20, 97).astype(np.float32)[rope]
+    swell = .74 + .42 * np.sqrt(np.clip(1 - (2 * np.clip(up, 0, 1) - .72) ** 2, 0, 1))
+    pale = over(even(sheet.noise(seed + 5, 3.4, 1.5, 3, bent=.5)), .80, 9.) * .8
+    dark = over(even(sheet.noise(seed + 6, 4.6, 1.9, 3, bent=.6)), .64, 11.) * .9
+    paint = np.array(tone, np.float32)[None, None] * (1 - pale - dark * (1 - pale))[..., None]
+    paint = paint + np.array(fat, np.float32) * pale[..., None] + np.array(deep, np.float32) * (dark * (1 - pale))[..., None]
+    paint = paint * (each * swell * patches(sheet, seed + 7, 3.1, 1.2, .13))[..., None]
+    paint = paint + (lip * .26)[..., None] * np.array([1.25, .84, .80], np.float32)
+    # strokes across the sinews, as an inker rounds them
+    across = np.abs(((sheet.x[None] * 5.2 + 2.4 * sheet.noise(seed + 8, .9, .5, 2)) % 1) - .5) * 2
+    hatch = over(across, .74, 1.6) * over(up, .60, 3.) * over(sheet.noise(seed + 9, 1.6, .7, 2), .55, 6.) * (1 - np.clip(sheet.z[:, None] / 16, 0, 1))
+    ink = np.maximum(ink, hatch * .8)
+    t = Things(sheet, seed + 60, np.array(tone))
+    d = t.dice
+    for px, pz in t.scatter(.15, np.clip(.25 + pale, 0, 1), far=14):                           # blisters
+        s = 5 * np.exp(d.normal(.45, .5))
+        t.stone(px, pz, s, s * d.uniform(.55, .8), t.paint(*(c * d.uniform(1.05, 1.4) for c in (fat if d.random() < .5 else tone))))
+    water = over(even(sheet.noise(seed + 10, 3.3, 1.2, 2, bent=.4)), 1 - wet * .6, 4.)
+    burn = np.zeros((h, w), np.float32)
+    if glow:
+        heat = ramp(sheet.noise(seed + 11, 6.5, 3.4, 2), .66 - .3 * glow, .84 - .2 * glow)
+        core = np.clip(1.7 - gap, 0, 1) * over(sheet.noise(seed + 12, 1.4, .9, 2), .50, 8.) * clear(sheet.z, (9., 26., .92))[:, None]
+        halo = ndimage.gaussian_filter(core, (1.8 * sheet.fine, 4 * sheet.fine)) * 1.2 + ndimage.gaussian_filter(core, (6 * sheet.fine, 14 * sheet.fine)) * .7
+        burn = np.clip(heat * (core * .75 + halo * .5), 0, .9)
+        ink = ink * (1 - np.clip(heat * core, 0, 1) * .75)
+    sheen = (.35 + 1.25 * water) * (1 - ink * .8)
+    return paint, ink, t, burn, sheen
