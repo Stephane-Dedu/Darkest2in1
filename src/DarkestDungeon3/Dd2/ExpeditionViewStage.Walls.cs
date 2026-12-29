@@ -66,7 +66,8 @@ internal sealed partial class ExpeditionViewStage
             looks = stands.MultiplyVector(new Vector3(spot.X, spot.Y, spot.Z)).normalized;
         }
 
-        Look(_solids, _geometry.transform.localToWorldMatrix);
+        var (first, last) = CopiesInView();
+        for (int n = first; n <= last; n++) Look(_solids, Matrix4x4.Translate(Origin) * CopyPose(n));
         if (Runtime.Driver.Instance?.Expedition is { } exp && GatesStand && !_atCamp)
             foreach (bool ahead in new[] { false, true })
             {

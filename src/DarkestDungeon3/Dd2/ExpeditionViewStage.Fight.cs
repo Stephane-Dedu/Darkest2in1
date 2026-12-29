@@ -54,8 +54,7 @@ internal sealed partial class ExpeditionViewStage
                 _fightCamera.farClipPlane = _camera.farClipPlane;
                 _fightCamera.projectionMatrix = _camera.projectionMatrix;
                 _fightCamera.backgroundColor = _camera.backgroundColor;
-                var space = Matrix4x4.Translate(Aside) * _geometry.transform.localToWorldMatrix;
-                foreach (var sceneMesh in _sceneMeshes) DrawPart(sceneMesh, space, _fightCamera);
+                DrawPlace(Matrix4x4.Translate(Origin + Aside), _fightCamera);
                 DrawChips(Matrix4x4.Translate(Origin + Aside), _fightCamera);
                 DrawGates(exp, _choice, Matrix4x4.Translate(Origin + Aside), _fightCamera);
                 DrawProps(Matrix4x4.Translate(Origin + Aside), _fightCamera);

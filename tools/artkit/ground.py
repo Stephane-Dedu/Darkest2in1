@@ -714,6 +714,23 @@ def slabs(sheet, seed, wide=2.5, deep=1.75, worn=.35, glow=0., tone=(.175, .18, 
     return paint, ink, t, burn, sheen * (1 - ink) * (1 - .55 * where)
 
 
+def torn(sheet, body, warm, seed, gap=.085, reach=.34):
+    """A floor (linear light) whose two ends have come apart from what lay there: a ragged gap, the light from below in it and on its lips. Two of them, end to end, meet in one crack."""
+    dice = np.random.default_rng(seed + 501)
+    z = sheet.z
+    for end, away in ((sheet.x0, sheet.x[None] - sheet.x0), (sheet.x1, sheet.x1 - sheet.x[None])):
+        # the lip goes in and out in short straight breaks, as stone does
+        marks = np.cumsum(dice.uniform(.10, .55, 64)) - 5.
+        deep = np.interp(z, marks, dice.random(64) ** 1.6 * gap * 2.4 + gap * .3)[:, None]
+        inside = np.clip((deep - away) * 100 * sheet.fine / 2.2 + .5, 0, 1)[..., None]
+        line = np.clip((deep + .028 - away) * 100 * sheet.fine / 2.2 + .5, 0, 1)[..., None]
+        lit = np.exp(-np.clip(away - deep, 0, None) / reach)[..., None]
+        body = body * (1 + 1.2 * lit * warm) + warm * lit ** 2 * .10
+        body = body * (1 - line) + line * .004
+        body = body * (1 - inside) + inside * warm * (.16 + .30 * np.clip(1 - away / np.maximum(deep, 1e-3), 0, 1))[..., None]
+    return body
+
+
 def hide(sheet, seed, ropes=3.4, wet=.45, glow=0., tone=(.275, .108, .112), fat=(.40, .235, .185), deep=(.150, .048, .082)):
     """The floor of a belly: sinews lying side by side under a skin, ink in the folds between them, pale fat here and dark
     blood there, blisters, and wet places. Gives what `slabs` gives."""

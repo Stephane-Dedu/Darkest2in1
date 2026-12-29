@@ -142,6 +142,32 @@ public class ExpeditionViewPackTests
     }
 
     [Fact]
+    public void AHallWithoutAnEndStandsBehindItselfAsOftenAsItsSquaresNeed()
+    {
+        var manifest = Manifest("darkestdungeon_4");
+        var row = manifest["corridors"]![0]!;
+        (row["start"], row["end"], row["every"], row["sky"]) = (-14, 14, 5, new JArray(6, 9.5, 17, 2, 1.5));
+        var pack = ExpeditionViewPack.Parse(manifest.ToString(), "darkestdungeon_4", "private-art");
+        var hall = pack.Halls.Single(h => h.Every > 0f);
+        Assert.Equal((5, 1, 1), (hall.Times(28), hall.Times(6), pack.Halls.Single(h => h.Every == 0f).Times(28)));
+        // Five metres a square, from one end to the other and back, and always whole pieces, so that nothing jumps when they turn round.
+        Assert.Equal(5f, hall.ViewX(9, 28, false, 0f) - hall.ViewX(8, 28, false, 0f), 3);
+        Assert.Equal((-14f, 126f), (hall.ViewX(0, 28, false, 360f), hall.ViewX(27, 28, false, -360f)));
+        Assert.Equal(hall.ViewX(4, 28, false, 0f), hall.ViewX(23, 28, true, 0f), 3);
+        // What hangs in the sky comes to the middle and grows.
+        var sky = hall.Sky.Value;
+        Assert.Equal((17f, 1f), sky.After(0f));
+        Assert.Equal((2f, 1.5f), sky.After(1f));
+        Assert.Equal((2f, 1.5f), sky.After(3f));
+        Assert.Null(pack.Halls.Single(h => h.Every == 0f).Sky);
+
+        row["every"] = 40;
+        Assert.Throws<InvalidDataException>(() => ExpeditionViewPack.Parse(manifest.ToString(), "darkestdungeon_4", "private-art"));
+        (row["every"], row["sky"]) = (5, new JArray(6, 9.5));
+        Assert.Throws<InvalidDataException>(() => ExpeditionViewPack.Parse(manifest.ToString(), "darkestdungeon_4", "private-art"));
+    }
+
+    [Fact]
     public void CorridorGaitUsesThePresentedFloorScaleAndRebasesWhenTheViewChanges()
     {
         const int seed = 91, corridor = 4, heading = 3, count = 6;

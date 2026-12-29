@@ -98,6 +98,16 @@ def slab(x0, x1, seed, glow=.5, worn=.75):
     return Ground(x0, x1, seed=seed, glow=glow, worn=worn, bands=((-4.6, 5.3, 1.7),), warm=(1., .16, .07))
 
 
+def along(s, x0, x1):
+    """Far things beside a long way: each of them passed once."""
+    s.drift(np.arange(x0, x1, 14.), 26., (-5., 9.), (.24, .38))
+    s.drift(np.arange(x0 - 8., x1 + 8., 15.) + 5., 45., (-9., 14.), (.5, .8), 9.)
+    for x in np.arange(x0, x1, 12.):
+        s.island(x + s.any(-4, 4), s.any(-5.5, 5.), s.any(24., 48.), s.any(.8, 1.7), s.any(-50, 50))
+    for x in np.arange(x0, x1, 4.4):
+        s.rock(x + s.any(-2, 2), s.any(-4.5, 7.5), s.any(20., 36.), s.any(.7, 2.0))
+
+
 def beyond(s, seed_x=0., reach=48.):
     """Far things, wherever one looks."""
     s.drift(np.arange(-reach, reach + 1, 16.) + seed_x, 25., (-5., 9.), (.24, .38))
@@ -108,21 +118,29 @@ def beyond(s, seed_x=0., reach=48.):
         s.rock(x + s.any(-2, 2), s.any(-4.5, 7.5), s.any(11., 34.), s.any(.7, 2.0))
 
 
+SQUARES, EVERY = 28, 7.                # DD1's map: one hall of 28 squares, each as long as one of DD1's. The Ancestor speaks all the way
+
+
 def causeway(ruin=0.):
-    """The one hall: a row of slabs that something still holds together."""
+    """The one hall: slabs that something still holds together, one behind the other, without an end to be seen."""
     s = Adrift(211)
-    s.edge(-43., 51.)
-    beyond(s, 3.)
-    for x, y, z, size, lean in ((-20., 3.4, 9.5, .40, 12), (1.5, 2.8, 9., .38, -9), (22.5, 3.8, 10., .42, 16)):
-        s.wreck(SPIRES[int(s.rng.integers(len(SPIRES)))], x, y, z, size, lean, s.any(-30, 30))
-    for x, name, lean in ((-10.5, 'cathedral_pillar_broken_04', 5), (11.5, 'cathedral_pillar_broken_01', -7), (31., 'cathedral_pillar_broken_04', 9)):
+    s.edge(-14.2, 13.4)
+    # what is near leans, so that nobody takes its side for the end of the sky
+    for x, y, z, size, lean, kind in ((-8.8, 3.0, 10.5, .36, 27, 1), (3.6, 3.7, 12.5, .34, -31, 3), (10.6, 2.2, 9.5, .30, 38, 0)):
+        s.wreck(SPIRES[kind], x, y, z, size, lean, s.any(-30, 30))
+    for x, name, lean in ((-11.6, 'cathedral_pillar_broken_04', 7), (6.4, 'cathedral_pillar_broken_01', -11)):
         s.add(model(name, .36, s.any(-20, 20)).lean(lean).at(x=x, z=4.9))
-    s.wreck('cathedral_bridge', -29., 1.6, 13., .7, -11., 8.)
-    s.wreck('cathedral_bridge_broken_01', 9.5, .4, 14.5, .62, 14., -12.)
-    for x, count in ((-14.6, 5), (4.2, 6), (17.2, 4)):
+    s.wreck('cathedral_bridge_broken_01', -2.4, .5, 14., .56, 15., -12.)
+    for x in np.arange(-13., 14., 3.1):
+        s.rock(x + s.any(-1.2, 1.2), s.any(-2.2, 6.4), s.any(8., 16.), s.any(.35, 1.05))
+    for x, size in ((-13.7, .16), (-13.2, .10), (13.5, .13)):       # beside the crack
+        s.rock(x, size * .8, s.any(2.9, 4.2), size)
+    for x, count in ((-6.2, 5), (1.6, 6), (12.2, 4)):
         s.candles(x, 4.2, count, .6)
+    far = Adrift(212)
+    along(far, -14. - 24., -14. + SQUARES * EVERY + 28.)
     s.swirl(6., 9.5, 54., .72)
-    return s.nowhere(slab(-42, 50, 61), hall=True, pages=2)
+    return s.nowhere(slab(-14, 14, 61), hall=True, pages=2).endless(far.thing, EVERY, SQUARES, (6., 9.5, 17., 2., 1.45))
 
 
 def edge(ruin=0.):

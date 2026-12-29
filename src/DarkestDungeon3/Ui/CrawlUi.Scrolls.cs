@@ -20,6 +20,8 @@ internal sealed partial class CrawlUi
     private readonly struct Page
     {
         public static readonly Page Sidebar = new("event_scroll_sidebar.png", 1348f, 200f, 400f, 69f);
+        /// <summary>Further off, for somebody who is to be seen beside it.</summary>
+        public static readonly Page Aside = new("event_scroll_sidebar.png", 1668f, 200f, 400f, 69f);
         public static readonly Page Basic = new("event_scroll_basic.png", 1342f, 140f, 518f, 78f);
         public static readonly Page Loot = new("event_scroll_loot.png", 1342f, 140f, 475f, 75f);
 
@@ -150,15 +152,18 @@ internal sealed partial class CrawlUi
 
     private void DrawObstaclePrompt(ExpeditionState exp, HallTile tile)
     {
+        if (S.Content.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true)
+        {
+            var beside = Page.Aside;
+            beside.Draw(CurioWords($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
+            beside.Say(CurioWords($"str_obstacle_{tile.ContentId}_description", "Somebody stands in the way."));
+            if (ScrollButton(beside.At(-62f, 240f, 124f, 69f), "byhand.png", CurioWords("obstacle_tooltip_ancestor_talk", "Listen..."))) D.ClearObstacle(byHand: true);
+            return;
+        }
         var page = Page.Sidebar;
         var words = ScenePropIndex.BlockerWords(ExpeditionViewStage.Instance?.NameAt(tile.Index));
         page.Draw(words?.Title ?? Words($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
         page.Say(words?.Text ?? Words($"str_obstacle_{tile.ContentId}_description", "The way is blocked."));
-        if (S.Content.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true)
-        {
-            if (ScrollButton(page.At(-62f, 240f, 124f, 69f), "byhand.png", Words("obstacle_tooltip_ancestor_talk", "Listen..."))) D.ClearObstacle(byHand: true);
-            return;
-        }
         if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Clear by hand",
             tip: Words("obstacle_tooltip_clear_by_hand", "Clear the obstacle by hand. It will take considerable effort...")))
         {

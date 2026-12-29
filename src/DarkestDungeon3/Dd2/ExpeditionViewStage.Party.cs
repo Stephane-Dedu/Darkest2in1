@@ -89,10 +89,7 @@ internal sealed partial class ExpeditionViewStage
             PartyCamera.farClipPlane = Far;
             PartyCamera.projectionMatrix = _camera.projectionMatrix;
             PartyCamera.backgroundColor = _camera.backgroundColor;
-            var sceneryToParty = regionToParty
-                * Matrix4x4.TRS(_geometry.transform.localPosition, _geometry.transform.localRotation,
-                _geometry.transform.localScale);
-            foreach (var sceneMesh in _sceneMeshes) DrawPart(sceneMesh, sceneryToParty, PartyCamera);
+            DrawPlace(regionToParty, PartyCamera);
             DrawGates(exp, scene, regionToParty, PartyCamera);
             DrawProps(regionToParty, PartyCamera);
             DrawStars(scene, regionToParty, view, PartyCamera);

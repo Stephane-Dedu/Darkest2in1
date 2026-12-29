@@ -13,8 +13,9 @@ namespace DarkestDungeon3.Dd2;
 /// </summary>
 internal sealed partial class ExpeditionViewStage
 {
-    // Points on the page before the party (its first hero stands at some 830); scene units for one of DD1's; and how near they must be.
-    private const float ImageAt = 1215f, ImageSize = .0108f, ImageBehind = .25f, SeenFrom = 6.2f, WholeAt = 2.4f, LightLeaves = 1.8f;
+    // Where he stands on the page when the party stops before him, at the edge of his square (its first hero is at some 860), and how near they ever come to him: whoever goes on toward
+    // him finds him as far away as before. Scene units for one of DD1's; and from where on he is seen.
+    private const float ImageAt = 1290f, Nearer = 1250f, ImageSize = .0108f, ImageBehind = .25f, SeenFrom = 5f, WholeAt = 1.2f, LightLeaves = 1.8f;
     private const string ImageIdles = "idle", ImageGoes = "clear";
 
     private readonly SpineFigure _image = new();
@@ -47,13 +48,14 @@ internal sealed partial class ExpeditionViewStage
         foreach (var one in _images)
         {
             if (one.Heard) continue;
-            float near = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WholeAt, SeenFrom, Mathf.Abs(one.X - ImageOffset - _viewAt)));
-            if (near > seen) (seen, nearest) = (near, one);
+            float near = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WholeAt, SeenFrom, Mathf.Abs(one.X - _viewAt - OnThePage(ImageAt))));
+            if (near > seen) (seen, nearest) = (near, (one.Spot, Mathf.Max(one.X, _viewAt + OnThePage(Nearer)), false));
         }
         return seen;
     }
 
-    private float ImageOffset => _choice == null ? 0f : (ImageAt - _choice.AnchorX) * _choice.Width / 1920f;
+    /// <summary>A point of the page as so many units beside the party.</summary>
+    private float OnThePage(float point) => (point - _choice.AnchorX) * _choice.Width / 1920f;
 
     private void TickImages(ExpeditionState exp)
     {
@@ -67,13 +69,14 @@ internal sealed partial class ExpeditionViewStage
             _images.Clear();
             if (hall != null)
                 for (int i = 0; i < hall.Tiles.Count; i++)
-                    if (ImageOf(hall.Tiles[i]) != null)
-                        _images.Add((i, _choice.ViewX(i, hall.Tiles.Count, exp.HeadingRoomId != hall.RoomB, 0f) + ImageOffset, hall.Tiles[i].Resolved));
+                    if (ImageOf(hall.Tiles[i]) != null)      // slide 360: half a square before its middle
+                        _images.Add((i, _choice.ViewX(i, hall.Tiles.Count, exp.HeadingRoomId != hall.RoomB, 360f) + OnThePage(ImageAt), hall.Tiles[i].Resolved));
             if (before == null) _imageLeft = null;
             else
                 foreach (var one in _images)
                     foreach (var was in before)
-                        if (was.Spot == one.Spot && one.Heard && !was.Heard) (_imageLeft, _voiceLight) = ((one.Spot, one.X, Time.unscaledTime), 1f);
+                        if (was.Spot == one.Spot && one.Heard && !was.Heard)
+                            (_imageLeft, _voiceLight) = ((one.Spot, Mathf.Max(one.X, _viewAt + OnThePage(Nearer)), Time.unscaledTime), 1f);
         }
         if (_imageLeft is { } gone && Time.unscaledTime - gone.Since > .5f && !Dd1Audio.VoiceSpeaking)
         {

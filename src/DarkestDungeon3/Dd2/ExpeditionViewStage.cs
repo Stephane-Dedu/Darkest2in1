@@ -422,6 +422,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         bool mirror = plate == null && (reverse && scene.IsHall) != look.Turned;
         bool directionChanged = _mirrored != mirror;
         _mirrored = mirror;
+        _times = corridor == null || plate != null ? 1 : scene.Times(corridor.Tiles.Count);
         _geometry.transform.localScale = new Vector3(mirror ? -1 : 1, 1, 1);
         _geometry.transform.localPosition = Vector3.right * ExpeditionPassage.SceneryX(0, scene.Start, scene.End, mirror);
         // Combat can start during a step. Render the encounter square on the very first snapshot frame,
@@ -455,11 +456,12 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         bool withParty = !battleSnapshot && DrawPartyInScene(exp, scene, party, x);
         _partyAlone = moved && covers && withParty;
         bool redraw = !_partyAlone && (moved || _frames.Behind);
-        // The place's own objects know nothing of the dark: while it is there, their parts are drawn one by one.
-        if (_geometry.activeSelf == dark) _geometry.SetActive(!dark);
+        // The place's own objects know nothing of the dark, nor of standing there more than once: then their parts are drawn one by one.
+        bool byHand = dark || Endless;
+        if (_geometry.activeSelf == byHand) _geometry.SetActive(!byHand);
         if (redraw)
         {
-            if (dark) foreach (var part in _sceneMeshes) DrawPart(part, _geometry.transform.localToWorldMatrix, _camera);
+            if (byHand) DrawPlace(Matrix4x4.Translate(Origin), _camera);
             DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
             DrawProps(Matrix4x4.Translate(Origin), _camera);
             DrawStars(scene, Matrix4x4.Translate(Origin), x, _camera);

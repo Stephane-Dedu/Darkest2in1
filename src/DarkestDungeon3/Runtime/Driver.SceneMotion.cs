@@ -29,7 +29,7 @@ internal sealed partial class Driver
         {
             var (texture, _) = CorridorPainting();
             return CorridorSceneMotion.PropOffset(texture != null ? texture.width : 0, texture != null ? texture.height : 0,
-                Crawl.CurrentCorridor.Tiles.Count, 1, 0);
+                Crawl.CurrentCorridor.Tiles.Count, 1, 0) * (ExpeditionViewStage.Instance?.SquareLength ?? 1f);
         }
     }
 

@@ -14079,6 +14079,9 @@ creatures, whole, with their skills, bodies and sounds:
 - **No torch** (`burn_down_enabled` in `raid_settings.json`): the light stays as it is and the bar is not shown. **The film** at the end (`post_raid_video`) plays when the party is home and has won, and the narrator is silent then.
 - The three things in the way are not rubble: DD_map4 names them itself (`obstacle` on the square, a hash as for curios), and it is the **Ancestor's own image**. "Listen..." costs nothing, he says something else each time, and is gone. DD1 has the
   figure (`props/shared/obstacles/ancestor_ghost`); `ExpeditionViewStage.Image` lets him come out of the dark when they are near.
+- **A hall without an end** (`ExpeditionViewStage.Endless`, `Stage.endless` in the art kit): DD1's last hall has 28 squares, and ours was as long as any other, so that the party ran through it in the time of six words. Its place is a
+  piece of 28 m that stands behind itself seven times ("every": metres for a square, in `view.json`); the pieces meet in a crack the red light comes through. What is far off (18 m and more) stands there once, all along the way, and the sky
+  goes with the party: what turns in it comes to the middle and is half as large again at the end ("sky"). A square takes as much longer as it is longer (`SquareLength`), some 47 seconds for all of it, with his voice.
 - He speaks at the beginning of the last fight and between his forms too (`change_monster_class`). A boss that begins as another than he ends is named to the narrator as he begins; `_D` is a level like A to C.
 - A boss's group is found by what its monsters turn into (`BattleLoot.Forms`): before, the last room would have had the Shuffling Horror in it.
 - Stand-in: `front=<monsters>` stand before the boss, `lives=<foe>,<left>,<all>`, `asks` (the heart's question), `foeis=` moves a foe to the ranks of its new size.

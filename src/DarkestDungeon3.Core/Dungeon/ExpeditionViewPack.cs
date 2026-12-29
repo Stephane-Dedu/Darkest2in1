@@ -102,11 +102,44 @@ public sealed class ExpeditionViewPack
                 if (hall && end - start < 2) throw new InvalidDataException("3D corridor needs an increasing camera track");
                 float width = Coordinate(row, "width");
                 if (width < 12 || width > 30) throw new InvalidDataException("3D scene view width must be 12 to 30 units");
-                result.Add(new Scene(Path.Combine(folder, file), role, start, end, width, hall, painted == 1));
+                float every = hall && row["every"] != null ? Coordinate(row, "every") : 0f;
+                if (every < 0 || every > 12) throw new InvalidDataException("A hall without an end needs up to 12 units a square");
+                result.Add(new Scene(Path.Combine(folder, file), role, start, end, width, hall, painted == 1, every, HeavenOf(row)));
             }
             return result.OrderBy(scene => scene.File, StringComparer.Ordinal).ToArray();
         }
         return new ExpeditionViewPack(Read("corridors", hall: true), Read("rooms", hall: false), painted == 1);
+    }
+
+    private static Heaven? HeavenOf(JObject row)
+    {
+        if (row["sky"] is not { } sky) return null;
+        if (sky is not JArray { Count: 5 } n || n.Any(v => v.Type is not (JTokenType.Float or JTokenType.Integer) || Math.Abs((float)v) > 200f) || (float)n[4] is < .2f or > 5f)
+            throw new InvalidDataException("What hangs in a sky needs five numbers");
+        return new Heaven((float)n[0], (float)n[1], (float)n[2], (float)n[3], (float)n[4]);
+    }
+
+    /// <summary>What hangs in the sky of a hall without an end: where its middle is on the sky's own picture, how far beside the middle of the view it stands when the party
+    /// sets out and when they arrive, and how many times as large it has become by then.</summary>
+    public readonly struct Heaven
+    {
+        public readonly float X, Y, From, To, Grows;
+
+        public Heaven(float x, float y, float from, float to, float grows)
+        {
+            X = x;
+            Y = y;
+            From = from;
+            To = to;
+            Grows = grows;
+        }
+
+        /// <summary>After so much of the way (0 to 1): how far beside the middle, and how large.</summary>
+        public (float Beside, float Size) After(float way)
+        {
+            float t = Math.Max(0f, Math.Min(1f, way));
+            return (From + (To - From) * t, 1f + (Grows - 1f) * t);
+        }
     }
 
     internal static bool IsSceneFile(string file)
@@ -219,6 +252,10 @@ public sealed class ExpeditionViewPack
         public readonly string File, Role;
         public readonly float Start, End, Width;
         public readonly bool IsHall, Painted;
+        /// <summary>A hall without an end stands behind itself again and again: so many units for each of its squares. 0: the place is as long as it is, however many squares
+        /// the hall has.</summary>
+        public readonly float Every;
+        public readonly Heaven? Sky;
         internal SceneLight Light;
 
         public float AnchorX
@@ -232,8 +269,10 @@ public sealed class ExpeditionViewPack
 
         public bool HasLight => Light != null;
 
-        internal Scene(string file, string role, float start, float end, float width, bool hall, bool painted = false)
+        internal Scene(string file, string role, float start, float end, float width, bool hall, bool painted = false, float every = 0f, Heaven? sky = null)
         {
+            Every = every;
+            Sky = sky;
             Painted = painted;
             File = file;
             Role = role;
@@ -247,13 +286,17 @@ public sealed class ExpeditionViewPack
         {
             if (!IsHall) return Start;
             if (float.IsNaN(slide) || float.IsInfinity(slide)) slide = 0f;
-            return Start + (End - Start) * CorridorPanoramaLayout.ViewProgress(tile, count, reverse, slide);
+            return Start + (End - Start) * Times(count) * CorridorPanoramaLayout.ViewProgress(tile, count, reverse, slide);
         }
+
+        /// <summary>How often the place stands there for a hall of so many squares.</summary>
+        public int Times(int squares) => Every <= 0f ? 1 : Math.Max(1, (int)Math.Round(Every * CorridorPanoramaLayout.TravelSpan(squares) / (End - Start)));
 
         public HeroLight LightAt(float cameraX, float px, bool mirrored)
         {
             if (Light == null) return HeroLight.None;
-            float x = cameraX + (px - AnchorX) * Width / 1920f;
+            float x = cameraX + (px - AnchorX) * Width / 1920f, whole = End - Start;
+            if (Every > 0f) x -= whole * (float)Math.Floor((x - Start) / whole);
             if (!mirrored) return Light.At(x);
             return Light.At(ExpeditionPassage.SceneryX(x, Start, End, reverse: true)).Mirrored();
         }
