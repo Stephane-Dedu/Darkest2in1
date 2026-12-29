@@ -66,7 +66,10 @@ public class SoundCoverageTests
         // Their body is DD2's and says nothing (DrawnFoes).
         var foes = Dd1FoeBodies.Load(Path.Combine(Plugin, "..", "..", "data", "foes.json")).All.Where(foe => foe.Value.Drawn).ToList();
         Assert.NotEmpty(foes);
-        AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Concat(new[] { "vo_hurt", "vo_death" }).Select(sound => $"/char/enemy/{foe.Key}_{sound}")));
+        // DD1 recorded no death for the Ancestor: he becomes another each time, and that is heard. The nothing about him makes no sound at all.
+        bool Silent(string family, string sound) => family.StartsWith("ancestor_") && (sound == "vo_death" || family == "ancestor_nebula");
+        AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Concat(new[] { "vo_hurt", "vo_death" }).Where(sound => !Silent(foe.Key, sound)).Select(sound => $"/char/enemy/{foe.Key}_{sound}")));
+        AllHeard(new[] { "small_kill_self", "big_kill_self", "pod_pod_die" }.Select(change => "/char/enemy/ancestor_" + change));
         AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Where(skill => skill != "escape")).Select(skill => $"/char/enemy/crow_{skill}_miss"));
     }
 

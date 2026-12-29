@@ -55,7 +55,7 @@ public static class FmodEvents
     {
         "music", "ambience", "general", "ui_dungeon", "ui_shared", "ui_town", "raid_screen", "town",
         "props_shared", "props_crypts", "props_weald", "props_warrens", "props_cove", "props_darkestdungeon",
-        "en_crypts", "en_weald", "en_warrens", "en_cove",
+        "en_crypts", "en_weald", "en_warrens", "en_cove", "en_darkestdungeon", "en_town",
         "hero_abomination", "hero_antiquarian", "hero_arbalest", "hero_bounty_hunter", "hero_crusader", "hero_grave_robber", "hero_hellion",
         "hero_highwayman", "hero_houndmaster", "hero_jester", "hero_leper", "hero_man_at_arms", "hero_occultist", "hero_plague_doctor", "hero_vestal",
     };
