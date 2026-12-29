@@ -178,7 +178,7 @@ public sealed class BossLife
     {
         if (_count > 0 && now <= _times[_last]) return;
         float passed = _count > 0 ? now - _times[_last] : 0f;
-        _action ??= "idle";
+        if (_action == null) (_action, _since) = ("idle", now);
         if (_waits && now >= _letAt) Release(_letAt);
         Weigh(now);
         _last = (_last + 1) % Past;
