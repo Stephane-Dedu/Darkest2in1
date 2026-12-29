@@ -71,9 +71,8 @@ internal static class DrawnFoes
     }
 
     private static readonly Dictionary<uint, One> Standing = new();
-    // The Flesh can lose and regrow heads every round. Reuse their meshes within this fight only.
-    // Two heads on the field still need separate pose buffers.
-    private static readonly Stack<BossFigure> Heads = new();
+    // Keep at most one spare per form between mutations. Active ranks need distinct pose buffers.
+    private static readonly Dictionary<string, BossFigure> SpareForms = new();
     private static readonly List<Burst> Bursts = new();
     private static readonly Dictionary<uint, Hold> Holding = new();     // what holds a hero, by the hero
     private static readonly Queue<(string Folder, string Stem)> Ahead = new();
@@ -120,8 +119,8 @@ internal static class DrawnFoes
                 if (Dd1MonsterArt.Read(Session.Current?.Dd1, foe.Family, tier) is not { } art || Pose(foe.Family, "combat") is not { } film) continue;
                 Standing[guid] = new One { Foe = foe, Art = art, Actor = fighter, Class = its, Film = film, Came = Time.unscaledTime, Since = Time.unscaledTime,
                     Size = SpineFigure.Unit * (foe.Body.Drawn ? foe.Body.Scale : Mathf.Min(1f, Tallest / Mathf.Max(1f, film.High * SpineFigure.Unit))) };
-                Standing[guid].Boss = foe.Family == "formless_melee" && Heads.Count != 0
-                    ? Heads.Pop() : BossFigure.Begin(foe.Family);
+                if (SpareForms.TryGetValue(foe.Family, out var spare)) SpareForms.Remove(foe.Family);
+                Standing[guid].Boss = spare ?? BossFigure.Begin(foe.Family);
                 Plugin.Log.LogInfo($"[drawn] {foe.Monster} prepared with DD1's poses");
                 Listen();
                 Expect(foe, art);
@@ -170,7 +169,8 @@ internal static class DrawnFoes
     private static void Leave(uint guid, One one)
     {
         foreach (var part in one.Hidden) if (part.Key != null) part.Key.forceRenderingOff = part.Value;
-        if (one.Foe.Family == "formless_melee" && one.Boss != null) Heads.Push(one.Boss);
+        if (one.Boss != null && one.Foe.Shapes.Count > 0 && !SpareForms.ContainsKey(one.Foe.Family))
+            SpareForms.Add(one.Foe.Family, one.Boss);
         else one.Boss?.Release();
         one.Sheet.Release();
         Standing.Remove(guid);
@@ -179,7 +179,8 @@ internal static class DrawnFoes
     internal static void End()
     {
         foreach (var one in Standing.ToList()) Leave(one.Key, one.Value);
-        while (Heads.Count != 0) Heads.Pop().Release();
+        foreach (var form in SpareForms.Values) form.Release();
+        SpareForms.Clear();
         foreach (var sheet in Bursts.Select(b => b.Sheet).Concat(Holding.Values.Select(h => h.Sheet))) sheet.Release();
         Bursts.Clear();
         Holding.Clear();

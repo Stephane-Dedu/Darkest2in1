@@ -34,6 +34,9 @@ internal sealed class BossFigure
             "swine_prince" => ("prince", "Swine Prince", 3.3f),
             "necromancer" => ("necromancer", "Necromancer", 2.85f),
             "formless_melee" => ("head", "Flesh head", 2.15f),
+            "formless_guard" => ("spine", "Flesh spine", 2.15f),
+            "formless_weak" => ("heart", "Flesh heart", 2.15f),
+            "formless_ranged" => ("rear", "Flesh rear", 2.15f),
             _ => (null, null, 0f)
         };
         if (stem == null) return null;

@@ -14113,3 +14113,9 @@ The owner's second GLB contained separate parts in the layout of the Necromancer
 - The owner's GLB contains the head, neck, base, tongue and limbs in the arrangement of the combat atlas. Eight pieces form the body. The separate flat shadow was omitted. The private mesh adds articulated eyes, teeth and connecting tissue. Its 48,485 vertices and 85,994 triangles use the GLB's paint at 2048 pixels in the existing unlit renderer.
 - `HeroModelFolder/formless_melee/head.bin` and `head.png` are local. Only the head takes this model. `BossMotion.UsesMesh` yields to DD1 during mutation and the original corpse pose. `DrawnFoes` holds detached heads until another rank needs one and releases all of them at the end of combat. Two live heads never share a mutable mesh.
 - Offline checks passed all 2,094 Core and 270 Ui tests. Check a change into and out of the head, two simultaneous heads, the bite and a shared kill during the owner's next fight. No game launch.
+
+## 29 December 2026 · Three more forms of the Flesh
+
+- The spine, heart and rear share the base of the owner's head model. Local TripoSR reconstructed the soft tissue from original volume studies. Sculta supplied the pierced bone plate. The private exports use 13 poses each with 40,775, 44,769 and 46,974 vertices respectively. The editable GLBs and build scripts remain in `local-art/Flesh`.
+- The spine slams with the melee keys. The heart uses the special keys on `attack_heal` and the rear uses them on `attack_ranged`. DD1 still supplies the mutation films, corpse, sound and effects. Each active rank has independent animation. DrawnFoes keeps at most one spare per family and releases the spares when the fight ends.
+- The Release reader loaded all four meshes, Blender imported the three new GLBs with four clips each, and 2,094 Core and 270 UI tests passed. No game launch. Verify timing, lighting and transitions with the owner's next Foetor fight.

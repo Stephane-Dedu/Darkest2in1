@@ -37,13 +37,24 @@ public class BossMotionTests
     [InlineData('A')]
     [InlineData('B')]
     [InlineData('C')]
-    public void FleshHeadBitesAndYieldsToTheMutationFilm(char tier)
+    public void EachFleshFormActsAndYieldsToTheMutationFilm(char tier)
     {
-        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "formless_melee", tier);
-        Assert.NotNull(art);
-        string pose = art.Of("formless_melee_attack").Pose;
-        Assert.True(BossMotion.UsesMesh(pose));
-        Assert.Equal("melee", BossMotion.ActionFor(pose, false));
+        var install = Dd1TestInstall.Find();
+        foreach (var (family, skill, action) in new[]
+        {
+            ("formless_melee", "formless_melee_attack", "melee"),
+            ("formless_guard", "formless_guard_attack", "melee"),
+            ("formless_ranged", "formless_ranged_attack", "special"),
+            ("formless_weak", "formless_weak_heal", "special")
+        })
+        {
+            var art = Dd1MonsterArt.Read(install, family, tier);
+            Assert.NotNull(art);
+            string pose = art.Of(skill).Pose;
+            Assert.True(BossMotion.UsesMesh(pose));
+            Assert.Equal(action, BossMotion.ActionFor(pose, false));
+            Assert.Equal("death", BossMotion.ActionFor(pose, true));
+        }
         Assert.False(BossMotion.UsesMesh("mutate"));
         Assert.True(BossMotion.UsesMesh("combat"));
         Assert.True(BossMotion.UsesMesh("defend"));

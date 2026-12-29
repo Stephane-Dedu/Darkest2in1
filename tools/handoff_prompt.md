@@ -5,12 +5,12 @@ in `tools/handoff_history.md`.
 
 ## Now (29 December)
 Carry on without asking, commit and push often, install only while the game is closed.
-1. **PC baseline** was `930c376`. The updates include Claude's work through `166b36e`, the private Swine Prince in `9c68756`, the Necromancer in `b0008c5` and the Flesh head. Check the installed DLL's ProductVersion for the deployed commit. Previous builds are under `local-art` in `SwinePrince-Pilot/rollback-930c376`, `Necromancer/rollback-9c68756` and `Flesh/rollback-b0008c5` outside Git.
+1. **PC baseline** was `930c376`. The updates include Claude's work through `166b36e`, the private Swine Prince in `9c68756`, the Necromancer in `b0008c5` and the Flesh head in `bef22cd`. The three remaining forms now have private models. Check the installed DLL's ProductVersion for the deployed commit. Previous builds are under `local-art` in `SwinePrince-Pilot/rollback-930c376`, `Necromancer/rollback-9c68756` `Flesh/rollback-b0008c5` and `Flesh/rollback-bef22cd` outside Git.
 2. **The owner played last** at 11:58 to 12:05 with build `a60468f`: one fight with the Highwayman, no error, 10.7 ms a frame. Their word on the pilot is awaited; if they like it, the other heroes follow.
 3. **New since then:** bosses and visitors as strong as the quest's level asks; a second boss in each region, each boss in a place of its own; saving on a thread of its own; bodies learnt while nobody strikes; the
    Shieldbreaker's points welded.
 4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). Put both beside his export in `game\PrivateHeroModels\sir_vilhelm\`.
-5. **Next** check the owner's Foetor and Sprawl altar fights. Look for `[drawn] Flesh head in 3D`, `[drawn] Swine Prince in 3D` and `[drawn] Necromancer in 3D`. Check the Flesh's mutations, reach, recoil and death. The private pairs under `HeroModelFolder` are `formless_melee/head.bin`, `swine_prince/prince.bin`, `necromancer/necromancer.bin` and their matching PNGs. The fallback is automatic. Keep models, paint and previews out of Git.
+5. **Next** check the owner's Foetor and Sprawl altar fights. Look for `[drawn] Flesh head in 3D`, `[drawn] Swine Prince in 3D` and `[drawn] Necromancer in 3D`. Check each form, especially a duplicate after a mutation, the slam, healing pulse, ranged lash and shared death. The private pairs under `HeroModelFolder` are `formless_melee/head.bin`, `formless_guard/spine.bin`, `formless_weak/heart.bin`, `formless_ranged/rear.bin`, `swine_prince/prince.bin`, `necromancer/necromancer.bin` and their matching PNGs. The fallback is automatic. Keep models, paint and previews out of Git.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.

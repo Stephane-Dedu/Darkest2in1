@@ -71,7 +71,8 @@ public sealed class BossMotion
     // DD1 also uses defend during death. The fall takes precedence over that pose.
     public static string ActionFor(string pose, bool falling) => falling ? "death" : pose switch
     {
-        "attack_claw" or "attack_ranged" => "special", "attack_melee" => "melee", "defend" => "hurt", _ => "idle"
+        "attack_claw" or "attack_ranged" or "attack_heal" => "special",
+        "attack_melee" => "melee", "defend" => "hurt", _ => "idle"
     };
 
     // Repeated keys hold the contact pose while the victim reacts.
