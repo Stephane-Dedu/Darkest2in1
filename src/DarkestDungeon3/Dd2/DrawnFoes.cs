@@ -39,7 +39,7 @@ internal static class DrawnFoes
         public Vector3 Feet;
         public SpineFigure.Film Film;
         public string Pose = "combat", Clip = "combat", Skill, Class;
-        public float Since, Came, NextLook, Seen, Reach, Size, Turns;
+        public float Since, Came, NextLook, Seen, Reach, Size, Turns, From;     // From: how large it was before it became this
         public bool Loop = true, There, Called, Falls, Flies;
         public bool Lies, Rests;             // DD2 has made a corpse of it; DD1's picture of that is shown
 
@@ -120,6 +120,7 @@ internal static class DrawnFoes
                 Listen();
                 Expect(foe, art);
                 if (was != null) Mutate(Standing[guid], known, was);
+                else if (known != null && known.Foe.Next == foe.Monster) Become(Standing[guid], known);
             }
             foreach (var one in Standing.Values)
                 if (one.Actor != null && fighters.Contains(one.Actor)) Undress(one);
@@ -132,11 +133,27 @@ internal static class DrawnFoes
     // The Flesh becomes something else before a round. DD1 has a picture of its own for each of the twelve ways.
     private static void Mutate(One one, One before, string was)
     {
-        (one.Called, one.There, one.Seen, one.Feet, one.Light, one.Came) = (true, true, 1f, before.Feet, before.Light, before.Came);
-        if (Mutation() is not { Skeleton: { } bones } film || bones.Animations.FirstOrDefault(a => a.Name == was + "_to_" + one.Foe.Family) is not { } way) return;
-        (one.Film, one.Pose, one.Clip, one.Loop, one.Since, one.Turns) = (film, "mutate", way.Name, false, Time.unscaledTime, way.Duration);
+        if (!Turn(one, before, Mutation(), was + "_to_" + one.Foe.Family)) return;
         Dd1Audio.Play(Dd1Cries.Event("_shared/formless_shared", "mutate"));
         Dd1Audio.Play(Dd1Cries.Event(was, "mutate_from"));
+    }
+
+    // Somebody's life was out, and it is not over: he grows into his next form, as DD1 drew it for the one he was.
+    private static void Become(One one, One before)
+    {
+        if (!Turn(one, before, Pose(before.Foe.Family, Grows), Grows)) return;
+        one.From = before.Size;
+        Dd1Audio.Play(Dd1Cries.Event(before.Foe.Family, before.Foe.Skills.FirstOrDefault(skill => skill.Dd1.Id.EndsWith("_die", StringComparison.Ordinal))?.Dd1.Id ?? "kill_self"));
+    }
+
+    private const string Grows = "attack_transform";
+
+    private static bool Turn(One one, One before, SpineFigure.Film film, string clip)
+    {
+        (one.Called, one.There, one.Seen, one.Feet, one.Light, one.Came) = (true, true, 1f, before.Feet, before.Light, before.Came);
+        if (film is not { Skeleton: { } bones } || bones.Animations.FirstOrDefault(a => a.Name == clip) is not { } way) return false;
+        (one.Film, one.Pose, one.Clip, one.Loop, one.Since, one.Turns) = (film, "mutate", way.Name, false, Time.unscaledTime, way.Duration);
+        return true;
     }
 
     private static SpineFigure.Film Mutation() => Dd1MonsterArt.Burst(Session.Current?.Dd1, "formless", "formless_mutate") is { } file ? SpineFigure.Of(file.Folder, file.Stem) : null;
@@ -200,6 +217,13 @@ internal static class DrawnFoes
             if (Dd1MonsterArt.Burst(Session.Current.Dd1, foe.Family, burst) is { } file) Ahead.Enqueue(file);
         Dd1Audio.Expect(foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }).Select(sound => Dd1Cries.Event(foe.Family, sound)));
         if (foe.Shapes.Count > 0 && Dd1MonsterArt.Burst(Session.Current.Dd1, "formless", "formless_mutate") is { } mutation) Ahead.Enqueue(mutation);
+        // Whoever may come into the fight later is there at once then.
+        foreach (string later in foe.Calls.Select(monster => Core.Expedition.Dd1Bestiary.Split(monster).Family).Distinct()) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, later, "combat"));
+        if (foe.Next != null)
+        {
+            Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, foe.Family, Grows));
+            Dd1Audio.Expect(new[] { "kill_self", "damage" }.Select(sound => Dd1Cries.Event(foe.Family, sound)));
+        }
         if (foe.Full == null) return;
         string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
         foreach (string pose in new[] { "combat", "defend", "release" }) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, full, pose));
@@ -305,7 +329,7 @@ internal static class DrawnFoes
 
     private static void OnDeath(EventCombatActorDeath e)
     {
-        if (Of(e.m_combatActor) is not { } one) return;
+        if (Of(e.m_combatActor) is not { } one || one.Foe.Next != null) return;       // that one is not dead yet
         if (one.Rests) Crumble(one);
         else Fall(one);
     }
@@ -406,7 +430,8 @@ internal static class DrawnFoes
         if (ExpeditionViewStage.Instance is { } place)
             one.Light = HeroLight.Mix(one.Light, place.LightOnFigure(FightLight.ScreenX(one.Feet)), Mathf.Min(1f, Time.unscaledDeltaTime * 6f));
         var way = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-        one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, one.Feet + way * one.Foe.Body.Back + Stirs(one, way), one.Size,
+        float size = one.Pose == "mutate" && one.From > 0f ? Mathf.Lerp(one.From, one.Size, Mathf.SmoothStep(0f, 1f, one.Age / Mathf.Max(.1f, one.Turns))) : one.Size;
+        one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, one.Feet + way * one.Foe.Body.Back + Stirs(one, way), size,
             lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, layer, nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
     }
 

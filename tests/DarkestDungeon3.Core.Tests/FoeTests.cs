@@ -46,14 +46,19 @@ public class FoeTests
     // The Darkest Dungeon's: named rows, which DD1's hand-made maps put in their places, and its bosses.
     private static IEnumerable<List<string>> Mountain() =>
         from row in DarkestFile.Load(Install.PathOf("dungeons", "darkestdungeon", "darkestdungeon.6.mash.darkest"))
-        where row.Type is "named" or "boss" && row.Values("types").Count > 0 && !row.Values("types")[0].StartsWith("ancestor")
+        where row.Type is "named" or "boss" && row.Values("types").Count > 0
         select row.Values("types").ToList();
 
     // The Shrieker sits on its nest only where DD1's hand-made map puts it.
     private static readonly string[] Perch = { "nest_A", "crow_A", "nest_B", "crow_B", "nest_C", "crow_C" };
 
-    private static List<Dd1Foe> Everyone() => Groups().SelectMany(g => g.Group).Concat(Perch).Concat(Mountain().SelectMany(g => g)).Distinct().Select(Foes.Of).Where(f => f != null)
-        .SelectMany(f => f.Calls.Select(Foes.Of).Where(c => c != null).Prepend(f)).GroupBy(f => f.Id).Select(g => g.First()).ToList();
+    private static List<Dd1Foe> Everyone()
+    {
+        var all = Groups().SelectMany(g => g.Group).Concat(Perch).Concat(Mountain().SelectMany(g => g)).Distinct().Select(Foes.Of).Where(f => f != null).GroupBy(f => f.Id).Select(g => g.First()).ToList();
+        for (int i = 0; i < all.Count; i++)                  // and whoever they call, and whoever those call
+            all.AddRange(all[i].Calls.Select(Foes.Of).Where(c => c != null && all.All(f => f.Id != c.Id)).GroupBy(c => c.Id).Select(g => g.First()).ToList());
+        return all;
+    }
 
     [Fact]
     public void EveryGroupOfTheFourRegionsHasItsBodies()
@@ -89,6 +94,7 @@ public class FoeTests
         foreach (var foe in Everyone())
         {
             var dd1 = Dd1EnemyKit.Read(Install, foe.Family, foe.Monster[^1]).Skills.Select(s => s.Id).ToHashSet();
+            dd1.Remove("kill_self");                         // DD1 has it die by a skill of its own; DD2 lets it die, and into its next form
             if (!dd1.SetEquals(foe.Skills.Select(s => s.Dd1.Id))) wrong.Add(foe.Monster + " lacks " + string.Join(" ", dd1.Except(foe.Skills.Select(s => s.Dd1.Id))));
         }
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
@@ -576,6 +582,94 @@ public class FoeTests
         string First(params string[] crew) { var line = Line(crew); return new Dd1Mind(Brains["drowned_captain"]).Extra(Dd1Moment.RoundStarts, line.Last(), line, null, Array.Empty<int>())?.Skill; }
         Assert.Equal("all_hands", First("drowned_captain_B"));
         Assert.Null(First("drowned_anchored_B", "drowned_captain_B"));
+    }
+
+    /// <summary>The end of DD1: the Ancestor falls into the next of his forms, and no blow reaches the first. Whoever strikes the third is
+    /// healed and poisoned by it, and the last asks the player for one of the four.</summary>
+    [Fact]
+    public void TheAncestorFallsThroughFourForms()
+    {
+        string Of(Dd1Foe foe, string kind) => foe.Rules.Single(r => r.Kind == kind && r.Id == foe.Id).Text;
+        float Life(Dd1Foe foe) => float.Parse(Of(foe, "ActorDataStats").Split("add_stats,")[1].Split(',')[0], System.Globalization.CultureInfo.InvariantCulture);
+        var small = Foes.Of("ancestor_small_D");
+        var (big, pod, heart) = (Foes.Of(small.Next), Foes.Of(Foes.Of(small.Next).Next), Foes.Of(Foes.Of(Foes.Of(small.Next).Next).Next));
+        Assert.Equal(new[] { "ancestor_big_D", "ancestor_pod_D", "ancestor_heart_D", null }, new[] { small.Next, big.Next, pod.Next, heart.Next });
+        Assert.Equal(new[] { 1, 1, 4, 4 }, new[] { small.Size, big.Size, pod.Size, heart.Size });
+        Assert.All(new[] { small, big, pod, heart }, form => Assert.Empty(form.Unsaid));
+        Assert.All(new[] { small, big, pod, heart }, form => Assert.Contains("m_IsStallInvalidating,True\n", Of(form, "ActorDataClass")));
+
+        // He has five lives, which only the false images' deaths take from him; the true ones and the false die with him.
+        Assert.Equal(5f, Life(small));
+        Assert.EndsWith(",-1", Of(small, "ActorDataStats").Split('\n')[1]);           // DD2 lets nobody act on himself who cannot be struck
+        Assert.DoesNotContain("m_IsTargetable", Of(small, "ActorDataClass"));
+        var (flawed, perfect, nothing) = (Foes.Of("ancestor_flawed_D"), Foes.Of("ancestor_perfect_D"), Foes.Of("ancestor_nebula_D"));
+        Assert.Equal(("ancestor_small", 1), flawed.Costs);
+        Assert.Equal(0, perfect.Costs.Life);
+        Assert.All(new[] { flawed, perfect }, image => Assert.Contains("m_DeathChainIds," + small.Id + "\n", Of(image, "ActorDataClass")));
+        // Three places of nothing come with his second form, which nobody can strike and which do nothing.
+        Assert.Contains("m_DeathFrontActorClassIds," + string.Join(",", Enumerable.Repeat(nothing.Id, 3)) + "\n", Of(small, "ActorDataClass"));
+        Assert.Contains("m_IsTargetable,False\n", Of(nothing, "ActorDataClass"));
+        Assert.Contains("m_DeathChainIds," + big.Id + "\n", Of(nothing, "ActorDataClass"));
+        Assert.EndsWith(",0", Of(nothing, "ActorDataStats").Split('\n')[1]);
+        Assert.Empty(nothing.Skills);
+        Assert.Contains("performer_effects,move_shuffle\n", big.Rules.Single(r => r.Kind == "ActorDataEffects" && r.Id == big.Skills.Single(s => s.Dd1.Id == "ancestor_fuse_two").Ways[0].Id).Text);
+
+        // He calls three at once, and DD2 hears of each of them by a name of its own.
+        var calls = small.Skills.Single(s => s.Dd1.Id == "summon_mixed");
+        Assert.Equal(8, calls.Ways.Count);
+        Assert.Equal(1f, calls.Ways.Sum(w => w.Share), 3);
+        Assert.All(calls.Ways, way =>
+        {
+            var line = small.Rules.Single(r => r.Kind == "ActorDataEffects" && r.Id == way.Id).Text.Split('\n').Single(l => l.StartsWith("performer_effects,")).Split(',').Skip(1).ToList();
+            Assert.Equal(3, line.Distinct().Count());
+            Assert.All(line, effect => Assert.Contains("m_SummonIfRoom,True\n", small.Rules.Single(r => r.Kind == "Effect" && r.Id == effect).Text));
+        });
+
+        Assert.Equal(.75f, pod.NextLife);
+        var answer = Of(pod, "ActorDataEffects").Split('\n').Single(l => l.StartsWith("on_hit_as_target_to_performer_effects,"));
+        Assert.Contains("dd3_heal_", answer);
+        Assert.Contains("dd3_blight_", answer);
+        Assert.Contains("performer_after_target_effects,instant_kill\n", pod.Rules.Single(r => r.Kind == "ActorDataEffects" && r.Id == pod.Skills.Single(s => s.Dd1.Id == "pod_die").Ways[0].Id).Text);
+
+        var pill = heart.Skills.Single(s => s.Dd1.Id == "kill_pill");
+        Assert.True(pill.Dd1.PlayerChooses);
+        Assert.Equal(new[] { 1, 2, 3, 4 }, pill.Dd1.TargetRanks);
+        Assert.Contains("target_effects,instant_kill\n", heart.Rules.Single(r => r.Kind == "ActorDataEffects" && r.Id == pill.Ways[0].Id).Text);
+    }
+
+    /// <summary>What he does: true images first, then whatever there is room for; and the heart asks twice, each time for one of all who are left.</summary>
+    [Fact]
+    public void TheHeartAsksTwice()
+    {
+        var alone = Line(new[] { "ancestor_small_D" });
+        Assert.Equal(new[] { "summon_perfect" }, Habits("ancestor_small_D", Party(), alone, 1).Keys);
+        Assert.Equal(new[] { "summon_flawed" }, Habits("ancestor_small_D", Party(), alone, 3).Keys);
+        var two = Line(new[] { "ancestor_perfect_D", "ancestor_small_D" });
+        Assert.Equal(new[] { "summon_flawed", "summon_mixed" }, Habits("ancestor_small_D", Party(), two, 3).Keys.OrderBy(k => k));
+
+        var heart = Line(new[] { "ancestor_heart_D" });
+        var party = Party();
+        string Asks(float life, int heroes, ICollection<int> had = null)
+        {
+            heart[0].Life = life;
+            return new Dd1Mind(Brains["ancestor_heart_D"]).Extra(Dd1Moment.TurnOver, heart[0], party.Take(heroes).Concat(heart).ToList(), null, had ?? Array.Empty<int>())?.Skill;
+        }
+        Assert.Null(Asks(.8f, 4));
+        Assert.Equal("kill_pill", Asks(.6f, 4));
+        Assert.Null(Asks(.6f, 3));
+        Assert.Equal("kill_pill", Asks(.3f, 3));
+        Assert.Null(Asks(.3f, 2));
+
+        // Whom the player names it takes.
+        var foe = Foes.Enter(Foes.Of("ancestor_heart_D"));
+        heart[0].Life = .6f;
+        var all = party.Concat(heart).ToList();
+        Assert.True(foe.TakesATurn(Dd1Moment.TurnOver, heart[0], all));
+        Assert.True(foe.AsksThePlayer);
+        foe.Named = party[2].Id;
+        foe.TurnStarts();
+        for (int seed = 1; seed < 20; seed++)
+            Assert.Equal(new[] { party[2].Id }, foe.Decide(all, _ => party.Select(h => h.Id).ToList(), new Rng(seed)).Targets);
     }
 
     /// <summary>The Mountain's white cell wants the party gone more with every turn, but never in its first.</summary>

@@ -1094,6 +1094,54 @@ def vortex_paint():
     return leaf
 
 
+@functools.lru_cache(None)
+def night_paint(spent=False):
+    """What stands open between the ribs of the Locus Beacon: a night that is not over any land, turning about a pale light, blood in its
+    arms. spent: once it has let somebody through."""
+    leaf = Leaf(-1.25, -.1, 1.25, 3.3, per=420, seed=83, ground=(.012, .006, .014))
+    d = leaf.dice
+    x, y = leaf.x / .80, (leaf.y - 1.52) / 1.38
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    turn = a + 4.4 * np.log(r + .20) + 1.1 * (leaf.noise(1.7) - .5)
+    arms = .5 + .5 * np.sin(2 * turn)
+    fine = .5 + .5 * np.sin(7 * turn + 4 * leaf.noise(2.6))
+    cloud = leaf.noise(1.1, 5)
+    light = np.clip(1.10 - r, 0, 1) ** 1.35
+    tone = cel(np.clip(light * (.10 + .95 * arms ** 1.6) * (.55 + .9 * cloud) + .16 * light * fine, 0, 1), 9, .30)
+    if spent:
+        tone = tone * .34
+    steps = np.array([0, .22, .48, .74, 1.])
+    colours = np.array([(.012, .006, .016), (.105, .016, .040), (.40, .052, .050), (.86, .34, .10), (1., .84, .52)])
+    leaf.dots[:] = np.stack([np.interp(tone, steps, colours[:, k]) for k in range(3)], -1)
+    if not spent:
+        leaf.wash(cel(np.clip(1 - r / .21, 0, 1), 4, .35), (1., .95, .80))
+    for k in range(46):                                      # the pen follows the whirl
+        a0, r0, long = d.uniform(0, 2 * np.pi), d.uniform(.18, 1.0), d.uniform(.5, 1.4)
+        t = np.linspace(0, 1, 14)
+        rr = r0 * np.exp(-t * long * .22)
+        aa = a0 + t * long
+        p = np.column_stack([rr * np.cos(aa) * .80, 1.52 + rr * np.sin(aa) * 1.38])
+        leaf.line(p, d.uniform(.010, .030), INK if spent or d.random() < .66 else (.98, .62, .28), .88, taper=(.4, .5), rough=.002)
+    for _ in range(40 if spent else 150):                    # stars, few of them large
+        px, py, s = d.uniform(-1.05, 1.05), d.uniform(0, 3.2), .0035 + .015 * d.random() ** 3
+        if np.hypot(px / .80, (py - 1.52) / 1.38) < .24:
+            continue
+        leaf.shape([(px, py + 2.2 * s), (px + .32 * s, py + .32 * s), (px + 1.7 * s, py), (px + .32 * s, py - .32 * s), (px, py - 2.2 * s), (px - .32 * s, py - .32 * s), (px - 1.7 * s, py), (px - .32 * s, py + .32 * s)],
+                   (.70, .52, .42) if spent else (1., .93, .80), .95)
+    return leaf
+
+
+def night(outline, spent=False):
+    """A way into that night, in this outline."""
+    leaf = night_paint(spent)
+    p = np.asarray(outline, float)
+    middle = p.mean(0)
+    points = np.concatenate([np.column_stack([p, np.full(len(p), .10)]), [[*middle, .22]]])
+    uv = leaf.uv(points[:, 0], points[:, 1])
+    n = len(p)
+    return _side(Thing([Mesh(points, uv, None, [[k, (k + 1) % n, n] for k in range(n)], leaf.paint('night spent' if spent else 'night').glowing(.25 if spent else 1.), 'night')]), (0, 0, -1))
+
+
 def vortex(outline):
     leaf = vortex_paint()
     p = np.asarray(outline, float)

@@ -185,7 +185,7 @@ public sealed class Dd1Brain
         bool Lives(JToken family) => fighters.Any(f => !f.Hero && !f.Corpse && f.Class == (string)family);
         return (string)w["type"] switch
         {
-            "specific_skill" or "stun_skill" => named,
+            "specific_skill" or "stun_skill" => named && (w["hp_ratio_threshold"] is not { } hurt || fighters.Any(f => !f.Hero && !f.Corpse && f.Life <= (float)hurt)),
             "performing_turn_skill" => named && Whole(w, "performing_turn", 0) == turn,
             "ally_alive_skill" => named && Lives(w["ally_base_class_id"]),
             "ally_dead_skill" => named && !Lives(w["ally_base_class_id"]),

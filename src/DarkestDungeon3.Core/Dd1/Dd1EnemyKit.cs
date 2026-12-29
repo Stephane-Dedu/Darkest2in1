@@ -46,6 +46,15 @@ public sealed class Dd1EnemyKit
     public IReadOnlyList<(string Monster, int Weight, IReadOnlyList<int> Ranks)> Shapes { get; private set; }
     /// <summary>All it may be by and by, itself among them.</summary>
     public IReadOnlyList<string> Brood { get; private set; }
+    /// <summary>What it turns into when its life is out (`death_class` that is no corpse), the effects of that moment, and the least part of
+    /// its life it has then (0: all of it).</summary>
+    public string NextForm { get; private set; }
+    public IReadOnlyList<string> NextEffects { get; private set; }
+    public float NextLife { get; private set; }
+    /// <summary>The family its death hurts, and how many points of their life that costs it (`death_damage`).</summary>
+    public (string Family, int Life) Costs { get; private set; }
+    /// <summary>DD1 effects on whoever strikes it (`skill_reaction`).</summary>
+    public IReadOnlyList<string> Answers { get; private set; }
     /// <summary>No blow hurts it.</summary>
     public bool Untouchable { get; private set; }
     /// <summary>Nobody is blamed for a long fight while it lives.</summary>
@@ -82,6 +91,8 @@ public sealed class Dd1EnemyKit
         string bound = records.FirstOrDefault(r => r.Type == "life_link")?.Str("base_class");
         if (hp <= 0 || size < 1 || size > 4 || turns < 0 || (!corpse && bound == null && skills.Count == 0)
             || skills.Any(s => string.IsNullOrEmpty(s.Id)) || skills.Select(s => s.Id).Distinct().Count() != skills.Count) return null;
+        var next = records.FirstOrDefault(r => r.Type == "death_class" && r.Str("type") != "corpse" && r.Str("monster_class_id")?.StartsWith("corpse", StringComparison.Ordinal) == false);
+        var costs = records.FirstOrDefault(r => r.Type == "death_damage");
         var resists = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (var pair in new[] { ("stun", "stun"), ("poison", "blight"), ("bleed", "bleed"), ("debuff", "debuff"), ("move", "move") })
             resists[pair.Item2] = stats.Float(pair.Item1 + "_resist");
@@ -108,7 +119,11 @@ public sealed class Dd1EnemyKit
             SharesLife = records.Any(r => r.Type == "shared_health"),
             Shapes = ShapesIn(records),
             Brood = BroodOf(dd1, id, records),
-            Untouchable = Said(records, "battle_modifier", "can_be_damaged_directly", "false"),
+            NextForm = next?.Str("monster_class_id"), NextEffects = next?.Values("change_class_effects").ToList() ?? new List<string>(),
+            NextLife = next?.Float("carry_over_hp_min_percent") ?? 0f,
+            Costs = costs != null ? (costs.Str("target_base_class_id"), costs.Int("target_damage")) : default,
+            Answers = records.FirstOrDefault(r => r.Type == "skill_reaction")?.Values("was_hit_performer_effects").ToList() ?? new List<string>(),
+            Untouchable = Said(records, "battle_modifier", "can_be_damaged_directly", "false") || Said(records, "battle_modifier", "can_be_hit", "false"),
             NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),
             Kinds = records.Where(r => r.Type == "enemy_type").Select(r => r.Str("id")).Where(k => k != null && k != "corpse").Distinct().ToList(),

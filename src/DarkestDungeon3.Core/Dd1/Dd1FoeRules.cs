@@ -169,6 +169,29 @@ public sealed class Dd1FoeRules
         return Effect("dd3_becomes_" + id, 1f, "m_ChangeClassActorId," + id, "m_AddTurn,0", "m_IsVisible,False");
     }
 
+    /// <summary>A monster another one turns into or brings along, if it has a body: it has to be known too. Null otherwise.</summary>
+    internal string Known(string monster) => monster != null && _foe(monster) != null && (Called.Add(monster) || true) ? monster : null;
+
+    /// <summary>Everyone these effects call, one after the other.</summary>
+    internal List<string> Brings(IEnumerable<string> effects) => effects.Select(_effects).Where(e => e != null && e.Int("summon_count") > 0)
+        .SelectMany(e => Enumerable.Repeat(Known(e.Values("summon_monsters").FirstOrDefault()), e.Int("summon_count"))).Where(m => m != null).ToList();
+
+    /// <summary>What whoever strikes it gets for it.</summary>
+    internal List<string> OnWhoever(IEnumerable<string> effects)
+    {
+        var deeds = new Dd1FoeDeeds();
+        foreach (string name in effects)
+            if (_effects(name) is not { } effect || !Say(effect, deeds)) Unsaid.Add(name);
+        return deeds.Target;
+    }
+
+    /// <summary>The same effect once more, under a name of its own.</summary>
+    internal string Again(string effect, int time)
+    {
+        Add("Effect", effect + "_x" + time, _rules.First(r => r.Kind == "Effect" && r.Id == effect).Text.TrimEnd('\n'));
+        return effect + "_x" + time;
+    }
+
     /// <summary>What a turn inside a pot costs, as a part of all the life they can have.</summary>
     internal string Simmer(float part) => Effect("dd3_simmer_" + Number(part * 10000), 1f, "m_HealthDamagePercent," + part.ToString("0.####", CultureInfo.InvariantCulture));
 
@@ -179,8 +202,14 @@ public sealed class Dd1FoeRules
         if (e.Int("torch_decrease") > 0) { to.Torch += e.Int("torch_decrease"); return true; }
         if (e.Has("performer_rank_target")) return to.Aims = true;
         if (e.Has("clear_rank_target")) return to.StrikesTheAimed = true;
-        if (e.Int("kill") > 0) { to.After.Add("instant_kill"); return true; }
-        if (e.Int("summon_count") > 0) { Summon(e, to, chance); return true; }
+        if (e.Int("kill") > 0)
+        {
+            string whom = e.Str("target", "target");
+            if (whom != "performer" && whom != "target") return false;
+            (whom == "performer" ? to.After : to.Target).Add("instant_kill");
+            return true;
+        }
+        if (e.Int("summon_count") > 0) { for (int i = 0; i < e.Int("summon_count"); i++) Summon(e, to, chance); return true; }
 
         var on = e.Str("target", "target").StartsWith("performer", StringComparison.Ordinal) ? to.Self : to.Target;
         int before = on.Count + to.After.Count, turns = e.Has("duration") ? e.Int("duration") : Turns;

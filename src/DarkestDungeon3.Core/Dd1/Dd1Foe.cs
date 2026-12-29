@@ -104,6 +104,14 @@ public sealed class Dd1Foe
             if ((at -= shape.Weight) < 0) return shape.Effect;
         return null;
     }
+    /// <summary>What it turns into when its life is out, whom that brings along, and the least part of its life it has then (0: all of it).</summary>
+    public string Next { get; private set; }
+    public IReadOnlyList<string> NextBrings { get; private set; }
+    public float NextLife { get; private set; }
+    /// <summary>The family its death hurts, and how many points of their life that costs it (0: nobody).</summary>
+    public (string Family, int Life) Costs { get; private set; }
+    /// <summary>No blow does it any harm.</summary>
+    public bool Untouchable { get; private set; }
     /// <summary>What a turn under its song costs a hero in DD1's stress; 0 for those who do not sing.</summary>
     public int StressOfTheEnthralled { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
@@ -152,7 +160,7 @@ public sealed class Dd1Foe
             Id = IdOf(kit.Id), Monster = kit.Id, Family = kit.Family, Body = body, Size = Math.Max(1, kit.Size), Brain = kit.Brain,
             StressOfTheEnthralled = kit.StressOfTheEnthralled,
             Full = kit.FullClass, Empty = kit.EmptyClass, Simmers = kit.Simmers, LetsGoAtDeathsDoor = kit.LetsGoAtDeathsDoor, Weighs = kit.Weighs,
-            Companion = kit.Companion, CompanionHeals = kit.CompanionHeals, SharesLife = kit.SharesLife,
+            Companion = kit.Companion, CompanionHeals = kit.CompanionHeals, SharesLife = kit.SharesLife, Untouchable = kit.Untouchable,
             Nature = string.Join(" / ", kit.Kinds.Select(MonsterKinds.Name).Where(n => n != null)),
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
@@ -163,6 +171,7 @@ public sealed class Dd1Foe
         if (made.Companion != null) made.CompanionHelp = rules.With(made.Companion, kit.CompanionBuffs);
         made.Shapes = kit.Shapes.Select(s => (s.Monster, s.Monster == kit.Id ? null : rules.Becomes(s.Monster), s.Weight, s.Ranks)).ToList();
         if (made.CorpseId != null) made.Lie(kit, dd2, rules);
+        (made.Next, made.NextLife, made.NextBrings, made.Costs) = (rules.Known(kit.NextForm), kit.NextLife, rules.Brings(kit.NextEffects), kit.Costs);
         made.Stand(kit, dd2, rules, foe);
         made.Name(lore, rules.Words);
         (made.Rules, made.Words, made.Unsaid, made.Calls) = (rules.All, rules.Words, rules.Unsaid, rules.Called);
@@ -208,7 +217,9 @@ public sealed class Dd1Foe
             var effects = new List<string>();
             if (raises != null) effects.Add("target_effects," + raises);
             else if (deeds.Target.Count > 0) effects.Add("target_effects," + string.Join(",", deeds.Target.Distinct()));
-            if (deeds.Self.Count + calls.Count > 0) effects.Add("performer_effects," + string.Join(",", deeds.Self.Concat(calls).Distinct()));
+            // Three who come at once are three effects: DD2 does the same one only once.
+            var each = calls.Select((call, i) => calls.Take(i).Count(c => c == call) is var before && before > 0 ? rules.Again(call, before + 1) : call);
+            if (deeds.Self.Count + calls.Count > 0) effects.Add("performer_effects," + string.Join(",", deeds.Self.Concat(each).Distinct()));
             if (deeds.After.Count > 0) effects.Add("performer_after_target_effects," + string.Join(",", deeds.After.Distinct()));
             if (effects.Count > 0) rules.Add("ActorDataEffects", way, effects.ToArray());
             rules.Add("ActorDataSkill", way, Aim(skill, way, deeds, raises != null).ToArray());
@@ -265,11 +276,13 @@ public sealed class Dd1Foe
         var stats = new List<string>
         {
             "key_map,health_max,speed,speed_number_of_turns",
-            $"add_stats,{Math.Max(1, Round(hp * Tougher(kit.Tier) * Body.Life))},{(kit.Speed < 0 ? kit.Speed / 2 : Math.Max(0, kit.Speed - (growth.Speed + 1) / 2))},{kit.Turns}",
+            $"add_stats,{(kit.Untouchable && kit.NextForm != null ? hp : Math.Max(1, Round(hp * Tougher(kit.Tier) * Body.Life)))},{(kit.Speed < 0 ? kit.Speed / 2 : Math.Max(0, kit.Speed - (growth.Speed + 1) / 2))},{kit.Turns}",
         };
         // Whoever is another in every round has no use for tokens that only its first shape would get.
         bool shifts = kit.Shapes.Count > 0;
-        if (shifts) (stats[0], stats[1]) = (stats[0] + ",health_damage_received_percent", stats[1] + "," + Dd1FoeRules.Number(0f - kit.Protection));
+        // Whom DD2 may not strike it does not let act on himself either: whoever acts takes no harm from any blow instead, as DD1 has it.
+        bool proof = kit.Untouchable && Skills.Count > 0;
+        if (shifts || proof) (stats[0], stats[1]) = (stats[0] + ",health_damage_received_percent", stats[1] + "," + Dd1FoeRules.Number(proof ? -1f : 0f - kit.Protection));
         foreach (var (dd1, type) in new[] { ("stun", "stun"), ("blight", "blight"), ("bleed", "bleed"), ("move", "move"), ("debuff", "debuff") })
             stats.Add($"sub_stat,resistance,{type}," + Dd1FoeRules.Number(Math.Max(0f, (kit.Resists.TryGetValue(dd1, out float r) ? r : 0f) - growth.Resistance / 2)));
         stats.AddRange(Lines(dd2("ActorDataStats", Body.Of)).Where(l => l.StartsWith("sub_stat,resistance,burn,") || l.StartsWith("sub_stat,resistance,disease,")));
@@ -278,14 +291,16 @@ public sealed class Dd1Foe
 
         // DD1's armour takes a part off every blow, its dodge lets some go wide: DD2's tokens for the first blows.
         var start = new List<string>();
-        if (kit.Protection >= .1f && !shifts) start.Add(kit.Protection > .34f ? "add_3_block" : kit.Protection > .2f ? "add_2_block" : "add_1_block");
+        if (kit.Protection >= .1f && !shifts && !kit.Untouchable) start.Add(kit.Protection > .34f ? "add_3_block" : kit.Protection > .2f ? "add_2_block" : "add_1_block");
         float dodge = kit.Dodge - growth.Dodge;
+        if (kit.Untouchable) dodge = 0f;
         if (dodge >= .145f) start.Add(dodge >= .245f ? "add_2_dodge" : "add_1_dodge");
         start.AddRange(rules.AtItsStart(kit.SpawnEffects));
         var effects = new List<string> { "turn_skip_effects,stun_temp_resist_buff_e" };
         if (start.Count > 0) effects.Insert(0, "spawn_effects," + string.Join(",", start));
         if (Simmers > 0) effects.Add("on_release_per_turn_captured_effects," + rules.Simmer(Simmers));   // DD2 settles it when they come out
         if (dodge >= .35f) effects.Add("turn_start_effects,add_1_dodge");   // a bird is hard to hit all through the fight
+        if (rules.OnWhoever(kit.Answers) is { Count: > 0 } answers) effects.Add("on_hit_as_target_to_performer_effects," + string.Join(",", answers));
         rules.Add("ActorDataEffects", Id, effects.ToArray());
 
         var tags = new List<string> { "monster" };
@@ -295,7 +310,7 @@ public sealed class Dd1Foe
         tags.AddRange(kit.Kinds.Select(MonsterKinds.Tag));
         var kind = new List<string> { "m_Tags," + string.Join(",", tags), "m_Size," + Size, "m_IsTickTriggerValid,True", "m_IsStressTriggerValid,True", "m_IsStallCounted,True" };
         if (kit.NeverStalls) kind.Add("m_IsStallInvalidating,True");
-        if (kit.Untouchable) kind.Add("m_IsTargetable,False");
+        if (kit.Untouchable && !proof) kind.Add("m_IsTargetable,False");
         if (kit.LifeLinkBaseClass != null && foe(kit.LifeLinkBaseClass + "_" + kit.Tier) is { } life)
         {
             kind.Add("m_DeathChainIds," + life);
@@ -303,6 +318,7 @@ public sealed class Dd1Foe
             LivesBy = kit.LifeLinkBaseClass + "_" + kit.Tier;
         }
         if (shifts) kind.Add("m_ActorChangeClassHealType,MAX_HP_DELTA");      // another shape, the same life
+        if (NextBrings.Count > 0) kind.Add("m_DeathFrontActorClassIds," + string.Join(",", NextBrings.Select(foe)));
         if (kit.SharesLife)
         {
             kind.Add("m_DeathChainIds," + string.Join(",", kit.Brood.Select(foe).Where(f => f != null)));

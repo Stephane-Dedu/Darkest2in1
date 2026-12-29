@@ -37,6 +37,7 @@ internal static class Dd1FoeFights
     private static readonly HashSet<uint> JustHurt = new();     // whom a blow has hurt in this turn
     private static readonly HashSet<int> Aimed = new();         // the ranks something will come down on
     private static readonly Dictionary<uint, string> Caught = new();   // heroes an anchor holds, and the trait they had when it caught them
+    private static readonly Dictionary<uint, (string Family, int Life)> Images = new();   // whose death will cost somebody else a life
     private static string _lastSkill;                           // DD1's name of the skill a monster has used in it
     private static Rng _rng = new(1);
     /// <summary>The round the fight is in, from 1, and DD1's name of the skill one of its monsters is using in this turn (null: none).</summary>
@@ -51,8 +52,10 @@ internal static class Dd1FoeFights
         Acting.Clear();
         JustHurt.Clear();
         Caught.Clear();
+        Images.Clear();
         Aimed.Clear();
         Ui.AimSign.Forget(anotherFight: true);
+        Ui.Offering.Forget();
         _lastSkill = null;
         _rng = new Rng(Environment.TickCount);
         _reported = _spent = _carries = false;
@@ -229,6 +232,7 @@ internal static class Dd1FoeFights
             if (Of(Dd2Api.Actor(skillResult.m_PerformerActorGuid)) is not { Deed: { } deed } foe || deed.Id != skillResult.m_SkillId) return;
             _lastSkill = deed.Skill.Dd1.Id;
             foe.Acts();
+            if (foe.Foe.Next != null) _left = Dd2Api.HpFraction(Dd2Api.Actor(skillResult.m_PerformerActorGuid));      // should it end itself now
             _carries |= deed.Skill.Dd1.Teleports;
             if (deed.Skill.Dd1.Aims) AimAt(deed.Targets);
             else if (deed.Skill.Dd1.StrikesTheAimed) Lower();
@@ -250,8 +254,12 @@ internal static class Dd1FoeFights
                 Dd2Combat.CarryOff(Foes(___m_BattleTeams).OrderBy(f => f.Actor.GetFrontRank()).Select(f => new LeftFoe { Monster = f.Foe.Foe.Monster, Life = Dd2Api.HpFraction(f.Actor) }).ToList());
                 return;
             }
+            Costs(___m_BattleTeams);
             foreach (uint one in Next(__instance.GetIsOnLastTurn() ? Dd1Moment.RoundOver : Dd1Moment.TurnOver, ___m_BattleTeams))
+            {
                 EventBattleAddTurn.Trigger(one, 1, isEndRound: false, isValidOnExtraTurn: true);
+                if (Acting.TryGetValue(one, out var foe) && foe.AsksThePlayer) AskWhoGoes(foe, ___m_BattleTeams);
+            }
             JustHurt.Clear();
             _lastSkill = null;
             if (Captive is { } held && Dd1FoeClasses.Of(held.Pot.ActorDataId) is { } pot) DrawnFoes.Simmers(pot);
@@ -291,6 +299,64 @@ internal static class Dd1FoeFights
             foreach (uint one in Next(Dd1Moment.RoundStarts, ___m_BattleTeams))
                 ___m_TurnOrder.Insert(0, new BattleTurnOrderElement(one, BattleTurnType.DYNAMIC));
         }
+    }
+
+    // ---- The Ancestor ----
+
+    private static float _left;             // what was left of its life when a foe with another form to come last acted
+
+    /// <summary>The one no blow can hurt, how many of his lives he has left, and of how many.</summary>
+    internal static (uint Guid, int Left, int All)? Lives => FightState.Teams is { } teams && Dd2Combat.InFight
+        && Foes(teams).FirstOrDefault(f => f.Foe.Foe.Next != null && f.Foe.Foe.Untouchable).Actor is { } him
+        ? (him.ActorGuid, Mathf.CeilToInt(Life(him) - .1f), Mathf.RoundToInt(him.CurrentHpMax)) : null;
+
+    // The false images' deaths hurt the one they are images of, and nothing else does. With his last life gone everyone about him goes too, and
+    // he is somebody else.
+    private static void Costs(BattleTeams teams)
+    {
+        var foes = Foes(teams);
+        foreach (var gone in Images.Where(image => foes.All(f => f.Actor.ActorGuid != image.Key)).ToList())
+        {
+            Images.Remove(gone.Key);
+            var (lord, foe) = foes.FirstOrDefault(f => f.Foe.Foe.Family == gone.Value.Family);
+            if (lord == null || Life(lord) <= .02f) continue;
+            Life(lord) = Math.Max(.01f, Life(lord) - gone.Value.Life);
+            EventActorHealthHeal.Trigger(lord.ActorGuid, lord.TeamIndex, 0f, 0f, false, SourceType.STATUS, true);
+            Dd1Audio.Play(Dd1Cries.Event(foe.Foe.Family, "damage"));
+            Plugin.Log.LogInfo($"[forms] {foe.Foe.Monster} has {Life(lord):0} lives left");
+            if (Life(lord) > .02f) continue;
+            foreach (var (other, _) in foes.Where(f => f.Actor != lord && f.Foe.Foe.LivesBy == foe.Foe.Monster)) Give("instant_kill", other, "dd3_next_form");
+            Give("instant_kill", lord, "dd3_next_form");
+            foes = Foes(teams);
+        }
+        foreach (var (actor, foe) in foes) if (foe.Foe.Costs.Life > 0) Images[actor.ActorGuid] = foe.Foe.Costs;
+    }
+
+    /// <summary>It is something else now. Some bring over what was left of their life, but no less than DD1 says.</summary>
+    [HarmonyPatch]
+    private static class NextForm
+    {
+        private static MethodBase TargetMethod() => AccessTools.Method("Assets.Code.Actor.Events.EventActorChangeClass:Trigger");
+
+        private static void Postfix(uint __0, string __2, string __3)
+        {
+            if (!Dd2Combat.InFight || Dd1FoeClasses.Of(__2) is not { Next: not null } was || Dd1FoeClasses.ClassOf(was.Next) != __3 || Dd2Api.Actor(__0) is not { } actor) return;
+            float left = _left;
+            _left = 0f;
+            Plugin.Log.LogInfo($"[forms] {was.Monster} becomes {was.Next}");
+            if (was.NextLife <= 0f) return;
+            Life(actor) = Math.Max(1f, Mathf.Round(actor.CurrentHpMax * Mathf.Clamp01(Math.Max(was.NextLife, left))));
+            EventActorHealthHeal.Trigger(actor.ActorGuid, actor.TeamIndex, 0f, 0f, false, SourceType.STATUS, true);
+        }
+    }
+
+    // The heart takes one of them, and the player says whom. Where nobody can be asked it takes the weakest.
+    private static void AskWhoGoes(Dd1FoeInAction foe, BattleTeams teams)
+    {
+        var heroes = Present(teams).Where(a => a.TeamIndex == BattleTeams.HERO_TEAM_INDEX && !IsCorpse(a)).ToList();
+        if (heroes.Count == 0) return;
+        foe.Named = heroes.OrderBy(Dd2Api.HpFraction).First().ActorGuid;
+        if (Ui.Offering.Ask(heroes.Select(h => h.ActorGuid), named => foe.Named = named)) Plugin.Log.LogInfo("[forms] it asks for one of them");
     }
 
     private static void Give(string effect, ActorInstance to, string why) =>

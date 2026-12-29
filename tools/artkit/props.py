@@ -12,6 +12,7 @@ import numpy as np
 
 import altar
 import crafted
+import flesh
 from things import Paint, Thing, block, lathe, library, shape, take, tube
 
 STAGE = {}          # id -> (maker, where it stands: 'hall', 'room', 'block', 'trap'; 'scenery' is only looked at)
@@ -808,12 +809,53 @@ def shipment_crates():
     return a, used(crate().size(1.05).turn(12).at(-.45, 0, .15), .6)
 
 
+# --- the Locus Beacon ---------------------------------------------------------------------------------------------------
+# Deep in the thing under the manor something has grown a way out of the world: two ribs that lean together, teeth all along
+# them, and between them a night with stars. Whatever holds the ribs up is still alive.
+
+RIBS = [(-1.04, -.12, .02), (-1.27, .52, .0), (-1.36, 1.16, -.03), (-1.24, 1.84, -.05), (-.90, 2.46, -.05), (-.38, 2.98, -.02), (.20, 3.36, .06)]
+
+
+def _ribs(spent):
+    out, seed = Thing([]), 0
+    for side, bone in ((-1, 1.), (1, .93)):
+        line = flesh.line([(-side * x * bone, y * (1.0 if side < 0 else .955), z + (.0 if side < 0 else .13)) for x, y, z in RIBS], .09)
+        t = np.linspace(0, 1, len(line))
+        thick = .205 * (1 - t) ** .62 + .016 + .018 * np.sin(t * 34) * (1 - t)
+        rib = crafted._along(tube(line, thick, crafted.bone_paint().paint('rib'), 12))
+        out += rib + crafted.inked(rib, .020)
+        for k, at in enumerate(np.linspace(.13, .80, 8)):                        # its teeth, into the opening
+            i = int(at * (len(line) - 1))
+            inward = np.array([np.sign(-line[i][0]) if abs(line[i][0]) > .2 else side, (.10 - .75 * max(0, at - .45)), -.12])
+            tooth = crafted.fang(line[i] + inward * thick[i] * .55, inward, (.34 if k % 2 else .52) * (1.12 - .55 * at), .062 - .024 * at, bend=-.10)
+            out += tooth + crafted.inked(tooth, .012)
+    return out
+
+
 @prop('teleporter', kind='room')
 def teleporter():
-    ring = loose('common', 'common_story_cosmic_prefab', 26, 'academic_study', yaw=180, least=24).size(1.95, 1.8, 1.8)
-    rocks = part('common', 'barricade_military_decor_rocks_02', yaw=180)
-    a = ring.tint(1.2) + rocks.size(1.2, .8, 1).at(0, 0, .3)
-    return a + crafted.vortex([(-.84, .02), (.84, .02), (.84, 2.40), (.55, 2.86), (0, 3.22), (-.55, 2.86), (-.84, 2.40)]), a.tint(.6)
+    from belly import raw                                   # whose walls it stands in
+    coats = [raw('skin', k) for k in (0, 1)]
+    inner = [(-.92, .0), (-1.16, .52), (-1.25, 1.16), (-1.14, 1.80), (-.82, 2.38), (-.34, 2.84), (.02, 3.04), (.32, 2.80), (.78, 2.30), (1.06, 1.72), (1.16, 1.10), (1.08, .50), (.86, .0)]
+
+    def arms(low):
+        out = Thing([])
+        for k, (points, thick) in enumerate((
+                ([(-1.75, -.10, -.18), (-1.62, .34, -.30), (-1.20, .66, -.34), (-.98, 1.10, -.12), (-1.34, 1.52, .16), (-1.58, 1.98, -.06), (-1.30, 2.40, -.32), (-.98, 2.34, -.34)], .150),
+                ([(1.70, -.10, -.10), (1.50, .40, -.28), (1.06, .62, -.30), (.88, 1.04, -.06), (1.26, 1.36, .24), (1.60, 1.78, .06), (1.78, 2.30, -.14), (1.58, 2.62, -.24)], .140),
+                ([(-.62, -.10, -.42), (-.95, .16, -.52), (-1.42, .20, -.44), (-1.86, .44, -.30), (-2.02, .86, -.22), (-1.80, 1.10, -.22)], .100),
+                ([(.70, -.10, -.40), (1.08, .14, -.50), (1.58, .16, -.40), (1.96, .46, -.28), (2.00, .92, -.20), (1.74, 1.02, -.20)], .096))):
+            if low:                                         # they have let go
+                points = [(x * 1.06, y * (.62 if k > 1 else .72), z) for x, y, z in points]
+            body, _ = flesh.arm(points, thick, belly=(-np.sign(points[0][0]), 0, -.4), name=f'arm {k}', seed=k, coat=coats[k % 2], dark=.36)
+            out += body
+        return out
+    foot = Thing([])
+    for name, size, yaw, x, z in (('farm_floor_meat', .30, 15, -1.12, -.10), ('farm_floor_meat', .28, -150, 1.10, -.05), ('farm_floor_meat', .24, 70, .1, .30)):
+        foot += part('farm', name, yaw=yaw).size(size).at(x, -.05, z)
+    lit = _ribs(False) + arms(False) + foot + crafted.night(inner)
+    dead = _ribs(True) + arms(True) + foot + crafted.night(inner, spent=True)
+    return lit, dead.tint(.72)
 
 
 @prop('beacon', kind='room')

@@ -182,6 +182,8 @@ internal sealed class UiRoot : MonoBehaviour
                         PassHint.Draw();
                         CaptiveSign.Draw();
                         AimSign.Draw();
+                        LivesSign.Draw();
+                        Offering.Draw();
                     }
                     _crawl.DrawTalkInFight();
                     Gui.DrawAnnouncement();

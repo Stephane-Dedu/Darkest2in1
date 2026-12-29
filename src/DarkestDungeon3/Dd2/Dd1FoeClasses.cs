@@ -126,7 +126,8 @@ internal static class Dd1FoeClasses
                 OwnRules.Add("ActorDataClass", his.Id, his.Rules.First(r => r.Kind == "ActorDataClass" && r.Id == his.Id).Text);
         // Some call each other: DD2 hears of every class before it learns an effect that names one.
         foreach (var foe in all)
-            foreach (var (kind, id, text) in foe.Rules.Where(r => IsClass(foe, r.Id) && r.Kind != "ActorDataEffects")) OwnRules.Add(kind, id, text);
+            foreach (var (kind, id, text) in foe.Rules.Where(r => IsClass(foe, r.Id) && r.Kind != "ActorDataEffects"))
+                OwnRules.Add(kind, id, string.Join("\n", text.Split('\n').Where(l => !l.StartsWith("m_DeathFrontActorClassIds,", StringComparison.Ordinal))));      // whom it brings along may be unknown yet
         foreach (var foe in all)
         {
             foreach (var (kind, id, text) in foe.Rules)
@@ -136,6 +137,8 @@ internal static class Dd1FoeClasses
         }
         // A pot that is struck down is a pot with nobody in it, not a corpse.
         foreach (var pot in all.Where(f => f.Empty != null)) Made[pot.Id].m_DeathClassResource = Made[Foes.ClassOf(pot.Empty)];
+        // Nor does it end with everybody whose life is out.
+        foreach (var form in all.Where(f => f.Next != null)) Made[form.Id].m_DeathClassResource = Made[Foes.ClassOf(form.Next)];
         foreach (var (token, like) in new[] { (Dd1FoeRules.Enthralled, "daze"), (Dd1FoeRules.Anchored, "immobilize") })
             if (OwnRules.Has("Token", token) && Signs.Add(token)) OwnTokens.Add(token, like);
     }

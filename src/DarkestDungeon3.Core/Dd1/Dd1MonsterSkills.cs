@@ -41,6 +41,9 @@ public sealed class SkillShape
     /// <summary>It carries the whole party off to another place, and the fight is left as it stands (type "teleport").</summary>
     public bool Teleports;
 
+    /// <summary>The player says whom it strikes (`is_user_selected_targets`: the heart asks for one of the four).</summary>
+    public bool PlayerChooses;
+
     /// <summary>"friendly", "ranged" or "melee".</summary>
     public string Kind => Friendly ? "friendly" : Ranged ? "ranged" : "melee";
 
@@ -107,6 +110,7 @@ public static class Dd1MonsterSkills
                 ExtraTargetsChance = r.Float("extra_targets_chance"),
                 CanBeRiposted = !Denied(r, "can_be_riposted"),
                 SelfTargetValid = !Denied(r, "self_target_valid"),
+                PlayerChooses = string.Equals(r.Str("is_user_selected_targets"), "true", StringComparison.OrdinalIgnoreCase),
             });
         }
         return skills;

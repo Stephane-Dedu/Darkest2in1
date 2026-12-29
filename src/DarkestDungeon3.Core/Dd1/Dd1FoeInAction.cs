@@ -31,6 +31,9 @@ public sealed class Dd1FoeInAction
     public Dd1Foe Foe { get; }
     /// <summary>What it does this turn, once it has decided.</summary>
     public Dd1FoeDeed Deed { get; private set; }
+    /// <summary>Its next turn is for a skill whose victim the player names, and who that is.</summary>
+    public bool AsksThePlayer => !string.IsNullOrEmpty(_extra) && Foe.Skills.Any(s => s.Dd1.Id == _extra && s.Dd1.PlayerChooses);
+    public uint? Named { get; set; }
 
     /// <summary>A new round.</summary>
     public void RoundStarts()
@@ -82,7 +85,8 @@ public sealed class Dd1FoeInAction
         var (chosen, targets) = ready.First(s => s.Skill.Dd1 == choice.Skill);
         // A blow at everybody strikes those who lie there with the others.
         if (chosen.Dd1.AllTargets) targets = open.First(s => s.Skill == chosen).Targets;
-        return Deed = new Dd1FoeDeed { Skill = chosen, Id = chosen.Way(fighters, rng), Targets = Struck(chosen.Dd1, choice.Target, targets, rng) };
+        var meant = chosen.Dd1.PlayerChooses && targets.FirstOrDefault(t => t.Id == Named) is { } named ? named : choice.Target;
+        return Deed = new Dd1FoeDeed { Skill = chosen, Id = chosen.Way(fighters, rng), Targets = Struck(chosen.Dd1, meant, targets, rng) };
     }
 
     // Nobody it could strike is alive: it clears the way to those behind.
