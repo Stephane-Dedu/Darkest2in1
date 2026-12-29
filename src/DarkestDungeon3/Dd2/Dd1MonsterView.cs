@@ -38,6 +38,7 @@ internal static class Dd1MonsterView
         public string Family;       // skeleton_arbalist
         public char Tier;
         public string Dd2Class;
+        public PrinceFigure Prince;
         public Dd1HeroArt HeroArt;   // presentation only: player skills/stats/names are never converted
         public uint Guid;
         public CombatActorBhv Actor;
@@ -187,6 +188,8 @@ internal static class Dd1MonsterView
     /// <summary>DD1's skill list for the monster: each skill's attack pose, its own effect and the effect on its target.</summary>
     private static void ReadArt(Monster m)
     {
+        if (m.HeroArt == null && m.Family == "swine_prince" && !FadedMemory.Active(Driver.Instance?.Expedition))
+            m.Prince = PrinceFigure.Begin(m.Family);
         m.Skills = new List<(string, string, string, string)>();
         try
         {
@@ -217,7 +220,7 @@ internal static class Dd1MonsterView
         _worldPerUnit = 0f;
         if (_quad != null) UnityEngine.Object.Destroy(_quad);
         _quad = null;
-        foreach (var m in Line) { Show(m); GiveBackDd2Skills(m); }
+        foreach (var m in Line) { m.Prince?.Release(); Show(m); GiveBackDd2Skills(m); }
         Line.Clear();
         _bound = false;
         BindPoll.Reset();
@@ -718,8 +721,6 @@ internal static class Dd1MonsterView
         if (rig == null) { Note(m, "no DD1 animation files"); return false; }
         if (m.Clip == null) m.Clip = rig.Skeleton.Animation("combat")?.Name ?? rig.Skeleton.Animations.FirstOrDefault()?.Name;
         string skin = rig.Skeleton.Skins.Keys.FirstOrDefault(k => string.Equals(k, m.Tier.ToString(), StringComparison.OrdinalIgnoreCase));
-        var pieces = rig.Skeleton.Pose(rig.Atlas, m.Clip, t, m.Loop, skin: skin);
-        if (pieces.Count == 0) { Note(m, $"empty pose ({m.Anim}/{m.Clip})"); return false; }
 
         // One world size per DD1 unit for the whole line-up (the median over the stand-ins, a fifth smaller), so
         // DD1's own proportions between its monsters stay.
@@ -736,7 +737,22 @@ internal static class Dd1MonsterView
         float bodyPx = (idle?.Height ?? 0) * scale;
         m.Scale = scale;
         m.Feet = feet;
-        if (!DrawPieces(rig, pieces, feet.x, Screen.height - feet.y, scale, flipX: m.HeroArt == null, light)) { Note(m, "no atlas page textures"); return false; }
+        // The older DD1 encounter path uses a screen overlay. Send the Prince to the camera directly,
+        // retaining screen-space anchors for DD1 effects and the sprite if the private model is absent.
+        bool modeled = false;
+        if (m.Prince != null)
+        {
+            int layer = Dd1Backdrop.Ready && cam == Dd1Backdrop.SceneCamera ? Dd1Backdrop.QuadLayer : LayerMask.NameToLayer("Characters");
+            if (layer >= 0 && (cam.cullingMask & (1 << layer)) != 0)
+                modeled = m.Prince.Draw(PrinceMotion.ActionFor(m.Anim, m.Dead), t, anchor,
+                    Core.Dungeon.HeroLight.None.Dimmed(light), 1f, cam, layer);
+        }
+        if (!modeled)
+        {
+            var pieces = rig.Skeleton.Pose(rig.Atlas, m.Clip, t, m.Loop, skin: skin);
+            if (pieces.Count == 0) { Note(m, $"empty pose ({m.Anim}/{m.Clip})"); return false; }
+            if (!DrawPieces(rig, pieces, feet.x, Screen.height - feet.y, scale, flipX: m.HeroArt == null, light)) { Note(m, "no atlas page textures"); return false; }
+        }
         Note(m, $"drawn, over {m.Dd2Class} with {cam.name} at ({feet.x:0},{feet.y:0}): {bodyPx:0} px tall, scale {scale:0.00}");
         Hide(m);   // only once DD1's art is really on screen
         // DD2 keeps adding parts to the model after the fight starts (seen in game: the DD2 spiders stayed drawn in

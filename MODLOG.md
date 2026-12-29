@@ -14089,3 +14089,13 @@ creatures, whole, with their skills, bodies and sounds:
 ## 29 December 2026 · Scenery tools
 
 The wall audit now accepts `--loose` for overrides and reads unpacked scenes. Shared Mountain camp and gate files count once. The BC7 writer pads each mip to whole blocks while preserving the original page dimensions. All 14 art kit tests passed. A read-only audit found 33 visible part views across five installed scenes.
+
+## 29 December 2026 · The Prince at the altar
+
+The PC had build `930c376`. GitHub main already included Claude's later altar and Mountain work through `166b36e`. Only `foes.json` and `zones.json` changed in the game data since that build.
+
+- `PrinceFigure` uses the owner's private mesh in the Swine Prince's drawn encounters. `DrawnFoes` still owns actor visibility, movement, timing, light, sounds and bursts. The older `Dd1MonsterView` path keeps its effect anchors. The piglet and native DD2 encounters are unchanged. No option was added.
+- Under `HeroModelFolder/swine_prince` the local pair is `prince.png` (2048 square, sRGB) and `prince.bin` (DD3P). Read little-endian magic DD3P, four 32-bit integers for version 1, vertex count, triangle count and 13 poses, then float32 UV pairs, uint16 index triples and 13 arrays of float32 XYZ positions. Feet at zero, Y up, X right. Missing files, rejected data or failed rendering leave DD1's drawing available.
+- The private conversion of `unname.glb` has 39,111 vertices and 76,673 triangles. Poses 0–1 breathe, 2–5 swing the cleaver, 6–8 swipe, 9–10 recoil and guard, 11–12 collapse. The blind attack uses the claw. Both marked attacks and the enraged strike use the cleaver. Death takes precedence over defend. The private preview uses the same pose samples as the plugin.
+- The sound test was querying crow miss events for every drawn family, including the Ancestor. It now checks the actual family and the Prince, excluding actions with no miss recording. Lair tests compare all boss fields across concurrent reloads of the shared zone table.
+- Offline Windows checks passed 2,088 Core and 270 Ui tests. Live camera framing, contact timing and light still need the owner's playthrough.

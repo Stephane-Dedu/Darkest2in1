@@ -64,13 +64,17 @@ public class SoundCoverageTests
     public void WhomDd2HasNoBodyForIsHeardAsDd1RecordedIt()
     {
         // Their body is DD2's and says nothing (DrawnFoes).
-        var foes = Dd1FoeBodies.Load(Path.Combine(Plugin, "..", "..", "data", "foes.json")).All.Where(foe => foe.Value.Drawn).ToList();
+        var foes = Dd1FoeBodies.Load(Path.Combine(Plugin, "..", "..", "data", "foes.json")).All
+            .Where(foe => foe.Value.Drawn || foe.Key == "swine_prince").ToList();
         Assert.NotEmpty(foes);
         // DD1 recorded no death for the Ancestor: he becomes another each time, and that is heard. The nothing about him makes no sound at all.
         bool Silent(string family, string sound) => family.StartsWith("ancestor_") && (sound == "vo_death" || family == "ancestor_nebula");
         AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Concat(new[] { "vo_hurt", "vo_death" }).Where(sound => !Silent(foe.Key, sound)).Select(sound => $"/char/enemy/{foe.Key}_{sound}")));
         AllHeard(new[] { "small_kill_self", "big_kill_self", "pod_pod_die" }.Select(change => "/char/enemy/ancestor_" + change));
-        AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys.Where(skill => skill != "escape")).Select(skill => $"/char/enemy/crow_{skill}_miss"));
+        // The Shrieker's escape, the Ancestor's summons and heal, and the pod's death have no miss recording.
+        AllHeard(foes.SelectMany(foe => foe.Value.Skills.Keys
+            .Where(skill => skill is not ("escape" or "pod_die" or "summon_perfect" or "summon_mixed" or "summon_flawed" or "ancestor_aoe_heal"))
+            .Select(skill => $"/char/enemy/{foe.Key}_{skill}_miss")));
     }
 
     [Fact]

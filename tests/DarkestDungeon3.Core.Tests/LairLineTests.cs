@@ -185,7 +185,8 @@ public class LairLineTests
                 var tale = Dd1.Goals.Plot.Single(p => p.Id == quest.Tale);
                 Assert.Equal(1, tale.Difficulty);
                 Assert.Contains(tale.GoalIds, g => Dd1.Goals.Goals[g].MonsterClasses.Any(m => group.Any(n => Dd1Bestiary.Split(n).Family == Dd1Bestiary.Split(m).Family)));
-                Assert.Same(boss, Altar.Boss(quest));
+                // Other tests reload the shared ZoneBase while this test builds encounters.
+                Assert.Equivalent(boss, Altar.Boss(quest), strict: true);
             }
     }
 
@@ -235,7 +236,7 @@ public class LairLineTests
             {
                 var quest = new QuestOffer { Dungeon = zone, Type = "kill_boss", IsPlot = true, PlotId = boss.QuestId(zone, boss.Tiers[0]), BossId = boss.Key };
                 Assert.StartsWith("room-", boss.Place);
-                Assert.Same(ZoneBase.BossOf(quest), boss);
+                Assert.Equivalent(boss, ZoneBase.BossOf(quest), strict: true);
                 Assert.StartsWith("Kill the ", QuestText.Name(quest, none));
                 Assert.True(letters.Add(QuestText.Description(quest, none)), boss.Key);
                 Assert.DoesNotContain("_", QuestText.Boss(boss.Key));

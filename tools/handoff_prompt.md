@@ -1,21 +1,21 @@
-# Handoff, 28 December 2026 (evening edition)
+# Handoff, 29 December 2026
 
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten entries, search the rest), the checklist is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are
 in `tools/handoff_history.md`.
 
-## Now (28 December, 14:50; a wake-up message starts here)
+## Now (29 December)
 Carry on without asking, commit and push often, install only while the game is closed.
-1. **Installed 28 December, 14:46:** build `af2371a` (plugin, `data/zones.json`). Back: `*.59932f4-rollback` beside the plugin, older ones too.
+1. **PC baseline** was `930c376`. The update includes the rest of Claude's work through `166b36e` and the private 3D Swine Prince. Check the installed DLL's ProductVersion for the deployed commit. Rollback files live under `local-art/SwinePrince-Pilot/rollback-930c376` outside Git.
 2. **The owner played last** at 11:58 to 12:05 with build `a60468f`: one fight with the Highwayman, no error, 10.7 ms a frame. Their word on the pilot is awaited; if they like it, the other heroes follow.
 3. **New since then:** bosses and visitors as strong as the quest's level asks; a second boss in each region, each boss in a place of its own; saving on a thread of its own; bodies learnt while nobody strikes; the
    Shieldbreaker's points welded.
 4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). Put both beside his export in `game\PrivateHeroModels\sir_vilhelm\`.
-5. **Next:** the Darkest Dungeon's four quests in places of their own, then the list below.
+5. **Next** check the owner's Foetor altar fight for `[drawn] Swine Prince in 3D`, the mark, both swings, recoil and death. The private pair `prince.bin` and `prince.png` goes under `HeroModelFolder/swine_prince`. The fallback is automatic. Keep the model, paint and previews out of Git.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
-- **Source**: `main`, which holds Codex's branch `codex/expedition-continuation` too. Leave the old `mod` checkout on the PC and its local changes intact.
-- Last checks, in the cloud: Core 1,956 of 1,956, Ui 269 of 270 (one needs Windows), 119 hooks fit and the same 15 cannot be checked under Mono.
+- **Source** on the PC is the `dd3-codex` worktree on `codex/expedition-continuation`. Push and fast-forward GitHub main after verification. Leave the old `mod` checkout and its local changes intact.
+- Last checks on Windows passed all 2,088 Core and 270 Ui tests. The Prince preview uses the exported mesh and the compiled motion sampler. No game launch. The cloud Mono patch checker needs its separate Linux workspace.
 - `[?]` in PARITY means built and checked on drawn pictures or on the bench, not yet confirmed by the owner. Most of December is `[?]`.
 
 ## The owner's words that rule now
@@ -53,7 +53,7 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **The Darkest Dungeon's four quests** in places of their own, played through: DD2's cult arenas and the five bosses of its Mountain.
+2. **The Darkest Dungeon's four quests** are implemented through `166b36e`. Check the remaining private Mountain scenery packs on the PC and await the owner's playthrough.
 3. Lairs built for the bosses alone, from DD2's own arenas; more rooms; the Sluice.
 4. The brigands' attack on the town. DD1's rules still missing: trinkets against one kind of monster and for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`, "monsterType"), experienced recruits
    with trained skills and steel, a town that stands still when a quest did not count, DD1's question before the provisioner.

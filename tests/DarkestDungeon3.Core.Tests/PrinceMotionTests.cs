@@ -1,0 +1,163 @@
+using DarkestDungeon3.Core.Dd1;
+
+namespace DarkestDungeon3.Core.Tests;
+
+public class PrinceMotionTests
+{
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
+    public void PlaysTheActionForEachOfThePrincesOwnSkills(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "swine_prince", tier);
+        Assert.NotNull(art);
+        foreach (var skill in new[] { "obliterate_marked_one", "obliterate_marked_two", "obliterate_enraged" })
+            Assert.Equal("cleaver", PrinceMotion.ActionFor(art.Of(skill).Pose, false));
+        Assert.Equal("claw", PrinceMotion.ActionFor(art.Of("obliterate_blind").Pose, false));
+        Assert.Equal("idle", PrinceMotion.ActionFor("combat", false));
+        Assert.Equal("hurt", PrinceMotion.ActionFor("defend", false));
+        Assert.Equal("death", PrinceMotion.ActionFor("defend", true));
+    }
+
+    // One asymmetric triangle. Each pose has a different first vertex.
+    private static byte[] Triangle()
+    {
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        writer.Write("DD3P"u8);
+        writer.Write(1u);
+        writer.Write(3u);
+        writer.Write(1u);
+        writer.Write(13u);
+        foreach (float f in new[] { 0f, .25f, .75f, 1f, 1f, 0f }) writer.Write(f);
+        foreach (ushort index in new ushort[] { 2, 0, 1 }) writer.Write(index);
+        for (int i = 0; i < 13; i++)
+            foreach (float f in new[] { i * .25f, -4f, 4f, 0f, 1f, 0f, 1f, 0f, 0f }) writer.Write(f);
+        return buffer.ToArray();
+    }
+
+    private sealed class Chunks(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+        public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, 3));
+        public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(buffer.Length, 3)]);
+    }
+
+    [Fact]
+    public void ReadsUnityCoordinatesWithoutFlippingTheWindingOrUvAndLeavesTheStreamOpen()
+    {
+        using var source = new Chunks(Triangle());
+        var mesh = PrinceMotion.Read(source);
+        Assert.True(source.CanRead);
+        Assert.Equal(new[] { 0f, .25f, .75f, 1f, 1f, 0f }, mesh.UV);
+        Assert.Equal(new[] { 2, 0, 1 }, mesh.Indices);
+        Assert.Equal(13, mesh.Poses.Length);
+        for (int i = 0; i < mesh.Poses.Length; i++)
+            Assert.Equal(new[] { i * .25f, -4f, 4f, 0f, 1f, 0f, 1f, 0f, 0f }, mesh.Poses[i]);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(4, 2)]
+    [InlineData(8, 2)]
+    [InlineData(8, 65536)]
+    [InlineData(8, -1)]
+    [InlineData(12, 0)]
+    [InlineData(12, 150001)]
+    [InlineData(16, 12)]
+    [InlineData(16, 14)]
+    [InlineData(44, 3)]
+    public void RejectsWrongFormatCountsAndOutOfBoundsIndices(int offset, int value)
+    {
+        var data = Triangle();
+        BitConverter.GetBytes(value).CopyTo(data, offset);
+        Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new Chunks(data)));
+    }
+
+    [Theory]
+    [InlineData(20, -.01f)]
+    [InlineData(40, 1.01f)]
+    [InlineData(24, float.NaN)]
+    [InlineData(50, -4.01f)]
+    [InlineData(54, 4.01f)]
+    [InlineData(58, float.PositiveInfinity)]
+    [InlineData(514, float.NaN)]
+    public void RejectsBadCoordinatesAnywhereInTheStream(int offset, float value)
+    {
+        var data = Triangle();
+        BitConverter.GetBytes(value).CopyTo(data, offset);
+        Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new MemoryStream(data)));
+    }
+
+    [Fact]
+    public void RequiresExactlyTheDeclaredBytesWithOrWithoutSeeking()
+    {
+        var data = Triangle();
+        foreach (var bad in new[] { data[..3], data[..19], data[..39], data[..47], data[..^1], data.Append((byte)0).ToArray() })
+        {
+            Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new MemoryStream(bad)));
+            Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new Chunks(bad)));
+        }
+    }
+
+    [Theory]
+    [InlineData("cleaver", .22f, 2)]
+    [InlineData("cleaver", .29f, 3)]
+    [InlineData("cleaver", .34f, 4)]
+    [InlineData("cleaver", .50f, 4)]
+    [InlineData("cleaver", .64f, 5)]
+    [InlineData("cleaver", .82f, 4)]
+    [InlineData("cleaver", .94f, 3)]
+    [InlineData("cleaver", 1.06f, 2)]
+    [InlineData("cleaver", 1.25f, 0)]
+    [InlineData("claw", .19f, 6)]
+    [InlineData("claw", .28f, 7)]
+    [InlineData("claw", .44f, 7)]
+    [InlineData("claw", .68f, 8)]
+    [InlineData("claw", 1.25f, 0)]
+    [InlineData("hurt", .10f, 9)]
+    [InlineData("hurt", .37f, 10)]
+    [InlineData("hurt", .85f, 0)]
+    [InlineData("death", .15f, 9)]
+    [InlineData("death", 1.04f, 11)]
+    [InlineData("death", 1.8f, 12)]
+    [InlineData("death", 80f, 12)]
+    [InlineData("idle", 1.35f, 1)]
+    [InlineData("idle", 3f, 0)]
+    public void KeyPosesAndContacts(string action, float at, int pose)
+    {
+        var motion = PrinceMotion.Read(new MemoryStream(Triangle()));
+        Assert.Equal((pose, pose, 0f), motion.Sample(action, at));
+    }
+
+    [Fact]
+    public void BreathingLoopsSmoothlyAndOnlyTheIdleRepeats()
+    {
+        var motion = PrinceMotion.Read(new MemoryStream(Triangle()));
+        Assert.Equal((0, 1, .5f), motion.Sample("idle", .675f));
+        Assert.Equal(motion.Sample("idle", .5f), motion.Sample("idle", 3.5f));
+        Assert.Equal(motion.Sample("idle", .5f), motion.Sample("unknown", .5f));
+        Assert.Equal((0, 0, 0f), motion.Sample("claw", 3.5f));
+        Assert.Equal((0, 0, 0f), motion.Sample("death", -1));
+        Assert.Equal((0, 0, 0f), motion.Sample("hurt", float.NaN));
+        var swing = motion.Sample("cleaver", .315f);
+        Assert.Equal((3, 4), (swing.From, swing.To));
+        Assert.Equal(.5f, swing.Blend, 5);
+    }
+
+    [Fact]
+    public void SamplingDoesNotAllocatePerFrame()
+    {
+        var motion = PrinceMotion.Read(new MemoryStream(Triangle()));
+        string[] actions = { "idle", "cleaver", "claw", "hurt", "death" };
+        foreach (var action in actions) motion.Sample(action, .05f);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        float total = 0;
+        for (int frame = 0; frame < 600; frame++)
+            foreach (var action in actions) total += motion.Sample(action, frame / 120f).Blend;
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.True(total > 0);
+        Assert.Equal(0, allocated);
+    }
+}
