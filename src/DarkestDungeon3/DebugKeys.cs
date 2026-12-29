@@ -41,6 +41,12 @@ public class DebugKeys : MonoBehaviour
                 Plugin.PaintedScenery.Value = !Plugin.PaintedScenery.Value;
                 Plugin.Log.LogInfo("[F7] repainted scenery " + (Plugin.PaintedScenery.Value ? "on" : "off"));
             }
+            // Ctrl+1 to 8: a test fight with one of DD1's bosses; Ctrl+Shift: with one of DD2's (Driver.DebugBossFight). The row above
+            // the letters, by place, so the keys are the same on every keyboard.
+            if (kb.ctrlKey.isPressed && !kb.altKey.isPressed)
+                for (int i = 0; i < 8; i++)
+                    if (kb[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame)
+                        Runtime.Driver.Instance?.DebugBossFight(i, dd1s: !kb.shiftKey.isPressed);
             if (kb.f8Key.wasPressedThisFrame) DumpState();
             if (kb.f9Key.wasPressedThisFrame) StartTestCombat();
             if (kb.f10Key.wasPressedThisFrame && kb.ctrlKey.isPressed) KillFront();

@@ -93,6 +93,9 @@ independent. Do not move contracts into a separate strip below the map.
 - Debug keys (see MODLOG): F3 walk to a battle, F4/Shift+F4 test estate setup / open the Darkest Dungeon, F5 camp,
   F10 win the fight, Shift+F10 front enemy to 1 HP, Ctrl+F10 kill the front enemy as a skill kill, F11/Shift+F11 fight
   here (full pack).
+- Boss test fights (`BossTrial`), on an expedition in one of DD2's regions, estates 2, 9 and 10 only, no loot and no progress:
+  Ctrl+1 Necromancer, 2 Prophet, 3 Swine Prince, 4 Flesh, 5 Hag, 6 Brigand cannon, 7 Siren, 8 Drowned Crew. Ctrl+Shift+1
+  Librarian, 2 Exemplar, 3 Harvest Child, 4 Meat Hook, 5 Dreaming General, 6 Mother of Threads, 7 Leviathan, 8 Archduke.
 - Git Bash eats `\\n` in heredocs: write patch scripts with the Write tool.
 
 ## Skills (universal-modder plugin)

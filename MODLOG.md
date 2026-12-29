@@ -14128,3 +14128,10 @@ The owner's second GLB contained separate parts in the layout of the Necromancer
 - The Flesh's spine, heart and rear were painted again with ink quilted from the owner's head model (`ink.py`, `flesh.py`). Shapes and motion are unchanged. The owner's game has the new pairs since 29 December; the old ones are in `local-art/DD3-Studio/output/game-backup-29-dec`.
 - Known: backs are invented; a view straight from the side is the weakest; the Siren's far upper arm was never drawn, so her strikes keep it close to rest.
 - Checked: the exports against the rules of `BossMotion.Read`, drawn previews of the poses, the preview pages in Chrome, `python tools/dd3studio/test_studio.py`. **Not checked: the C# build and the Core and Ui suites** (no .NET on that machine). No game launch.
+
+## 29 December 2026 · Keys that call any boss (branch claude/bosses-3d)
+
+- On an expedition in one of DD2's regions, estates 2, 9 and 10 only: Ctrl+1 to 8 call DD1's bosses (Necromancer, Prophet, Swine Prince, Flesh, Hag, Brigand cannon, Siren, Drowned Crew), Ctrl+Shift+1 to 8 DD2's (Librarian, Exemplar, Harvest Child, Meat Hook, Dreaming General, Mother of Threads, Leviathan, Archduke). The row above the letters, by place, on every keyboard.
+- `BossTrial` (Core) takes the bosses from `zones.json` in the order they stand there, with the group and battle their own quest of this difficulty has. DD1's come out of the dark as from an altar, so `DrawnFoes` and the private 3D models show them.
+- `Driver.DebugBossFight` starts it. No checkpoint is written, so a restarted game comes back to the expedition and not to the fight. `Crawl.EndTrial` ends it without spoils, and room, altar and quest stay as they were. Wounds, stress, used supplies and deaths are real, and a party that falls ends the expedition as always.
+- Tests: `BossTrialTests`. **Not built or run yet** (no .NET on the machine it was written on). Check in game: the first call of a boss from another region (its body is learnt then), and the way back into the corridor.

@@ -550,6 +550,13 @@ public sealed class Crawl
         return true;
     }
 
+    /// <summary>A test fight (<see cref="BossTrial"/>) is over, however it went: no spoils, and whoever and whatever waits here still does.</summary>
+    public void EndTrial()
+    {
+        State.FightCheckpoint = null;
+        State.ProvisionsConsumed.Clear();
+    }
+
     /// <param name="fallen">What heroes wore who fell in this fight. DD1 lays it among the spoils.</param>
     public List<CrawlEvent> ResolveBattle(IEnumerable<string> fallen = null)
     {

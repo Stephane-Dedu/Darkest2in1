@@ -717,14 +717,37 @@ internal sealed partial class Driver : MonoBehaviour
         StartFight(FightKind.Hall, heroesSurprised: heroes, monstersSurprised: !heroes);
     }
 
+    private BossTrial _calling, _trial;   // the test fight being started, and the one that is on; null for every other
+
+    /// <summary>Testing (Ctrl+1 to 8 for DD1's bosses, with Shift for DD2's): a fight with that boss right here, as strong as
+    /// this quest is hard. The expedition does not count it. Test estates only.</summary>
+    public void DebugBossFight(int number, bool dd1s)
+    {
+        if (Phase != Phase.Crawling || Expedition == null) { Plugin.Log.LogInfo("[boss] start an expedition first"); return; }
+        if (!BossTrial.Allowed(S.SavePath)) { Say("Boss test fights only work on the test estates (2, 9 and 10)."); return; }
+        if (!ZoneBase.IsExtra(Expedition.Quest.Dungeon)) { Say("Boss test fights need one of DD2's regions."); return; }
+        if (!Crawl.CanNavigate || Crawl.FightWaiting || FadedMemory.Active(Expedition) || ExpeditionFight.Current(Expedition) != null)
+        {
+            Say("Finish what is happening here first, then call the boss.");
+            return;
+        }
+        var bosses = BossTrial.All(S.Zones, dd1s);
+        if (number < 0 || number >= bosses.Count) return;
+        StopWalking();
+        _calling = bosses[number];
+        Say($"Test fight: the {QuestText.Boss(_calling.Boss.Key)}.");
+        try { StartFight(FightKind.Boss, heroesSurprised: false); }
+        finally { _calling = null; }
+    }
+
     private void StartFight(FightKind kind, bool heroesSurprised, bool monstersSurprised = false)
     {
         var quest = Expedition.Quest;
         var rng = new Rng(Expedition.Seed * 7 + Expedition.BattlesWon * 131 + Expedition.StepsTaken);
-        var plan = S.Zones.Plan(quest.Dungeon, quest.Difficulty, kind, rng, quest.BossId);
-        if (quest.MapName == Core.Dungeon.PlotMap.Opening && plan.NativePresentation) plan.Enemies = S.Zones.OldRoadEnemies(kind);
+        var plan = _calling?.Plan(S.Zones, quest.Difficulty, rng) ?? S.Zones.Plan(quest.Dungeon, quest.Difficulty, kind, rng, quest.BossId);
+        if (_calling == null && quest.MapName == Core.Dungeon.PlotMap.Opening && plan.NativePresentation) plan.Enemies = S.Zones.OldRoadEnemies(kind);
         if (_exportedBossFight) plan.Enemies = new List<string> { ExportedBoss.Donor };
-        var checkpoint = _exportedBossFight ? null : ExpeditionFight.Current(Expedition);
+        var checkpoint = _exportedBossFight || _calling != null ? null : ExpeditionFight.Current(Expedition);
         bool memory = FadedMemory.Active(Expedition);
         if (memory && !FadedMemoryController.TryPlan(Expedition, Party, out plan, out _))
         {
@@ -735,6 +758,12 @@ internal sealed partial class Driver : MonoBehaviour
         string visitor = kind == FightKind.Hall && !memory && !_exportedBossFight ? Crawl.Visitor : null;
         var visit = visitor != null && checkpoint == null ? S.Zones.VisitorPlan(quest.Dungeon, quest.Difficulty, visitor, rng) : null;
         plan = visit ?? plan;
+        if (_calling?.Monsters(S.Content.Battles, quest.Difficulty, rng) is { } called)
+        {
+            plan.Enemies = Dd1FoeClasses.HaveBodies(called) ? Dd1FoeClasses.Group(called) : null;
+            Plugin.Log.LogInfo($"[boss] [{string.Join(", ", called)}]{(plan.Enemies == null ? " could not be made" : "")}");
+            if (plan.Enemies == null) { Say("This boss could not be made (see the log)."); return; }
+        }
         // DD1's encounter tables pick the monsters. In DD1's regions DD2 look-alikes fight in their place; in DD2's most
         // fights are DD1's groups on bodies of DD2, the rest are the region's own natives. Bosses keep DD2's battles.
         if (visit == null && !memory && !_exportedBossFight && checkpoint == null && kind != FightKind.Boss)
@@ -755,7 +784,7 @@ internal sealed partial class Driver : MonoBehaviour
         }
         // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's
         // and those an altar of the past calls back.
-        else if (kind == FightKind.Boss && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null
+        else if (kind == FightKind.Boss && _calling == null && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null
             && (Crawl.CurrentRoom?.MashName != null || quest.Dungeon == QuestBoard.DarkestDungeon || Altar.Boss(quest) != null)
             && Crawl.FightMonsters("boss") is var named && Dd1FoeClasses.HaveBodies(named))
         {
@@ -768,14 +797,15 @@ internal sealed partial class Driver : MonoBehaviour
             heroesSurprised = checkpoint.HeroesSurprised;
             monstersSurprised = checkpoint.MonstersSurprised;
         }
-        Dd2Combat.WoundedAlready(kind is FightKind.Room or FightKind.Boss or FightKind.Hall ? Crawl.FoesLeft : null);
+        Dd2Combat.WoundedAlready(_calling == null && kind is FightKind.Room or FightKind.Boss or FightKind.Hall ? Crawl.FoesLeft : null);
         CapturePartyState();
         var guids = Standing.Select(Party.Guid).ToList();
         var buffs = Crawl.FightBuffs().Select(b => (Party.Guid(b.Hero), b.Buff)).Where(b => b.Item1 != 0).ToList();
         if (Dd2Combat.Start(plan, guids, Expedition.Light, heroesSurprised, buffs, monstersSurprised,
                 (battle, arena) =>
                 {
-                    if (checkpoint == null && !ExpeditionFight.Record(Expedition, plan, battle, arena, heroesSurprised, monstersSurprised))
+                    // A test fight leaves no checkpoint: a restarted game comes back to the expedition, not to the fight.
+                    if (_calling == null && checkpoint == null && !ExpeditionFight.Record(Expedition, plan, battle, arena, heroesSurprised, monstersSurprised))
                     {
                         Say("The fight is waiting for a complete party checkpoint.");
                         return false;
@@ -794,14 +824,15 @@ internal sealed partial class Driver : MonoBehaviour
                 foreach (var pair in memoryArt) heroArt[pair.Key] = pair.Value;
             if (heroArt.Count > 0 && !Dd1MonsterView.PrepareHeroes(heroArt)) Plugin.Log.LogWarning("[dd1art] DD1 hero sprites could not be prepared");
             Phase = Phase.Fighting;
-            _lair = kind == FightKind.Boss;
-            bool old = _lair && Altar.Boss(quest) != null;
+            _trial = _calling;
+            _lair = kind == FightKind.Boss && _calling == null;
+            bool old = _calling?.Boss.Altar ?? _lair && Altar.Boss(quest) != null;
             if (old)
             {
                 Dd1FoeLooks.FromTheDark();
                 DrawnFoes.AsTheyWere();
             }
-            if (!memory && !old) Ancestor.Fight(quest, _lair, visitor, _lair ? plan.Enemies?.Select(c => Dd1FoeClasses.Of(c)?.Monster).FirstOrDefault(m => m != null) : null);      // of an old boss he spoke when the altar was touched
+            if (!memory && !old && _calling == null) Ancestor.Fight(quest, _lair, visitor, _lair ? plan.Enemies?.Select(c => Dd1FoeClasses.Of(c)?.Monster).FirstOrDefault(m => m != null) : null);      // of an old boss he spoke when the altar was touched
             S.Persist();
         }
         else if (memory) RecoveryFailed("The memory could not open. Retry the saved expedition when the game is ready.");
@@ -812,11 +843,22 @@ internal sealed partial class Driver : MonoBehaviour
     {
         if (Phase != Phase.Fighting) return;
         Expedition.Light = Dd2Api.Torch;
+        var trial = _trial;
+        _trial = null;
         if (wiped || Party.Alive.Count == 0)
         {
             Say("The party has fallen.");
             Expedition.Ended = true;
             FinishExpedition();
+            return;
+        }
+        if (trial != null)
+        {
+            CapturePartyState();
+            Crawl.EndTrial();
+            Phase = Phase.Crawling;
+            Say($"The test fight with the {QuestText.Boss(trial.Boss.Key)} is over. The expedition goes on as before.");
+            S.Persist();
             return;
         }
         if (Dd2Combat.CarriedOff is { } left && !FadedMemory.Active(Expedition))

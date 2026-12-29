@@ -84,7 +84,7 @@ public class Plugin : BaseUnityPlugin
             "Use the experimental rigged Shieldbreaker model in corridors and fights. Missing or incompatible files retain her DD1 art. Off restores DD1 combat sprites.");
         ExportedBossModel = new GamePathSetting(Config.Bind("Paths", "ExportedBossModel", Path.Combine("PrivateBossModels", "soul_of_cinder", "soul_of_cinder.gltf"),
             "Testing: a private glTF export (with its .bin and textures beside it) that stands in for a Lost Battalion knight in the F1 test fight. Never shipped."));
-        DebugKeysEnabled = Config.Bind("Debug", "DebugKeys", true, "F8 dumps state, F9 test fight from the road, F10 wins a fight, F11 starts a fight in the dungeon.");
+        DebugKeysEnabled = Config.Bind("Debug", "DebugKeys", true, "F8 dumps state, F9 test fight from the road, F10 wins a fight, F11 starts a fight in the dungeon, Ctrl+1 to 8 (with Shift: DD2's) a boss, on test estates.");
         SceneryReport = base.Config.Bind("Debug", "SceneryReport", defaultValue: false,
             "For playtests: saves one small picture of the screen for every 3D place and fight, in scenery-check beside the estates, and logs their frame times. Read at start.");
         HeroModels = Config.Bind("Look", "Dd2HeroModelsInDungeon", true, "DD2's animated hero models in the DD1 dungeon (falls back to DD2's flat hero art by itself if they render black).");
