@@ -739,7 +739,7 @@ internal static class Dd1MonsterView
         // The older DD1 encounter path uses a screen overlay. Send the boss to the camera directly,
         // retaining screen-space anchors for DD1 effects and the sprite if the private model is absent.
         bool modeled = false;
-        if (m.Boss != null)
+        if (m.Boss != null && (m.Dead || !BossMotion.IsIllusion(m.Anim)))
         {
             int layer = Dd1Backdrop.Ready && cam == Dd1Backdrop.SceneCamera ? Dd1Backdrop.QuadLayer : LayerMask.NameToLayer("Characters");
             if (layer >= 0 && (cam.cullingMask & (1 << layer)) != 0)

@@ -66,13 +66,19 @@ public sealed class BossMotion
     }
 
     // The Flesh has twelve different transitions. Keep the whole original sequence until combat resumes.
-    public static bool UsesMesh(string pose) => pose is not ("mutate" or "dead");
+    // The Siren's song shows another creature altogether, the woman she pretends to be. That one stays DD1's drawing.
+    public static bool UsesMesh(string pose) => pose is not ("mutate" or "dead") && !IsIllusion(pose);
+
+    /// <summary>A pose in which the drawing shows a different body than the mesh has.</summary>
+    public static bool IsIllusion(string pose) => pose == "attack_lure";
 
     // DD1 also uses defend during death. The fall takes precedence over that pose.
     public static string ActionFor(string pose, bool falling) => falling ? "death" : pose switch
     {
         "attack_claw" or "attack_ranged" or "attack_heal" => "special",
-        "attack_melee" => "melee", "defend" => "hurt", _ => "idle"
+        "attack_debris" or "attack_gibber" or "attack_conch" => "special",
+        "attack_season" or "attack_spell" or "attack_taste" => "special",
+        "attack_melee" or "attack_tenderize" => "melee", "defend" => "hurt", _ => "idle"
     };
 
     // Repeated keys hold the contact pose while the victim reacts.

@@ -61,6 +61,56 @@ public class BossMotionTests
         Assert.False(BossMotion.UsesMesh("dead"));
     }
 
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
+    public void TheProphetShowsHisEyesOrCallsTheDebrisDown(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "prophet", tier);
+        Assert.NotNull(art);
+        foreach (var skill in new[] { "prophet_mark", "eye_on_you" })
+            Assert.Equal("melee", BossMotion.ActionFor(art.Of(skill).Pose, false));
+        foreach (var skill in new[] { "prophet_attack", "fulminate" })
+            Assert.Equal("special", BossMotion.ActionFor(art.Of(skill).Pose, false));
+        foreach (var skill in new[] { "prophet_mark", "eye_on_you", "prophet_attack", "fulminate" })
+            Assert.True(BossMotion.UsesMesh(art.Of(skill).Pose));
+    }
+
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
+    public void TheHagSwingsHerMalletAndReachesOutForTheRest(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "hag", tier);
+        Assert.NotNull(art);
+        Assert.Equal("melee", BossMotion.ActionFor(art.Of("hag_tenderize").Pose, false));
+        foreach (var skill in new[] { "hag_season", "hag_grab", "hag_taste" })
+            Assert.Equal("special", BossMotion.ActionFor(art.Of(skill).Pose, false));
+        foreach (var skill in new[] { "hag_tenderize", "hag_season", "hag_grab", "hag_taste" })
+            Assert.True(BossMotion.UsesMesh(art.Of(skill).Pose));
+    }
+
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
+    public void TheSirenBlowsHerConchInThreeDimensionsAndSingsInDd1sDrawing(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "siren", tier);
+        Assert.NotNull(art);
+        foreach (var skill in new[] { "conch_horror", "conch_summon", "conch_celldisrupt" })
+        {
+            Assert.True(BossMotion.UsesMesh(art.Of(skill).Pose));
+            Assert.Equal("special", BossMotion.ActionFor(art.Of(skill).Pose, false));
+        }
+        string song = art.Of("siren_song").Pose;
+        Assert.True(BossMotion.IsIllusion(song));
+        Assert.False(BossMotion.UsesMesh(song));
+        Assert.Equal("death", BossMotion.ActionFor(song, true));
+    }
+
     // One asymmetric triangle. Each pose has a different first vertex.
     private static byte[] Triangle()
     {

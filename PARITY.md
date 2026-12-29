@@ -1,5 +1,7 @@
 # Campaign parity and refactor checklist
 
+- [?] The Prophet, the Siren and the Hag have local 3D models made from DD1's own parts and skeletons (`tools/dd3studio`), as tall as DD1 draws them. Their attack poses are mapped with tests for A/B/C. The Siren's song keeps DD1's drawing, which shows the woman she pretends to be. Not built or run yet: the branch was written on a machine without .NET. Check the build and the suites, then size, light, the change between mesh and drawing at the Siren's song, and each strike in the altar fights.
+
 - [?] All four forms of the Flesh use local 3D models. The head bites, the spine slams, the heart pulses to heal and the rear lashes out. Shared health and all twelve mutation films are unchanged. The A/B/C skill mappings and the four motion files passed offline checks. Check duplicate ranks, regrowth, impact timing, the heal effect and shared death in the Foetor fight.
 
 - [?] The 3D Necromancer uses the owner's assembled model, a moving scroll, swinging jars, melee and casting motions, recoil and collapse. All three tiers are mapped offline. Check the Sprawl altar, summons, spell effects, light and silhouette in game. Both bosses can replace DD1 monsters in memory encounters. Hero sprites are unchanged.

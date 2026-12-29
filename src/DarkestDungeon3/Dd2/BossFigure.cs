@@ -37,6 +37,9 @@ internal sealed class BossFigure
             "formless_guard" => ("spine", "Flesh spine", 2.15f),
             "formless_weak" => ("heart", "Flesh heart", 2.15f),
             "formless_ranged" => ("rear", "Flesh rear", 2.15f),
+            "prophet" => ("prophet", "Prophet", 3f),     // as tall as DD1 draws them, SpineFigure.Unit
+            "siren" => ("siren", "Siren", 2.62f),
+            "hag" => ("hag", "Hag", 3.2f),
             _ => (null, null, 0f)
         };
         if (stem == null) return null;
