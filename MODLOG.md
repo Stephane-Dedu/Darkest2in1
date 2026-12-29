@@ -14099,3 +14099,11 @@ The PC had build `930c376`. GitHub main already included Claude's later altar an
 - The private conversion of `unname.glb` has 39,111 vertices and 76,673 triangles. Poses 0–1 breathe, 2–5 swing the cleaver, 6–8 swipe, 9–10 recoil and guard, 11–12 collapse. The blind attack uses the claw. Both marked attacks and the enraged strike use the cleaver. Death takes precedence over defend. The private preview uses the same pose samples as the plugin.
 - The sound test was querying crow miss events for every drawn family, including the Ancestor. It now checks the actual family and the Prince, excluding actions with no miss recording. Lair tests compare all boss fields across concurrent reloads of the shared zone table.
 - Offline Windows checks passed 2,088 Core and 270 Ui tests. Live camera framing, contact timing and light still need the owner's playthrough.
+
+## 29 December 2026 · The Necromancer
+
+The owner's second GLB contained separate parts in the layout of the Necromancer's combat atlas. The private conversion used the installed Spine slot coordinates to place 20 groups. Curved cloth, connecting arm geometry and a torso fill missing areas. The scroll trails the hand and the jars swing separately.
+
+- `BossFigure` and `BossMotion` now serve both families using the same DD3P format. The Necromancer's 44,114 vertices and 85,739 triangles are in `HeroModelFolder/necromancer/necromancer.bin` with `necromancer.png`. Both files stay local. The Prince's existing pair works unchanged.
+- Smite uses the melee motion. Judgement and Curse share the casting motion with their original separate effects. DD1 poses select motions on both drawing paths, including enemy figures in memories. Hero selection, AI and skill rules are unchanged.
+- All 2,091 Core and 270 Ui tests passed on Windows. The release assembly read both models offline. Check placement, spell timing and summoning in the owner's next fight.

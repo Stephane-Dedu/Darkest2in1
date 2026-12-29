@@ -65,7 +65,7 @@ public class SoundCoverageTests
     {
         // Their body is DD2's and says nothing (DrawnFoes).
         var foes = Dd1FoeBodies.Load(Path.Combine(Plugin, "..", "..", "data", "foes.json")).All
-            .Where(foe => foe.Value.Drawn || foe.Key == "swine_prince").ToList();
+            .Where(foe => foe.Value.Drawn || foe.Key is "swine_prince" or "necromancer").ToList();
         Assert.NotEmpty(foes);
         // DD1 recorded no death for the Ancestor: he becomes another each time, and that is heard. The nothing about him makes no sound at all.
         bool Silent(string family, string sound) => family.StartsWith("ancestor_") && (sound == "vo_death" || family == "ancestor_nebula");

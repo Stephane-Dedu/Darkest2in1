@@ -38,7 +38,7 @@ internal static class Dd1MonsterView
         public string Family;       // skeleton_arbalist
         public char Tier;
         public string Dd2Class;
-        public PrinceFigure Prince;
+        public BossFigure Boss;
         public Dd1HeroArt HeroArt;   // presentation only: player skills/stats/names are never converted
         public uint Guid;
         public CombatActorBhv Actor;
@@ -188,8 +188,7 @@ internal static class Dd1MonsterView
     /// <summary>DD1's skill list for the monster: each skill's attack pose, its own effect and the effect on its target.</summary>
     private static void ReadArt(Monster m)
     {
-        if (m.HeroArt == null && m.Family == "swine_prince" && !FadedMemory.Active(Driver.Instance?.Expedition))
-            m.Prince = PrinceFigure.Begin(m.Family);
+        if (m.HeroArt == null) m.Boss = BossFigure.Begin(m.Family);
         m.Skills = new List<(string, string, string, string)>();
         try
         {
@@ -220,7 +219,7 @@ internal static class Dd1MonsterView
         _worldPerUnit = 0f;
         if (_quad != null) UnityEngine.Object.Destroy(_quad);
         _quad = null;
-        foreach (var m in Line) { m.Prince?.Release(); Show(m); GiveBackDd2Skills(m); }
+        foreach (var m in Line) { m.Boss?.Release(); Show(m); GiveBackDd2Skills(m); }
         Line.Clear();
         _bound = false;
         BindPoll.Reset();
@@ -737,14 +736,14 @@ internal static class Dd1MonsterView
         float bodyPx = (idle?.Height ?? 0) * scale;
         m.Scale = scale;
         m.Feet = feet;
-        // The older DD1 encounter path uses a screen overlay. Send the Prince to the camera directly,
+        // The older DD1 encounter path uses a screen overlay. Send the boss to the camera directly,
         // retaining screen-space anchors for DD1 effects and the sprite if the private model is absent.
         bool modeled = false;
-        if (m.Prince != null)
+        if (m.Boss != null)
         {
             int layer = Dd1Backdrop.Ready && cam == Dd1Backdrop.SceneCamera ? Dd1Backdrop.QuadLayer : LayerMask.NameToLayer("Characters");
             if (layer >= 0 && (cam.cullingMask & (1 << layer)) != 0)
-                modeled = m.Prince.Draw(PrinceMotion.ActionFor(m.Anim, m.Dead), t, anchor,
+                modeled = m.Boss.Draw(BossMotion.ActionFor(m.Anim, m.Dead), t, anchor,
                     Core.Dungeon.HeroLight.None.Dimmed(light), 1f, cam, layer);
         }
         if (!modeled)

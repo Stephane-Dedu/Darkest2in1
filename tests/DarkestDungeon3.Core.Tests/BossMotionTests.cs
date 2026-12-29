@@ -2,7 +2,7 @@ using DarkestDungeon3.Core.Dd1;
 
 namespace DarkestDungeon3.Core.Tests;
 
-public class PrinceMotionTests
+public class BossMotionTests
 {
     [Theory]
     [InlineData('A')]
@@ -13,11 +13,24 @@ public class PrinceMotionTests
         var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "swine_prince", tier);
         Assert.NotNull(art);
         foreach (var skill in new[] { "obliterate_marked_one", "obliterate_marked_two", "obliterate_enraged" })
-            Assert.Equal("cleaver", PrinceMotion.ActionFor(art.Of(skill).Pose, false));
-        Assert.Equal("claw", PrinceMotion.ActionFor(art.Of("obliterate_blind").Pose, false));
-        Assert.Equal("idle", PrinceMotion.ActionFor("combat", false));
-        Assert.Equal("hurt", PrinceMotion.ActionFor("defend", false));
-        Assert.Equal("death", PrinceMotion.ActionFor("defend", true));
+            Assert.Equal("melee", BossMotion.ActionFor(art.Of(skill).Pose, false));
+        Assert.Equal("special", BossMotion.ActionFor(art.Of("obliterate_blind").Pose, false));
+        Assert.Equal("idle", BossMotion.ActionFor("combat", false));
+        Assert.Equal("hurt", BossMotion.ActionFor("defend", false));
+        Assert.Equal("death", BossMotion.ActionFor("defend", true));
+    }
+
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
+    public void NecromancerSmiteAndBothSpellsUseTheirOwnMotions(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "necromancer", tier);
+        Assert.NotNull(art);
+        Assert.Equal("melee", BossMotion.ActionFor(art.Of("unholy_smite").Pose, false));
+        Assert.Equal("special", BossMotion.ActionFor(art.Of("unholy_curse").Pose, false));
+        Assert.Equal("special", BossMotion.ActionFor(art.Of("unholy_judgement").Pose, false));
     }
 
     // One asymmetric triangle. Each pose has a different first vertex.
@@ -48,7 +61,7 @@ public class PrinceMotionTests
     public void ReadsUnityCoordinatesWithoutFlippingTheWindingOrUvAndLeavesTheStreamOpen()
     {
         using var source = new Chunks(Triangle());
-        var mesh = PrinceMotion.Read(source);
+        var mesh = BossMotion.Read(source);
         Assert.True(source.CanRead);
         Assert.Equal(new[] { 0f, .25f, .75f, 1f, 1f, 0f }, mesh.UV);
         Assert.Equal(new[] { 2, 0, 1 }, mesh.Indices);
@@ -72,7 +85,7 @@ public class PrinceMotionTests
     {
         var data = Triangle();
         BitConverter.GetBytes(value).CopyTo(data, offset);
-        Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new Chunks(data)));
+        Assert.Throws<InvalidDataException>(() => BossMotion.Read(new Chunks(data)));
     }
 
     [Theory]
@@ -87,7 +100,7 @@ public class PrinceMotionTests
     {
         var data = Triangle();
         BitConverter.GetBytes(value).CopyTo(data, offset);
-        Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new MemoryStream(data)));
+        Assert.Throws<InvalidDataException>(() => BossMotion.Read(new MemoryStream(data)));
     }
 
     [Fact]
@@ -96,26 +109,26 @@ public class PrinceMotionTests
         var data = Triangle();
         foreach (var bad in new[] { data[..3], data[..19], data[..39], data[..47], data[..^1], data.Append((byte)0).ToArray() })
         {
-            Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new MemoryStream(bad)));
-            Assert.Throws<InvalidDataException>(() => PrinceMotion.Read(new Chunks(bad)));
+            Assert.Throws<InvalidDataException>(() => BossMotion.Read(new MemoryStream(bad)));
+            Assert.Throws<InvalidDataException>(() => BossMotion.Read(new Chunks(bad)));
         }
     }
 
     [Theory]
-    [InlineData("cleaver", .22f, 2)]
-    [InlineData("cleaver", .29f, 3)]
-    [InlineData("cleaver", .34f, 4)]
-    [InlineData("cleaver", .50f, 4)]
-    [InlineData("cleaver", .64f, 5)]
-    [InlineData("cleaver", .82f, 4)]
-    [InlineData("cleaver", .94f, 3)]
-    [InlineData("cleaver", 1.06f, 2)]
-    [InlineData("cleaver", 1.25f, 0)]
-    [InlineData("claw", .19f, 6)]
-    [InlineData("claw", .28f, 7)]
-    [InlineData("claw", .44f, 7)]
-    [InlineData("claw", .68f, 8)]
-    [InlineData("claw", 1.25f, 0)]
+    [InlineData("melee", .22f, 2)]
+    [InlineData("melee", .29f, 3)]
+    [InlineData("melee", .34f, 4)]
+    [InlineData("melee", .50f, 4)]
+    [InlineData("melee", .64f, 5)]
+    [InlineData("melee", .82f, 4)]
+    [InlineData("melee", .94f, 3)]
+    [InlineData("melee", 1.06f, 2)]
+    [InlineData("melee", 1.25f, 0)]
+    [InlineData("special", .19f, 6)]
+    [InlineData("special", .28f, 7)]
+    [InlineData("special", .44f, 7)]
+    [InlineData("special", .68f, 8)]
+    [InlineData("special", 1.25f, 0)]
     [InlineData("hurt", .10f, 9)]
     [InlineData("hurt", .37f, 10)]
     [InlineData("hurt", .85f, 0)]
@@ -127,21 +140,21 @@ public class PrinceMotionTests
     [InlineData("idle", 3f, 0)]
     public void KeyPosesAndContacts(string action, float at, int pose)
     {
-        var motion = PrinceMotion.Read(new MemoryStream(Triangle()));
+        var motion = BossMotion.Read(new MemoryStream(Triangle()));
         Assert.Equal((pose, pose, 0f), motion.Sample(action, at));
     }
 
     [Fact]
     public void BreathingLoopsSmoothlyAndOnlyTheIdleRepeats()
     {
-        var motion = PrinceMotion.Read(new MemoryStream(Triangle()));
+        var motion = BossMotion.Read(new MemoryStream(Triangle()));
         Assert.Equal((0, 1, .5f), motion.Sample("idle", .675f));
         Assert.Equal(motion.Sample("idle", .5f), motion.Sample("idle", 3.5f));
         Assert.Equal(motion.Sample("idle", .5f), motion.Sample("unknown", .5f));
-        Assert.Equal((0, 0, 0f), motion.Sample("claw", 3.5f));
+        Assert.Equal((0, 0, 0f), motion.Sample("special", 3.5f));
         Assert.Equal((0, 0, 0f), motion.Sample("death", -1));
         Assert.Equal((0, 0, 0f), motion.Sample("hurt", float.NaN));
-        var swing = motion.Sample("cleaver", .315f);
+        var swing = motion.Sample("melee", .315f);
         Assert.Equal((3, 4), (swing.From, swing.To));
         Assert.Equal(.5f, swing.Blend, 5);
     }
@@ -149,8 +162,8 @@ public class PrinceMotionTests
     [Fact]
     public void SamplingDoesNotAllocatePerFrame()
     {
-        var motion = PrinceMotion.Read(new MemoryStream(Triangle()));
-        string[] actions = { "idle", "cleaver", "claw", "hurt", "death" };
+        var motion = BossMotion.Read(new MemoryStream(Triangle()));
+        string[] actions = { "idle", "melee", "special", "hurt", "death" };
         foreach (var action in actions) motion.Sample(action, .05f);
         long start = GC.GetAllocatedBytesForCurrentThread();
         float total = 0;

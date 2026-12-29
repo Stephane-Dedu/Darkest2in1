@@ -34,7 +34,7 @@ internal static class DrawnFoes
         public Dd1MonsterArt Art;
         public CombatActorBhv Actor;
         public readonly SpineFigure Sheet = new();
-        public PrinceFigure Prince;
+        public BossFigure Boss;
         public readonly Dictionary<Renderer, bool> Hidden = new();
         public HeroLight Light = HeroLight.None;
         public Vector3 Feet;
@@ -117,7 +117,7 @@ internal static class DrawnFoes
                 if (Dd1MonsterArt.Read(Session.Current?.Dd1, foe.Family, tier) is not { } art || Pose(foe.Family, "combat") is not { } film) continue;
                 Standing[guid] = new One { Foe = foe, Art = art, Actor = fighter, Class = its, Film = film, Came = Time.unscaledTime, Since = Time.unscaledTime,
                     Size = SpineFigure.Unit * (foe.Body.Drawn ? foe.Body.Scale : Mathf.Min(1f, Tallest / Mathf.Max(1f, film.High * SpineFigure.Unit))) };
-                Standing[guid].Prince = PrinceFigure.Begin(foe.Family);
+                Standing[guid].Boss = BossFigure.Begin(foe.Family);
                 Plugin.Log.LogInfo($"[drawn] {foe.Monster} prepared with DD1's poses");
                 Listen();
                 Expect(foe, art);
@@ -166,7 +166,7 @@ internal static class DrawnFoes
     private static void Leave(uint guid, One one)
     {
         foreach (var part in one.Hidden) if (part.Key != null) part.Key.forceRenderingOff = part.Value;
-        one.Prince?.Release();
+        one.Boss?.Release();
         one.Sheet.Release();
         Standing.Remove(guid);
     }
@@ -436,11 +436,11 @@ internal static class DrawnFoes
         float size = one.Pose == "mutate" && one.From > 0f ? Mathf.Lerp(one.From, one.Size, Mathf.SmoothStep(0f, 1f, one.Age / Mathf.Max(.1f, one.Turns))) : one.Size;
         var feet = one.Feet + way * one.Foe.Body.Back + Stirs(one, way);
         var light = lit < 1f ? one.Light.Dimmed(lit) : one.Light;
-        if (one.Prince != null && one.Pose != "dead")
+        if (one.Boss != null && one.Pose != "dead")
         {
-            string action = PrinceMotion.ActionFor(one.Pose, one.Falls);
+            string action = BossMotion.ActionFor(one.Pose, one.Falls);
             float seen = one.Falls ? one.Seen * Mathf.Clamp01((FallSeconds - one.Age) / .2f) : one.Seen;
-            if (one.Prince.Draw(action, one.Age, feet, light, seen, camera, layer)) return;
+            if (one.Boss.Draw(action, one.Age, feet, light, seen, camera, layer)) return;
         }
         one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, light, one.Seen, camera, layer,
             nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
