@@ -118,7 +118,7 @@ internal static class DrawnFoes
                 char tier = Core.Expedition.Dd1Bestiary.Split(foe.Monster).Tier;
                 if (Dd1MonsterArt.Read(Session.Current?.Dd1, foe.Family, tier) is not { } art || Pose(foe.Family, "combat") is not { } film) continue;
                 Standing[guid] = new One { Foe = foe, Art = art, Actor = fighter, Class = its, Film = film, Came = Time.unscaledTime, Since = Time.unscaledTime,
-                    Size = SpineFigure.Unit * (foe.Body.Drawn ? foe.Body.Scale : Mathf.Min(1f, Tallest / Mathf.Max(1f, film.High * SpineFigure.Unit))) };
+                    Size = SpineFigure.Unit * BossMotion.Share(foe.Family) * (foe.Body.Drawn ? foe.Body.Scale : Mathf.Min(1f, Tallest / Mathf.Max(1f, film.High * SpineFigure.Unit))) };
                 if (SpareForms.TryGetValue(foe.Family, out var spare)) SpareForms.Remove(foe.Family);
                 Standing[guid].Boss = spare ?? BossFigure.Begin(foe.Family);
                 Plugin.Log.LogInfo($"[drawn] {foe.Monster} prepared with DD1's poses");

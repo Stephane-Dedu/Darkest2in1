@@ -27,6 +27,7 @@ internal static class HiddenWorld
     private static bool Covered => (Driver.Instance?.Phase ?? Phase.Off) switch
     {
         Phase.Off => false,
+        _ when Ui.PauseMenu.InSettings => false,      // DD2's settings stand on DD2's own picture
         Phase.Fighting => Dd2Combat.RoadCovered,
         _ => true,
     };

@@ -65,6 +65,13 @@ public sealed class BossMotion
         return values;
     }
 
+    /// <summary>
+    /// How much of its DD1 size a figure keeps. The four forms of the Flesh are each half again as wide as a rank here is,
+    /// and stood in one another. The heads and the rear end up below a hero's height, the spine just above it.
+    /// </summary>
+    public static float Share(string family) =>
+        family is "formless_melee" or "formless_guard" or "formless_weak" or "formless_ranged" ? .75f : 1f;
+
     // The Flesh has twelve different transitions. Keep the whole original sequence until combat resumes.
     // The Siren's song shows another creature altogether, the woman she pretends to be. That one stays DD1's drawing.
     public static bool UsesMesh(string pose) => pose is not ("mutate" or "dead") && !IsIllusion(pose);

@@ -3,8 +3,10 @@ using System.IO;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using Object = UnityEngine.Object;
 
 namespace DarkestDungeon3.Dd2;
@@ -33,10 +35,11 @@ internal sealed class BossFigure
         {
             "swine_prince" => ("prince", "Swine Prince", 3.3f),
             "necromancer" => ("necromancer", "Necromancer", 2.85f),
-            "formless_melee" => ("head", "Flesh head", 2.15f),
-            "formless_guard" => ("spine", "Flesh spine", 2.15f),
-            "formless_weak" => ("heart", "Flesh heart", 2.15f),
-            "formless_ranged" => ("rear", "Flesh rear", 2.15f),
+            // As tall as DD1's four drawings at BossMotion.Share. The heart's mesh is slimmer than its drawing: between the two.
+            "formless_melee" => ("head", "Flesh head", 1.65f),
+            "formless_guard" => ("spine", "Flesh spine", 1.82f),
+            "formless_weak" => ("heart", "Flesh heart", 1.4f),
+            "formless_ranged" => ("rear", "Flesh rear", 1.75f),
             "prophet" => ("prophet", "Prophet", 3f),     // as tall as DD1 draws them, SpineFigure.Unit
             "siren" => ("siren", "Siren", 2.62f),
             "hag" => ("hag", "Hag", 3.2f),
@@ -45,6 +48,7 @@ internal sealed class BossFigure
         if (stem == null) return null;
         try
         {
+            PaintReady();
             string root = Plugin.HeroModelPath?.Value;
             if (string.IsNullOrEmpty(root)) return null;
             string folder = Path.Combine(root, family);
@@ -67,10 +71,32 @@ internal sealed class BossFigure
         catch (Exception e) { Warn(e); return null; }
     }
 
+    private static Shader _shader;
+    private static AsyncOperationHandle<Shader> _shaderAsset;
+
+    /// <summary>
+    /// DD2 has the paint among its assets, not in memory: asking for it by name alone finds nothing in a fight, and every
+    /// boss stayed a drawing. It is read once and kept. False while it is on its way.
+    /// </summary>
+    private static bool PaintReady()
+    {
+        if (_shader != null && _shader.isSupported) return true;
+        if (!_shaderAsset.IsValid())
+        {
+            _shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (_shader != null && _shader.isSupported) return true;
+            _shaderAsset = NativeAssets.Load<Shader>("Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader");
+        }
+        if (!_shaderAsset.IsDone) return false;
+        if (_shaderAsset.Status == AsyncOperationStatus.Succeeded) _shader = _shaderAsset.Result;
+        if (_shader != null && _shader.isSupported) return true;
+        _shader = null;
+        throw new InvalidOperationException("Missing unlit paint shader");
+    }
+
     private void Build(BossMotion motion, byte[] png)
     {
-        var shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (shader == null || !shader.isSupported) throw new InvalidOperationException("Missing unlit paint shader");
+        var shader = _shader;
         _picture = new Texture2D(2, 2, TextureFormat.RGBA32, true, false)
         {
             name = _name + " paint", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp,
@@ -127,7 +153,7 @@ internal sealed class BossFigure
         {
             if (_reading != null)
             {
-                if (!_reading.IsCompleted) return false;
+                if (!_reading.IsCompleted || !PaintReady()) return false;
                 var data = _reading.GetAwaiter().GetResult();
                 _reading = null;
                 Build(data.Motion, data.Picture);

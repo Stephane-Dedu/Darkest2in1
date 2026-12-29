@@ -251,4 +251,13 @@ public class BossMotionTests
         Assert.True(total > 0);
         Assert.Equal(0, allocated);
     }
+
+    [Fact]
+    public void Only_the_forms_of_the_Flesh_are_made_smaller()
+    {
+        foreach (var form in new[] { "formless_melee", "formless_guard", "formless_weak", "formless_ranged" })
+            Assert.Equal(.75f, BossMotion.Share(form));
+        foreach (var boss in new[] { "swine_prince", "necromancer", "prophet", "siren", "hag", "brigand_cannon", null })
+            Assert.Equal(1f, BossMotion.Share(boss));
+    }
 }

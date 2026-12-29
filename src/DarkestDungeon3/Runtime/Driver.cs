@@ -143,6 +143,7 @@ internal sealed partial class Driver : MonoBehaviour
             if (_comingFight is { } saved) _comingFight = (saved.Kind, saved.Heroes, saved.Monsters, Time.unscaledTime);
             _fightNotBefore = Time.unscaledTime + ResumeBeat;
         }
+        if (Ui.PauseMenu.Up) { _pace = 0f; return; }
         StartComingFight();
         if (Phase != Phase.Crawling) return;
         var kb = Keyboard.current;
@@ -209,17 +210,57 @@ internal sealed partial class Driver : MonoBehaviour
             if (modes != null && !modes.IsChangingState())
             {
                 Plugin.Log.LogInfo($"[run] left for the main menu while {Phase}; the expedition stays as last saved");
-                Dd2Combat.Abandoned();
+                PutAway();
                 Dd2Run.Abandoned();
-                ResolveMoments.Clear();
-                ForgetTheWay();
-                Crawl = null;
-                Party = null;
-                SelectedHeroId = null;
-                HeroStage.Instance?.Clear();
-                Phase = Phase.Off;
             }
         }
+    }
+
+    /// <summary>The expedition is on the disk; nothing of it stays in the scene.</summary>
+    private void PutAway()
+    {
+        Dd2Combat.Abandoned();
+        ResolveMoments.Clear();
+        ForgetTheWay();
+        _comingFight = null;
+        Arriving = false;
+        Crawl = null;
+        Party = null;
+        SelectedHeroId = null;
+        HeroStage.Instance?.Clear();
+        Phase = Phase.Off;
+    }
+
+    // ---------------- the pause menu ----------------
+
+    /// <summary>The road is quiet: nobody goes through a gate, no fight is about to begin, and nobody's resolve is tested.</summary>
+    internal bool CanPause => Phase == Phase.Crawling && Crawl != null && Expedition != null && !Arriving && !FightComing && !DoorTransitioning
+        && ResolveMoments.Next == null && ExpeditionViewStage.Instance?.IsCrossing(Expedition) != true;
+
+    internal void StandStill()
+    {
+        StopWalking();
+        _mouseWalk = 0;
+        _walkVelocity = _pace = 0f;
+    }
+
+    /// <summary>The expedition as it stands reaches the disk. False: it did not, and nobody should leave.</summary>
+    internal bool KeepBeforeLeaving()
+    {
+        bool kept = S.PersistNow();
+        if (!kept) Ui.Gui.Announce("The expedition could not be saved, so you are still here.", 4f);
+        return kept;
+    }
+
+    /// <summary>Back to DD2's main menu. The expedition waits in its estate as it stands.</summary>
+    internal bool LeaveForMainMenu()
+    {
+        if (Dd2Api.Modes?.IsChangingState() != false) { Ui.Gui.Announce("The game is still changing scenes. Try again in a moment."); return false; }
+        if (!CanPause || !KeepBeforeLeaving()) return false;
+        Plugin.Log.LogInfo("[run] to the main menu from the pause menu; the expedition is saved");
+        PutAway();
+        Dd2Run.End();
+        return true;
     }
 
     /// <summary>
@@ -723,12 +764,13 @@ internal sealed partial class Driver : MonoBehaviour
     /// this quest is hard. The expedition does not count it. Test estates only.</summary>
     public void DebugBossFight(int number, bool dd1s)
     {
-        if (Phase != Phase.Crawling || Expedition == null) { Plugin.Log.LogInfo("[boss] start an expedition first"); return; }
-        if (!BossTrial.Allowed(S.SavePath)) { Say("Boss test fights only work on the test estates (2, 9 and 10)."); return; }
-        if (!ZoneBase.IsExtra(Expedition.Quest.Dungeon)) { Say("Boss test fights need one of DD2's regions."); return; }
+        if (Ui.PauseMenu.Up || Phase is Phase.Fighting or Phase.Embarking) return;
+        if (Phase != Phase.Crawling || Expedition == null) { RefuseBoss("Start an expedition in one of DD2's regions first, then call the boss."); return; }
+        if (!BossTrial.Allowed(S.SavePath)) { RefuseBoss("Boss test fights only work on the test estates (2, 9 and 10)."); return; }
+        if (!ZoneBase.IsExtra(Expedition.Quest.Dungeon)) { RefuseBoss("Boss test fights need one of DD2's regions."); return; }
         if (!Crawl.CanNavigate || Crawl.FightWaiting || FadedMemory.Active(Expedition) || ExpeditionFight.Current(Expedition) != null)
         {
-            Say("Finish what is happening here first, then call the boss.");
+            RefuseBoss("Finish what is happening here first, then call the boss.");
             return;
         }
         var bosses = BossTrial.All(S.Zones, dd1s);
@@ -738,6 +780,13 @@ internal sealed partial class Driver : MonoBehaviour
         Say($"Test fight: the {QuestText.Boss(_calling.Boss.Key)}.");
         try { StartFight(FightKind.Boss, heroesSurprised: false); }
         finally { _calling = null; }
+    }
+
+    /// <summary>Why the key does nothing. The log alone left the owner guessing.</summary>
+    private void RefuseBoss(string why)
+    {
+        Say(why);
+        Ui.Gui.Announce(why, 3.5f);
     }
 
     private void StartFight(FightKind kind, bool heroesSurprised, bool monstersSurprised = false)

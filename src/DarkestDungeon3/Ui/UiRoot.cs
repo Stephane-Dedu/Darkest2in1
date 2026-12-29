@@ -12,7 +12,7 @@ internal sealed class UiRoot : MonoBehaviour
     private static bool _modal;
 
     /// <summary>A scroll, a sheet or a question waits for its answer (keys shouldn't walk the party).</summary>
-    public static bool ModalOpen { get => _modal || AskBox.Open; set => _modal = value; }
+    public static bool ModalOpen { get => _modal || AskBox.Open || PauseMenu.Up; set => _modal = value; }
 
     private readonly HamletUi _hamlet = new();
     private readonly EmbarkUi _embark = new();
@@ -37,7 +37,11 @@ internal sealed class UiRoot : MonoBehaviour
     /// <summary>Leave this page for the next through black: the change happens in the dark.</summary>
     internal static void Turn(System.Action change) => PageTurn.To(change);
 
-    private void Update() => PageTurn.Advance(Time.unscaledDeltaTime);
+    private void Update()
+    {
+        PageTurn.Advance(Time.unscaledDeltaTime);
+        PauseMenu.Update(free: !_crawl.EscapeTaken && !AskBox.Open && !Drag.Active && !PageTurn.Leaving && !CinematicPlayer.Active);
+    }
 
     /// <summary>The page on screen. The dungeon and its battles are one: a battle begins and ends where the party stands,
     /// and nothing may darken there.</summary>
@@ -83,6 +87,13 @@ internal sealed class UiRoot : MonoBehaviour
     {
         var d = Driver.Instance;
         if (d == null) return;
+        if (PauseMenu.InSettings) { Gui.BlockInput(false); return; }      // DD2's page, and DD2's clicks
+        if (PauseMenu.Leaving)
+        {
+            Gui.BlockInput(true);
+            if (Event.current.type == EventType.Repaint) Gui.Fill(Gui.WholeWindow, Color.black);
+            return;
+        }
         ButtonSounds.Begin();
         // A page that changed by itself (the road is ready, the town is loaded) comes up from black as well.
         string page = PageOf(d);
@@ -95,6 +106,12 @@ internal sealed class UiRoot : MonoBehaviour
         if (AskBox.Open && Event.current.type != EventType.Repaint)
         {
             AskBox.Draw();
+            ButtonSounds.End();
+            return;
+        }
+        if (PauseMenu.Up && Event.current.type != EventType.Repaint)
+        {
+            PauseMenu.Draw();
             ButtonSounds.End();
             return;
         }
@@ -205,6 +222,11 @@ internal sealed class UiRoot : MonoBehaviour
         {
             Gui.ForgetTip();
             AskBox.Draw();
+        }
+        if (PauseMenu.Up)
+        {
+            Gui.ForgetTip();
+            PauseMenu.Draw();
         }
         ButtonSounds.End();
         Gui.DrawTip();

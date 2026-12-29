@@ -32,6 +32,9 @@ internal sealed partial class CrawlUi
     private string _campSkillPending, _campSkillUser;   // a camp skill waiting for its target
     private float _campPanelAt = -1f;
 
+    /// <summary>Something on the page is closed by Escape, or the camera is with a hero: the key is not for the pause menu.</summary>
+    internal bool EscapeTaken => _sheetHeroId != null || _quest.Asking || IsClosingUp;
+
     private static Session S => Session.Current;
     private static Driver D => Driver.Instance;
 
