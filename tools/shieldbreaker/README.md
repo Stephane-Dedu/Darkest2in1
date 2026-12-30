@@ -17,7 +17,23 @@ raise. Offensive skills share the thrust in this prototype. Death and the lower 
 still use the donor's native animation. This is an early mesh and animation pass, with
 proportions, cloth, materials and individual skill animations still to refine.
 
-## v2 (current): native DD2 costume pieces
+## v3 (30 December 2026): cloth laid on the Hellion, steel sculpted in Sculta
+
+The owner, 30 December 2026: "using sculta and the same process can you improve the shieldbreaker?" Same file, same skeleton and clips as v2, so the runtime
+reads it as before. What is new is everything she wears:
+
+- **Steel** (helmet with its dents, bands and knob; 30 scales on shoulder and hip, some of them hacked; four plates and a ridge on the knee; shield with rim, two moons, ring, eye, bolts and straps;
+  spear with horned blade; belt clasps, studs) is sculpted in [Sculta](https://github.com/wrong-nebula/sculta) scripts: `node sculta.mjs eval --strict --scene --out X.obj X.sculta`.
+- **Cloth** (roll, veil, mask, cowl, wrap, sash, trousers, foot wraps, ribbons) is laid over her body by formula. Folds are drawn on the cloth as strokes: the same stroke pushes the cloth in and is its ink.
+- **Paint** is laid out anew for all of it (9 dots a centimetre): soft colour, light that is reckoned from her shape, and ink that is there or not, its edges cut in wedges. Only face, arms and hands are still the Hellion's.
+- The spear stays in her left hand, shield and armour on her right, as the owner chose in October. Her fists stay shut round what they hold (the Hellion opens her fingers in some gestures).
+- Ribbons are called `tail_...`: they, `spear_...` and `shield_...` do not count for her height. The front of the sash hangs on the Hellion's loincloth, the ribbons on her hair, so DD2 moves them.
+
+Her pack and what builds it (`figure.py`, `forms.py`, `paint.py`, `build.py`, three `.sculta` files) are on the owner's machine in `local-art/DD3-Studio/shieldbreaker-v3`, not here: they redraw DD1's own hero.
+`python build.py <v2 pack> <folder with the three .obj> <out> [1 for the full page, .5 for a quick look]`; it finds this repository's `tools/artkit` by itself or through `DD3_ARTKIT`.
+`view.py` and `board.py` beside it show her posed by DD2's clips. Textures of base colour must be dark: in the game they come out about 1.6 times as bright.
+
+## v2: native DD2 costume pieces
 
 v2 keeps the Hellion's anatomy and rig but dresses her in DD2's own painted surfaces, moved onto her
 skeleton: the Occultist's turban and sash (green), the Crusader's scarf (cream veil), the Man-at-Arms'

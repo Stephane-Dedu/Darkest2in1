@@ -58,6 +58,24 @@ public class ShieldbreakerModelTests
         finally { File.Delete(file); }
     }
 
+    [Theory]
+    [InlineData("helmet_knob", 3f)]
+    [InlineData("tail_long", 1f)]
+    [InlineData("spear_blade", 1f)]
+    [InlineData("shield_rim", 1f)]
+    public void Only_her_body_and_what_she_wears_count_for_her_height(string part, float height)
+    {
+        var model = Model();
+        model.Vertices = model.Vertices.Append(new[] { 0f, 3f, 0f }).ToArray();
+        model.Normals = model.Normals.Append(new[] { 0f, 0f, 1f }).ToArray();
+        model.Uv = model.Uv.Append(new[] { 0f, 0f }).ToArray();
+        model.Weights = model.Weights.Append(new[] { 1f, 0f, 0f, 0f }).ToArray();
+        model.Indices = model.Indices.Append(new[] { 0, 0, 0, 0 }).ToArray();
+        model.Parts = new[] { new ModelPart { Name = "body", Start = 0, Count = 3 }, new ModelPart { Name = part, Start = 3, Count = 1 } };
+        model.Validate();
+        Assert.Equal(height, model.BodyHeight);
+    }
+
     [Fact]
     public void NativeOutlineChannelsRoundTripAndOldPacksRemainReadable()
     {

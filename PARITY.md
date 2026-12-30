@@ -1402,7 +1402,7 @@ Built for the Highwayman first (MODLOG "The Highwayman's pilot"). He likes it (3
 
 ### From his run through the Foetor, 30 December 2026, 08:00 (build 22ee5ff)
 - [?] "the animation for curio interaction are far too long" (08:05): the camera at a hero who opens something stays .6 s instead of 1.4, 1.05 instead of 2.4 where it hurts; traps and rubble likewise.
-- [ ] The Shieldbreaker's 3D model made better, "using sculta and the same process" as the Flesh and the 3D bosses (08:05).
+- [?] The Shieldbreaker's 3D model made better, "using sculta and the same process" (08:05): a third model, all of her clothes and arms new (MODLOG "The Shieldbreaker's third model"). Shown to the owner; installed when he says so.
 
 ### From the log of his session of 28 December 2026, 06:00 (build c7f7b7b)
 - [?] A fallen hero's panel with "-39973/28" life for a second after the fight: the panel turns to the next living hero at once.

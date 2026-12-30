@@ -27,6 +27,7 @@ public sealed class ShieldbreakerModelData
     public Dictionary<string, ModelClip> Clips;
     public ModelPart[] Parts;
     [JsonIgnore] public float BodyHeight { get; private set; }
+    private static readonly string[] Aside = { "spear_", "shield_", "tail_" };
 
     public static ShieldbreakerModelData Read(string path)
     {
@@ -98,7 +99,8 @@ public sealed class ShieldbreakerModelData
         {
             if (part == null || string.IsNullOrEmpty(part.Name) || part.Start != end || part.Count < 0 || part.Count > n - end)
                 throw new FormatException("Invalid Shieldbreaker mesh part range");
-            if (!part.Name.StartsWith("spear_", StringComparison.Ordinal) && !part.Name.StartsWith("shield_", StringComparison.Ordinal))
+            // what she carries, and the ribbons that fly above her helmet, make her no taller
+            if (!Aside.Any(start => part.Name.StartsWith(start, StringComparison.Ordinal)))
                 for (int i = part.Start; i < part.Start + part.Count; i++) body.Add(Vertices[i][1]);
             end += part.Count;
         }

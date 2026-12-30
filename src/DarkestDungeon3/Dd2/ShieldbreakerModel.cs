@@ -206,15 +206,16 @@ internal sealed class ShieldbreakerModel : MonoBehaviour
         { cached.Users++; _textures.Add(cached.Texture); return cached.Texture; }
         using (FrameTally.Time("the Shieldbreaker's pictures"))
         {
+            // DD2's own heroes have smaller copies of their pictures too: without them fine ink glitters when she is far away.
             PngImage image;
             bool unpacked = Unpacked.TryRemove(path, out image);
             var t = new Texture2D(unpacked ? image.Width : 2, unpacked ? image.Height
-                : 2, TextureFormat.RGBA32, mipChain: false) { name = name, wrapMode = TextureWrapMode.Clamp };
+                : 2, TextureFormat.RGBA32, mipChain: true) { name = name, wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
             _textures.Add(t);
             if (unpacked)
             {
-                t.LoadRawTextureData(image.Rgba);
-                t.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+                t.SetPixelData(image.Rgba, 0);
+                t.Apply(updateMipmaps: true, makeNoLongerReadable: true);
             }
             else if (!t.LoadImage(Bytes(path), markNonReadable: true))
                 throw new FormatException("Model texture decode failed");

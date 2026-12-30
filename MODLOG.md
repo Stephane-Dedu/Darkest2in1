@@ -14228,3 +14228,13 @@ The owner, 08:05, after a run through the Foetor (a sack, a trap): "the animatio
 
 - A glad hero shows it at once, since there is no time to wait for it. A click still skips what is left.
 - The altar of the past keeps its dark (2.8 s, a boss comes out of it). Tests: `HandsOnTests`.
+
+## 30 December 2026 · The Shieldbreaker's third model (branch claude/bosses-3d)
+
+The owner, 08:05: "next using sculta and the same process can you improve the shieldbreaker?"
+
+- New clothes and arms on the Hellion's skeleton: steel sculpted in Sculta, cloth laid on her body, one page of paint for all of it (`tools/shieldbreaker/README.md`, v3). 55,243 triangles (v2: 11,460), 37,918 points.
+  The pack is read by the same code as before and stays on the owner's machine, together with what builds it.
+- Her pictures have smaller copies now, as DD2's own heroes' have (`ShieldbreakerModel.Texture`): fine ink no longer glitters when she is far from the camera.
+- What flies above her helmet (`tail_...`) no longer makes her "taller", which had made the rest of her smaller (`ShieldbreakerModelData.BodyHeight`). Tests: `ShieldbreakerModelTests`.
+- Looked at in the offline viewer: posed by DD2's idle, two attacks, a hit, a win and the leap. Not seen in the game. Check there: her colours beside DD2's heroes, her size, ribbons and sash in motion, frame times.
