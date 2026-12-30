@@ -14238,3 +14238,15 @@ The owner, 08:05: "next using sculta and the same process can you improve the sh
 - Her pictures have smaller copies now, as DD2's own heroes' have (`ShieldbreakerModel.Texture`): fine ink no longer glitters when she is far from the camera.
 - What flies above her helmet (`tail_...`) no longer makes her "taller", which had made the rest of her smaller (`ShieldbreakerModelData.BodyHeight`). Tests: `ShieldbreakerModelTests`.
 - Looked at in the offline viewer: posed by DD2's idle, two attacks, a hit, a win and the leap. Not seen in the game. Check there: her colours beside DD2's heroes, her size, ribbons and sash in motion, frame times.
+
+## 30 December 2026 · The Cultist Witch in 3D (branch claude/bosses-3d)
+
+Made by the owner's other agent on `codex/witch-motion`, from 22ee5ff, and installed as `1.0.0-witch-preview` without a commit. The owner, 13:15: yes to taking its code into this branch, "so the next install keeps both". Taken over as it was; that checkout stays as it is.
+
+- `PrivateHeroModels/cultist_witch/witch.bin` and `witch.png`: 56,479 points, 88,802 triangles, thirteen poses for `BossLife`. The model stays on the owner's machine. Her far side is inferred.
+- With both files there she stands in 3D in ordinary fights too, where DD2's regional body stood for her (`DrawnFoes.Stands`, `WitchModel.Installed`). Without them nothing changes.
+- DD1's effects on a caster (`incantation`, `move`) hold a second painted body: `attack_ranged` and `rim_light` are left out while her mesh is seen (`WitchModel.RemoveBody`). Aura, halo and whatever is drawn on the one she strikes stay.
+- The older overlay (`Dd1MonsterView`) knows no moment of choosing: she winds up first and lets go when the effect on her target begins, .35 s after the skill.
+- Tests: `WitchModelTests`, `BossMotionTests.WitchUsesCastAndKeepsEachTargetEffect`. On its own branch 278 Ui and 49 Core tests passed; **not yet compiled together with this branch.**
+  Look for "[drawn] Cultist Witch in 3D" in the log. Check there: cast, pull and push, a hit, a death, the room between ranks.
+- The Shieldbreaker was painted anew with DD2's own hero paint and installed at 13:16 (the owner, 09:25: "do you plan on making the textures more darkest dungeon?"). The files are the owner's; the ones before are in `DD3-Studio/output/shieldbreaker-backup-30-dec`.

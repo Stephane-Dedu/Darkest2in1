@@ -56,6 +56,7 @@ internal static class DrawnFoes
 
     private sealed class Burst
     {
+        public BossFigure Caster;
         public SpineFigure.Film Film;
         public string Clip;
         public readonly SpineFigure Sheet = new();
@@ -84,12 +85,14 @@ internal static class DrawnFoes
     private static readonly Dictionary<uint, Hold> Holding = new();     // what holds a hero, by the hero
     private static readonly Queue<(string Folder, string Stem)> Ahead = new();
     private static bool _listens, _failed, _stumbled, _asTheyWere;
+    private static bool? _witchInstalled;
 
     /// <summary>An altar of the past calls the ones of the next fight. They come as DD1 drew them, and so does whoever they call.</summary>
     internal static void AsTheyWere() => _asTheyWere = true;
 
     /// <summary>Whether DD1's own drawing stands in the fight for this foe.</summary>
-    internal static bool Stands(Dd1Foe foe) => foe != null && !_failed && (foe.Body.Drawn || _asTheyWere);
+    internal static bool Stands(Dd1Foe foe) => foe != null && !_failed && (foe.Body.Drawn || _asTheyWere ||
+        foe.Family == WitchModel.Family && (_witchInstalled ??= WitchModel.Installed(Plugin.HeroModelPath?.Value)));
 
     internal static bool Has(uint guid) => Standing.ContainsKey(guid);
 
@@ -196,6 +199,7 @@ internal static class DrawnFoes
         Holding.Clear();
         Ahead.Clear();
         _failed = _asTheyWere = false;
+        _witchInstalled = null;
         if (!_listens) return;
         EventManager.RemoveListener<EventCombatSkillPresentation>(HearSkill);
         EventManager.RemoveListener<EventCombatPresentationSkillTarget>(HearBlow);
@@ -368,7 +372,7 @@ internal static class DrawnFoes
         one.Flies = skill.Dd1.Id == "escape";
         bool missed = data.SkillResults is { Count: > 0 } results && results.All(result => result is { IsHit: false });
         Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, missed ? one.Skill + "_miss" : one.Skill));
-        Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet, one.Size);
+        Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet, one.Size, caster: one.Boss);
     }
 
     private static void OnStruck(EventCombatPresentationSkillTarget e)
@@ -428,11 +432,12 @@ internal static class DrawnFoes
         return true;
     }
 
-    private static void Blow(string family, string burst, CombatActorBhv on, Vector3 at, float size, float height = 0f)
+    private static void Blow(string family, string burst, CombatActorBhv on, Vector3 at, float size, float height = 0f, BossFigure caster = null)
     {
         if (Session.Current?.Dd1 is not { } dd1 || Dd1MonsterArt.Burst(dd1, family, burst) is not { } file
             || SpineFigure.Of(file.Folder, file.Stem) is not { Skeleton: { } skeleton } film || skeleton.Animations.FirstOrDefault() is not { } clip) return;
-        Bursts.Add(new Burst { Film = film, Clip = clip.Name, Length = clip.Duration, On = on, At = at, Since = Time.unscaledTime, Height = height, Size = size });
+        Bursts.Add(new Burst { Film = film, Clip = clip.Name, Length = clip.Duration, On = on, At = at, Since = Time.unscaledTime, Height = height, Size = size,
+            Caster = WitchModel.CasterEffect(family, burst) ? caster : null });
     }
 
     // ---- The picture ----
@@ -472,7 +477,8 @@ internal static class DrawnFoes
                 if (burst.On != null) burst.At = burst.On.transform.position;
                 var (at, size) = (burst.At + Vector3.up * burst.Height, burst.Size);
                 Before(camera, ref at, ref size);
-                burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, at, size, HeroLight.None, 1f, camera, layer, nearer: 2);
+                burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, at, size, HeroLight.None, 1f, camera, layer, nearer: 2,
+                    witchCast: burst.Caster is { Lives: true });
             }
         }
         catch (Exception e) { Fail(e); }

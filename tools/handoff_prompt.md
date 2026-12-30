@@ -10,6 +10,7 @@ Carry on without asking, commit and push often, install only while the game is c
 2. **The owner played last** on 29 December, 18:17 to 18:20, with `0ecfb86`: the Hag, the Prophet and the Swine Prince were seen in 3D, no error of ours. The motion that came after (`22ee5ff`) and the Mountain have not been played.
 3. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
 4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
+   **The Cultist Witch in 3D** (30 December) is on this branch since; the plugin that was installed on 30 December, 12:54, is `1.0.0-witch-preview+22ee5ff`. Never install a build that lacks `WitchModel.cs`, or she is gone from the game.
 5. **His to decide:** the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"). DD2's close-up cuts off tall bosses' heads (offered, no answer).
 6. **Next**, unless he reports something: a map and places for the fifth quest; the confession bosses measured on the bench; then the list below. DD1's question before the provisioner is built (`SecondThoughts`).
 

@@ -25,20 +25,24 @@ internal sealed class SpineFigure
         public SpineSkeleton Skeleton;
         public SpineAtlas Atlas;
         public Material Paint;
-        private readonly Dictionary<(string Clip, int Pose), Posed> _posed = new();
+        private readonly Dictionary<(string Clip, int Pose, bool WitchCast), Posed> _posed = new();
         private float _high;
 
         /// <summary>How high it reaches in its first pose, in DD1's units.</summary>
         public float High => _high > 0f ? _high
             : _high = Skeleton.Animations.FirstOrDefault() is { } first ? Mathf.Max(1f, At(first.Name, 0f, loop: true).High) : 1f;
 
-        public Posed At(string clip, float seconds, bool loop)
+        public Posed At(string clip, float seconds, bool loop, bool witchCast = false)
         {
             float length = Length(this, clip);
             int last = Mathf.Max(0, Mathf.RoundToInt(length * PosesASecond) - (loop ? 1 : 0)), pose = Mathf.FloorToInt(seconds * PosesASecond);
             pose = loop ? pose % (last + 1) : Mathf.Min(pose, last);
-            if (!_posed.TryGetValue((clip, pose), out var posed))
-                _posed[(clip, pose)] = posed = new Posed(Skeleton.Pose(Atlas, clip, pose / PosesASecond, loop), Paint.mainTexture);
+            if (!_posed.TryGetValue((clip, pose, witchCast), out var posed))
+            {
+                var pieces = Skeleton.Pose(Atlas, clip, pose / PosesASecond, loop);
+                if (witchCast) WitchModel.RemoveBody(pieces);
+                _posed[(clip, pose, witchCast)] = posed = new Posed(pieces, Paint.mainTexture);
+            }
             return posed;
         }
     }
@@ -120,11 +124,11 @@ internal sealed class SpineFigure
     /// <param name="nearer">Which is over which where two meet: the higher number.</param>
     /// <param name="paint">Its picture drawn otherwise, and not in a fight of DD2's, whose exposure is made up for.</param>
     /// <param name="stays">DD1 hides some figures while its camera is on whom they strike (the Prophet's stones). Here they stay in sight, as they are when the clip ends.</param>
-    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false, Material paint = null)
+    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false, Material paint = null, bool witchCast = false)
     {
         if (film?.Paint == null || seen <= .004f) return;
-        var posed = film.At(clip, seconds, loop);
-        if (posed.Faces.Length == 0 && stays) posed = film.At(clip, Length(film, clip), loop: false);
+        var posed = film.At(clip, seconds, loop, witchCast);
+        if (posed.Faces.Length == 0 && stays) posed = film.At(clip, Length(film, clip), loop: false, witchCast: witchCast);
         if (posed.Faces.Length == 0) return;
         if (_sheet == null || posed != _posed || !light.Near(_light)) Pose(posed, light);
         // Unity draws what is see-through from the far to the near, by the middle of its box: the box is moved, the sheet is not.

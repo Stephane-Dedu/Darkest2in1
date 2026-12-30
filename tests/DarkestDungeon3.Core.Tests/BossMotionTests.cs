@@ -8,6 +8,24 @@ public class BossMotionTests
     [InlineData('A')]
     [InlineData('B')]
     [InlineData('C')]
+    public void WitchUsesCastAndKeepsEachTargetEffect(char tier)
+    {
+        var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "cultist_witch", tier);
+        Assert.NotNull(art);
+        foreach (var (skill, effect) in new[] { ("cultist_incantation", "stress_cloud"), ("cultist_pull", "pull_target"), ("cultist_push", "push_target") })
+        {
+            var deed = art.Of(skill);
+            Assert.NotNull(deed);
+            Assert.True(BossMotion.UsesMesh(deed.Pose));
+            Assert.Equal("special", BossMotion.ActionFor(deed.Pose, false));
+            Assert.Equal(effect, deed.Strike);
+        }
+    }
+
+    [Theory]
+    [InlineData('A')]
+    [InlineData('B')]
+    [InlineData('C')]
     public void PlaysTheActionForEachOfThePrincesOwnSkills(char tier)
     {
         var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), "swine_prince", tier);

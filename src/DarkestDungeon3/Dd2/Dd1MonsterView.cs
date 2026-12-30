@@ -21,7 +21,7 @@ namespace DarkestDungeon3.Dd2;
 /// </summary>
 internal static class Dd1MonsterView
 {
-    private const float AttackSeconds = 1.6f, DefendSeconds = 1.1f;
+    private const float AttackSeconds = 1.6f, DefendSeconds = 1.1f, TargetDelay = .35f;
 
     /// <summary>One DD1 animation file (monsters/&lt;family&gt;/anim/&lt;family&gt;.sprite.&lt;anim&gt;.skel) with its pages.</summary>
     private sealed class Rig
@@ -100,6 +100,7 @@ internal static class Dd1MonsterView
     /// <summary>A one-shot DD1 effect (a skill's flash, a hit on a hero, a death) drawn where it happens.</summary>
     private sealed class Effect
     {
+        public BossFigure Caster;
         public Rig Rig;
         public CombatActorBhv Anchor;   // follows this actor (chest), or stays at Fixed
         public Vector3 Fixed;
@@ -267,10 +268,11 @@ internal static class Dd1MonsterView
             Play(m, dd1.Anim ?? "combat", loop: false);
             if (m.Torch.TryGetValue(skill, out int darken)) Runtime.Driver.Instance?.Darken(darken);
             if (dd1.Fx != null && Fx(m.Family, dd1.Fx) is { } fx)
-                Effects.Add(new Effect { Rig = fx, Anchor = m.Actor, Since = Time.unscaledTime, Scale = m.Scale, Flip = true, Fixed = m.Feet });
+                Effects.Add(new Effect { Rig = fx, Anchor = m.Actor, Since = Time.unscaledTime, Scale = m.Scale, Flip = true, Fixed = m.Feet,
+                    Caster = WitchModel.CasterEffect(m.Family, dd1.Fx) ? m.Boss : null });
             if (dd1.TargetFx != null && Fx(m.Family, dd1.TargetFx) is { } hit)
                 foreach (var target in data.TargetActors ?? (IReadOnlyList<CombatActorBhv>)new CombatActorBhv[0])
-                    if (target != null) Effects.Add(new Effect { Rig = hit, Anchor = target, Since = Time.unscaledTime + 0.35f, Scale = m.Scale, Flip = true });
+                    if (target != null) Effects.Add(new Effect { Rig = hit, Anchor = target, Since = Time.unscaledTime + TargetDelay, Scale = m.Scale, Flip = true });
         }
         catch (Exception ex) { Plugin.Log.LogWarning("[dd1art] skill: " + ex.Message); }
     }
@@ -743,8 +745,14 @@ internal static class Dd1MonsterView
         {
             int layer = Dd1Backdrop.Ready && cam == Dd1Backdrop.SceneCamera ? Dd1Backdrop.QuadLayer : LayerMask.NameToLayer("Characters");
             if (layer >= 0 && (cam.cullingMask & (1 << layer)) != 0)
-                modeled = m.Boss.Draw(BossMotion.ActionFor(m.Anim, m.Dead), t, anchor,
-                    Core.Dungeon.HeroLight.None.Dimmed(light), 1f, cam, layer);
+            {
+                var action = BossMotion.ActionFor(m.Anim, m.Dead);
+                float since = m.Since;
+                bool cast = m.Family == WitchModel.Family && action == "special";
+                if (cast) (action, since) = WitchModel.Cast(m.Since, Time.unscaledTime, TargetDelay);
+                modeled = m.Boss.Draw(action, since, anchor, Core.Dungeon.HeroLight.None.Dimmed(light), 1f, cam, layer);
+                if (modeled && cast && action == "special") m.Boss.LetGo(m.Since + AttackSeconds - BossLife.Returns);
+            }
         }
         if (!modeled)
         {
@@ -801,6 +809,7 @@ internal static class Dd1MonsterView
             }
             if (at.z <= 0) continue;
             var pieces = e.Rig.Skeleton.Pose(e.Rig.Atlas, anim?.Name, t, loop: false);
+            if (e.Caster is { Lives: true }) WitchModel.RemoveBody(pieces);
             if (DrawPieces(e.Rig, pieces, at.x, Screen.height - at.y, e.Scale, e.Flip, light)) any = true;
         }
         return any;

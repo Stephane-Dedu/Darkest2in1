@@ -48,6 +48,7 @@ internal sealed class BossFigure
             "prophet" => ("prophet", "Prophet", 3f),     // as tall as DD1 draws them, SpineFigure.Unit
             "siren" => ("siren", "Siren", 2.62f),
             "hag" => ("hag", "Hag", 3.2f),
+            WitchModel.Family => (WitchModel.Stem, "Cultist Witch", 1.9f),
             _ => (null, null, 0f)
         };
         if (stem == null) return null;

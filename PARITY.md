@@ -1528,3 +1528,5 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Vilhelm's Dark Hand (owner, 27 December: "i think his hand uses wrongs axes"): the palm is turned on the foe, the elbow bends
   as an elbow, the fingers close on what he takes. Seen in the stand-in from three sides.
 - [ ] Vilhelm in Darkest Dungeon 2's own style, "maybe remaking his entire model if necessary" (owner, 27 December, for later).
+
+- [?] Cultist Witch in 3D (30 December, from `codex/witch-motion`): stands in ordinary fights and in the old encounters while her two private files are there. Spell timing, room between ranks, hits and death are to be seen in the game.
