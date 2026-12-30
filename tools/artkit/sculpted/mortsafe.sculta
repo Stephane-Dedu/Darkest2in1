@@ -1,0 +1,11 @@
+units("cm")
+# A grave under an iron cage, so that nobody digs it up, or nobody gets out
+stone_slab_moss = box(112,216,20) | bevel(sharp,5) | move(0,0,10) | add(box(88,190,12) | bevel(sharp,3) | move(0,0,24))
+stone_cross = extrude2d([(-7,-60),(7,-60),(7,18),(26,18),(26,32),(7,32),(7,58),(-7,58),(-7,32),(-26,32),(-26,18),(-7,18)], 28, 34)
+_post = box(6,6,100) | move(0,0,66) | add(cone(6.5,0.4,17,segs=4) | move(0,0,124))
+iron_posts_rust = union([_post | move(x,y,0) for x in [-50,50] for y in [-102,-34,34,102]])
+_hoop = sweep(rect2d(6,3), bezier([(-50,0,96),(-44,0,146),(44,0,146),(50,0,96)],segs=12))
+iron_hoops_rust = union([_hoop | move(0,y,0) for y in [-102,-68,-34,0,34,68,102]])
+iron_rails_rust = union([box(4,210,7) | move(x,0,z) for x in [-50,50] for z in [48,94]]) | add(box(4,210,6) | move(0,0,133)) | add(box(4,210,5) | rot(0,-38,0) | move(-29,0,127)) | add(box(4,210,5) | rot(0,38,0) | move(29,0,127))
+iron_bars = union([cyl(2.1,52,segs=6) | move(-50,y,72) for y in range(-92,100,12)]) | add(union([cyl(2.1,52,segs=6) | move(50,y,72) for y in range(-92,100,12)])) | add(union([cyl(2.1,88,segs=6) | move(x,-102,88) for x in [-36,-24,-12,0,12,24,36]]))
+iron_lock = box(15,8,18) | bevel(sharp,2) | move(0,-107,70) | add(torus(5.5,1.8,segs=12,rings=5) | rot(90,0,0) | move(0,-106,81))

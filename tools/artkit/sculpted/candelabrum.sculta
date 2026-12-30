@@ -1,0 +1,13 @@
+units("cm")
+# A candelabrum taller than a man, seven arms, wax down to the floor
+def branch(x,z0,z1) = sweep(circle2d(3.6,segs=8), bezier([(0,0,z0),(x*0.5,0,z0-22),(x,0,z0-14),(x,0,z1)],segs=10)) | add(revolve([(0,-4),(4,-4),(9,2),(11,6),(0,6)],segs=12) | move(x,0,z1))
+gold_stem = revolve([(0,0),(10,0),(16,8),(10,18),(7,26),(8,60),(13,66),(8,72),(6,80),(6.6,128),(12,134),(13,142),(7,150),(5.4,160),(5.4,206),(9,212),(6,218),(5,224),(5,262),(10,268),(12,274),(0,274)],segs=16) | move(0,0,20)
+gold_arms = branch(-26,250,280) | add(branch(26,250,280)) | add(branch(-54,234,262)) | add(branch(54,234,262)) | add(branch(-82,214,240)) | add(branch(82,214,240))
+_claw = sweep(rect2d(13,11,r=3), bezier([(6,0,24),(34,0,34),(44,0,16),(58,0,5)],segs=9), scale_end=0.7) | add(sphere(8,segs=10,rings=7) | move(58,0,6))
+gold_feet = _claw | radial(3,r=0) | rot(0,0,-90)
+_x = [-82,-54,-26,0,26,54,82]
+_z = [246,268,286,294,286,268,246]
+_h = [22,30,17,34,26,14,28]
+wax_candles = union([cyl(5.2,_h[k],segs=9) | move(_x[k],0,_z[k]+_h[k]/2-1) for k in range(7)]) | add(union([cone(1.4,3.4,12+((k*5)%3)*9,segs=6) | move(_x[k]+((k*3)%5)*3-6,-9,_z[k]-8-((k*5)%3)*4) for k in range(7)]))
+wax_floor = sphere(20,segs=12,rings=6) | scale(1.2,1,0.22) | move(-60,-16,0) | add(sphere(14,segs=12,rings=6) | scale(1.2,1,0.24) | move(64,-12,0)) | cut(box(400,400,40) | move(0,0,-20))
+flame_all = union([box(1,1,1) | move(_x[k],0,_z[k]+_h[k]) for k in range(7)])

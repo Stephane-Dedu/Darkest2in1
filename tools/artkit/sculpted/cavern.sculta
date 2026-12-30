@@ -1,0 +1,13 @@
+units("cm")
+# dots 80
+# The mouth of a cave as wide as a church: boulders the sea has rounded and broken again
+def boulder(x,z,r,s,q) = icosphere(r,subdiv=2) | deform("noise",amount=r*0.34,scale=r*0.95,octaves=3,seed=s) | scale(1.18,0.62,q) | move(x,((s*37)%80)-40,z)
+rock_left = union([boulder(-1430,60,250,1,1.1), boulder(-1360,330,235,2,0.95), boulder(-1210,560,225,3,0.85), boulder(-1000,735,215,4,0.8)])
+rock_top_left = union([boulder(-760,850,215,5,0.75), boulder(-500,925,205,6,0.7), boulder(-240,965,195,7,0.68)])
+rock_top = union([boulder(30,985,190,8,0.68), boulder(290,960,200,9,0.68), boulder(550,915,205,10,0.72)])
+rock_right = union([boulder(800,835,215,11,0.76), boulder(1020,700,215,12,0.8), boulder(1210,510,225,13,0.9), boulder(1350,280,235,14,0.95), boulder(1440,40,250,15,1.1)])
+# what the water has left hanging
+def spike(x,z,r,h,s) = revolve([(0,-20),(r*1.3,-20),(r,h*0.05),(r*0.66,h*0.22),(r*0.74,h*0.30),(r*0.40,h*0.52),(r*0.46,h*0.60),(r*0.18,h*0.84),(0,h)],segs=8) | scale(1,0.8,1) | rot(180,((s*13)%9)-4,s*31) | move(x,((s*53)%90)-90,z)
+slate_spikes_moss = union([spike(-1120,560,58,250,1)]) | add(spike(-1010,640,34,150,2)) | add(spike(-820,730,46,230,3)) | add(spike(-640,800,30,130,4)) | add(spike(-545,820,40,190,5)) | add(spike(-330,880,28,150,6))
+slate_spikes2_moss = union([spike(400,860,30,140,7)]) | add(spike(560,810,46,230,8)) | add(spike(700,760,28,120,9)) | add(spike(860,700,52,260,10)) | add(spike(985,640,32,150,11)) | add(spike(1110,540,44,190,12))
+slate_floor_moss = union([boulder(-1190,20,92,21,0.8), boulder(-1050,8,58,22,0.8), boulder(1160,18,98,23,0.8), boulder(1010,6,54,24,0.7)])

@@ -1,0 +1,15 @@
+units("cm")
+# A ship's wheel, still on its stand and a piece of the deck; nobody is at it
+_R = 74
+oak_rim = revolve([(_R-9,-8),(_R,-10),(_R+9,-8),(_R+9,8),(_R,10),(_R-9,8),(_R-9,-8)],segs=40) | rot(90,0,0) | cut(box(44,60,40) | rot(0,33,0) | move(62,0,-52)) | move(0,-20,166)
+def spoke(k,e) = revolve([(0,12),(5,12),(7,24),(4,38),(6,54),(4.4,64),(4.4,84),(6.4,90),(6.8,104),(3.4,e),(0,e)],segs=8) | rot(0,k*45+8,0)
+oak_spokes = union([spoke(k,116) for k in range(8) if k != 3]) | move(0,-20,166)
+brass_hub = cyl(19,24,segs=18,axis="y") | bevel(sharp,2) | add(cyl(9,34,segs=12,axis="y")) | move(0,-20,166) | add(union([sphere(3.2,segs=7,rings=5) | move(13.5*cos(k*pi/3),-33,166+13.5*sin(k*pi/3)) for k in range(6)]))
+oak_barrel = cyl(24,74,segs=16,axis="y") | move(0,34,166)
+rope_coils = union([torus(25,3.4,segs=18,rings=5) | rot(90,0,0) | move(0,12+k*7,166) for k in range(6)])
+_cheek = extrude2d([(-34,0),(34,0),(24,40),(16,120),(28,166),(18,192),(-18,192),(-28,166),(-16,120),(-24,40)], -7, 7, plane="xz") | bevel(sharp,1.5)
+oak_stand = _cheek | move(0,-2,0) | add(_cheek | move(0,70,0)) | add(box(20,70,14) | move(0,34,40))
+ash_deck_barnacle = union([box(280-((k*37)%60),24,12) | bevel(sharp,1.5) | rot(0,((k*3)%3)-1,0) | move(((k*23)%40)-20,-66+k*25,2) for k in range(7)])
+iron_nails = union([cyl(2.4,3,segs=6) | move(s*88,-66+k*25,9) for s in [-1,1] for k in range(7)])
+rope_end = tube(bezier([(26,46,150),(60,20,96),(92,-40,30),(130,-78,12)],segs=10),r=3) | add(torus(17,3,segs=16,rings=5) | move(142,-84,10)) | add(torus(15,3,segs=16,rings=5) | move(140,-82,15))
+bone_hand = union([tube([(-60+k*3.4,-31,216-k*2.6),(-61+k*3.6,-39,222-k*2.6),(-56+k*3.6,-42,213-k*2.6)],r=1.6) for k in range(4)]) | add(tube([(-54,-28,210),(-62,-24,196),(-84,-18,160)],r=2.8)) | add(tube([(-84,-18,160),(-96,-20,128),(-92,-26,100)],r=3))

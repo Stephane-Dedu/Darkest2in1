@@ -44,15 +44,22 @@ def archive():
         s.hang(f"city_dungeon_int_banner_0{4 if side < 0 else 1}", side * 7.4, 7.6, 14., 1.35)
     # books by the thousand
     stacks = [f'city_resist_node_book_stack_0{k}' for k in (1, 2, 3, 4)]
-    for x, z, kind, size, yaw in ((-1.9, 6.6, 1, .82, 20), (-3.5, 7.0, 3, .8, -30), (2.4, 6.7, 0, .86, 60), (3.7, 7.2, 2, .85, 10), (-5.2, 6.2, 0, .74, 140), (5.6, 6.2, 1, .8, -60), (-8.3, 5.4, 2, .9, 30), (8.6, 5.3, 3, .9, 200), (.9, 7.6, 3, .8, 90),
+    for x, z, kind, size, yaw in ((-1.9, 6.6, 1, .82, 20), (-3.5, 7.0, 3, .8, -30), (2.4, 6.7, 0, .86, 60), (3.7, 7.2, 2, .85, 10), (-8.3, 5.4, 2, .9, 30), (8.6, 5.3, 3, .9, 200), (.9, 7.6, 3, .8, 90),
                                   (-10.6, 4.9, 0, .8, 80), (10.8, 5.0, 1, .85, 10), (-.6, 7.9, 2, .7, 45)):
         s.put(stacks[kind], x, z, size, yaw)
     for k, x in enumerate(np.arange(-9.4, 9.9, 1.15)):
         s.put(f'city_resist_node_book_0{1 + k % 4}', x + s.any(-.4, .4), s.any(3.2, 5.6), s.any(.42, .6), s.any(-180, 180), lean=s.any(-9, 9))
     for x, z, size in ((-2.9, 5.6, .7), (1.6, 5.7, .8), (6.9, 4.7, .6), (-6.7, 4.6, .65)):
         s.put('city_book_pile_03', x, z, size, s.any(-25, 25))
-    s.candles(-4.3, 5.0, 5, .5)
-    s.candles(4.5, 4.9, 6, .6)
+    # what he works with: the spheres, the book he is writing, ladders to the upper shelves, light from the vault
+    s.put('own:globe', -5.5, 6.1, 1.12, 12)
+    s.put('own:tome', 5.6, 6.0, 1.18, -10)
+    s.put('own:ladder', -8.5, 7.9, 1.10, 14, lean=7, front=-9)
+    s.put('own:ladder', 9.3, 6.9, 1.02, -10, lean=-10, front=-9)
+    s.hang('own:chandelier', -3.7, 9.3, 8.3, 1.42, 20, lean=-4)
+    s.hang('own:chandelier', 4.4, 9.9, 9.4, 1.40, 70, lean=6)
+    s.candles(-4.0, 5.0, 5, .5)
+    s.candles(4.0, 4.9, 5, .5)
     return s.place(Ground(-26, 26, tone=(.235, .190, .165), wide=1.5, deep=1.05, glow=.25, worn=.6, seed=71, gloss=.20, warm=(1., .30, .06)), role='lair')
 
 
@@ -68,8 +75,13 @@ def sanctum():
         s.candles(side * 6.3, 5.7, 4, .5)
         s.hang(f'city_banner_0{1 if side < 0 else 4}', side * 7.45, 5.9, 6.2, .98, tint=1.05)
         s.put('city_prop_rubble_skulls', side * 9.0, 5.0, .95, side * 20)
-    for x, z in ((-1.9, 6.3), (2.0, 6.4)):
-        s.candles(x, z, 5, .55)
+    # his altar, what burns over it, and those who said no
+    s.put('own:altar', 0., 8.4, 1.12, 0)
+    s.shine(0., 2.5, 7.9, (9.5, 3.2, .8), 1.1, 2.4, .4, 2.0, .26)
+    for side in (-1, 1):
+        s.hang('own:censer', side * 5.0, 8.95, 7.6, 1.36, side * 14, lean=side * -3)
+        s.shine(side * 5.0, 6.2, 7.0, (6.4, 2.6, .8), .8, 2.0, .3, 1.5, .20)
+    s.hang('own:gibbet', -9.0, 8.4, 6.8, 1.22, 20, lean=2)
     # what the door lets out: red light, and flames of ink on its steps
     s.shine(0., 3.4, 13.2, (18., 2.0, 1.5), 1., 3.4, .8, 4.2, .34)
     s.shine(0., 2.2, 11.4, (11., 1.5, 1.2), .8, 2.6, .7, 2.0, .30)
@@ -124,15 +136,21 @@ def table():
         s.put(name, x, z, size, yaw)
     for x, z, kind, size, yaw in ((-15., 25., 1, 1.25, 0), (15.5, 26., 2, 1.3, 180), (1., 33., 3, 1.6, 20)):
         s.put(f'farm_skirt_meat_model_0{kind}', x, z, size, yaw, sunk=1.)
-    s.put('meat_bucket', -5.6, 6.7, .92, 170)
-    s.put('meat_bucket', 5.9, 6.8, .88, 200)
+    s.put('meat_bucket', 8.3, 6.6, .84, 200)
     s.put('meat_trough', 9.9, 5.4, 1.15, 172)
     s.put('meat_trough', -9.9, 5.4, 1.15, 186)
-    top = board(s, 0.1, 5.6, 7.6, .96, 1.2)
-    for x, kind, size, yaw in ((-3.2, 2, .95, 20), (-2.3, 4, .9, 170), (-1.1, 3, 1.0, -40), (.2, 4, .85, 195), (1.2, 2, 1.0, 80), (2.2, 3, .92, 30), (3.3, 1, .95, 180)):
-        s.put(f'farm_dungeon_int_pots_0{kind}', x, 5.55 + s.any(-.2, .2), size, yaw, y=top - .02)
-    s.candles(-1.7, 5.2, 4, .35, top, .9)
-    s.candles(2.75, 5.2, 4, .35, top, .9)
+    # its table: laid, and the chairs for those who will not come again
+    s.put('own:feast', 0.1, 5.9, 1.04, 0)
+    for x, z, size, yaw, lean in ((-3.35, 7.2, 1.10, 8, 0), (-1.75, 7.3, 1.08, -6, 2), (2.05, 7.3, 1.08, 5, 0), (3.6, 7.2, 1.10, -9, -2), (-5.25, 6.1, 1.12, -74, 0)):
+        s.put('own:chair', x, z, size, yaw, lean=lean)
+    s.put('own:chair', 6.1, 5.2, 1.06, 40, lean=88, sunk=-.02)
+    s.put('own:dresser', -8.9, 8.35, 1.28, 0)
+    for x, y, yaw in ((-12.9, 1.75, 0), (10.15, 1.85, 0)):
+        s.put('own:window', x, 9.2, 1.28, yaw, y=y)
+        s.shine(x, y + 1.2, 8.2, (3.6, 2.5, .6), .8, 2.2, .4, 2.0, .12)
+    s.hang('own:hooks', 6.35, 5.45, 8.35, 1.06, 4)
+    s.hang('own:wheelight', -4.7, 8.5, 7.5, 1.32, 15, lean=3)
+    s.hang('own:wheelight', 4.9, 8.7, 7.9, 1.32, 50, lean=-4)
     for x, z, size in ((-4.6, 4.5, .28), (4.9, 4.4, .30), (0.6, 4.2, .22)):
         s.put('farm_floor_meat', x, z, size, s.any(-90, 90), sunk=.02)
     s.lantern(-7.5, 5.3, 8.3, 1.5)
@@ -150,7 +168,7 @@ def den():
     s.put('common:kingdom_boss_beastmen', 0.6, 10.8, 1.22, 0, sunk=.1)
     s.put('common:barricade_beastmen', -9.8, 8.6, .86, 14, sunk=.1)
     s.put('common:barricade_beastmen', 11.4, 9.0, .84, -160, sunk=.1)
-    for x, z, name, size, yaw in ((-4.9, 5.9, 'beastmen_node_rack_02', 1.35, 8), (4.7, 5.8, 'beastmen_node_rack_01', 1.35, -10), (-7.4, 5.2, 'beastmen_node_fence_02', .8, 6), (7.7, 5.2, 'beastmen_node_fence_01', .72, -8), (-1.9, 6.4, 'beastmen_node_meat_02', .9, 30), (2.3, 6.5, 'beastmen_node_meat_01', .85, -20), (.6, 5.2, 'beastmen_node_meat_02', .55, 120)):
+    for x, z, name, size, yaw in ((-4.9, 5.9, 'beastmen_node_rack_02', 1.35, 8), (-7.4, 5.2, 'beastmen_node_fence_02', .8, 6), (7.7, 5.2, 'beastmen_node_fence_01', .72, -8), (-1.9, 6.4, 'beastmen_node_meat_02', .9, 30), (2.3, 6.5, 'beastmen_node_meat_01', .85, -20), (.6, 5.2, 'beastmen_node_meat_02', .55, 120)):
         s.put('common:' + name, x, z, size, yaw)
     s.put('common:beastmen_node_meat_03', -2.9, 7.4, 1.25, 0)
     s.put('common:beastmen_node_meat_03', 3.4, 7.6, 1.3, 180)
@@ -158,7 +176,11 @@ def den():
         s.put(name, x, z, size, yaw, sunk=.2)
     for x, z, size in ((-3.6, 4.4, .5), (6.2, 4.3, .5), (1.8, 4.1, .4)):
         s.put('city:city_sewer_bones_0%d' % (4 if x < 0 else 6), x, z, size * 1.3, s.any(-60, 60))
-    s.fire(4.7, .05, 5.9, .95, .75, 2.0)
+    s.put('own:cauldron', 5.0, 6.0, 1.22, 14)
+    s.fire(5.0, .04, 5.5, .80, .75, 2.0)
+    s.put('own:block', -2.7, 5.5, 1.02, 10)
+    s.put('own:grindstone', 8.9, 6.1, 1.0, -34)
+    s.hang('own:gibbet', -8.4, 7.9, 7.4, 1.18, 40, lean=-3)
     s.fire(-9.2, 2.4, 7.4, 1.1, .55, 2.0)
     s.shine(.6, 1.9, 8.3, (14., 2.9, 1.5), 1.1, 3.2, .7, 3.6, .30)
     s.pool(.6, 5.6, 4.2, (1., .22, .12), .18)
@@ -173,14 +195,19 @@ def taproot():
     s = Den('forest', 317)
     s.put('forest_tunnel_roots_end_01', .2, 13.4, 1.02, 0, sunk=.5, tint=(1.9, 1.9, 1.9))
     s.put('forest_tree_big_stump_02', .3, 19.5, 1.25, 180, sunk=.6, tint=1.25)
-    for x, z, name, size, yaw, lean in ((-8.4, 9.2, 'forest_tunnel_root_02', 1.35, 20, 12), (8.6, 9.0, 'forest_tunnel_root_01', 1.4, -20, -14), (-5.2, 10.4, 'forest_tunnel_root_small_01', 1.2, 0, -18), (5.4, 10.6, 'forest_tunnel_root_small_02', 1.05, 0, 16), (-11.8, 8.2, 'forest_tunnel_root_03', 1.3, 30, 8),
-                                        (11.9, 8.4, 'forest_tunnel_root_02', 1.4, 200, -10)):
-        s.put(name, x, z, size, yaw, lean=lean, sunk=.4, tint=1.35)
+    # its roots, on either side: they come down through the leaves, step over what is in their way, and go into the ground
+    s.put('own:rootfall', -9.6, 9.6, 1.0, 0, tint=1.1)
+    s.put('own:rootfall', 10.6, 10.4, 1.06, 24, tint=1.1, mirror=True)
+    s.put('own:rootarch', -14.2, 11.2, 1.12, 14, tint=1.05)
+    s.put('own:rootarch', 5.6, 12.2, .98, -12, tint=1.05, sunk=.1)
+    # the statue they once raised to him
+    s.put('own:colossus', 6.9, 8.4, 1.0, -8, tint=1.0)
+    s.put('own:bigsword', -5.4, 9.0, 1.02, 10, tint=1.0)
     # the host: grown into the ground where they stood, on either side of his seat
     s.put('forest_overgrown_figures_pile', 0.2, 10.3, 1.32, 180, tint=1.25)
-    for x, z, kind, size, yaw in ((-4.3, 7.6, 1, 1.28, 172), (4.5, 7.7, 2, 1.34, 190), (-6.6, 6.5, 3, 1.35, 165), (6.9, 6.6, 1, 1.26, 200), (-9.3, 6.0, 2, 1.3, 170), (9.6, 5.9, 3, 1.36, 195)):
+    for x, z, kind, size, yaw in ((-4.3, 7.6, 1, 1.28, 172), (4.5, 7.7, 2, 1.34, 190), (-7.4, 6.5, 3, 1.35, 165), (10.4, 6.1, 3, 1.36, 195)):
         s.put(f'forest_overgrown_figures_0{kind}', x, z, size, yaw, tint=1.15)
-    for x, z, kind, size, lean in ((-2.7, 8.8, 1, 1.35, -5), (2.9, 8.9, 2, 1.35, 6), (-7.9, 8.2, 4, 1.35, -8), (8.1, 8.1, 3, 1.35, 7), (-12.4, 6.8, 6, 1.3, 4), (12.6, 7., 5, 1.3, -6)):
+    for x, z, kind, size, lean in ((-2.7, 8.8, 1, 1.35, -5), (2.9, 8.9, 2, 1.35, 6), (-12.4, 6.8, 6, 1.3, 4), (12.6, 7., 5, 1.3, -6)):
         s.put(f'forest_banners_0{kind}', x, z, size, s.any(-14, 14), lean=lean)
     for x, z, name, size in ((-1.6, 6.3, 'forest_bones_piles_02', .95), (2.2, 6.2, 'forest_bones_piles_01', .9), (-5.3, 5.2, 'forest_bones_piles_03', .9), (5.6, 5.3, 'forest_bones_piles_02', .85), (8.4, 4.8, 'forest_bones_piles_03', .8), (-8.1, 4.8, 'forest_bones_piles_01', .8)):
         s.put(name, x, z, size, 180 + s.any(-20, 20))
@@ -208,10 +235,15 @@ def weave():
     s.put('common:barricade_coven_back', 1., 22., 1.9, 180, sunk=.6)
     s.put('common:coven_node_prop_04', -9.4, 8.2, 1.22, 0, sunk=.1, tint=1.15)
     s.put('common:coven_node_prop_05', 9.6, 8.0, 1.22, 180, sunk=.1, tint=1.15)
-    for x, z, name, size, yaw in ((-5.8, 6.4, 'coven_node_prop_07', .74, 0), (6.4, 6.3, 'coven_node_prop_06', .72, 20), (-3.4, 5.6, 'coven_node_prop_08', .62, 0), (3.6, 5.5, 'coven_node_prop_08', .6, 150), (-11., 5.6, 'coven_node_prop_06', .8, 0), (11.4, 5.7, 'coven_node_prop_07', .8, 40), (.8, 5.0, 'coven_node_prop_08', .4, 60)):
+    for x, z, name, size, yaw in ((-7.9, 5.6, 'coven_node_prop_08', .7, 0), (2.9, 5.2, 'coven_node_prop_08', .5, 150), (-11., 5.6, 'coven_node_prop_06', .8, 0), (11.4, 5.7, 'coven_node_prop_07', .8, 40), (.8, 5.0, 'coven_node_prop_08', .4, 60)):
         s.put('common:' + name, x, z, size, yaw, tint=1.1)
     for x, z, name, size, yaw, lean in ((-7.6, 7.2, 'coven_node_prop_01', 1.05, 10, -4), (7.9, 7.3, 'coven_node_prop_03', 1.15, -10, 5), (-12.6, 7.4, 'barricade_coven_trees_02', 1.1, 0, 0), (12.8, 7.6, 'barricade_coven_trees_01', 1.15, 180, 0)):
         s.put('common:' + name, x, z, size, yaw, lean=lean)
+    # what she works at
+    s.put('own:loom', -5.3, 7.2, 1.16, 9, lean=-2, tint=1.05)
+    s.put('own:spinwheel', 5.6, 6.7, 1.12, -8, tint=1.15)
+    s.put('own:spools', -2.0, 5.5, .92, -12, tint=1.05)
+    s.put('own:spools', 8.9, 5.5, .78, 160, tint=1.05)
     # threads from side to side over the heads, and what hangs on them
     for a, b, sag, n in (((-10.4, 7.9, 8.4), (-1.0, 9.4, 9.0), 1.5, 5), ((1.6, 9.2, 9.0), (10.6, 7.6, 8.2), 1.6, 5), ((-7.4, 8.6, 10.5), (7.6, 8.8, 10.5), 2.2, 0), ((-4.4, 8.8, 7.6), (4.8, 8.6, 7.6), 1.3, 4)):
         t = np.linspace(0, 1, 15)[:, None]
@@ -247,10 +279,7 @@ def shrine():
         t = middle(model('coast', name)).size(size).turn(yaw)
         rock = lambda m: m.name in ('rock', 'pCone2')
         s.add((Thing([m for m in t.meshes if rock(m)]).tint(tint) + Thing([m for m in t.meshes if not rock(m)])).at(x=x, y=-.5, z=z))
-    s.put('mountain:mountain_arch_01', .4, 13.6, 1.62, 0, y=-2.2, tint=(.95, 1.02, 1.1))
-    for x, top, z, size, kind in ((-8.6, 9.8, 8.0, 1.0, 1), (-6.4, 9.9, 9.2, 1.3, 2), (7.4, 9.9, 8.6, 1.2, 3), (9.8, 9.8, 7.8, .95, 1), (-11.2, 9.6, 7.4, 1.2, 4), (12., 9.7, 7.6, 1.1, 2), (4.6, 10.2, 10.6, 1.3, 1), (-3.6, 10.3, 10.8, 1.1, 3)):
-        t = middle(model('cave', f'caves_stalagmites_0{kind}')).size(size).by(np.diag([1., -1.35, 1.]))
-        s.add(t.tint(.62, .80, .95).at(x=x, y=top, z=z))
+    s.put('own:cavern', .3, 12.9, 1.0, 0, y=-.35, tint=(.92, 1.0, 1.08))
     # wreck and ropes that hold it
     s.put('coast_boat_01', -8.0, 8.8, 1.06, 18, lean=-14, sunk=.5)
     s.put('coast_dungeon_fork_03', -4.8, 7.6, 1.02, 10, lean=-7)
@@ -259,9 +288,7 @@ def shrine():
     s.put('coast_dungeon_fork_01', -6.7, 6.4, 1.2, -30, lean=-12)
     for x, z, name, size, yaw in ((-3.2, 6.9, 'coast_coral_small_01', 1.0, 0), (3.6, 6.8, 'coast_coral_small_03', .72, 0), (-9.9, 6.0, 'coast_coral_small_04', 1., 0), (10.4, 5.9, 'coast_coral_small_02', 1.05, 0), (6.6, 5.4, 'coast_deadfish_01', .5, 0), (-5.2, 5.2, 'coast_deadfish_03', .7, 30)):
         s.put(name, x, z, size, yaw, tint=1.15)
-    # a landing stage that ends in the rock: the posts at its back would show only their heads there
-    t = middle(model('coast', 'coast_pier_prefab_03'))
-    s.add(Thing([m for m in t.meshes if m.name not in ('coast_post_short_02', 'coast_post_short_03', 'coast_post_tall_01')]).size(.8).turn(10).tint(1.15).at(x=9.9, z=7.))
+    s.put('own:anchor', 8.6, 7.3, 1.0, 0, lean=2)
     for a, b, sag in (((-8.3, 5.3, 8.3), (-1.9, 7.0, 10.2), .5), ((3.6, 7.2, 10.2), (9.0, 3.4, 8.6), .7), ((-1.7, 2.75, 10.1), (-6.7, .3, 6.6), .3), ((3.0, 2.4, 9.6), (7.2, .3, 6.4), .3)):
         s.rope(a, b, sag, 1.1)
     for x, z, count in ((-2.2, 6.0, 5), (1.9, 6.1, 5), (-7.9, 4.8, 3), (8.3, 4.9, 3), (4.4, 5.0, 3), (-4.1, 4.9, 3)):
@@ -288,9 +315,11 @@ def bower():
         s.put('common:courtier_node_pillar_01', side * 6.6, 8.0, 1.12, 180, tint=1.15, mirror=side < 0)
         s.put('common:courtier_node_pillar_02', side * 11.4, 9.6, 1.2, 180, tint=1.1, mirror=side > 0)
         s.put('common:courtier_node_pillar_01', side * 9.6, 16., 1.35, 180, tint=1., mirror=side > 0)
-        s.put('common:courtier_node_eggs_02', side * 3.9, 7.2, 1.0, side * 20, tint=1.1)
+        s.put('own:urn', side * 4.15, 7.0, 1.12, side * 12, tint=.78)
+        s.put('own:balustrade', side * 9.3, 9.8, 1.06, side * -6, mirror=side > 0)
+        s.put('own:candelabrum', side * 5.35, 5.7, 1.10, side * -16, lean=side * 2, tint=.70)
         s.put('common:courtier_node_bg_wall_01' if side < 0 else 'common:courtier_node_bg_wall_02', side * 9.4, 13., 1.35, 0)
-    for x, z, name, size, yaw in ((-1.9, 7.6, 'courtier_node_eggs_01', .9, 0), (2.4, 7.7, 'courtier_node_eggs_05', .95, 180), (-5.3, 5.8, 'courtier_node_eggs_03', .95, 10), (5.6, 5.8, 'courtier_node_eggs_04', .62, 0), (-8.6, 5.4, 'courtier_node_eggs_05', .85, 0), (8.8, 5.5, 'courtier_node_eggs_01', .85, 40), (.4, 6.3, 'courtier_node_eggs_03', .6, 100)):
+    for x, z, name, size, yaw in ((-1.9, 7.6, 'courtier_node_eggs_01', .9, 0), (2.4, 7.7, 'courtier_node_eggs_05', .95, 180), (-7.0, 5.7, 'courtier_node_eggs_03', .8, 10), (-8.6, 5.4, 'courtier_node_eggs_05', .85, 0), (8.8, 5.5, 'courtier_node_eggs_01', .85, 40), (.4, 6.3, 'courtier_node_eggs_03', .6, 100)):
         s.put('common:' + name, x, z, size, yaw, tint=1.1)
     for x, top, z, size, yaw in ((-3.4, 7.0, 8.4, 1.1, 0), (3.7, 7.1, 8.4, 1.1, 180), (-9., 7.0, 9., 1.1, 0), (9.2, 6.9, 9., 1.1, 0)):
         s.hang('common:courtier_node_moss', x, top, z, size, yaw, tint=1.1)
@@ -299,10 +328,11 @@ def bower():
     for x, z, size in ((-5.6, 17., 1.5), (6., 17.5, 1.4), (.6, 20., 1.8)):
         s.put('common:courtier_node_bg_eggs_02', x, z, size, 0)
     s.put('common:barricade_courtier_tree', -11.6, 6.6, .92, 0)
+    s.put('own:chaise', 8.4, 5.9, 1.12, -10)
     s.shine(.2, 3.4, 9.6, (13., 1.9, 2.0), 1.1, 3.2, .7, 3.6, .32)
     s.shine(.2, 1.2, 8.2, (8., 1.0, 1.1), .8, 2.6, .5, 2.0, .26)
     s.pool(.2, 5.9, 4.2, (1., .12, .13), .22)
-    for x, z, count in ((-3.1, 5.4, 6), (3.3, 5.3, 6), (-7.0, 4.9, 4), (7.2, 4.8, 4)):
+    for x, z, count in ((-2.9, 5.4, 6), (3.0, 5.3, 6)):
         s.candles(x, z, count, .5)
     s.lantern(-6.6, 5.6, 6.9, 1.35)
     s.lantern(6.6, 5.6, 6.9, 1.35)

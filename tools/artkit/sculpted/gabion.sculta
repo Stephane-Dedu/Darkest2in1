@@ -1,0 +1,10 @@
+units("cm")
+# Baskets of earth, as tall as whoever hides behind them
+def basket(R,h) = revolve([(R-5,0),(R,0),(R+4,h*0.45),(R+2,h),(R-4,h),(R-3,h*0.45),(R-5,0)],segs=22)
+def stakes(R,h,n) = union([cyl(2.6,h+16,segs=5) | move((R+4.4)*cos(k*360/n*pi/180),(R+4.4)*sin(k*360/n*pi/180),(h+16)*0.5+((k*7)%5)*1.6-3) for k in range(n)])
+wicker_baskets = basket(44,118) | move(-92,0,0) | add(basket(44,112) | move(0,-10,0)) | add(basket(42,100) | rot(0,16,0) | move(100,4,2))
+ash_stakes = stakes(44,118,11) | move(-92,0,0) | add(stakes(44,112,11) | move(0,-10,0)) | add(stakes(42,100,11) | rot(0,16,0) | move(100,4,2))
+earth_fill = sphere(41,segs=18,rings=9) | scale(1,1,0.42) | deform("noise",amount=5,scale=18,octaves=2,seed=2) | move(-92,0,114) | add(sphere(41,segs=18,rings=9) | scale(1,1,0.36) | deform("noise",amount=5,scale=18,octaves=2,seed=3) | move(0,-10,108)) | add(sphere(38,segs=18,rings=9) | scale(1,1,0.3) | deform("noise",amount=4,scale=18,octaves=2,seed=4) | rot(0,16,0) | move(128,4,96)) | add(sphere(48,segs=18,rings=8) | scale(1.3,0.8,0.3) | deform("noise",amount=5,scale=18,octaves=2,seed=6) | move(168,-10,0) | cut(box(400,400,60) | move(0,0,-30)))
+iron_helmet_rust = sphere(17,segs=14,rings=8) | cut(box(60,60,40) | move(0,0,-22)) | add(cyl(25,2.6,segs=18) | cut(cyl(13,10,segs=14)) | move(0,0,-2)) | rot(-12,14,0) | move(-86,-8,133)
+oak_arrows = union([cyl(1.5,52,segs=6) | rot(66+k*7,0,k*13-14) | move(-104+k*46,-66,72-((k*5)%4)*13) for k in range(4)])
+linen_flights = union([box(1.2,9,13) | add(box(9,1.2,13)) | move(0,0,24) | rot(66+k*7,0,k*13-14) | move(-104+k*46,-66,72-((k*5)%4)*13) for k in range(4)])

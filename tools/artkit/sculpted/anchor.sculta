@@ -1,0 +1,15 @@
+units("cm")
+# The anchor of a great ship, fluke in the sand, its chain still on it
+_shank = loft([(30,rect2d(30,26,r=5)),(150,rect2d(24,20,r=5)),(330,rect2d(20,17,r=4)),(362,rect2d(28,22,r=5))])
+_arms = sweep(rect2d(25,25,r=5), bezier([(-152,0,124),(-116,0,-6),(116,0,-6),(152,0,124)],segs=20), scales=[0.6,0.9,1.0,0.9,0.6])
+_palm = extrude2d([(-34,0),(34,0),(44,34),(28,70),(0,92),(-28,70),(-44,34)], -4, 4, plane="yz") | rot(0,32,0) | move(128,0,82)
+iron_anchor_rust_barnacle = _shank | add(_arms) | add(cone(21,3,44,segs=8) | rot(180,0,0) | move(0,0,16)) | rot(-19,0,0) | rot(0,21,0) | rot(0,0,-16) | move(-30,10,18)
+iron_palms_rust_barnacle = _palm | add(_palm | mirror(x)) | rot(-19,0,0) | rot(0,21,0) | rot(0,0,-16) | move(-30,10,18)
+iron_ring_rust = torus(30,5.4,segs=20,rings=7) | rot(90,0,60) | move(0,0,392) | add(cyl(8,40,segs=9,axis="y") | move(0,0,360)) | rot(-19,0,0) | rot(0,21,0) | rot(0,0,-16) | move(-30,10,18)
+bark_stock_barnacle = box(20,270,22) | bevel(sharp,4) | rot(0,0,90) | rot(0,6,0) | move(0,0,318) | rot(-19,0,0) | rot(0,21,0) | rot(0,0,-16) | move(-30,10,18)
+iron_bands_rust = union([box(8,24,26) | move(x,0,0) | rot(0,6,0) | move(0,0,318) for x in [-92,-34,34,92]]) | rot(-19,0,0) | rot(0,21,0) | rot(0,0,-16) | move(-30,10,18)
+def link(p,a,b) = torus(15,4.6,segs=12,rings=6) | scale(1.36,0.74,1) | rot(a,0,0) | rot(0,b,0) | move(p[0],p[1],p[2])
+_c = [(136,102,392),(160,86,366),(178,70,336),(191,54,302),(200,38,266),(206,22,228),(211,6,190),(217,-10,152),(224,-26,114),(233,-40,78),(246,-54,44),(268,-66,18),(300,-70,9),(338,-64,8),(376,-54,8)]
+_t = [46,50,58,66,72,76,78,76,74,68,58,40,10,0,-2]
+iron_chain_rust = union([link(_c[k], 90*(k%2), _t[k]) for k in range(15)])
+earth_sand = sphere(130,segs=20,rings=8) | scale(1.5,0.8,0.16) | deform("noise",amount=7,scale=40,octaves=2,seed=4) | move(-20,-10,0) | cut(box(900,900,100) | move(0,0,-50))

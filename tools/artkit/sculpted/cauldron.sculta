@@ -1,0 +1,12 @@
+units("cm")
+# A cauldron in which a man could sit, on three legs over its fire
+iron_pot_rust = revolve([(0,46),(30,50),(56,64),(72,88),(76,112),(70,136),(62,148),(64,154),(74,160),(74,168),(64,168),(56,160),(58,146),(64,132),(68,112),(64,92),(48,70),(26,58),(0,54)],segs=32)
+iron_ears = torus(12,3.6,segs=14,rings=6) | rot(90,0,0) | move(-76,0,142) | add(torus(12,3.6,segs=14,rings=6) | rot(90,0,0) | move(76,0,142)) | add(torus(71.5,2.6,segs=32,rings=5) | move(0,0,96)) | add(torus(74.5,2.4,segs=32,rings=5) | move(0,0,122))
+_leg = sweep(rect2d(12,12,r=2), bezier([(50,0,74),(66,0,54),(58,0,26),(72,0,0)],segs=8), scale_end=0.7)
+iron_legs_rust = _leg | radial(3,r=0) | rot(0,0,30)
+fat_broth = cyl(63,4,segs=30) | move(0,0,150) | add(sphere(9,segs=10,rings=6,at=[(-20,-30,151),(26,-22,150),(4,-44,150)]) ) | add(sphere(6,segs=9,rings=5,at=[(-38,-14,152),(14,-36,152),(40,-34,151)]))
+bone_arm = tube([(12,-10,146),(20,-20,172),(17,-26,196)],r=3.4) | add(union([tube([(15+k*2.6,-27,194),(12+k*4,-31,208-abs(k-1.4)*2),(9+k*5,-36,214-abs(k-1.4)*3)],r=1.5) for k in range(4)])) | add(tube([(20,-25,192),(30,-28,198),(33,-33,206)],r=1.5))
+oak_ladle = tube([(-26,-8,146),(-46,4,196),(-60,12,232)],r=3.4) | add(sphere(6,segs=9,rings=6) | move(-61,12,235))
+def log(a,R) = cyl(8,86,segs=9,axis="x") | move(R,0,0) | rot(0,9,0) | rot(0,0,a) | move(0,0,11)
+bark_logs = log(20,30) | add(log(100,30)) | add(log(168,30)) | add(log(236,32)) | add(log(300,30))
+ember_heart = sphere(36,segs=16,rings=8) | scale(1,1,0.34) | move(0,0,9)

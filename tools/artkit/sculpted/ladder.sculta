@@ -1,0 +1,10 @@
+units("cm")
+# A library ladder on two wheels, a rung or two missing
+_rail = extrude2d(rect2d(9,6,r=1.2), 0, 420)
+oak_rails = _rail | rot(0,3,0) | move(-34,0,10) | add(_rail | rot(0,-3,0) | move(34,0,10))
+_w = [i for i in range(11) if i != 3 and i != 8]
+oak_rungs = union([cyl(3.4, 62-i*3.6, segs=8, axis="x") | move(0,0,46+i*36) for i in _w])
+oak_broken = cyl(3.4,20,segs=7,axis="x") | rot(0,14,0) | move(-20,0,46+3*36)
+iron_bands = box(11,8,5) | move(-32,0,46) | add(box(11,8,5) | move(32,0,46)) | add(box(11,8,5) | move(-16,0,406)) | add(box(11,8,5) | move(16,0,406))
+iron_hooks = tube([(-14,0,424),(-14,6,444),(-14,22,448),(-14,30,436)],r=2.2) | add(tube([(14,0,424),(14,6,444),(14,22,448),(14,30,436)],r=2.2))
+iron_wheels = cyl(11,5,segs=16,axis="x") | move(-35,0,11) | add(cyl(11,5,segs=16,axis="x") | move(35,0,11))

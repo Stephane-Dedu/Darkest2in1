@@ -1,0 +1,13 @@
+units("cm")
+# A cartwheel with candles on it, hung from the roof; its upper end is at 0
+rope_stays = union([tube([(0,0,-2),(74*cos((k*90+45)*pi/180),74*sin((k*90+45)*pi/180),-150)],r=2.6) for k in range(4)]) | add(tube([(0,0,0),(0,0,-8)],r=5))
+iron_ring = torus(7,2.2,segs=12,rings=6) | rot(90,0,0) | move(0,0,-4)
+oak_rim = union([revolve([(78,-9),(94,-9),(94,9),(78,9),(78,-9)],segs=48) | intersect(extrude2d([(0,0),(140*cos((k*60+1)*pi/180),140*sin((k*60+1)*pi/180)),(162*cos((k*60+30)*pi/180),162*sin((k*60+30)*pi/180)),(140*cos((k*60+59)*pi/180),140*sin((k*60+59)*pi/180))],-30,30)) for k in range(6)]) | move(0,0,-156)
+oak_spokes = union([cyl(4.6,72,segs=8,axis="x") | move(46,0,0) | rot(0,0,k*36+8) for k in range(10) if k != 6]) | move(0,0,-156)
+oak_hub = revolve([(0,-18),(12,-18),(15,-10),(18,0),(15,10),(12,18),(0,18)],segs=14) | move(0,0,-156)
+iron_tyre_rust = revolve([(94,-8),(97,-8),(97,8),(94,8),(94,-8)],segs=48) | move(0,0,-156) | add(revolve([(15.4,-8),(17.6,-8),(19,-3),(16.6,-3),(15.4,-8)],segs=14) | move(0,0,-156))
+_a = [k*40+6 for k in range(9)]
+_h = [18,27,14,22,30,16,25,20,12]
+wax_candles = union([cyl(5.4,_h[k],segs=9,z0=-147) | move(86*cos(_a[k]*pi/180),86*sin(_a[k]*pi/180),0) for k in range(9)])
+wax_pools = union([cone(10,8,4,segs=9) | move(86*cos(_a[k]*pi/180),86*sin(_a[k]*pi/180),-146) | add(cone(1,2.6,16,segs=6) | move(97*cos((_a[k]+4)*pi/180),97*sin((_a[k]+4)*pi/180),-155)) for k in range(9)])
+flame_all = union([box(1,1,1) | move(86*cos(_a[k]*pi/180),86*sin(_a[k]*pi/180),-146+_h[k]) for k in range(9)])

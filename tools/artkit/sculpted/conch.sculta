@@ -1,0 +1,12 @@
+units("cm")
+# A shell that one could live in, and it sounds as if someone did. It lies on its side, the mouth towards us
+_whorl = revolve([(0,296),(7,286),(13,274),(9,266),(22,252),(29,238),(22,227),(38,210),(49,190),(39,176),(62,154),(80,124),(66,106),(92,82),(116,40),(108,4),(84,-36),(52,-78),(26,-112),(14,-138),(0,-146)],segs=34)
+_mouth = sphere(60,segs=22,rings=14) | scale(0.62,1.0,1.55) | rot(0,-14,0) | move(26,-88,-14)
+_lie = 0
+shell_whorls_barnacle = _whorl | cut(_mouth) | rot(0,-64,0) | rot(0,0,-16) | move(20,0,104)
+pearl_mouth = sphere(57,segs=22,rings=14) | scale(0.62,1.0,1.52) | rot(0,-14,0) | move(26,-86,-14) | cut(sphere(54,segs=22,rings=14) | scale(0.62,1.0,1.52) | rot(0,-14,0) | move(26,-92,-14)) | rot(0,-64,0) | rot(0,0,-16) | move(20,0,104)
+void_deep = sphere(40,segs=16,rings=10) | scale(0.55,0.8,1.5) | rot(0,-14,0) | move(30,-58,-14) | rot(0,-64,0) | rot(0,0,-16) | move(20,0,104)
+shell_lip = tube([(26+44*cos(a*pi/180),-86-14*cos(a*pi/90)*0.4-20*sin(a*pi/180)*0.2,-14+92*sin(a*pi/180)) for a in range(0,361,20)],r=8) | rot(0,-14,0) | rot(0,-64,0) | rot(0,0,-16) | move(20,0,104)
+def horn(a,z,r,h) = cone(15,0.8,h,segs=7) | rot(0,64,0) | move(r-6,0,z) | rot(0,0,a)
+shell_spines = union([horn(a,92,86,54) for a in [-150,-110,-68,20,64,110,160]]) | add(union([horn(a+18,166,54,38) for a in [-140,-92,-46,10,60,120,170]])) | add(union([horn(a,220,33,24) for a in [-120,-60,0,60,120,180]])) | rot(0,-64,0) | rot(0,0,-16) | move(20,0,104)
+earth_sand = sphere(170,segs=22,rings=8) | scale(1.25,0.8,0.16) | deform("noise",amount=8,scale=40,octaves=2,seed=4) | move(10,0,0) | cut(box(900,900,100) | move(0,0,-50))

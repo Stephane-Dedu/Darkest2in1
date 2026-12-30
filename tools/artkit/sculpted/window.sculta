@@ -1,0 +1,12 @@
+units("cm")
+# A window in a farmhouse wall, one shutter hanging by its last hinge; the sick sky behind it
+dusk_panes = box(108,2,132) | move(0,6,150)
+ash_frame = box(140,20,166) | cut(box(108,60,132)) | bevel(sharp,2) | move(0,0,150) | add(box(8,10,132) | move(0,0,150)) | add(box(108,10,8) | move(0,0,170))
+ash_sill = box(166,34,12) | bevel(sharp,2) | move(0,-8,62) | add(box(158,24,14) | bevel(sharp,2) | move(0,-2,240))
+def shutter() = union([box(13.4,5,140) | move(-21+i*14,0,(i%2)*3) for i in range(4)]) | add(box(54,4,11) | move(0,-4,46)) | add(box(54,4,11) | move(0,-4,-46)) | add(box(64,3.6,10) | rot(0,58,0) | move(0,-4,0))
+oak_left = shutter() | rot(0,0,22) | move(-98,-16,150)
+oak_right = shutter() | rot(0,13,0) | rot(0,0,-14) | move(102,-14,134)
+iron_hinges_rust = box(30,3,6) | move(-78,-14,198) | add(box(30,3,6) | move(-78,-14,104)) | add(box(26,3,6) | rot(0,13,0) | move(80,-14,196))
+linen_curtain_blood = sheet([[(-54,2,214),(-40,-3,215),(-28,2,214),(-16,-2,215)],[(-54,2,180),(-38,-5,178),(-24,2,180),(-10,-3,178)],[(-54,1,140),(-40,-4,138),(-28,1,142),(-18,-4,140)],[(-54,1,108),(-44,-3,96),(-34,2,112),(-26,-2,92)]],t=1.2)
+clay_pot = revolve([(0,0),(9,0),(13,16),(14,17),(14,20),(11,20),(0,17)],segs=12) | move(34,-10,68)
+bark_stalk = tube([(34,-10,84),(37,-12,100),(30,-14,112),(22,-15,106)],r=1.6) | add(tube([(36,-11,96),(44,-13,104),(50,-13,98)],r=1.3))

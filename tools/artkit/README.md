@@ -53,6 +53,19 @@ After baking an object: `bake.py <folder> index`, then `pack.py write <folder> <
 After painting a floor: `floors.py <packs> <folder> index`, then `pack.py write <folder> <packs>/floors`. The mod lays a floor
 into its place while it reads the place; without the pack, or when a place was baked again, the old floor stays.
 
+## DD1's hard light
+
+`regions.py` puts the later rooms and lairs under `harsh.Harsh`: one pool of light, strokes of black outside it, a dark painted card for the sky. `HARD` holds the values place by place:
+`pool` (column, row, width, height in dots of 1920 x 720), `expose`, `ink` (where the black begins), `sky`, `low` (light outside the pool) and `floor` (whose drawn ground: `slabs`, `pools`, `blood`, `water`).
+`DD1_ROOMS` names the folder `dungeons` of the owner's DD1; without it a place keeps its own ground.
+
+```sh
+DD1_ROOMS="$dd1/dungeons" DD3_PACKS="$packs" python stage.py look regions.py dd2_coast/room-catch out.png 0 .7
+```
+
+It prints the share of black, the light of the rest (50, 90 and 98 of a hundred) and its middle colour. DD1's own rooms: .58 to .72 black; 45 to 59, 58 to 90, 68 to 100. Pieces of our own (`own:name`) are Sculta scripts in `sculpted/`;
+`SCULTA` names the tool, and `sculpt.py` paints them.
+
 ## Walls
 
 Run from this directory. The city asset bundle must be in `DD2_BUNDLES`. Use a new private destination outside the packs.

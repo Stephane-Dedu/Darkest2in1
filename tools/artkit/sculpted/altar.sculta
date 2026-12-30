@@ -1,0 +1,18 @@
+units("cm")
+# The Cult's altar: black stone, a bowl that burns, iron that points at whoever kneels
+slate_steps = box(330,150,16) | bevel(sharp,2) | move(0,0,8) | add(box(262,112,18) | bevel(sharp,2) | move(0,6,24))
+slate_block = loft([(32,[(-78,-34),(78,-34),(78,42),(-78,42)]),(46,[(-70,-28),(70,-28),(70,38),(-70,38)]),(98,[(-62,-24),(62,-24),(62,34),(-62,34)]),(108,[(-84,-36),(84,-36),(84,44),(-84,44)]),(122,[(-88,-40),(88,-40),(88,48),(-88,48)])]) | cut(extrude2d([(-46,52),(-46,90),(0,97),(46,90),(46,52),(0,46)], -60, -23, plane="xz"))
+brass_sign = extrude2d(circle2d(17,segs=20) | cut2d(circle2d(12.5,segs=20)), -27.5, -22, plane="xz") | move(0,0,71) | add(union([box(3.4,4,24) | move(0,-25,24) | rot(0,k*60,0) | move(0,0,71) for k in range(6)])) | add(sphere(5,segs=10,rings=6) | move(0,-25,71))
+bronze_bowl_verdigris = revolve([(0,122),(26,122),(28,127),(12,132),(10,140),(22,148),(48,158),(66,172),(70,184),(76,184),(76,190),(64,190),(58,176),(42,166),(0,160)],segs=28)
+ember_coals = sphere(56,segs=18,rings=8) | scale(1,1,0.24) | move(0,0,181)
+_thorn = sweep(rect2d(8,8,r=1), bezier([(0,0,0),(4,0,50),(26,0,92),(12,0,150)],segs=10), scale_end=0.06)
+iron_thorns = _thorn | move(92,20,122) | add(_thorn | mirror(x) | move(-92,20,122)) | add(_thorn | scale(0.7,0.7,0.62) | move(76,36,122)) | add(_thorn | scale(0.7,0.7,0.62) | mirror(x) | move(-76,36,122))
+_skull = sphere(12,segs=14,rings=9) | scale(0.92,1.12,1) | add(box(13,12,12) | bevel(sharp,3) | move(0,-7,-9)) | cut(sphere(3.9,segs=8,rings=6,at=[(-4.8,-12,-1),(4.8,-12,-1)])) | cut(cone(2.4,0.6,7,segs=3) | rot(90,0,0) | move(0,-13.5,-6))
+bone_skulls = _skull | rot(0,0,14) | move(-70,-24,136) | add(_skull | rot(0,8,-18) | move(-46,-32,48)) | add(_skull | rot(0,0,-24) | move(72,-22,136)) | add(_skull | rot(6,-14,20) | move(98,-40,46)) | add(_skull | rot(0,12,8) | move(-112,-34,44))
+_h = [30,22,38,18,34,26,20,40,24,30]
+_x = [-150,-136,-128,-118,-104,104,118,130,142,152]
+_y = [-40,-56,-30,-58,-48,-54,-36,-58,-34,-52]
+wax_candles = union([cyl(6,_h[k],segs=9,z0=16) | move(_x[k],_y[k],0) for k in range(10)])
+wax_pools = union([cyl(10,3,segs=9,z0=15) | move(_x[k],_y[k],0) for k in range(10)])
+flame_all = union([box(1,1,1) | move(_x[k],_y[k],17+_h[k]) for k in range(10)])
+cloth_runner_blood = sheet([[(-30,-41,123.5),(0,-41.5,123.5),(30,-41,123.5)],[(-30,-44,120),(0,-45,120),(30,-44,120)],[(-31,-43,98),(-2,-46,98),(31,-43,98)],[(-33,-44,74),(2,-48,72),(32,-44,74)],[(-31,-46,56),(0,-49,44),(34,-46,58)]],t=1.4)

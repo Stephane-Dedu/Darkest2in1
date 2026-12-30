@@ -1,0 +1,15 @@
+units("cm")
+# The head of a statue, helmet and all, fallen off long ago and half sunk; a man could stand in the slit of its visor
+_dome = sphere(150, segs=30, rings=18) | scale(0.86,1.0,1.12)
+_neck = cone(128,146,110,segs=30) | scale(0.86,1,1) | move(0,0,-100)
+_slit = extrude2d([(-92,18),(-20,8),(-16,-8),(-17,-190),(17,-190),(16,-8),(20,8),(92,18),(96,46),(20,36),(-20,36),(-96,46)], -260, -84, plane="xz")
+_ridge = extrude2d([(-9,-40),(9,-40),(9,150),(5,186),(-5,186),(-9,150)], -165, 165, plane="xz") | intersect(sphere(166, segs=30, rings=18) | scale(0.86,1.0,1.12))
+_air = union([cyl(6,90,segs=7,axis="y") | move(x,-120,z) for (x,z) in [(-52,-24),(-52,-50),(-52,-76),(-74,-37),(-74,-63),(52,-24),(52,-50),(52,-76),(74,-37),(74,-63)]])
+_rim = torus(127,9,segs=30,rings=6) | scale(0.87,1.0,1.0) | rot(6,0,0) | move(0,0,52)
+_under = box(900,900,400) | move(0,0,-200)
+stone_helm_moss = _dome | add(_neck) | add(_ridge) | add(_rim) | cut(_slit) | cut(_air) | cut(box(120,160,120) | rot(18,32,10) | move(142,-70,120)) | rot(-15,-17,0) | rot(0,0,16) | move(0,0,66) | cut(_under)
+void_face = sphere(120, segs=20, rings=12) | scale(0.84,0.86,1.1) | rot(-15,-17,0) | rot(0,0,16) | move(0,8,64) | cut(_under)
+_arc = [(252*sin(a*pi/180),252*cos(a*pi/180)-22) for a in range(-54,55,12)] + [(160*sin(a*pi/180),160*cos(a*pi/180)) for a in range(54,-55,-12)]
+stone_crest_moss = extrude2d(_arc, 6, 40, plane="xz") | cut(box(46,90,56) | rot(0,-28,0) | move(-128,20,206)) | cut(box(30,90,44) | rot(0,24,0) | move(92,20,238)) | rot(-15,-17,0) | rot(0,0,16) | move(0,0,66)
+earth_mound = sphere(200, segs=24, rings=10) | scale(1.0,0.78,0.20) | deform("noise",amount=12,scale=60,octaves=2,seed=8) | cut(_under)
+stone_shards_moss = icosphere(34,subdiv=1) | deform("noise",amount=11,scale=30,octaves=2,seed=3) | scale(1.4,1,0.7) | move(196,-92,12) | add(icosphere(22,subdiv=1) | deform("noise",amount=8,scale=20,octaves=2,seed=7) | move(-190,-104,8)) | add(icosphere(15,subdiv=1) | deform("noise",amount=5,scale=14,octaves=2,seed=4) | move(150,-126,5))

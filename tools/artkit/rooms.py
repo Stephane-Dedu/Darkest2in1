@@ -31,7 +31,8 @@ def cistern():
     s.put('city_sewer_cult_structures_02', 4.7, 7.9, 1.12, 0)
     s.put('city_sewer_debris_01', -9.6, 6.4, .78, 180)
     s.put('city_sewer_debris_08', 9.8, 6.2, .86, 180)
-    s.put('city_sewer_debris_08', .3, 7.9, .60, 200)
+    s.put('own:outfall', .3, 9.9, 1.35, 0, tint=.72)
+    s.put('own:pump', 8.4, 7.4, 1.25, -10)
     for x, z, name, size in ((-1.7, 6.6, 'city_sewer_bones_06', .95), (2.4, 6.2, 'city_sewer_bones_06', .8), (-6.9, 5.2, 'city_sewer_bones_04', .8), (7.2, 5.0, 'city_sewer_bones_05', .8), (.5, 5.6, 'city_sewer_bones_03', .75), (-3.6, 5.0, 'city_sewer_bones_01', .8)):
         s.put(name, x, z, size, s.any(-40, 40))
     for x, z, size, yaw in ((-5.6, 5.6, .8, 20), (6.1, 5.4, .85, -14), (1.6, 4.6, .7, 60)):
@@ -63,13 +64,16 @@ def graves():
     s.put('city_gate_main_bridge_statue_02', -8.6, 8.4, 1.22, 12, tint=1.15)
     s.put('city_gate_main_bridge_statue_01', 9.6, 8.6, 1.22, -16, tint=1.15)
     # rows of stones, each its own way
-    big = ((-6.3, 6.9, 2, 1.30), (-4.3, 6.1, 5, 1.25), (-2.3, 7.4, 8, 1.35), (-.6, 6.0, 6, 1.2), (1.4, 7.3, 4, 1.25), (3.2, 6.2, 10, 1.15), (5.0, 7.2, 3, 1.35), (6.9, 6.2, 9, 1.30), (-10.9, 6.3, 6, 1.2), (12.0, 6.4, 2, 1.2), (-12.9, 7.4, 4, 1.3), (14.2, 7.4, 8, 1.3))
+    big = ((-6.3, 6.9, 2, 1.30), (-2.3, 7.4, 8, 1.35), (-.6, 6.0, 6, 1.2), (3.2, 6.2, 10, 1.15), (6.9, 6.2, 9, 1.30), (-10.9, 6.3, 6, 1.2), (12.0, 6.4, 2, 1.2), (-12.9, 7.4, 4, 1.3), (14.2, 7.4, 8, 1.3))
     for x, z, kind, size in big:
         s.put(f'common:gravestone_{kind:02d}', x, z, size, s.any(-14, 14), lean=s.any(-9, 9), sunk=.08, tint=.82)
     for x, z, kind, size in ((-7.4, 9.4, 3, 1.15), (-1.4, 9.6, 1, 1.2), (3.9, 9.3, 2, 1.2), (.8, 12.6, 4, 1.4), (11.6, 9.8, 3, 1.2), (-11.8, 10., 2, 1.2)):
         s.put(f'common:gravestone_group_0{kind}', x, z, size, s.any(-10, 10), tint=1.2)
     for x, z, kind in ((-8.0, 5.2, 1), (2.2, 5.1, 3), (8.6, 5.0, 4), (-2.9, 5.0, 2)):
         s.put(f'common:field_hospital_grave_single_0{kind}', x, z, .84, s.any(-12, 12), lean=s.any(-14, 14), sunk=.05, tint=1.1)
+    s.put('own:tomb', 1.2, 6.3, 1.1, -8, tint=.70)
+    s.put('own:mortsafe', -4.9, 6.4, 1.15, -32)
+    s.put('own:coffin', 5.2, 6.4, 1.05, 10, tint=.85)
     s.put('city_prop_rubble_skulls', -9.9, 5.0, .9, 10)
     s.put('city_obstacle_size1', 4.6, 5.3, .62, 0)
     s.put('city_hanging_corpse_01', -5.0, 14.0, 1.3, y=1.7)
@@ -97,12 +101,12 @@ def nave():
         s.put('city_gate_main_bridge_wall_01', side * 10.6, 9.0, 1.15, 0, tint=1.1)
         s.put('city_gate_main_bridge_wall_02', side * 9.6, 15.6, 1.2, side * 58, tint=1.05)
         s.put('city_gate_main_bridge_statue_01' if side < 0 else 'city_gate_main_bridge_statue_02', side * 8.9, 7.2, 1.30, side * -14, tint=1.15, mirror=side > 0)
-        s.lit(s.put('city_prop_scaffolding_and_candles', side * 12.1, 6.6, 1.05, 0, y=1.6, mirror=side > 0))
+        s.put('city_prop_scaffolding_and_candles', side * 12.1, 6.6, 1.05, 0, y=1.6, mirror=side > 0)
         s.put('city_gate_main_bridge_brazier_01', side * 5.9, 7.0, 1.45, 0, tint=1.1)
         s.fire(side * 5.9, 1.35, 6.95, 1.75, 1.1, 3.0)
-        s.put('city_flayed_bodies_04', side * 6.9, 8.6, .95, side * 20, y=2.9)
+        s.hang('own:gibbet', side * 6.9, 7.6, 8.4, 1.35, side * 14)
     s.put('city_resist_group_04', -3.5, 7.0, .95, 10)
-    s.put('city_resist_group_05', 3.8, 7.1, .95, -10, mirror=True)
+    s.put('own:bell', 4.0, 7.2, 1.15, -16, tint=.78)
     for side in (-1, 1):
         s.put('city_big_wall_sides_section_01', side * 16.0, 9.6, 1.08, 0, tint=1.1, mirror=side > 0)
         s.hang('city_banner_01' if side < 0 else 'city_banner_04', side * 12.9, 7.4, 8.2, 1.15)
@@ -125,12 +129,17 @@ def field():
     """The sunflowers no one has cut. They have grown as tall as houses, and they do not turn to the sun."""
     s = Den('farm', 421)
     for x, z, kind, size, yaw, lean in ((-9.8, 6.8, 1, 1.45, 10, -4), (-7.6, 7.9, 2, 1.5, -20, 3), (-6.2, 6.4, 5, 1.35, 30, -7), (-3.6, 9.2, 3, 1.5, 0, 2), (4.0, 9.0, 4, 1.5, 180, -3), (6.3, 6.6, 6, 1.5, 20, 6), (7.7, 7.8, 1, 1.5, 190, 4), (9.8, 6.7, 2, 1.45, 160, -3), (11.8, 7.8, 3, 1.5, 0, 4),
-                                        (-12.1, 7.6, 4, 1.5, 0, 2), (1.9, 11.6, 5, 1.6, 180, 3), (-1.4, 12.6, 1, 1.5, 200, -3)):
+                                        (-12.1, 7.6, 4, 1.5, 0, 2), (-6.4, 12.0, 5, 1.6, 180, 3), (7.0, 12.2, 1, 1.5, 200, -3)):
         s.put(f'farm_sunflower_0{kind}', x, z, size, yaw, lean=lean, tint=1.15)
     for z, apart, count in ((14.6, 3.1, 9), (18.6, 3.0, 12), (24., 3.2, 14), (31., 3.6, 15)):
         for k in range(count):
-            s.put(f'farm_sunflower_0{1 + int(s.rng.integers(0, 5))}', (k - (count - 1) / 2) * apart + s.any(-.9, .9), z + s.any(-1.6, 1.6), s.any(1.35, 1.75), s.any(0, 360), lean=s.any(-5, 5))
-    s.put('farm_scarecrow_01', .4, 8.0, 1.08, 0, lean=-3)
+            x = (k - (count - 1) / 2) * apart + s.any(-.9, .9)
+            if z < 15. and abs(x - .4) < 4.4:                                          # the giant stands in a clearing of his own
+                continue
+            s.put(f'farm_sunflower_0{1 + int(s.rng.integers(0, 5))}', x, z + s.any(-1.6, 1.6), s.any(1.35, 1.75), s.any(0, 360), lean=s.any(-5, 5))
+    s.put('own:wickerman', .4, 13.5, 1.0, 0)
+    s.fire(.4, .5, 13.2, 1.6, 1.2, 4.)
+    s.put('own:plough', -2.7, 5.9, 1.05, 14)
     s.put('signpost_meat_01', -4.9, 5.6, 1.15, 14, lean=5)
     for x, z, kind, yaw in ((-10.6, 5.4, 1, 6), (-7.1, 5.3, 2, -5), (7.3, 5.2, 3, 5), (10.8, 5.4, 1, -4)):
         s.put(f'farm_fence_wood_0{kind}', x, z, 1.25, yaw, lean=s.any(-3, 3))
@@ -140,7 +149,6 @@ def field():
     for x, z, size in ((-2.7, 5.0, .75), (2.6, 5.0, .7)):
         s.put('city:city_sewer_bones_06', x, z, size, s.any(-40, 40))
     s.lantern(-5.0, 3.0, 5.2, 1.2, .9)
-    s.shine(.4, 6.0, 7.4, (4.6, 2.0, .9), .5, 2.6, .5, 2.2, .10)
     s.candles(.4, 6.5, 8, .9)
     return s.place(Ground(-26, 26, kind='soil', of='dirt', straw=1.5, bright=.66, seed=131, gloss=.10))
 
@@ -160,14 +168,13 @@ def larder():
     s.add(beam.size(1.5, 11.6 / long, 1.5).at(y=-5.8).lean(91.2).at(x=.4, y=5.75, z=8.1))
     for x, name, size, yaw in ((-3.2, 'city_flayed_bodies_04', .88, 12), (-1.4, 'city_hanging_corpse_02', 1.10, 0), (.5, 'city_flayed_bodies_04', .98, -20), (2.4, 'city_hanging_corpse_01', 1.04, 0), (4.1, 'city_flayed_bodies_04', .82, 30)):
         s.hang('city:' + name, x, 5.85, 8.0, size, yaw, tint=1.15)
-    s.put('common:beastmen_node_rack_02', -7.4, 6.4, 1.75, 6)
-    s.put('common:beastmen_node_rack_01', 8.0, 6.3, 1.65, -8)
-    s.fire(8.0, .02, 6.15, .85, .75, 2.0)
-    s.put('meat_bucket', -1.7, 7.4, .72, 175)
-    s.put('meat_trough', 2.0, 6.0, 1.3, 180)
+    s.put('own:grindstone', -7.4, 6.2, 1.25, 16)
+    s.put('own:cauldron', 7.3, 6.2, 1.1, 0)
+    s.put('own:block', -1.0, 7.2, 1.15, -8)
+    s.put('meat_trough', 2.2, 6.0, 1.3, 180)
     s.put('meat_trough', -4.4, 5.6, 1.2, 172)
     s.put('farm_foodcart_01', 11.3, 7.6, 1.28, 176)
-    for x, z, kind, yaw in ((-12.6, 5.9, 1, 4), (5.3, 5.0, 2, -4)):
+    for x, z, kind, yaw in ((-12.6, 5.9, 1, 4), (11.4, 5.4, 2, -4)):
         s.put(f'farm_fence_wood_0{kind}', x, z, 1.2, yaw)
     for x, z, size in ((-1.0, 5.4, .42), (3.2, 5.0, .34), (.8, 7.0, .4), (-7.2, 5.2, .3)):
         s.put('farm_floor_meat', x, z, size, s.any(-90, 90), sunk=.02)
@@ -196,6 +203,7 @@ def well():
         s.put(name, x, z, size, yaw)
     for x, z, size in ((.9, 5.4, .5), (-4.8, 4.7, .32), (5.0, 4.7, .34)):
         s.put('farm_floor_meat', x, z, size, s.any(-90, 90), sunk=.02)
+    s.put('own:handpump', -3.1, 6.4, 1.1, 12)
     s.lantern(1.0, 3.4, 7.2, 1.3)
     s.shine(.9, 1.9, 7.2, (12., 3.2, 2.0), 1., 3.0, .5, 2.6, .26)
     s.pool(.9, 5.8, 3.8, (1., .30, .18), .18)
@@ -212,7 +220,7 @@ def camp():
     s.put('forest_tent_01', 6.6, 11.0, 1.32, -10, tint=1.15)
     s.put('forest_tent_01', 13.8, 17., 1.3, 20)
     s.put('forest_tent_02', 2.0, 24., 1.35, -8)
-    s.put('forest_weapon_rack', .9, 7.6, 1.32, 4)
+    s.put('forest_weapon_rack', 2.6, 9.2, 1.32, 4)
     s.put('forest_crates_02', -9.4, 7.0, 1.12, 180)
     s.put('forest_crates_01', 9.7, 6.6, 1.05, 176)
     for x, z, kind, size, lean in ((-2.6, 8.4, 3, 1.35, -4), (3.9, 8.2, 1, 1.35, 5), (-12.6, 8., 6, 1.3, 4), (12.9, 7.8, 2, 1.3, -5)):
@@ -223,10 +231,13 @@ def camp():
     s.put('camp:camp_firepit', -3.4, 5.6, .9, 0)
     s.fire(-3.4, .18, 5.5, 1.1, 1.0, 3.0)
     s.pool(-3.4, 5.0, 3.2, (1., .55, .2), .24)
-    for x, z, name, size, yaw in ((-6.2, 5.4, 'forest_bones_piles_02', .95, 180), (5.4, 5.3, 'forest_bones_piles_01', .9, 180), (2.6, 5.4, 'forest_bones_piles_03', .9, 170)):
+    for x, z, name, size, yaw in ((-6.2, 5.4, 'forest_bones_piles_02', .95, 180), (7.0, 5.6, 'forest_bones_piles_01', .9, 180), (9.0, 5.0, 'forest_bones_piles_03', .9, 170)):
         s.put(name, x, z, size, yaw)
-    for x, z, name, size in ((-7.6, 5.2, 'forest_bush_02', .72), (4.0, 6.0, 'forest_bush_01', .62), (7.7, 5.0, 'forest_bush_05', .75), (-.9, 6.2, 'forest_bush_05', .7), (11.6, 5.1, 'forest_bush_01', .7), (-11.4, 5.2, 'forest_bush_01', .7)):
+    for x, z, name, size in ((-7.6, 5.2, 'forest_bush_02', .72), (7.7, 5.0, 'forest_bush_05', .75), (11.6, 5.1, 'forest_bush_01', .7), (-11.4, 5.2, 'forest_bush_01', .7)):
         s.put(name, x, z, size, s.any(-60, 60))
+    s.put('own:wartable', 1.6, 6.0, 1.05, -6)
+    s.put('own:armour', -.8, 7.0, 1.1, 8)
+    s.put('own:drum', 5.0, 5.6, 1., -12)
     s.lantern(6.6, 4.3, 8.2, 1.4)
     s.shine(-5.2, 1.6, 9.4, (7., 3.6, 1.3), .8, 3., .5, 2.4, .14)
     for x, wide, share in ((2.2, 2.6, .13), (-7.4, 2.0, .10)):
@@ -238,17 +249,18 @@ def battery():
     """The battery: they dug the great gun in to hold the road, and it is still loaded."""
     s = Den('forest', 443)
     s.put('forest_cannon', 1.6, 9.0, 1.72, 0, tint=1.12)
-    s.put('common:barricade_pillager_02', -3.6, 8.0, 1.38, 180, tint=(1.0, 1.12, 1.12))
+    s.put('common:barricade_pillager_02', -3.9, 8.6, 1.38, 180, tint=(1.0, 1.12, 1.12))
+    s.put('own:mortar', -2.3, 6.6, 1.0, -18)
+    s.put('own:gabion', 6.9, 6.9, 1.05, 8)
     s.put('common:barricade_military_decor_rocks_01', 6.4, 8.3, 2.0, 180, tint=(.86, 1.0, 1.0))
     s.put('common:barricade_military_decor_rocks_03', -.2, 7.0, 1.25, 180, tint=(.86, 1.0, 1.0))
     for x, z, kind, yaw, lean in ((-13.6, 9.6, 1, 6, -2), (-9.2, 9.9, 2, -4, 2), (-5.2, 10.8, 1, 4, -3), (6.2, 11.4, 2, 0, 2), (10.2, 10.2, 1, -6, 3), (14.4, 9.6, 2, 4, -2)):
         s.put(f'forest_trench_wall_0{kind}', x, z, 1.42, yaw, lean=lean)
     for x, z, lean, size in ((-6.7, 7.0, -30, 1.5), (-5.9, 6.7, -22, 1.4), (-5.0, 6.9, -34, 1.5), (-7.7, 6.8, -26, 1.45), (8.8, 7.0, 24, 1.4), (9.8, 6.8, 32, 1.5), (-10.9, 6.7, -28, 1.4), (11.9, 6.8, 28, 1.4)):
         s.put('forest_spike_0%d' % int(s.rng.integers(1, 5)), x, z, size, s.any(-30, 30), lean=lean, front=s.any(4, 16))
-    s.put('forest_crates_01', 8.2, 6.0, .98, 180)
     s.put('common:barricade_military_decor_barrel_01', -9.2, 6.0, 1.25, 180)
     s.put('common:barricade_military_decor_barrel_02', 5.2, 6.4, 1.15, 180)
-    s.put('common:barricade_military_decor_skulls_01', -2.0, 6.0, 1.05, 180)
+    s.put('common:barricade_military_decor_skulls_01', -4.9, 5.6, 1.05, 180)
     s.put('common:barricade_military_decor_skulls_02', 3.4, 5.6, 1.1, 180)
     for x, z, kind, size, lean in ((-4.4, 9.4, 1, 1.4, -5), (5.4, 9.8, 3, 1.4, 6), (-11.8, 8.4, 5, 1.35, 4), (12.6, 8.2, 4, 1.35, -4)):
         s.put(f'forest_banners_0{kind}', x, z, size, s.any(-14, 14), lean=lean)
@@ -276,7 +288,7 @@ def ossuary():
     s.put('forest_tree_05', 9.4, 11.2, 1., 180, y=2.0)
     s.put('forest_faction_barricade_cart', 3.3, 7.7, 1.30, 168)
     s.put('forest_body_02', -6.6, 6.4, 1.2, 0)
-    s.put('forest_body_05', -2.4, 6.1, 1.1, 0)
+    s.put('own:greatskull', -.4, 7.4, 1.35, 6, tint=.82)
     s.put('forest_body_04', 6.7, 5.4, 1.1, 180)
     s.put('forest_body_03', 7.4, 6.8, 1.35, 0)
     s.put('forest_overgrown_figures_03', -11.8, 6.8, 1.4, 170, tint=1.1)
@@ -304,7 +316,7 @@ def catch():
     """The catch: it took every boat in the harbour to land it, and they are still cutting."""
     s = Den('coast', 461)
     s.put('coast_big_fish', .5, 10.2, 1.42, 180, tint=1.2, sunk=2.2)
-    s.put('coast_fish_rack_02', -8.4, 7.4, 1.22, 84, tint=1.1)
+    s.put('coast_fish_rack_02', -9.4, 9.4, 1.22, 84, tint=1.1)
     s.put('coast_fish_rack_02', 9.6, 8.2, 1.2, 96, tint=1.1)
     s.put('coast_lamppost_with_lights_01', -11.4, 7.0, 1.05, 0)
     s.put('coast_lamppost_with_lights_02', 6.7, 7.4, 1.05, 0)
@@ -312,11 +324,14 @@ def catch():
         s.lamps.append(Lamp((x, y, z), (6.2, 3.0, .95), 2.6, .2))
         s.glows += [Glow((x, y, z - .1), 1.9, (1., .52, .16, .22)), Glow((x, y, z - .12), .6, (1., .8, .4, .4))]
     s.put('coast_big_fish_destroyed_01', 7.6, 5.9, .62, 180)
-    for x, z, name, size, yaw, tint in ((-5.3, 6.8, 'coast_barrel', 1.0, 0, .8), (-4.2, 6.2, 'coast_crate', .95, 24, .8), (-5.9, 5.6, 'coast_crate', .8, -12, .75), (4.0, 6.0, 'coast_barrel', .92, 40, .75), (11.8, 6.0, 'coast_barrel', 1., 0, .75), (-9.9, 5.4, 'coast_barrel', .9, 0, .75)):
+    for x, z, name, size, yaw, tint in ((-4.2, 6.2, 'coast_crate', .95, 24, .8), (-9.0, 5.8, 'coast_crate', .8, -12, .75), (4.0, 6.0, 'coast_barrel', .92, 40, .75), (11.8, 6.0, 'coast_barrel', 1., 0, .75), (-9.9, 5.4, 'coast_barrel', .9, 0, .75)):
         s.put(name, x, z, size, yaw, tint=tint)
     s.put('coast_harpoon_01', -3.0, 6.6, 1.10, 180, lean=12, y=-.35, tint=1.2)
     s.put('coast_harpoon_01', 2.6, 6.4, 1.05, 0, lean=-6, y=-.35, tint=1.2)
     s.put('coast_harpoon_02', 9.2, 5.4, 1.1, 0, lean=16, y=-.3, tint=1.2)
+    s.put('own:trypot', -6.2, 7.2, 1.1, 14)
+    s.shine(-6.2, .9, 5.4, (9., 3.2, 1.), .9, 2.4, .4, 2.4, .12)
+    s.hang('own:tackle', 4.4, 9., 8.6, 1.1, tint=(.52, .46, .44))
     s.put('common:chirurgeon_node_bucket', 1.2, 7.0, .85, 180)
     for x, z, kind, size, yaw in ((-1.0, 5.4, 1, .9, 30), (.4, 5.0, 3, .85, -30), (3.0, 5.0, 2, .8, 60), (-3.2, 5.0, 5, .85, 10), (5.4, 4.8, 4, .8, 200), (-7.2, 4.7, 1, .8, 160)):
         s.put(f'coast_fish_single_0{kind}', x, z, size, yaw)
@@ -343,13 +358,14 @@ def wreck():
     s.put('coast_boat_01', 9.8, 12.6, 1.12, 168, lean=16, sunk=.8, tint=1.1)
     s.put('coast_obstacle_02', 4.6, 7.4, 1.36, 180, tint=1.05)
     s.put('coast_obstacle_01', 9.6, 6.6, 1.2, 186, tint=1.05)
-    s.put('coast_obstacle_01', -2.6, 6.6, .95, 172, tint=1.05)
-    s.put('coast_chest', .6, 6.6, .92, 188, lean=-8, tint=1.05)
+    s.put('own:shipwheel', .9, 6.9, 1.1, -10, lean=-6)
+    s.put('own:cannon', -2.9, 5.8, 1.05, 20)
+    s.put('coast_chest', 7.6, 5.4, .8, 188, lean=-8, tint=1.05)
     s.put('coast_coral_group_01', -11.4, 7.0, 1.05, 180, tint=1.)
     s.put('coast_driftwood_01', 12.6, 6.0, .7, 160)
     for x, z, name, size, lean in ((-3.9, 10., 'coast_post_extra_tall_01', 1.15, -8), (6.9, 10.6, 'coast_post_extra_tall_02', 1.2, 10), (-9.8, 11.6, 'coast_post_extra_tall_03', 1.2, 6), (13.6, 9., 'coast_post_tall_02', 1.2, -8), (-14.4, 9.4, 'coast_post_tall_01', 1.2, 7)):
         s.put(name, x, z, size, s.any(-40, 40), lean=lean, sunk=.4)
-    for x, z, name, size, yaw, tint in ((-3.6, 5.4, 'coast_barrel', .85, 0, .72), (2.6, 5.6, 'coast_crate', .85, 30, .75), (7.1, 5.4, 'coast_barrel', .9, 0, .72), (-8.8, 5.5, 'coast_crate', .9, -14, .75)):
+    for x, z, name, size, yaw, tint in ((-5.6, 5.4, 'coast_barrel', .85, 0, .72), (2.6, 5.6, 'coast_crate', .85, 30, .75), (-8.8, 5.5, 'coast_crate', .9, -14, .75)):
         t = middle(model('coast', name)).size(size).lean(90 if name.endswith('barrel') and x < 0 else s.any(-10, 10)).turn(yaw)
         lo, hi = t.box
         s.add(t.tint(tint).at(x=x, y=-lo[1] - .1, z=z))
@@ -381,11 +397,13 @@ def reef():
     s.put('coast_coral_group_01', 6.0, 7.0, .95, 178, tint=1.05, mirror=True)
     s.put('coast_coral_04', 12.4, 7.2, 1.1, 180, tint=1.05)
     s.put('coast_coral_05', -4.4, 7.4, .95, 180, tint=1.05)
-    for x, z, name, size, yaw in ((-2.6, 6.2, 'coast_coral_small_01', .95, 0), (3.6, 5.8, 'coast_coral_small_02', .85, 0), (9.4, 5.6, 'coast_coral_small_04', .9, 0), (-9.2, 5.6, 'coast_coral_small_02', .9, 180), (.4, 6.0, 'coast_coral_single_09', .9, 0)):
+    for x, z, name, size, yaw in ((-2.6, 6.2, 'coast_coral_small_01', .95, 0), (3.6, 5.8, 'coast_coral_small_02', .85, 0), (9.4, 5.6, 'coast_coral_small_04', .9, 0), (-9.2, 5.6, 'coast_coral_small_02', .9, 180), (5.6, 5.6, 'coast_coral_single_09', .9, 0)):
         s.put(name, x, z, size, yaw, tint=1.1)
     for x, z, name, size in ((-1.0, 5.2, 'coast_starfish_02', .55), (2.0, 4.8, 'coast_starfish_01', .5), (-5.6, 5.0, 'coast_starfish_03', .55), (6.6, 4.9, 'coast_starfish_04', .5)):
         s.put(name, x, z, size, s.any(0, 90))
     s.put('coast_deadfish_01', 11.4, 5.4, .5, 20)
+    s.put('own:conch', 1.2, 6.6, 1.0, -14, tint=.82)
+    s.shine(1.1, 1.5, 5.3, (3.0, 5.8, 6.4), 1., 2.4, .4, 1.8, .22)
     # what glows in the hollows
     for x, y, z, k in ((-7.6, 3.6, 7.8, 1.), (-6.4, 6.4, 8.0, .7), (1.0, 2.4, 7.2, 1.), (8.6, 4.4, 8.8, 1.), (9.4, 7.0, 9., .7), (-2.3, 4.0, 14., .8), (5.8, 1.4, 5.6, .6)):
         s.shine(x, y, z, (3.0, 5.8, 6.4) if x < 5 else (6.2, 2.6, 5.2), k, 2.2, .4, 2.0, .16)

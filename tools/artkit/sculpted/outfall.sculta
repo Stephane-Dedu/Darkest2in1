@@ -1,0 +1,12 @@
+units("cm")
+# Where the drains of a town come out: a ring of stone blocks, bars that something has bent apart, and what runs out
+_n = 13
+_wedge = extrude2d([(118*sin(-13*pi/180),118*cos(-13*pi/180)),(166*sin(-12.8*pi/180),166*cos(-12.8*pi/180)),(172*sin(0),172),(166*sin(12.8*pi/180),166*cos(12.8*pi/180)),(118*sin(13*pi/180),118*cos(13*pi/180)),(0,121)], -30, 34, plane="xz") | bevel(sharp,3)
+stone_ring_moss = union([_wedge | scale(1,1+0.07*((k*5)%3),1) | rot(0,k*360/_n,0) for k in range(_n)]) | move(0,0,150)
+void_pipe = cyl(119,4,segs=36,axis="y") | move(0,44,150)
+slate_throat_moss = pipe(121,112,70,segs=36) | rot(90,0,0) | move(0,30,150)
+iron_bars_rust = union([cyl(5,2*sqrt(118*118-x*x)+12,segs=8) | move(x,-6,150) for x in [-92,-66,66,92]]) | add(tube(bezier([(-38,-6,36),(-38,-6,96),(-74,-16,150),(-40,-8,206),(-38,-6,262)],segs=14),r=5)) | add(tube(bezier([(-12,-6,30),(-14,-6,70),(-46,-40,104),(-36,-64,118)],segs=10),r=5)) | add(tube(bezier([(14,-6,30),(14,-8,84),(40,-30,142),(30,-14,206),(13,-6,270)],segs=14),r=5)) | add(tube(bezier([(40,-6,36),(40,-6,96),(74,-14,150),(46,-8,210),(39,-6,262)],segs=14),r=5))
+iron_rail_rust = box(226,7,10) | move(0,-10,96) | cut(box(74,20,30) | move(0,-10,96)) | add(box(196,7,10) | move(0,-10,222))
+# the water of the town
+water_run = sheet([[(-52,28,42),(0,28,34),(52,28,42)],[(-54,-26,41),(0,-28,33),(54,-26,41)],[(-56,-40,24),(-2,-46,18),(57,-40,26)],[(-58,-46,0),(-4,-53,-4),(60,-46,2)]],t=2.0)
+stone_lip_moss = box(196,44,26) | bevel(sharp,4) | move(0,-10,10) | cut(box(100,80,30) | move(0,-10,28))

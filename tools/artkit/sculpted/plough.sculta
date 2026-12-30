@@ -1,0 +1,13 @@
+units("cm")
+# A plough left in the last furrow
+oak_beam = sweep(rect2d(16,14,r=3), bezier([(-150,0,74),(-70,0,78),(20,0,70),(84,0,46)],segs=12))
+oak_handles = sweep(rect2d(9,10,r=3), bezier([(40,-10,44),(90,-26,80),(120,-34,128),(168,-38,140)],segs=12)) | add(sweep(rect2d(9,10,r=3), bezier([(40,10,44),(90,26,78),(120,34,122),(166,40,134)],segs=12))) | add(cyl(3.4,60,segs=8,axis="y") | move(106,0,100))
+oak_sole = box(126,14,15) | bevel(sharp,2) | move(34,0,14) | add(box(16,12,54) | rot(0,-14,0) | move(6,0,40)) | add(box(14,12,46) | move(74,0,34))
+steel_share_rust = extrude2d([(-96,4),(-18,4),(-8,30),(-30,34),(-70,18)], -4, 4, plane="xz") | add(sheet([[(-90,-6,6),(-50,-10,8),(-12,-20,10),(26,-34,12)],[(-72,-6,20),(-40,-13,28),(-6,-26,36),(32,-42,42)],[(-52,-4,30),(-24,-12,46),(8,-24,60),(40,-38,66)]],t=2.2))
+iron_coulter_rust = extrude2d([(-6,0),(6,0),(8,58),(-4,58)], -2, 2, plane="xz") | rot(0,-16,0) | move(-74,0,22) | add(box(22,22,12) | move(-62,0,76))
+_w = torus(33,4.2,segs=26,rings=6) | rot(90,0,0) | add(union([cyl(3,64,segs=7) | rot(0,k*45,0) for k in range(4)])) | add(cyl(8,14,segs=10,axis="y"))
+oak_wheel = _w | rot(0,0,8) | move(-136,-32,37)
+iron_axle = cyl(4,70,segs=8,axis="y") | move(-136,-6,37) | add(box(8,8,44) | move(-136,0,58))
+def link(x,z,a) = torus(4.8,1.5,segs=10,rings=5) | scale(1.3,0.72,1) | rot(a,0,0) | move(x,0,z)
+iron_chain_rust = union([link(-160-i*10, 66-i*i*1.9, 90*(i%2)) for i in range(6)])
+earth_furrow = sphere(60,segs=20,rings=8) | scale(2.7,0.75,0.22) | deform("noise",amount=7,scale=22,octaves=2,seed=5) | move(-6,-10,0) | cut(box(600,300,60) | move(0,0,-30))

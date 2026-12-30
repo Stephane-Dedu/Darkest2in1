@@ -8,8 +8,10 @@ import os
 import numpy as np
 
 import fresh
+import sculpt
 import soft
 import things
+import view
 from cathedral import Scene
 from fresh import Lamp, Light
 from gates import hang, middle, night, parted
@@ -52,7 +54,7 @@ class Den(Scene):
         self.air, self.region = AIRS[air], air
 
     def put(self, name, x=0., z=0., size=1., yaw=0., y=0., lean=0., front=0., tint=None, where=None, tall=None, sunk=0., mirror=False):
-        """A model of the region's (or 'common:name') by the middle of its foot. mirror: seen in a mirror, as most of them are painted on one side only."""
+        """A model of the region's (or 'common:name', 'own:name') by the middle of its foot. mirror: seen in a mirror, as most of them are painted on one side only."""
         where, name = name.split(':') if ':' in name else (where or self.region, name)
         t = middle(model(where, name)).size(-size if mirror else size, size, size).turn(yaw)
         if tall:
@@ -61,14 +63,30 @@ class Den(Scene):
             t = t.lean(lean, front)
         if tint is not None:
             t = t.tint(*tint) if isinstance(tint, tuple) else t.tint(tint)
-        return self.add(t.at(x=x, y=y - sunk, z=z))
+        return self.add(self.kindled(t.at(x=x, y=y - sunk, z=z)))
 
-    def hang(self, name, x, top, z, size=1., yaw=0., tint=None, where=None):
+    def hang(self, name, x, top, z, size=1., yaw=0., tint=None, where=None, lean=0.):
         where, name = name.split(':') if ':' in name else (where or self.region, name)
         t = model(where, name).turn(yaw)
         if tint is not None:
             t = t.tint(*tint) if isinstance(tint, tuple) else t.tint(tint)
-        return self.add(hang(t, x, top, z, size))
+        return self.add(self.kindled(hang(t.lean(lean), x, top, z, size)))
+
+    def kindled(self, t, tall=.30, light=.62):
+        """Flames where a piece of our own has them, and one light for those that burn together."""
+        t, flames = sculpt.kindled(t)
+        for m in t.meshes:                                                         # of the ink round a piece only what shows from here: the rest would hide the piece
+            if m.paint.ink:
+                m.faces = m.faces[np.any([view.shows(m, x) for x in (-1.3, 0., 1.3)], 0)]
+        for q in flames:
+            self.fires.append(Fire((q[0], q[1] - .03, q[2] - .05), tall * self.any(.85, 1.15), 1.5))
+        while flames:
+            near = [q for q in flames if np.linalg.norm(q - flames[0]) < 1.5]
+            flames = [q for q in flames if np.linalg.norm(q - flames[0]) >= 1.5]
+            mid, much = np.mean(near, 0), light * min(1.3, .55 + .11 * len(near))
+            self.lamps.append(Lamp((mid[0], mid[1] + .30, mid[2] - .45), tuple(c * much for c in (9., 4.2, 1.3)), 2.4, .4))
+            self.glows += [Glow((mid[0], mid[1] + .12, mid[2] - .40), 1.25 + .10 * len(near), (1., .50, .14, .17)), Glow((mid[0], mid[1] + .05, mid[2] - .42), .5 + .05 * len(near), (1., .74, .34, .18))]
+        return t
 
     def rope(self, a, b, sag=.5, thick=1., tint=None):
         """A rope from a to b, hanging through by sag, of as many lengths of the Shroud's as it takes."""
@@ -164,7 +182,10 @@ def _holes(mesh):
 
 @functools.lru_cache(None)
 def model(where, name):
-    """A prefab; what DD2 calls see-through for the sake of a few leaves is solid but for these, and what has holes in its paint without being called so is see-through."""
+    """A prefab; what DD2 calls see-through for the sake of a few leaves is solid but for these, and what has holes in its paint without being called so is see-through.
+    'own': a piece of our own (sculpt.py)."""
+    if where == 'own':
+        return sculpt.piece(name)
     t = take(where, name)
     for m in t.meshes:
         if not m.paint.cut and _holes(m) > .02:

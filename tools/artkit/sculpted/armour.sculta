@@ -1,0 +1,19 @@
+units("cm")
+# The armour of an officer on its stand, still waiting for him
+oak_stand = cyl(5,176,segs=9) | move(0,8,96) | add(box(92,12,10) | bevel(sharp,2) | move(0,8,8)) | add(box(12,84,10) | bevel(sharp,2) | move(0,8,8)) | add(cyl(5,84,segs=9,axis="x") | move(0,8,166))
+_shell = loft([(94,ellipse2d(27,20,segs=22)),(104,ellipse2d(25,19,segs=22)),(120,ellipse2d(29,22,segs=22)),(140,ellipse2d(33,26,segs=22)),(156,ellipse2d(32,23,segs=22)),(168,ellipse2d(24,17,segs=22)),(174,ellipse2d(14,12,segs=22))])
+steel_plate_rust = _shell | cut(sphere(15,segs=14,rings=8) | move(-34,2,158)) | cut(sphere(15,segs=14,rings=8) | move(34,2,158)) | cut(extrude2d([(-3,0),(3,0),(7,16),(1,26),(-6,15)],-60,-10,plane="xz") | rot(0,24,0) | move(10,0,126)) | add(extrude2d([(-2,96),(2,96),(2.5,166),(-2.5,166)],-29,-12,plane="xz") | intersect(_shell | scale(1.05,1.08,1.0)))
+def lame(z,rx,ry) = loft([(z,ellipse2d(rx+4,ry+4,segs=20)),(z+13,ellipse2d(rx,ry,segs=20))]) | cut(loft([(z-1,ellipse2d(rx+1.6,ry+1.6,segs=20)),(z+14,ellipse2d(rx-2.4,ry-2.4,segs=20))]))
+steel_skirt_rust = lame(84,27,20) | add(lame(73,30,23)) | add(lame(62,33,26))
+_pauldron = sphere(21,segs=16,rings=9) | scale(1,0.95,0.9) | cut(box(80,80,40) | move(0,0,-24)) | add(torus(20.6,1.8,segs=18,rings=5) | scale(1,0.95,1) | move(0,0,-3)) 
+steel_shoulders = _pauldron | rot(0,-24,0) | move(-40,4,160) | add(_pauldron | rot(0,24,0) | move(40,4,160)) | add(_pauldron | scale(0.82,0.82,0.8) | rot(0,-20,0) | move(-45,4,147)) | add(_pauldron | scale(0.82,0.82,0.8) | rot(0,20,0) | move(45,4,147))
+steel_helm = sphere(17,segs=18,rings=11) | scale(0.88,1.06,1.14) | add(cone(15.4,18,19,segs=18) | scale(0.9,1.06,1) | move(0,0,-10)) | cut(box(27,30,4.4) | move(0,-17,1)) | cut(box(3.6,30,22) | move(0,-17,-9)) | add(extrude2d([(-1.6,0),(1.6,0),(1.6,25),(-1.6,25)],-14,20,plane="xz")) | move(0,4,204)
+void_in = sphere(13,segs=12,rings=8) | move(0,6,203)
+cloth_plume = sweep(ellipse2d(5,9,segs=8), bezier([(0,8,228),(0,16,246),(0,44,236),(0,50,186)],segs=12), scales=[0.5,1.0,1.1,0.9,0.2])
+cloth_cape_blood = sheet([[(-32,18,166),(-14,24,168),(6,24,167),(32,18,166)],[(-38,24,126),(-16,33,124),(8,32,128),(39,24,125)],[(-43,28,84),(-18,38,80),(9,37,86),(45,28,82)],[(-46,30,46),(-20,40,30),(11,39,50),(49,30,36)]],t=1.4)
+# his shield and sword lean on it
+_s = [(-30,40),(-28,46),(0,51),(28,46),(30,40),(28,2),(16,-26),(0,-44),(-16,-26),(-28,2)]
+lacquer_shield = extrude2d(_s, -2, 2, plane="xz") | cut(box(24,20,16) | rot(0,38,0) | move(33,0,34)) | rot(-15,12,0) | rot(0,0,16) | move(-48,-34,48)
+steel_rim_rust = extrude2d(_s, -3.4, 3, plane="xz") | cut(extrude2d([(x*0.87,z*0.88) for (x,z) in _s], -10, 10, plane="xz")) | cut(box(24,20,16) | rot(0,38,0) | move(33,0,34)) | add(box(7,7,84) | move(0,-1,3)) | add(box(52,7,7) | move(0,-1,16)) | rot(-15,12,0) | rot(0,0,16) | move(-48,-34,48)
+steel_sword = extrude2d([(-4,0),(4,0),(3,112),(0,122),(-3,112)],-1.2,1.2,plane="xz") | rot(180,0,0) | move(0,0,122) | add(box(34,5,5) | move(0,0,123)) | rot(-10,-13,0) | move(38,-34,0)
+leather_grip = cyl(3,24,segs=8) | move(0,0,137) | add(sphere(5.4,segs=9,rings=6) | move(0,0,152)) | rot(-10,-13,0) | move(38,-34,0)

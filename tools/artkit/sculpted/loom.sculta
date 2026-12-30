@@ -1,0 +1,15 @@
+units("cm")
+# A loom that stands upright. What is on it is not wool
+_post = extrude2d(rect2d(18,18,r=3), 0, 372)
+bark_posts = _post | deform("noise",amount=4,scale=34,octaves=2,seed=4) | rot(0,-3,0) | move(-132,0,0) | add(_post | deform("noise",amount=4,scale=34,octaves=2,seed=6) | rot(0,3,0) | move(132,0,0))
+bark_beams = cyl(13,350,segs=10,axis="x") | deform("noise",amount=4,scale=30,octaves=2,seed=8) | move(0,0,344) | add(cyl(11,300,segs=10,axis="x") | deform("noise",amount=3,scale=30,octaves=2,seed=2) | move(0,-6,66)) | add(box(46,60,16) | move(-132,0,8)) | add(box(46,60,16) | move(132,0,8))
+rope_lashings = union([torus(17,3,segs=14,rings=5) | rot(0,24*(k%2)-12,0) | move(s*122,0,330+k*8) for s in [-1,1] for k in range(3)])
+_n = 27
+thread_warp = union([sweep(circle2d(1.0,segs=4), [(-108+i*8.3,-8,332),(-108+i*8.3+sin(i*1.7)*1.6,-9,200),(-108+i*8.3,-12,74)]) for i in range(_n) if i != 9 and i != 20])
+thread_loose = tube([(-34,-8,332),(-30,-14,270),(-40,-26,196),(-30,-30,132),(-44,-34,92)],r=1.2) | add(tube([(58,-12,74),(66,-26,40),(54,-36,8),(80,-46,2)],r=1.2))
+# the cloth so far, with a face in it that has not been finished
+linen_cloth_blood = sheet([[(-112+x*25,-9-1.6*(x%2),330) for x in range(0,10)],[(-112+x*25,-11-1.6*(x%2),282) for x in range(0,10)],[(-112+x*25,-12-1.6*(x%2),236) for x in range(0,10)],[(-112+x*25,-12-1.6*(x%2),172+((x*7)%5)*8) for x in range(0,10)]],t=1.4)
+hide_face = sphere(26,segs=16,rings=10) | scale(1.0,0.42,1.3) | cut(sphere(7,segs=9,rings=6,at=[(-10,-9,6),(10,-9,6)])) | cut(box(20,20,5) | rot(0,8,0) | move(0,-11,-15)) | move(8,-14,262)
+bone_shuttle = sphere(9,segs=12,rings=7) | scale(3.0,0.8,0.8) | rot(0,14,0) | move(64,-22,168)
+bone_weights = union([sphere(9,segs=10,rings=7) | scale(0.9,0.9,1.15) | move(-104+i*30,-14,44+((i*5)%3)*6) for i in range(8)])
+bone_hands = union([tube([(-60+k*4,-10,190),(-62+k*4.6,-20,196-abs(k-1.4)*2),(-62+k*5,-24,184-abs(k-1.4)*3)],r=1.8) for k in range(4)]) | add(tube([(-54,-6,192),(-66,10,172),(-92,18,120)],r=3.4))

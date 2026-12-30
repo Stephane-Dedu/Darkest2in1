@@ -1,0 +1,13 @@
+units("cm")
+# Pipes as thick as a man's leg, and the wheel that shut them once
+_pipe = cyl(13,330,segs=14) | move(-46,0,165) | add(cyl(13,330,segs=14) | move(46,0,165))
+iron_pipes_rust = _pipe | add(tube(bezier([(-46,0,318),(-46,0,352),(-80,0,356),(-130,0,356)],segs=10),r=13)) | add(tube(bezier([(46,0,318),(46,0,360),(92,0,362),(140,0,362)],segs=10),r=13)) | add(cyl(15,104,segs=14,axis="x") | move(0,0,150))
+def flange(x,z) = cyl(21,7,segs=16) | move(x,0,z-5) | add(cyl(21,7,segs=16) | move(x,0,z+5))
+iron_flanges = flange(-46,62) | add(flange(46,62)) | add(flange(-46,236)) | add(flange(46,236)) | add(flange(46,300)) | add(flange(-46,300))
+def nuts(x,z) = union([cyl(3.4,20,segs=6) | move(x+17*cos(k*pi/3+0.4),17*sin(k*pi/3+0.4),z) for k in range(6)])
+iron_nuts_rust = nuts(-46,62) | add(nuts(46,62)) | add(nuts(-46,236)) | add(nuts(46,236))
+# the wheel
+bronze_body_verdigris = sphere(27,segs=16,rings=10) | move(0,0,150) | add(cyl(15,30,segs=12,axis="y") | move(0,-24,150)) | add(cyl(20,7,segs=12,axis="y") | move(0,-34,150))
+iron_spindle = cyl(5,36,segs=8,axis="y") | move(0,-48,150)
+iron_wheel_rust = torus(47,5.4,segs=28,rings=7) | rot(90,0,0) | add(union([tube([(9*cos(k*2*pi/5),0,9*sin(k*2*pi/5)),(26*cos(k*2*pi/5+0.22),-3,26*sin(k*2*pi/5+0.22)),(46*cos(k*2*pi/5+0.1),0,46*sin(k*2*pi/5+0.1))],r=3.8) for k in range(5)])) | add(cyl(11,12,segs=12,axis="y")) | rot(0,17,0) | move(0,-60,150)
+stone_foot_moss = box(170,56,34) | bevel(sharp,5) | move(0,2,17) | cut(box(30,30,22) | rot(0,24,10) | move(84,-24,36))

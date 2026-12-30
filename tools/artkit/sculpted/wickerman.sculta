@@ -1,0 +1,25 @@
+units("cm")
+# dots 120
+def rod(p, r) = sweep(circle2d(r,segs=5), p)
+def loop(p, r) = sweep(circle2d(r,segs=5), p, closed=true)
+# A man of wicker as high as a house; they have already burnt it once, with someone inside
+_v = 16
+def hoop(cx,z,rx,ry,r) = loop([(cx+rx*cos(a*pi/180),ry*sin(a*pi/180),z+sin(a*pi/90+z)*3) for a in range(0,360,24)], r)
+_body = [(330,40,30),(352,64,46),(384,78,54),(420,84,56),(456,88,56),(492,92,54),(524,88,48),(548,66,38),(562,34,26)]
+wicker_hoops_soot = union([hoop(0,z,rx,ry,5) for (z,rx,ry) in _body])
+wicker_ribs_soot = union([rod([(rx*cos((k*360/_v)*pi/180),ry*sin((k*360/_v)*pi/180),z) for (z,rx,ry) in _body], 4.2) for k in range(_v) if k != 11])
+def limb(p,ra,rb,n,hoops) = union([rod([(p[i][0]+(ra+(rb-ra)*i/(len(p)-1))*cos((k*360/n)*pi/180),p[i][1]+(ra+(rb-ra)*i/(len(p)-1))*sin((k*360/n)*pi/180),p[i][2]) for i in range(len(p))], 3.9) for k in range(n)])
+_ll = [(-46,0,340),(-60,0,240),(-66,-6,130),(-74,0,6)]
+_rl = [(46,0,340),(62,0,240),(66,-6,130),(78,0,6)]
+wicker_legs_soot = limb(_ll,34,24,9,0) | add(limb(_rl,34,24,9,0)) | add(union([hoop(-46-(340-z)*0.085,z,33-(340-z)*0.03,33-(340-z)*0.03,4.2) for z in range(30,340,44)])) | add(union([hoop(46+(340-z)*0.095,z,33-(340-z)*0.03,33-(340-z)*0.03,4.2) for z in range(30,340,44)]))
+def arm(s) = union([rod([(s*(80+t*3.05),(15-t*0.05)*cos((k*60)*pi/180),520+(15-t*0.05)*sin((k*60)*pi/180)+t*0.9-t*t*0.012) for t in range(0,61,12)], 3.6) for k in range(6)]) | add(union([loop([(s*(80+t*3.05),17*cos(a*pi/180),520+t*0.9-t*t*0.012+17*sin(a*pi/180)) for a in range(0,360,40)], 3.6) for t in range(6,60,12)]))
+wicker_arms_soot = arm(1) | add(arm(-1))
+bark_fingers = union([rod([(s*262,(k-2)*7,530),(s*(288-abs(k-2)*4),(k-2)*13,546+k*4),(s*(306-abs(k-2)*7),(k-2)*17,540+k*9)], 3.0) for s in [-1,1] for k in range(5)])
+_head = [(566,24,22),(590,42,36),(618,50,42),(644,46,40),(668,30,28),(682,10,10)]
+wicker_head_soot = union([hoop(0,z,rx,ry,4.4) for (z,rx,ry) in _head]) | add(union([rod([(rx*cos((k*30)*pi/180),ry*sin((k*30)*pi/180),z) for (z,rx,ry) in _head], 3.8) for k in range(12) if k != 9]))
+_horn = sweep(circle2d(9,segs=8), bezier([(34,0,656),(74,0,676),(92,0,712),(70,-6,752)],segs=10), scale_end=0.12)
+horn_antlers = _horn | add(_horn | mirror(x))
+# what holds it up, and what was in it
+oak_mast_soot = cyl(9,620,segs=8) | move(0,16,310) | add(cyl(7,300,segs=8,axis="x") | rot(0,4,0) | move(0,16,520))
+bark_pyre = union([cyl(9,190,segs=7,axis="x") | rot(0,(k%3)*7-7,k*29) | move(((k*47)%60)-30,((k*31)%50)-34,10+(k%4)*13) for k in range(13)])
+rope_stays = rod([(-70,10,540),(-250,30,250),(-330,40,4)], 2.6) | add(rod([(70,10,540),(250,30,250),(330,40,4)], 2.6))

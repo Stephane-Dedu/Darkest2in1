@@ -1,0 +1,20 @@
+units("cm")
+# Her spinning wheel, twice as large as any woman needs
+_R = 92
+ebony_rim = revolve([(_R-8,-7),(_R,-9),(_R+7,-7),(_R+3,0),(_R+7,7),(_R,9),(_R-8,7),(_R-8,-7)],segs=40) | rot(90,0,0) | move(-34,0,172)
+def spoke(k) = revolve([(0,14),(4,14),(6,26),(3.4,40),(5,54),(3.4,64),(4.4,78),(4,90),(0,90)],segs=8) | rot(0,k*36,0)
+ebony_spokes = union([spoke(k) for k in range(10) if k != 7]) | move(-34,0,172)
+ebony_hub = cyl(15,26,segs=12,axis="y") | bevel(sharp,2) | add(cyl(7,58,segs=10,axis="y")) | move(-34,0,172)
+_post = box(13,13,180) | bevel(vertical,2.5)
+ebony_posts = _post | rot(6,-4,0) | move(-40,30,100) | add(_post | rot(-6,-4,0) | move(-40,-30,100)) | add(box(12,12,120) | bevel(vertical,2.5) | rot(0,16,0) | move(106,0,150))
+ebony_bench = box(236,46,14) | bevel(sharp,3) | rot(0,-11,0) | move(34,0,82)
+_leg = box(12,12,88) | bevel(vertical,2.5)
+ebony_legs = _leg | rot(9,14,0) | move(-66,-30,36) | add(_leg | rot(-9,14,0) | move(-66,30,36)) | add(_leg | rot(9,-14,0) | move(122,-26,48)) | add(_leg | rot(-9,-14,0) | move(122,26,48)) | add(box(96,20,6) | rot(0,-6,0) | move(8,-30,18))
+bone_flyer = tube(bezier([(74,-30,196),(96,-30,214),(126,-30,214),(146,-30,196)],segs=10),r=3.4) | add(cyl(3,86,segs=8,axis="x") | move(110,-30,196)) | add(box(8,40,10) | move(88,-12,204)) | add(box(8,40,10) | move(134,-12,204))
+bone_spool = cyl(13,5,segs=12,axis="x") | move(94,-30,196) | add(cyl(13,5,segs=12,axis="x") | move(126,-30,196))
+thread_spool = cyl(10.5,28,segs=12,axis="x") | move(110,-30,196)
+thread_belt = tube([(-34+(_R+3)*cos(a*pi/180),0,172+(_R+3)*sin(a*pi/180)) for a in range(78,290,14)] + [(110,-24,184)],r=1.5) | add(tube([(-34+(_R+3)*cos(78*pi/180),0,172+(_R+3)*sin(78*pi/180)),(110,-24,208)],r=1.5)) | add(tube([(138,-30,196),(170,-44,170),(196,-60,96),(208,-66,8)],r=1.2))
+# what she spins
+ebony_distaff = tube([(150,10,150),(156,10,220),(152,10,310)],r=4) 
+linen_hair = loft([(214,[(8,0),(0,7),(-8,0),(0,-7)]),(236,[(24,0),(0,20),(-24,0),(0,-20)]),(262,[(29,0),(0,24),(-29,0),(0,-24)]),(290,[(17,0),(0,14),(-17,0),(0,-14)]),(318,[(3,0),(0,3),(-3,0),(0,-3)])]) | move(153,10,0)
+bone_skull = sphere(12,segs=14,rings=9) | scale(0.92,1.12,1) | add(box(13,12,12) | bevel(sharp,3) | move(0,-7,-9)) | cut(sphere(3.9,segs=8,rings=6,at=[(-4.8,-12,-1),(4.8,-12,-1)])) | cut(cone(2.4,0.6,7,segs=3) | rot(90,0,0) | move(0,-13.5,-6)) | rot(0,0,-22) | move(4,-10,108)

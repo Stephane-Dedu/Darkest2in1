@@ -1,0 +1,14 @@
+units("cm")
+# Where he receives: a couch of gold and velvet, somebody's glove still on it
+_side = [(-150,46),(120,46),(150,52),(156,64),(120,66),(-118,66),(-136,74),(-150,96),(-160,128),(-178,146),(-192,138),(-190,122),(-178,122),(-172,104),(-164,72)]
+gold_frame = extrude2d(_side, -46, -36, plane="xz") | add(extrude2d(_side, 36, 46, plane="xz")) | add(box(300,90,14) | move(-6,0,54)) | add(box(10,84,14) | move(152,0,58)) | add(cyl(11,96,segs=14,axis="y") | move(-183,0,134))
+def paw(x,y,m) = sweep(rect2d(14,14,r=4), bezier([(0,0,52),(18*m,0,40),(-6*m,0,20),(12*m,0,2)],segs=9), scales=[1.1,1.0,0.6,0.8,0.9]) | add(sphere(9,segs=10,rings=7) | scale(1.2,1,0.8) | move(12*m,0,6)) | move(x,y,0)
+gold_feet = paw(-140,-38,-1) | add(paw(-140,38,-1)) | add(paw(140,-38,1)) | add(paw(140,38,1))
+velvet_seat = extrude2d([(-126,64),(146,64),(150,74),(140,88),(100,92),(0,90),(-90,90),(-124,96),(-140,118),(-158,140),(-172,140),(-168,122),(-152,96),(-140,72)], -36, 36, plane="xz") | bevel(sharp,4,segs=2)
+velvet_back = extrude2d([(-160,120),(-120,150),(-60,168),(0,160),(60,136),(110,108),(120,90),(-140,90)], 24, 40, plane="xz") | bevel(sharp,4,segs=2)
+gold_crest = tube([(-164,34,122),(-122,34,153),(-60,34,171),(0,34,163),(60,34,139),(112,34,110),(124,34,88)],r=5) | add(sphere(9,segs=10,rings=7,at=[(-60,34,176),(124,34,86)]))
+gold_buttons = union([sphere(3,segs=7,rings=5) | move(-110+k*34,22,136-abs(k-1.6)*7) for k in range(6)]) | add(union([sphere(3,segs=7,rings=5) | move(-104+k*40,-20,92) for k in range(6)]))
+velvet_bolster = cyl(17,76,segs=16,axis="y") | bevel(sharp,3) | move(-118,0,112)
+gold_tassels = cyl(6,8,segs=10,axis="y") | move(-118,-42,112) | add(cone(6,2.5,20,segs=8) | rot(180,0,0) | move(-118,-47,98))
+cloth_throw_blood = sheet([[(30,24,94),(56,24,94),(84,24,93),(104,24,93)],[(26,-30,94),(54,-32,94),(84,-31,93),(106,-30,93)],[(24,-44,86),(52,-46,84),(84,-45,86),(108,-44,84)],[(22,-50,48),(54,-52,44),(82,-52,50),(110,-50,42)],[(16,-54,14),(52,-58,8),(86,-56,18),(116,-54,6)]],t=1.4)
+linen_glove = sphere(8,segs=10,rings=7) | scale(1.6,1,0.5) | move(-20,-18,95) | add(union([tube([(-10,-24+k*4,95),(0,-26+k*4.6,97-abs(k-1)),(9,-27+k*5,94)],r=1.9) for k in range(4)]))

@@ -1,0 +1,37 @@
+units("cm")
+# The table that is laid for a god: seven metres of oak, and what is on it has not all been bought
+oak_top = union([box(766+(i%3)*8,24,11) | bevel(sharp,1.2) | move((i%2)*5-2,-50+i*25,98) for i in range(5)]) | add(box(16,124,12) | move(-380,0,97)) | add(box(16,124,12) | move(380,0,97))
+def leg(x) = revolve([(0,0),(15,0),(17,6),(11,12),(10,20),(16,30),(19,44),(17,56),(10,64),(9,70),(15,75),(15,92),(0,92)],segs=14) | move(x,-38,0) | add(revolve([(0,0),(15,0),(17,6),(11,12),(10,20),(16,30),(19,44),(17,56),(10,64),(9,70),(15,75),(15,92),(0,92)],segs=14) | move(x,38,0)) | add(box(16,76,12) | move(x,0,14))
+oak_legs = leg(-330) | add(leg(-112)) | add(leg(112)) | add(leg(330)) | add(box(660,12,14) | move(0,0,24)) | add(box(740,6,16) | move(0,-54,86))
+_z = 104
+linen_runner_blood = sheet([[(x,-60,_z-28+7*sin(x*0.05)+((x*7)%13)*0.7) for x in range(-340,341,34)],[(x,-63,_z-6) for x in range(-340,341,34)],[(x,-61,_z+1.2) for x in range(-340,341,34)],[(x,-20,_z+1.2) for x in range(-340,341,34)],[(x,24,_z+1.2) for x in range(-340,341,34)]],t=1.2)
+# in the middle: what they have roasted
+brass_platter = revolve([(0,0),(52,0),(60,4),(76,9),(76,12),(58,8),(0,5)],segs=26) | scale(1.35,0.62,1) | move(0,-8,_z+1)
+crust_roast = sphere(36,segs=20,rings=12) | scale(1.75,0.85,0.92) | move(4,-4,_z+38) | add(sphere(24,segs=16,rings=10) | scale(1.2,0.95,0.95) | move(-68,-8,_z+40)) | add(cone(13,10,20,segs=12) | rot(0,-90,0) | move(-88,-10,_z+36))
+_ham = sphere(15,segs=12,rings=8) | scale(1.5,1,0.8)
+crust_legs = _ham | move(-34,-30,_z+20) | add(_ham | move(40,-32,_z+20))
+bone_ribs = union([tube([(-22+i*13,-34,_z+34),(-22+i*13,-26,_z+58),(-20+i*13,-6,_z+74),(-16+i*13,10,_z+84)],r=2.8) for i in range(6)])
+meat_open = sphere(24,segs=16,rings=8) | scale(1.7,0.6,0.6) | move(10,-22,_z+52)
+crust_apple = sphere(8,segs=10,rings=7) | move(-103,-12,_z+36)
+bone_tusks = tube([(-94,-20,_z+30),(-102,-26,_z+34),(-103,-27,_z+46)],r=2.4) | add(tube([(-94,2,_z+30),(-102,6,_z+34),(-103,7,_z+46)],r=2.4))
+hide_ears = cone(9,1,22,segs=4) | rot(-30,-26,0) | move(-60,-24,_z+58) | add(cone(9,1,22,segs=4) | rot(30,-26,0) | move(-60,10,_z+58))
+# pies, loaves, bowls
+def pie(R) = revolve([(0,0),(R*0.8,0),(R,11),(R*1.06,13),(R*0.96,16),(R*0.5,20),(0,21)],segs=18)
+crust_pies = pie(25) | cut(extrude2d([(0,0),(40,-22),(40,12)],6,40)) | move(-196,-10,_z+1) | add(pie(21) | move(206,8,_z+1)) | add(sphere(17,segs=12,rings=8) | scale(1.7,0.9,0.8) | rot(0,0,24) | move(148,-22,_z+12)) | add(sphere(14,segs=12,rings=8) | scale(1.6,0.9,0.8) | rot(0,0,-30) | move(-254,12,_z+10))
+meat_filling = cyl(20,9,segs=16) | move(-196,-10,_z+8)
+def bowl(R) = revolve([(0,0),(R*0.45,0),(R*0.5,3),(R*0.9,12),(R,20),(R*0.92,20),(R*0.8,13),(0,7)],segs=18)
+clay_bowls = bowl(23) | move(-146,-30,_z+1) | add(bowl(20) | move(262,-22,_z+1)) | add(bowl(17) | rot(0,64,20) | move(-300,-26,_z+12))
+fat_soup = cyl(18,2,segs=16) | move(-146,-30,_z+17) | add(cyl(16,2,segs=16) | move(262,-22,_z+15))
+def goblet(s) = revolve([(0,0),(9,0),(9,2),(2.6,5),(2.6,14),(5,17),(9.5,24),(9.5,36),(8,36),(7.6,25),(0,20)],segs=14) | scale(s,s,s)
+brass_goblets = goblet(1.0) | move(-116,20,_z+1) | add(goblet(0.95) | move(112,-36,_z+1)) | add(goblet(1.0) | rot(0,88,30) | move(170,20,_z+9)) | add(goblet(1.0) | move(306,-8,_z+1)) | add(goblet(0.95) | move(-232,-40,_z+1)) | add(goblet(1.0) | move(-338,6,_z+1))
+steel_knives = box(40,4.5,1.6) | rot(0,0,24) | move(82,-44,_z+3) | add(box(34,4,1.6) | rot(0,0,-38) | move(-168,-46,_z+3)) | add(extrude2d([(-4,0),(4,0),(4,34),(0,46),(-4,38)],-0.9,0.9,plane="xz") | rot(0,10,0) | move(196,-2,_z+8))
+oak_handles = box(16,6,4) | rot(0,0,24) | move(56,-56,_z+3) | add(box(6,5,18) | rot(0,10,0) | move(203,-2,_z+58))
+# light
+def branch(x,z) = tube(bezier([(0,0,58),(x*0.5,0,40),(x,0,44),(x,0,z)],segs=8),r=2.4) | add(cone(7,8.5,5,segs=10) | move(x,0,z))
+brass_lights = revolve([(0,0),(17,0),(17,3),(7,8),(4,14),(4,30),(7,34),(4,40),(4,74),(8,80),(8,84),(0,84)],segs=14) | add(branch(-24,66)) | add(branch(24,66)) | scale(1.15,1.15,1.15) | rot(0,0,12) | move(-268,-20,_z+1) | add(revolve([(0,0),(17,0),(17,3),(7,8),(4,14),(4,30),(7,34),(4,40),(4,74),(8,80),(8,84),(0,84)],segs=14) | add(branch(-24,66)) | add(branch(24,66)) | scale(1.15,1.15,1.15) | rot(0,0,-14) | move(232,14,_z+1))
+_l = [(-268,-20,_z+98),(-295.6,-25.7,_z+80),(-240.4,-14.3,_z+80),(232,14,_z+98),(204.4,20.7,_z+80),(259.6,7.3,_z+80)]
+_t = [22,17,24,19,25,15]
+wax_candles = union([cyl(4.6,_t[k],segs=8,z0=0) | move(_l[k][0],_l[k][1],_l[k][2]) for k in range(6)])
+flame_all = union([box(1,1,1) | move(_l[k][0],_l[k][1],_l[k][2]+_t[k]) for k in range(6)])
+_skull = sphere(12,segs=14,rings=9) | scale(0.92,1.12,1) | add(box(13,12,12) | bevel(sharp,3) | move(0,-7,-9)) | cut(sphere(3.9,segs=8,rings=6,at=[(-4.8,-12,-1),(4.8,-12,-1)])) | cut(cone(2.4,0.6,7,segs=3) | rot(90,0,0) | move(0,-13.5,-6))
+bone_skulls = _skull | rot(0,0,-16) | move(330,-34,_z+15) | add(_skull | scale(0.9,0.9,0.9) | rot(0,20,30) | move(-358,-30,_z+13))

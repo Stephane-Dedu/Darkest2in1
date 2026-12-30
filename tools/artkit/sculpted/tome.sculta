@@ -1,0 +1,22 @@
+units("cm")
+# A great book, open, on a stand of black oak; chains hold it there
+_leaf = [(0,0),(6,9),(16,13),(30,12),(46,8.5),(58,5),(58,0),(0,0)]
+_half = extrude2d(_leaf, -42, 42, plane="xz")
+paper_right = _half | move(0,0,3.4)
+paper_left = _half | mirror(x) | move(-0.2,0,3.4)
+leather_cover = box(126,92,3.2) | move(0,0,1.6) | bevel(vertical,3)
+brass_corners = box(16,16,5) | cut(box(30,30,12) | rot(0,0,45) | move(-13,-13,0)) | move(56,39,2) | add(box(16,16,5) | cut(box(30,30,12) | rot(0,0,45) | move(13,-13,0)) | move(-56,39,2)) | add(box(16,16,5) | cut(box(30,30,12) | rot(0,0,45) | move(-13,13,0)) | move(56,-39,2)) | add(box(16,16,5) | cut(box(30,30,12) | rot(0,0,45) | move(13,13,0)) | move(-56,-39,2))
+cloth_ribbon = sweep(rect2d(5,0.8), bezier([(2,-30,14),(4,-48,13),(8,-58,-4),(3,-62,-34)], segs=10))
+# all of it lies on the slope of the desk
+paper_right = paper_right | rot(34,0,0) | move(0,-4,166)
+paper_left = paper_left | rot(34,0,0) | move(0,-4,166)
+leather_cover = leather_cover | rot(34,0,0) | move(0,-4,166)
+brass_corners = brass_corners | rot(34,0,0) | move(0,-4,166)
+cloth_ribbon = cloth_ribbon | rot(34,0,0) | move(0,-4,166)
+ebony_desk = box(140,104,9) | bevel(sharp,1.5) | rot(34,0,0) | move(0,-1,157) | add(box(140,8,16) | bevel(sharp,1.5) | rot(34,0,0) | move(0,-48,130))
+ebony_post = box(26,26,110) | bevel(vertical,5) | move(0,8,78) | add(box(40,40,12) | bevel(sharp,2) | move(0,8,132)) | add(box(40,40,12) | bevel(sharp,2) | move(0,8,34))
+ebony_foot = box(112,30,20) | bevel(sharp,3) | move(0,8,12) | add(box(30,96,20) | bevel(sharp,3) | move(0,8,12))
+_brace = extrude2d([(13,60),(13,104),(20,112),(50,140),(58,140),(58,132),(24,98),(22,60)], -5, 5, plane="xz")
+ebony_braces = _brace | move(0,8,0) | add(_brace | mirror(x) | move(0,8,0))
+def link(x,z,a) = torus(4.4,1.3,segs=10,rings=5) | scale(0.72,1.3,1) | rot(90,0,a) | move(x,-50,z)
+iron_chain_rust = [link(62+sin(i*0.7)*1.5, 118-i*9.2, 90*(i%2)) for i in range(12)] | add([link(-61+sin(i*0.8)*1.5, 118-i*9.2, 90*(i%2)) for i in range(10)])

@@ -14260,3 +14260,16 @@ The owner, 13:23: "good, add them, update the skill, and do a pilot with this ne
 - **Not in the game.** `GltfModel` reads such files; so far only the F1 test (`ExportedBoss`) shows one. Two ways in: that route made fit for ordinary enemies, or thirteen poses for `BossLife` as the Witch has. The owner decides.
 - FsCheck 3.4.0 in the Core tests: `AnyCaseTests` (any dungeon can be walked, the same seed gives the same dungeon, a damaged DD3P file is refused with `InvalidDataException`, `BossLife` stays finite and comes home). **Written, neither compiled nor run yet.**
 - Effekseer: its own runtime runs headless and an effect becomes a strip of pictures (`tools/figure3d/effects`). No effect of ours yet, nothing in the game.
+
+## 30 December 2026 · DD1's hard light on the twenty later rooms and lairs (branch claude/bosses-3d)
+
+The owner, 08:18: "improve the new background you made using it [Sculta] to match the high quality of the others"; 09:25: "do you plan on making the textures more darkest dungeon ?"; 18:59, after the two figures: "can you apply the same logic for the new backgrounds you made?"; 19:16: "improve the new backgrounds you previously made not make new ones for now". The twenty places keep their design.
+
+- Measured first, on DD1's 33 room paintings: 58 to 72 of a hundred dots are plain black, and what is lit is dark (half of it under 45 to 59 of 255). Ours had 7 to 31 of a hundred: sets under an even light before a flat, coloured sky.
+- `tools/artkit/harsh.py`: one pool of light a place, brush strokes of plain black wherever little light falls, sky and far drawings as one dark painted card (`firmament`), haze that takes the colour of what stands behind. DD1's own drawn ground (crypts, warrens, cove: read from the owner's DD1, `DD1_ROOMS`) lies before the party in 13 of them, in the colour of the place's light. The values place by place: `regions.py`, `HARD`.
+- Now 52 to 72 of a hundred are black, the middle of what is lit 42 to 65, each region in its own colour still.
+- 48 pieces of our own, modelled in Sculta (`sculpted/*.sculta`, `sculpt.py`): the lairs' table, loom, globe, altar ..., and in the rooms an outfall and pump, tomb, mortsafe and coffin, fallen bell and gibbets, wicker giant and plough, butcher's block, grindstone and cauldron, handpump, war table, armour and drum, mortar and gabion, horned skull, try-works and tackle, ship's wheel and cannon, conch.
+- Fixed on the way: the black hull round such a piece hid the whole piece in previews and in the bake, and kept the light from it (`Den.kindled`, `Stage.rays`, `fresh.bake`).
+- `drawn.py` cuts a painting of DD1's into pieces and stands them at their depth. Only its ground is in use: four rooms made whole that way are laid aside, since the owner wants no new ones now.
+- The older places of the four regions (entrance, two halls, five rooms each) still have their old light: 30 to 53 of a hundred are black there, 57 to 96 is the middle of what is lit (without the ground, which the viewer leaves out). They come first in what was proposed to the owner at 20:30: halls and older rooms, then the Mountain, then the two figures into fights, the camps last.
+

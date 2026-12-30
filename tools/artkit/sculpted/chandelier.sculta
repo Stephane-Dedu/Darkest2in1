@@ -1,0 +1,16 @@
+units("cm")
+# A ring of iron with candles, hung by chains; its upper end is at 0
+def link(z, a) = torus(5,1.5,segs=12,rings=6) | scale(0.72,1.3,1) | rot(90,0,a) | move(0,0,z)
+iron_chain = union([link(-7-i*10.4, 90*(i%2)) for i in range(12)])
+iron_crown = torus(11,2.6,segs=16,rings=6) | move(0,0,-134) | add(sphere(7,segs=10,rings=6) | move(0,0,-128))
+# from the crown four stays go out to the ring
+_stay = tube([(9,0,-134),(34,0,-168),(62,0,-206),(76,0,-226)], r=1.9)
+iron_stays_rust = _stay | radial(4, r=0) | rot(0,0,22)
+iron_ring_rust = revolve([(72,-234),(80,-234),(80,-219),(72,-219),(72,-234)], segs=40) | cut(cyl(2.2,40,segs=6,axis="x") | radial(16, r=76), at=(0,0,-226.5))
+iron_spikes = cone(4.2,0.3,20,segs=4) | rot(0,180,0) | move(76,0,-243) | radial(8, r=0)
+_a = [k*45+11 for k in range(8)]
+iron_cups = revolve([(0,-3),(5,-3),(11,1),(12,4),(10.5,4),(4.5,0),(0,0)],segs=12) | move(0,0,-214) | move(76,0,0) | radial(8,r=0) | rot(0,0,11)
+_h = [22,15,26,18,24,12,20,27]
+wax_candles = union([cyl(5.2,_h[k],segs=9,z0=-213) | move(76*cos(_a[k]*pi/180),76*sin(_a[k]*pi/180),0) for k in range(8)])
+wax_drips = union([cone(1.8,3.0,9+(k%3)*4,segs=6) | move(76*cos(_a[k]*pi/180)+4.4*cos(k*2.2),76*sin(_a[k]*pi/180)+4.4*sin(k*2.2),-217-(k%3)*2) for k in range(8)])
+flame_all = union([box(1,1,1) | move(76*cos(_a[k]*pi/180),76*sin(_a[k]*pi/180),-212+_h[k]) for k in range(8)])

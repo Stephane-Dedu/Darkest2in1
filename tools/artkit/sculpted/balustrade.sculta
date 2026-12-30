@@ -1,0 +1,12 @@
+units("cm")
+# A garden's balustrade, broken in the middle
+def baluster(x) = revolve([(0,16),(11,16),(11,21),(6,25),(5,31),(12,44),(14,56),(10,70),(5,84),(4.6,92),(9,96),(9,101),(0,101)],segs=12) | move(x,0,0)
+marble_balusters = union([baluster(x) for x in [-196,-168,-140,-112,-84,-56,56,84,112,140,168,196]]) | add(baluster(-28) | cut(box(60,60,60) | rot(0,18,0) | move(-28,0,92))) | add(baluster(28) | cut(box(60,60,60) | rot(0,-24,0) | move(28,0,78)))
+marble_foot_moss = box(470,40,16) | bevel(sharp,3) | move(0,0,8)
+_rail = box(470,38,8) | move(0,0,105) | add(box(470,46,10) | bevel(sharp,3) | move(0,0,113))
+marble_rail_moss = _rail | cut(extrude2d([(-60,90),(-44,102),(-58,111),(-46,124),(-54,140),(60,140),(48,126),(62,114),(46,104),(58,90)],-60,60,plane="xz"))
+marble_posts_moss = union([box(46,46,118) | cut(box(26,6,70,at=[(0,-22,-4)])) | move(x,0,59) | add(box(56,56,10) | bevel(sharp,3) | move(x,0,123)) | add(sphere(21,segs=16,rings=10) | move(x,0,150)) | add(cyl(10,8,segs=12) | move(x,0,130)) for x in [-240,240]])
+stone_rubble_moss = box(74,36,12) | bevel(sharp,3) | rot(8,-12,24) | move(6,-52,9) | add(icosphere(13,subdiv=1) | deform("noise",amount=4,scale=12,octaves=2,seed=3) | move(-46,-44,7)) | add(baluster(0) | rot(0,88,-34) | move(58,-34,12))
+bark_ivy = tube(bezier([(-150,-22,0),(-150,-30,60),(-190,-34,126),(-250,-34,158)],segs=14),r=2.4) | add(tube(bezier([(170,-22,0),(160,-28,70),(200,-34,124),(262,-34,120)],segs=14),r=2.4))
+_l = [(-150,-30,34),(-156,-32,62),(-162,-33,84),(-176,-35,106),(-190,-36,124),(-208,-37,140),(-232,-38,152),(-252,-37,160),(168,-28,36),(166,-31,64),(174,-33,88),(190,-35,108),(212,-37,120),(238,-38,122),(262,-37,118)]
+cloth_leaves = union([sphere(9.5,segs=7,rings=5) | scale(1.2,0.4,0.9) | rot(0,((k*41)%90)-45,0) | move(_l[k][0]+((k*7)%5)*3-6,_l[k][1],_l[k][2]) for k in range(15)])

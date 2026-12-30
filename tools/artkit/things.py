@@ -54,12 +54,13 @@ def flat_normals(points, faces):
 class Paint:
     """A texture of DD2's, how it is laid, and a tint of ours."""
 
-    def __init__(self, reader, tint=(1, 1, 1), tiling=(1, 1, 0, 0), cut=False, glow=0., ink=False):
+    def __init__(self, reader, tint=(1, 1, 1), tiling=(1, 1, 0, 0), cut=False, glow=0., ink=False, lamps=0.):
         self.reader, self.tint, self.tiling, self.cut, self.glow = reader, tuple(tint), tuple(tiling), cut, glow
+        self.lamps = lamps                    # with it the paint has a light of its own (what was drawn with its light), and so much of the lamps' on top
         self.ink = ink      # the black line round a form (crafted.inked): it takes no light and keeps none away
 
     def tinted(self, r, g, b):
-        return Paint(self.reader, (self.tint[0] * r, self.tint[1] * g, self.tint[2] * b), self.tiling, self.cut, self.glow, self.ink)
+        return Paint(self.reader, (self.tint[0] * r, self.tint[1] * g, self.tint[2] * b), self.tiling, self.cut, self.glow, self.ink, self.lamps)
 
     def glowing(self, strength):
         return Paint(self.reader, self.tint, self.tiling, self.cut, strength, self.ink)

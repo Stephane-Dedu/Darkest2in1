@@ -1,0 +1,13 @@
+units("cm")
+# A chair for the head of a table: its back is as high as a man
+_leg = box(11,11,76) | bevel(vertical,2) | move(0,0,38)
+oak_legs = _leg | move(-32,-27,0) | add(_leg | move(32,-27,0)) | add(box(11,11,238) | bevel(vertical,2) | rot(-4,0,0) | move(-32,31,119)) | add(box(11,11,238) | bevel(vertical,2) | rot(-4,0,0) | move(32,31,119))
+oak_seat = box(82,74,10) | bevel(sharp,2.5) | move(0,1,78)
+oak_stretchers = box(60,6,8) | move(0,-27,30) | add(box(6,56,8) | move(-32,2,22)) | add(box(6,56,8) | move(32,2,22)) | add(box(60,6,8) | move(0,32,26))
+leather_seat = box(66,60,9) | bevel(sharp,4,segs=2) | move(0,-1,85)
+_back = extrude2d([(-30,96),(30,96),(30,206),(-30,206)], -3, 3, plane="xz") | cut(extrude2d(slot2d(74,9), -8, 8, plane="xz") | rot(0,90,0), at=[(-15,0,150),(0,0,150),(15,0,150)])
+oak_back = _back | rot(-4,0,0) | move(0,32,0)
+oak_crest = extrude2d([(-42,204),(42,204),(46,220),(36,228),(28,246),(14,238),(0,262),(-14,238),(-28,246),(-36,228),(-46,220)], -5, 6, plane="xz") | bevel(sharp,1.5) | rot(-4,0,0) | move(0,32,0)
+oak_arms = sweep(rect2d(10,8,r=2), bezier([(-34,38,124),(-36,10,130),(-37,-24,124),(-37,-40,114)],segs=8)) | add(sweep(rect2d(10,8,r=2), bezier([(34,38,124),(36,10,130),(37,-24,124),(37,-40,114)],segs=8))) | add(box(9,9,42) | move(-35,-28,102)) | add(box(9,9,42) | move(35,-28,102))
+brass_nails = union([sphere(2.2,segs=6,rings=4) | move(-28+i*8,-31,86) for i in range(8)])
+bone_boss = sphere(8,segs=12,rings=8) | scale(0.9,0.8,1.1) | cut(sphere(2.6,segs=7,rings=5,at=[(-3.1,-6.2,0.4),(3.1,-6.2,0.4)])) | move(0,10,234)

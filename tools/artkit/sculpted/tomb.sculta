@@ -1,0 +1,12 @@
+units("cm")
+# A stone chest of a tomb; the lid has been pushed aside
+stone_foot_moss = box(268,132,16) | bevel(sharp,4) | move(0,0,8) | add(box(248,112,12) | bevel(sharp,3) | move(0,0,22))
+_panel = extrude2d([(-24,-26),(-24,12),(-17,22),(-7,29),(0,33),(7,29),(17,22),(24,12),(24,-26)], -60, -46, plane="xz")
+marble_chest = box(228,96,82) | move(0,0,69) | cut(box(206,74,90) | move(0,0,80)) | cut(_panel, at=[(-82,0,66),(-27.5,0,66),(27.5,0,66),(82,0,66)])
+marble_cornice_moss = box(240,108,9) | cut(box(206,74,20)) | bevel(sharp,2.5) | move(0,0,112)
+void_inside = box(206,74,3) | move(0,0,96)
+bone_shields = union([extrude2d([(-10,12),(10,12),(10,0),(0,-13),(-10,0)], -50, -44, plane="xz") | move(x,0,66) for x in [-82,-27.5,27.5,82]])
+marble_lid_moss = loft([(0,[(-122,-55),(122,-55),(122,55),(-122,55)]),(9,[(-122,-55),(122,-55),(122,55),(-122,55)]),(30,[(-108,-20),(108,-20),(108,20),(-108,20)])]) | cut(box(60,60,60) | rot(0,20,30) | move(-132,-60,20)) | rot(0,5,13) | move(38,-10,117)
+marble_sword = box(150,7,6) | move(-6,0,30) | add(box(6,40,6) | move(48,0,30)) | add(sphere(6,segs=10,rings=6) | move(78,0,31)) | rot(0,5,13) | move(38,-10,117)
+stone_chip = icosphere(15,subdiv=1) | deform("noise",amount=5,scale=13,octaves=2,seed=2) | scale(1.4,1,0.7) | move(-112,-86,6) | add(icosphere(9,subdiv=1) | deform("noise",amount=3,scale=9,octaves=2,seed=6) | move(-86,-96,4))
+bone_arm = tube([(-70,-10,98),(-74,-34,116),(-78,-52,114),(-80,-62,94)],r=3) | add(union([tube([(-82+k*3.6,-62,92-abs(k-1.5)),(-84+k*4,-66,82-abs(k-1.5)*2),(-83+k*4,-62,72-abs(k-1.5)*3)],r=1.5) for k in range(4)]))

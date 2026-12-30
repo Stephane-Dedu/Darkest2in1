@@ -1,0 +1,19 @@
+units("cm")
+# An armillary sphere as tall as a man: rings within rings on a turned foot
+def band(R, w, t) = revolve([(R,0-w),(R+t,0-w),(R+t,w),(R,w),(R,0-w)], segs=44)
+_up = 172
+brass_meridian = band(64,6,5) | rot(90,0,0) | rot(0,0,16) | move(0,0,_up)
+brass_horizon = band(72,4.5,5) | cut(box(8,14,6), at=[(75*cos(a*pi/180),75*sin(a*pi/180),7) for a in range(0,360,20)]) | move(0,0,_up)
+brass_colure = band(55,4.5,4) | rot(90,0,0) | rot(0,0,100) | rot(24,0,0) | move(0,0,_up)
+gold_zodiac = band(55.5,7,3.4) | rot(24,18,0) | move(0,0,_up)
+brass_tropics = band(47,2.6,3.4) | move(0,0,27) | add(band(47,2.6,3.4) | move(0,0,-27)) | rot(24,0,0) | move(0,0,_up)
+gold_world = sphere(17, segs=20, rings=12) | move(0,0,_up)
+iron_axis = cyl(2.2, 166, segs=8) | rot(24,0,0) | move(0,0,_up)
+gold_tips = sphere(5.5, segs=10, rings=6, at=[(0,34,76),(0,-34,-76)]) | move(0,0,_up)
+# four arms carry the horizon
+_arm = sweep(rect2d(7,5,r=1), bezier([(13,0,88),(46,0,88),(76,0,118),(75,0,170)], segs=12))
+oak_arms = _arm | radial(4, r=0) | rot(0,0,45)
+oak_foot = revolve([(0,4),(30,4),(34,9),(27,14),(13,20),(10,30),(15,38),(19,46),(15,55),(9,62),(8,72),(14,78),(17,86),(13,94),(6,98),(0,98)], segs=20)
+_claw = sweep(rect2d(11,9,r=2), bezier([(18,0,16),(44,0,20),(54,0,8),(66,0,6)], segs=9), scale_end=0.75)
+oak_claws = _claw | radial(3, r=0) | rot(0,0,-90)
+brass_balls = sphere(7.5, segs=12, rings=7, at=[(66*cos(a*pi/180),66*sin(a*pi/180),6) for a in [-90,30,150]])

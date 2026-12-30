@@ -1,0 +1,13 @@
+units("cm")
+# A ship's gun on its truck; the shot has rolled out of the locker
+_barrel = revolve([(0,-14),(7,-14),(10,-8),(6,-3),(14,0),(27,3),(30,8),(30,30),(27,34),(26,70),(28,73),(28,80),(25.5,84),(23,150),(25,153),(25,160),(21.5,164),(20,196),(26,206),(27,216),(22,222),(13,222),(13,60),(0,58)],segs=26)
+iron_barrel_rust = _barrel | add(cyl(9,72,segs=12,axis="x") | move(0,0,92)) | rot(84,0,0) | move(0,86,70) | rot(0,0,34)
+void_bore = cyl(12.6,3,segs=18) | move(0,0,150) | rot(84,0,0) | move(0,86,70) | rot(0,0,34)
+_cheek = extrude2d([(-84,18),(80,18),(80,44),(56,44),(56,58),(28,58),(28,72),(2,72),(2,80),(-18,80),(-22,68),(-34,68),(-38,80),(-84,80)], -8, 8, plane="yz") | bevel(sharp,1.4)
+oak_carriage = _cheek | move(-31,20,0) | add(_cheek | move(31,20,0)) | add(box(60,150,10) | move(0,20,30)) | add(box(60,14,30) | move(0,-48,46)) | rot(0,0,34)
+def truck(x,y,R) = cyl(R,13,segs=16,axis="x") | cut(cyl(R*0.24,30,segs=8,axis="x")) | move(x,y,R)
+oak_trucks = truck(-48,-36,22) | add(truck(48,-36,22)) | add(truck(-48,74,18)) | add(truck(48,74,18)) | rot(0,0,34)
+iron_axles_rust = cyl(5,118,segs=8,axis="x") | move(0,-36,22) | add(cyl(5,118,segs=8,axis="x") | move(0,74,18)) | add(box(18,17,6) | move(-31,0,80)) | add(box(18,17,6) | move(31,0,80)) | rot(0,0,34)
+rope_breech = tube(bezier([(-40,84,60),(-50,140,50),(50,140,50),(40,84,60)],segs=14),r=4.4) | rot(0,0,34) 
+iron_shot_rust = union([sphere(11,segs=14,rings=9) | move(x,y,z) for (x,y,z) in [(-118,-76,11),(-95,-84,11),(-107,-60,11),(-106,-73,29),(112,-92,11),(146,-60,11)]])
+oak_wedge = extrude2d([(-20,0),(26,0),(26,15)],-9,9,plane="yz") | move(0,66,42) | rot(0,0,34)

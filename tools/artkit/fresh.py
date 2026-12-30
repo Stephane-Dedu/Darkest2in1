@@ -97,6 +97,14 @@ class Light:
     def __init__(self, sky, lamps=(), ground=(.05, .045, .04), far=3.5, lens=1.):
         self.sky, self.lamps, self.ground, self.far, self.lens = sky, list(lamps), np.asarray(ground, np.float32), far, lens
 
+    def lamplight(self, rays, p, n, many=10):
+        """What comes from the lamps alone."""
+        sky, ground, self.sky, self.ground = self.sky, self.ground, lambda way: np.zeros((len(way), 3), np.float32), np.zeros(3, np.float32)
+        try:
+            return self.on(rays, p, n, 1, many)
+        finally:
+            self.sky, self.ground = sky, ground
+
     def on(self, rays, p, n, count=48, many=10):
         n = np.where((np.abs(n).sum(1, keepdims=True) > .1) & np.isfinite(n).all(1, keepdims=True), n, [[0, 1, 0]]).astype(np.float32)
         start = (p + n * .015).astype(np.float32)
@@ -205,7 +213,7 @@ BLOCK = 4                       # light is reckoned once for so many dots a side
 EDITION = 2                     # of the way it is done, for whoever keeps what was baked (stage.kept)
 
 
-def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), least=.12, say=print, haze=None):
+def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), least=.12, say=print, haze=None, harsh=None):
     """One picture for everything of `thing` that `eyes` can see.
 
     detail: how many texels a pixel of a 1920 wide picture gets where a part comes nearest, up to 1.25 times what DD2's
@@ -214,7 +222,7 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     keep, near = seen(thing, eyes, others)
     parts = [(m, m.faces[k], d[k]) for m, k, d in zip(thing.meshes, keep, near) if k.any()]
     number = [i for i, k in enumerate(keep) if k.any()]
-    corners = [m.points[m.faces].reshape(-1, 9) for t in (thing, *(blocks or ())) for m in t.meshes if not m.paint.cut]
+    corners = [m.points[m.faces].reshape(-1, 9) for t in (thing, *(blocks or ())) for m in t.meshes if not m.paint.cut and not m.paint.ink]
     rays = soft.Rays(np.concatenate(corners))
     laid = []                           # of every part: its corners on the paper, their islands, and how far each may shrink
     for m, faces, pixels in parts:
@@ -304,9 +312,12 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     f, bary = index[face[there]], share[there][:, :, None]
     p, n = (points[f] * bary).sum(1), (normals[f] * bary).sum(1)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-    lit = _lit(light, rays, there, island[face[there]], of[face[there]], p, n, w, [m.paint.glow for m, _, _ in parts])
-    colour[there] *= lit
-    if haze is not None:
+    lit = _lit(light, rays, there, island[face[there]], of[face[there]], p, n, w, [m.paint.glow for m, _, _ in parts], [m.paint.lamps for m, _, _ in parts])
+    if harsh is not None:
+        colour[there] = harsh.over(colour[there], lit, p, n, haze)
+    else:
+        colour[there] *= lit
+    if haze is not None and harsh is None:
         veil = haze.share(p)
         colour[there] = colour[there] * (1 - veil) + linear(haze.colour) * veil
     colour, held = shown(colour).reshape(h, w, 3), held.reshape(h, w)
@@ -335,7 +346,7 @@ def rimmed(baked):
     return {**baked, 'picture': picture}
 
 
-def _lit(light, rays, dots, island, part, p, n, w, glow):
+def _lit(light, rays, dots, island, part, p, n, w, glow, lamps):
     """The light on every dot of the page: reckoned once for a block of dots of the same island, smoothed and drawn out within that island alone."""
     x, y = dots % w, dots // w
     many = w // BLOCK + 2
@@ -345,9 +356,12 @@ def _lit(light, rays, dots, island, part, p, n, w, glow):
     order = np.lexsort((aside, own))
     first = order[np.concatenate([[True], own[order][1:] != own[order][:-1]])]      # the dot nearest a block's middle stands for it
     keys = own[first]
-    value = light.on(rays, p[first].astype(np.float32), n[first].astype(np.float32))
-    glows = np.array(glow, np.float32)[part[first]][:, None]
-    value = value * (1 - np.minimum(1, glows)) + glows
+    q, m, glows, more = p[first].astype(np.float32), n[first].astype(np.float32), np.array(glow, np.float32)[part[first]][:, None], np.array(lamps, np.float32)[part[first]]
+    value, own_light = np.zeros((len(q), 3), np.float32), more > 0
+    if own_light.any():
+        value[own_light] = 1 + light.lamplight(rays, q[own_light], m[own_light]) * more[own_light][:, None]
+    if not own_light.all():
+        value[~own_light] = (light.on(rays, q[~own_light], m[~own_light]) * (1 - np.minimum(1, glows[~own_light])) + glows[~own_light])
 
     def at(k):
         i = np.minimum(np.searchsorted(keys, k), len(keys) - 1)

@@ -1,0 +1,14 @@
+units("cm")
+# A censer as large as a man, hung by three chains; its upper end is at 0
+def link(z, a) = torus(5,1.6,segs=10,rings=5) | scale(0.72,1.3,1) | rot(90,0,a) | move(0,0,z)
+iron_chain = union([link(-7-i*10.4, 90*(i%2)) for i in range(9)])
+brass_crown = revolve([(0,-96),(5,-97),(9,-101),(17,-104),(19,-109),(15,-113),(0,-112)],segs=16)
+_run = [link(-6-i*10.4, 90*(i%2)) for i in range(9)]
+iron_stays = union(_run) | rot(0,-29,0) | move(13,0,-104) | radial(3, r=0) | rot(0,0,30)
+# bowl and pierced lid
+bronze_bowl_verdigris = revolve([(0,-262),(7,-262),(9,-254),(15,-250),(34,-243),(50,-230),(58,-214),(60,-204),(64,-203),(64,-197),(55,-197),(53,-206),(46,-224),(30,-236),(0,-241)],segs=26)
+_hole = extrude2d([(0,13),(7,2),(5,-8),(0,-12),(-5,-8),(-7,2)], 20, 90, plane="yz")
+bronze_lid_verdigris = revolve([(61,-196),(61,-190),(54,-180),(42,-164),(27,-151),(13,-143),(10,-136),(14,-130),(10,-123),(4,-119),(0,-112),(0,-150),(24,-157),(38,-169),(49,-184),(55,-196)],segs=26) | cut(_hole | rot(0,-38,0) | move(0,0,-196) | radial(9,r=0)) | cut(cyl(2.6,140,segs=6,axis="x") | move(0,0,-150) | radial(5,r=0))
+ember_coals = sphere(47,segs=18,rings=10) | scale(1,1,0.72) | move(0,0,-196)
+brass_ears = torus(6,2,segs=10,rings=5) | rot(90,0,90) | move(66,0,-194) | radial(3,r=0) | rot(0,0,30)
+iron_spikes = cone(3.4,0.3,22,segs=4) | rot(0,122,0) | move(66,0,-214) | radial(9,r=0) | rot(0,0,20)

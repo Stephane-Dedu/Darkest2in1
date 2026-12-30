@@ -1,0 +1,11 @@
+units("cm")
+# A grindstone in its trough, for long blades
+stone_wheel = cyl(62,19,segs=30,axis="x") | bevel(sharp,2.5) | cut(box(16,30,18) | rot(24,0,0) | move(9,-50,40)) | move(0,0,112)
+iron_axle_rust = cyl(5,112,segs=8,axis="x") | move(6,0,112) | add(box(7,6,40) | move(64,0,96)) | add(cyl(3.6,26,segs=8,axis="x") | move(78,0,79))
+iron_hub = cyl(15,24,segs=8,axis="x") | move(0,0,112)
+_a = extrude2d([(-60,0),(-44,0),(-6,98),(-14,102)], -7, 7, plane="yz") | add(extrude2d([(60,0),(44,0),(6,98),(14,102)], -7, 7, plane="yz")) | add(box(14,30,18) | move(0,0,102))
+oak_frame = _a | move(-34,0,0) | add(_a | move(34,0,0)) | add(box(82,10,12) | move(0,-44,30)) | add(box(82,10,12) | move(0,44,30))
+oak_trough = box(48,136,30) | cut(box(36,124,30) | move(0,0,7)) | move(0,0,52)
+water_in = box(36,124,2) | move(0,0,60)
+steel_scythe_rust = sweep(rect2d(1.6,11), bezier([(-58,-70,30),(-66,-60,90),(-50,-40,150),(-10,-26,190)],segs=14), scale_end=0.1)
+oak_snath = tube([(-59,-72,4),(-57,-66,60),(-52,-52,140),(-60,-44,206)],r=3.6)

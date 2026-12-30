@@ -171,6 +171,7 @@ class Stage:
         self.behind = []                    # sky and far drawings of a finished place (`behind`), in place of a sky of its own
         self.film = None                    # the file of a fire film that lies in the pack already (16 x 16 drawings, loops of 64)
         self.whole = None                   # a finished place that burns with it, for the preview
+        self.harsh = None                   # DD1's hard light over all of it (harsh.Harsh)
         self.detail = 1.3                   # how many dots of its page a pixel of a 1920 wide picture gets, where DD2's paint has as many and the page has room
 
     def endless(self, far, every, squares, moves):
@@ -200,7 +201,7 @@ class Stage:
     @property
     def rays(self):
         if self._rays is None:
-            self._rays = soft.Rays(np.concatenate([m.points[m.faces].reshape(-1, 9) for m in self.solid]))
+            self._rays = soft.Rays(np.concatenate([m.points[m.faces].reshape(-1, 9) for m in self.solid if not m.paint.ink]))
         return self._rays
 
     def sky_at(self, row):
@@ -238,6 +239,14 @@ class Stage:
         g, out = self.floor, []
         for k, (near, far, dots) in enumerate(g.bands):
             sheet = ground.Sheet(g.x0, g.x1, near, far, dots * fine)
+            if g.kind == 'drawn':                                                     # one of DD1's own paintings, light and all (drawn.py)
+                rough = ground.Sheet(g.x0, g.x1, near, far, .22)
+                x, z = np.meshgrid(rough.x, rough.z)
+                p = np.stack([x.ravel(), np.full(x.size, g.height), z.ravel()], 1).astype(np.float32)
+                light = self.light.lamplight(self.rays, p, np.tile(np.array([[0, 1, 0]], np.float32), (len(p), 1)), many).reshape(*x.shape, 3)
+                body = fresh.linear(g.how['paint'](*np.meshgrid(sheet.x, sheet.z))) * (1 + ground.enlarge(rough, light, sheet) * g.how.get('lamps', .5))
+                out.append((sheet, fresh.shown(body.astype(np.float32)), []))
+                continue
             rough = ground.Sheet(g.x0, g.x1, near, far, .22)
             x, z = np.meshgrid(rough.x, rough.z)
             p = np.stack([x.ravel(), np.full(x.size, g.height), z.ravel()], 1).astype(np.float32)
@@ -256,9 +265,13 @@ class Stage:
             grazing = np.clip(.45 + sheet.z / 34, .4, 1.15)[:, None]                  # a floor mirrors more the flatter one looks at it
             body = body + ground.enlarge(rough, shine, sheet) * (g.gloss * grazing * sheen * (1 - there[..., 0]))[..., None]
             body = body + burn[..., None] * fresh.linear(g.warm)
+            if self.harsh:
+                body = self.harsh.ground_(sheet, body, rough, light)
             if self.loop:
                 body = ground.torn(sheet, body, fresh.linear(g.warm), g.seed)
             cards = things.cards(1.8)
+            if self.harsh:                                                                # no pebble shines in the dark, or on DD1's own ground
+                cards = [c for c in cards if self.harsh.keeps(c.x, c.z)]
             for card in cards:
                 card.colour = fresh.shown(fresh.linear(np.clip(card.colour * things.earth, 0, 1)) * rough.at(light, card.x, card.z))
                 card.y = g.height
@@ -296,11 +309,15 @@ def glimpse(stage, x=0., scale=.5, rows=720, floor=None, count=20, many=4):
     laid = []
     for sheet, picture, cards in floor:
         points, uv, faces = strips(sheet, stage.floor.height)
+        uv[:, 1] = uv[:, 1] * (1 - 2 / picture.shape[0]) + 1 / picture.shape[0]           # not the other end of the paper
         for side in (-28., 0., 28.) if stage.loop else (0.,):
             laid.append(Mesh(points + np.array([side, 0, 0], np.float32), uv, np.tile(np.array([[0, 1, 0]], np.float32), (len(points), 1)), faces, Paint(_Shown(picture), glow=1.), 'floor'))
     y = (np.arange(h) + .5) / scale
     out = np.repeat(stage.sky_at(y / 230)[:, None], w, 1).astype(np.float32)
-    if stage.stars or stage.clouds:
+    if stage.harsh:
+        v, u = np.meshgrid(y, (np.arange(w) + .5) / scale + x * 2300 / 83., indexing='ij')
+        out = fresh.shown(stage.harsh.behind(u, v))
+    elif stage.stars or stage.clouds:
         card = firmament(stage).picture[..., :3]
         up, across = 4.5 + (230 - y) / 2300 * 120, x + ((np.arange(w) + .5) / scale - 960) / 2300 * 120
         v, u = np.meshgrid((43. - up) / 65. * card.shape[0] - .5, (across + 125.) / 260. * card.shape[1] - .5, indexing='ij')
@@ -315,16 +332,21 @@ def glimpse(stage, x=0., scale=.5, rows=720, floor=None, count=20, many=4):
         s, ty, ox, oy = m.paint.tiling
         c = soft.sample(fresh.texture(m.paint), uv[:, 0] * s + ox, uv[:, 1] * ty + oy) / 255
         lit = 1.
-        if m.paint.glow < 1:
+        if m.paint.lamps:
+            lit = 1 + stage.light.lamplight(stage.rays, p, n.astype(np.float32), many) * m.paint.lamps
+        elif m.paint.glow < 1:
             lit = stage.light.on(stage.rays, p, n.astype(np.float32), count, many)
             lit = lit * (1 - m.paint.glow) + m.paint.glow
-        return fresh.shown(stage.haze.over(fresh.linear(c[:, :3]) * fresh.linear(np.array(m.paint.tint, np.float32)) * lit, p)), c[:, 3]
+        body = fresh.linear(c[:, :3]) * fresh.linear(np.array(m.paint.tint, np.float32))
+        if stage.harsh:
+            return fresh.shown(stage.harsh.veiled(body, p, stage.haze) if m.name == 'floor' else stage.harsh.over(body, lit, p, n, stage.haze)), c[:, 3]
+        return fresh.shown(stage.haze.over(body * lit, p)), c[:, 3]
     for first, m in firsts:
         mine = (seen.face >= first) & (seen.face < first + len(m.faces))
         if mine.any():
             out[mine] = paint(m, seen, mine, first)[0]
     clear = [(m.points[m.faces][:, :, 2].mean(), m) for m in stage.thing.meshes if m.paint.cut]
-    clear += [(float(b.points[:, 2].mean()), b) for b in stage.behind]
+    clear += [(float(b.points[:, 2].mean()), b) for b in ([] if stage.harsh else stage.behind)]
     clear += [(g.at[2], g) for g in stage.glows + stage.fires] + [(np.mean([c[2] for c in s.corners]), s) for s in stage.shafts]
     for _, m in sorted(clear, key=lambda pair: -pair[0]):
         if isinstance(m, Fire):
@@ -389,6 +411,9 @@ def look(module, stage, place, out, at=(0.,), scale=.5):
     for i, p in enumerate(pictures):
         page.paste(p, (0, i * (h + 4)))
     page.save(out)
+    if stage.harsh:
+        import harsh
+        print(place, *harsh.measured(pictures[0]))
     print(place, sum(len(m.faces) for m in stage.thing.meshes), 'triangles', page.size)
 
 
@@ -434,6 +459,12 @@ def quad(card):
 
 def firmament(stage, seed=5):
     """The sky as one card far away, its clouds drawn with a broad pen."""
+    if stage.harsh:
+        c, (x0, y0, k) = stage.harsh.card
+        z, (h, w) = 60., c.shape[:2]
+        x, y = (np.array([x0, x0 + w / k]) - 960) / 2300 * (z + 23), 4.5 - (np.array([y0 + h / k, y0]) - 230) / 2300 * (z + 23)
+        c = cv2.resize(fresh.shown(c).astype(np.float32), (4096, 1024), interpolation=cv2.INTER_AREA)          # a paint has sides of 2 to the n
+        return Card(np.dstack([c, np.ones((1024, 4096), np.float32)]), tuple(x), tuple(y), z, 'Painted.Firmament')
     w, h, z = 4096, 1024, 97.
     x, y = (-125., 135.), (-22., 43.)
     up = y[1] + (np.arange(h) + .5) / h * (y[0] - y[1])
@@ -510,7 +541,8 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     import gates
     out = fresh.Glb(folder, name)
     paper = lambda picture: out.picture(fresh.paint_file((np.clip(picture, 0, 1) * 255 + .5).astype(np.uint8)))
-    if stage.behind:
+    heaven = None
+    if stage.behind and not stage.harsh:
         heaven = max(stage.behind, key=lambda b: b.points[:, 2].mean())
         out.add(heaven.name, heaven.points, heaven.uv, heaven.faces, out.known(heaven.file), heaven.colour, blend=True, both=True)
     else:
@@ -524,7 +556,12 @@ def bake(stage, packs, folder, name, page=4096, say=print):
         rows = ground.row(points[:, 2])
         p = np.stack([np.zeros(sheet.height), np.full(sheet.height, stage.floor.height), sheet.z], 1).astype(np.float32)
         veil = stage.haze.share(p)[:, None]
-        picture = fresh.shown(fresh.linear(picture) * (1 - veil) + fresh.linear(stage.haze.colour) * veil)
+        if stage.harsh:
+            x, z = np.meshgrid(sheet.x, sheet.z)
+            q = np.stack([x.ravel(), np.full(x.size, stage.floor.height), z.ravel()], 1).astype(np.float32)
+            picture = fresh.shown(stage.harsh.veiled(fresh.linear(picture).reshape(-1, 3), q, stage.haze)).reshape(picture.shape)
+        else:
+            picture = fresh.shown(fresh.linear(picture) * (1 - veil) + fresh.linear(stage.haze.colour) * veil)
         for start in range(0, max(1, sheet.width - OVER), floors.WIDE - OVER):
             strip = picture[:, start:start + floors.WIDE]
             corner = laid.put(strip)
@@ -619,7 +656,7 @@ def bake(stage, packs, folder, name, page=4096, say=print):
         if stage.film:
             shape[1][:, 0] += n % 4 * 64    # the film has four loops
         clear.append((float(np.mean([g.at[2] for g in group])), (f'Painted.Fire.{n}.{cells}.{cells}.64.30', *shape, fire, (group[0].bright,) * 3 + (1.,))))
-    for b in stage.borrowed + [b for b in stage.behind if b is not heaven]:
+    for b in stage.borrowed + [b for b in ([] if stage.harsh else stage.behind) if b is not heaven]:
         sheet = out.known(b.file) if b.file else None
         if b.blend:
             clear.append((float(b.points[:, 2].mean()), (b.name, b.points, b.uv, b.faces, sheet, b.colour)))
@@ -666,7 +703,8 @@ def kept(part, rest, stage, page, say, eyes):
     """Bakes a part, or takes it from the cache when nothing about it has changed: the slow half of a place."""
     import hashlib
     import pickle
-    key = hashlib.sha256(repr((fresh.EDITION, eyes, page, stage.detail, sorted((k, str(v)) for k, v in vars(stage.haze).items()), stage.light.ground.tolist(),
+    mark = stage.harsh and sorted((k, v) for k, v in vars(stage.harsh).items() if k != 'card')
+    key = hashlib.sha256((repr(mark) + repr(stage.harsh.card[0][::40, ::40].round(4).tolist()) if mark else '').encode() + repr((fresh.EDITION, eyes, page, stage.detail, sorted((k, str(v)) for k, v in vars(stage.haze).items()), stage.light.ground.tolist(),
                                [(l.at.tolist(), np.asarray(l.colour).tolist(), l.reach, l.size, l.wrap) for l in stage.light.lamps], stage.light.lens,
                                stage.light.sky(fresh.around(np.array([[0, 1, 0], [0, -1, 0]], np.float32), 12).reshape(-1, 3)).round(4).tolist())).encode())
     for t in [part, *rest]:
@@ -676,7 +714,7 @@ def kept(part, rest, stage, page, say, eyes):
     file = os.path.join(os.environ.get('KIT_CACHE', '/tmp'), 'baked', key.hexdigest()[:24] + '.pickle')
     if os.path.exists(file):
         return fresh.rimmed(pickle.load(open(file, 'rb')))
-    baked = fresh.bake(part, eyes, stage.light, page=page, detail=stage.detail, others=rest, blocks=rest, haze=stage.haze, say=say)
+    baked = fresh.bake(part, eyes, stage.light, page=page, detail=stage.detail, others=rest, blocks=rest, haze=stage.haze, say=say, harsh=stage.harsh)
     os.makedirs(os.path.dirname(file), exist_ok=True)
     pickle.dump(baked, open(file, 'wb'), protocol=4)
     return fresh.rimmed(baked)
