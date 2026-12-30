@@ -48,6 +48,15 @@ public class RunRecoveryTests : IDisposable
     }
 
     [Fact]
+    public void ARunSetsOutWithTheBossItIsToldAndLeavesNoneBehind()
+    {
+        Assert.True(Dd2Run.Start(() => { }, boss: "boss_brain"));
+        Assert.Equal("boss_brain", TextBasedEditorPrefsBaseType.RUN_TEST_BOSS.Text);
+        Dd2Run.End();
+        Assert.Equal("", TextBasedEditorPrefsBaseType.RUN_TEST_BOSS.Text);
+    }
+
+    [Fact]
     public void SetupExceptionIsReportedAndCanRetryOnTheReadyRoad()
     {
         int failed = 0, ready = 0;

@@ -49,9 +49,11 @@ namespace Assets.Code.Utils
     public class TextBasedEditorPrefsBaseType
     {
         public static readonly TextBasedEditorPrefsBaseType MAP_GENERATION_SKIP_VALLEY = new(), RUN_TEST_SKIP_PROLOGUE = new(),
-            DRIVING_DISABLE_COMBATS = new(), DISABLE_INTRO_CINEMATIC = new(), DISABLE_TUTORIALS = new();
+            DRIVING_DISABLE_COMBATS = new(), DISABLE_INTRO_CINEMATIC = new(), DISABLE_TUTORIALS = new(), RUN_TEST_BOSS = new();
         public bool Value;
+        public string Text;
         public void SetValue(bool value) => Value = value;
+        public void SetValue(string value) => Text = value;
     }
 }
 namespace DarkestDungeon3.Dd2
