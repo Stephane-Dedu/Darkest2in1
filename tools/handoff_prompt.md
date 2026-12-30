@@ -22,6 +22,8 @@ Carry on without asking, commit and push often, install only while the game is c
 
 ## The owner's words that rule now
 Newest wins.
+- 30 Dec, 22:02, on the Shroud's hall in DD1's hard light: "too dark for this biome, feels like night and there is no fog, i meant darkest dungeon 1 for most thing, but darkest dungeon 2 is as well as good as a reference". A region's own weather and hour come first.
+- 30 Dec, 19:16: "improve the new backgrounds you previously made not make new ones for now".
 - 26 Dec, 08:37: "don't launch the game from now on". The owner launches it. Claude tests with the suites, the stand-in and the
   bench, and reads the owner's log afterwards.
 - 26 Dec, 00:10: the goal is "an immersive end to end loop, from textures, models, characters animation, transitions, game sense". "for all

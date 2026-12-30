@@ -48,6 +48,14 @@ class Picture:
         self.count += len(t)
         return first
 
+    def cut(self, points, triangles, uv, cover):
+        """The same for what is cut out of its paint. uv: u and v from the paint's top; cover: its alpha, 0 to 255."""
+        v, t = np.ascontiguousarray(points, np.float32), np.ascontiguousarray(triangles, np.int32)
+        uv, cover, first = np.ascontiguousarray(uv, np.float32), np.ascontiguousarray(cover, np.uint8), self.count
+        _c.raster_cut(_p(v), v.shape[1], _p(uv), _p(cover), cover.shape[1], cover.shape[0], _p(t), len(t), self.width, self.height, _p(self.depth), _p(self.face), _p(self.bary), first)
+        self.count += len(t)
+        return first
+
 
 class Rays:
     """The same triangles as obstacles for light."""

@@ -56,11 +56,12 @@ def lamp(x, y, z, much=1., reach=2.0, colour=(6.4, 3.7, 1.75)):
 
 
 def pier(shrink=1, say=print):
-    """The Shroud: the landing stage. Its lanterns are the only light, and the moon on the water behind."""
+    """The Shroud: the landing stage. A grey hour with fog on the water, as DD2 has it; its lanterns stand in the fog."""
     lamps = [lamp(-20., 3.55, 4.6), lamp(-6.6, 2.4, 4.3, 1.25), lamp(3.3, 2.4, 5.2, 1.1), lamp(11.9, 2.4, 5.2, 1.2), lamp(14.7, 4.3, 4.5), lamp(15.8, 4.5, 5.3), lamp(28., 4.5, 4.8)]
-    hall = Hall(pools=((-7.6, 2.6, 5.6, 4.6, 1.), (-12.6, 1.0, 3.2, 3.0, .8), (7.6, 2.8, 6.4, 4.8, 1.), (16.4, 3.4, 5.6, 4.4, .9), (-20.4, 2.8, 4.4, 4.0, .8), (1.0, 1.2, 2.6, 2.6, .75), (25.0, 1.4, 2.8, 2.8, .8), (28., 3., 4.6, 4.2, .8)),
-                sky_pool=(1135, 205, 760, 250), low=.17, expose=.84, ink=.34, sky=.56)
-    light = Light(night((.15, .21, .29), (.30, .44, .58), (.085, .12, .165), (.11, .155, .21)), lamps, ground=(.03, .032, .035))
+    hall = Hall(pools=((-7.6, 2.6, 5.6, 4.6, .75), (-12.6, 1.0, 3.2, 3.0, .6), (7.6, 2.8, 6.4, 4.8, .75), (16.4, 3.4, 5.6, 4.4, .7), (-20.4, 2.8, 4.4, 4.0, .6), (1.0, 1.2, 2.6, 2.6, .5), (25.0, 1.4, 2.8, 2.8, .6), (28., 3., 4.6, 4.2, .6)),
+                sky_pool=(1135, 215, 1250, 420), low=.46, expose=1.0, ink=.36, sky=.90, fog=(4.5, 17., .42, 1.))
+    # fog lies on the water here, and the moon stands behind it: no night, a grey hour
+    light = Light(night((.46, .55, .62), (.42, .54, .62), (.27, .33, .37), (.32, .39, .44)), lamps, ground=(.10, .11, .12))
     c = Candles()
     c.heap(-13.7, 3.1, 5, .5)
     c.heap(1.9, 3.0, 4, .4)
@@ -69,7 +70,7 @@ def pier(shrink=1, say=print):
     light.lamps += c.lamps + [lamp(-.6, 1.9, 1.6, .5, 2.2)]
     thing = (own('coffin', -12.4, 3.8, 1.05, 14, tint=.85) + own('bell', .5, 3.7, .82, -18, tint=.7) + own('gibbet', 21.4, 5.2, 1.15, 20, top=5.7, tint=.85)
              + own('shipwheel', 25.6, 3.8, 1.0, -16, lean=-7, tint=.8) + c.thing)
-    return Relit(PACKS, 'dd2_coast', 'hall-pier.gltf', hall, light, thing, EYES, shrink, body=dimmed, fires=c.fires, glows=c.glows, say=say)
+    return Relit(PACKS, 'dd2_coast', 'hall-pier.gltf', hall, light, thing, EYES, shrink, body=dimmed, mist=(.60, .69, .73, .85), banks=((-34., 36., -1.9, 3.4, 8.3, .8), (-30., 40., -1.2, 2.2, 5.2, .55), (-34., 30., -.4, 1.5, 2.6, .30)), fires=c.fires, glows=c.glows, say=say)
 
 
 HALLS = {'dd2_coast/hall-pier': pier}

@@ -14282,3 +14282,16 @@ The owner, 21:40: "show me in just 1 halls for a region to see what it looks lik
 - Black: 23 to 32 of a hundred before, 55 to 66 after; the middle of what is lit 78 to 85 before, 60 to 65 after.
 - **A preview.** The pages exist at full size in memory, but nothing writes them as a pack yet, and the hall's `light.json` is the old one. The owner has not said yet whether the other halls and rooms follow.
 
+The owner's answer, 22:02: "i think its too dark for this biome, feels like night and there is no fog, i meant darkest dungeon 1 for most thing, but darkest dungeon 2 is as well as good as a reference".
+
+- **How dark a place is follows its region, not DD1's measure alone.** The Shroud is fog. The hall was made again: a grey hour, the moon behind the fog, far houses keep the light they were painted in, three more banks of the hall's own mist, lanterns that glow in it (`Hall(fog=...)`, `Harsh.away`). 13 to 15 of a hundred are black, the middle of the rest is 64 to 69.
+- The Shroud's five reworked rooms (`room-shrine`, `room-bower`, `room-catch`, `room-wreck`, `room-reef`) have the same fault: they are night too. **They need their fog before they are installed.**
+
+## 30 December 2026 · The quest map, a preview (branch claude/bosses-3d)
+
+The owner, 22:02: "can you try to improve the quest selection map? before after to see".
+
+- `tools/artkit/estate.py` shows the pack `estate` as the game's camera does (checked against the game's own picture of 30 December, 11:06: same places, same colours). `soft.py` can draw what is cut out of its paint (`Picture.cut`).
+- `tools/artkit/quest_map.py` draws it anew: each region's ground in its own colour with short strokes, black strokes along the heights and down the cliffs, a paved road from the Tangle's gate past the Foetor and the Shroud up to the Sprawl, one sea to the Mountain in place of two flat sheets, the red sky on it, a thin fog on the Shroud's water alone (he wants the map clear, 26 December), and DD1's black trees at both sides. Buildings and flames are the old ones. The close views of the regions work with it.
+- **A preview**: nothing writes the pack yet. The trees need two cards of their own before the eye in the whole valley, out of the way of the flight to a region.
+

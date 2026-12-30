@@ -44,6 +44,52 @@ void raster(const float *v, int stride, const int *t, int nt, int w, int h, floa
     }
 }
 
+/* The same for what is cut out: uv holds two values for each row of v, cover the paint's alpha; a dot counts only where that is 128 or more. */
+void raster_cut(const float *v, int stride, const float *uv, const unsigned char *cover, int cw, int ch, const int *t, int nt, int w, int h, float *depth, int *face, float *bary, int first)
+{
+    #pragma omp parallel for schedule(static)
+    for (int band = 0; band < 16; band++) {
+        int top = h * band / 16, end = h * (band + 1) / 16;
+        for (int i = 0; i < nt; i++) {
+            const int *k = t + i * 3;
+            const float *a = v + (size_t)k[0] * stride, *b = v + (size_t)k[1] * stride, *c = v + (size_t)k[2] * stride;
+            if (a[3] <= 0 || b[3] <= 0 || c[3] <= 0) continue;
+            float lowx = fminf(a[0], fminf(b[0], c[0])), highx = fmaxf(a[0], fmaxf(b[0], c[0]));
+            float lowy = fminf(a[1], fminf(b[1], c[1])), highy = fmaxf(a[1], fmaxf(b[1], c[1]));
+            if (highx < 0 || highy < top || lowx > w || lowy > end) continue;
+            int x0 = (int)fmaxf(0, floorf(lowx - .5f)), x1 = (int)fminf(w - 1, ceilf(highx));
+            int y0 = (int)fmaxf(top, floorf(lowy - .5f)), y1 = (int)fminf(end - 1, ceilf(highy));
+            double area = ((double)b[0] - a[0]) * ((double)c[1] - a[1]) - ((double)c[0] - a[0]) * ((double)b[1] - a[1]);
+            if (fabs(area) < 1e-9) continue;
+            double inv = 1 / area;
+            for (int y = y0; y <= y1; y++) {
+                float py = y + .5f;
+                for (int x = x0; x <= x1; x++) {
+                    float px = x + .5f;
+                    float q = (float)((((double)c[0] - b[0]) * (py - b[1]) - ((double)c[1] - b[1]) * (px - b[0])) * inv);
+                    float r = (float)((((double)a[0] - c[0]) * (py - c[1]) - ((double)a[1] - c[1]) * (px - c[0])) * inv);
+                    float s = 1 - q - r;
+                    if (q < -1e-5f || r < -1e-5f || s < -1e-5f) continue;
+                    float z = q * a[2] + r * b[2] + s * c[2];
+                    size_t at = (size_t)y * w + x;
+                    if (z >= depth[at]) continue;
+                    float iw = q * a[3] + r * b[3] + s * c[3];
+                    float ba = q * a[3] / iw, bb = r * b[3] / iw, bc = s * c[3] / iw;
+                    int tx = (int)((ba * uv[k[0] * 2] + bb * uv[k[1] * 2] + bc * uv[k[2] * 2]) * cw), ty = (int)((ba * uv[k[0] * 2 + 1] + bb * uv[k[1] * 2 + 1] + bc * uv[k[2] * 2 + 1]) * ch);
+                    tx = tx < 0 ? 0 : tx >= cw ? cw - 1 : tx;
+                    ty = ty < 0 ? 0 : ty >= ch ? ch - 1 : ty;
+                    if (cover[(size_t)ty * cw + tx] < 128) continue;
+                    depth[at] = z;
+                    face[at] = first + i;
+                    bary[at * 3] = ba;
+                    bary[at * 3 + 1] = bb;
+                    bary[at * 3 + 2] = bc;
+                }
+            }
+        }
+    }
+}
+
 typedef struct { float low[3], high[3]; int left, count; } Node;
 typedef struct { Node *nodes; int *order; float *tri; int used; } Tree;
 

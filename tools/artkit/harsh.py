@@ -53,6 +53,10 @@ class Harsh:
         """What is left of the light at places of the room."""
         return self.fall(*self.dots(p))
 
+    def away(self, p):
+        """How far a place stands in the fog (0..1): there it keeps the light it was painted in, and no black."""
+        return np.zeros(len(p), np.float32)
+
     @staticmethod
     def dots(p):
         far = p[:, 2] + 23.
@@ -72,15 +76,16 @@ class Harsh:
     def over(self, body, lit, p, n, haze=None):
         """What one sees of a paint (linear) in a light, where it is and which way it looks."""
         u, v = self.dots(p)
-        f = self.at(p)
-        lit = np.broadcast_to(lit, body.shape) * (f * self.expose)[:, None]
+        f, away = self.at(p), self.away(p)
+        lit = np.broadcast_to(lit, body.shape) * (1 - away)[:, None] + away[:, None]
+        lit = lit * (f * self.expose)[:, None]
         much = lit @ LUM
         lit = lit / np.sqrt(1 + (much / 1.15) ** 2)[:, None]                        # no lamp burns the drawing away
         flat = np.clip((np.abs(n[:, 1]) - .6) * 5, 0, 1)
         lean = .42
         hatch = strokes(u + v * lean, v - u * lean, 58., 5.2) * (1 - flat) + strokes(v * 2.2 + u * .06, u, 70., 6.) * flat
         near = np.clip(1.25 - (p[:, 2] - 4.) / 26., .55, 1.2)                      # less of it on what is far away
-        edge = self.ink * near * (.35 + 1.3 * hatch)
+        edge = self.ink * near * (.35 + 1.3 * hatch) * (1 - away) + 1e-4
         ink = np.clip((edge - much) / np.maximum(edge * .16, 1e-3) + .5, 0, 1)
         out = body * lit * (1 - ink)[:, None]
         return self.veiled(out, p, haze) if haze is not None else out
