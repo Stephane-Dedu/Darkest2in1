@@ -111,10 +111,10 @@
       "blurb": "Burning streets ruled by the Fanatics. Bosses: the Necromancer, the Prophet, the Librarian and the Exemplar.",
       "dd1_zone": "crypts",
       "lairs": [
-        { "boss": "necromancer", "altar": true, "tiers": [1], "place": "room-gallows", "trinkets": ["dd3_dd1_boss_necromancer"] },
-        { "boss": "prophet", "altar": true, "tiers": [2], "place": "room-pyre", "trinkets": ["dd3_dd1_boss_prophet"] },
-        { "boss": "librarian", "tiers": [3], "place": "room-library", "trophy": "trophy_fanatic_librarian", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
-        { "boss": "exemplar", "beside": true, "tiers": [3], "place": "room-court", "trinkets": ["dd3_dd1_ancestors_lantern", "dd3_dd1_ancestors_pen"] }
+        { "boss": "necromancer", "altar": true, "tiers": [1], "place": "room-graves", "trinkets": ["dd3_dd1_boss_necromancer"] },
+        { "boss": "prophet", "altar": true, "tiers": [2], "place": "room-nave", "trinkets": ["dd3_dd1_boss_prophet"] },
+        { "boss": "librarian", "tiers": [3], "place": "room-archive", "trophy": "trophy_fanatic_librarian", "trinkets": ["trinket_city_boss_charred_litany", "trinket_city_boss_smoldering_hymnal"] },
+        { "boss": "exemplar", "beside": true, "tiers": [3], "place": "room-sanctum", "trinkets": ["dd3_dd1_ancestors_lantern", "dd3_dd1_ancestors_pen"] }
       ],
       "arenas": {
         "hall": ["combat_arena_city_dungeon_exterior"],
@@ -137,10 +137,10 @@
       "blurb": "Rotting farmland stalked by Plague Eaters. Bosses: the Swine Prince, the Flesh, the Harvest Child and the Meat Hook.",
       "dd1_zone": "warrens",
       "lairs": [
-        { "boss": "swine_prince", "altar": true, "tiers": [1], "place": "room-barricade", "trinkets": ["dd3_dd1_boss_wilbur"] },
-        { "boss": "formless_flesh", "altar": true, "tiers": [2], "place": "room-kitchen", "monster": "formless_melee", "trinkets": ["dd3_dd1_boss_flesh"] },
-        { "boss": "harvest_child", "tiers": [3], "place": "room-feast", "trophy": "trophy_plague_eater_harvest_table", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
-        { "boss": "meat_hook", "beside": true, "tiers": [3], "place": "room-yard", "trinkets": ["dd3_dd1_ancestors_pistol", "dd3_dd1_ancestors_musket_ball"] }
+        { "boss": "swine_prince", "altar": true, "tiers": [1], "place": "room-larder", "trinkets": ["dd3_dd1_boss_wilbur"] },
+        { "boss": "formless_flesh", "altar": true, "tiers": [2], "place": "room-well", "monster": "formless_melee", "trinkets": ["dd3_dd1_boss_flesh"] },
+        { "boss": "harvest_child", "tiers": [3], "place": "room-table", "trophy": "trophy_plague_eater_harvest_table", "trinkets": ["trinket_farm_boss_ghastly_gruel", "trinket_farm_boss_kitchen_knives"] },
+        { "boss": "meat_hook", "beside": true, "tiers": [3], "place": "room-den", "trinkets": ["dd3_dd1_ancestors_pistol", "dd3_dd1_ancestors_musket_ball"] }
       ],
       "arenas": {
         "hall": ["combat_arena_farm_dungeon_exterior"],
@@ -164,9 +164,9 @@
       "dd1_zone": "weald",
       "lairs": [
         { "boss": "hag", "altar": true, "tiers": [1], "place": "room-coven", "trinkets": ["dd3_dd1_boss_hag"] },
-        { "boss": "brigand_cannon", "altar": true, "tiers": [2], "place": "room-checkpoint", "trinkets": ["dd3_dd1_boss_cannon"] },
-        { "boss": "dreaming_general", "tiers": [3], "place": "room-hollow", "trophy": "trophy_lost_battalion_dreaming_general", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
-        { "boss": "mother_of_threads", "beside": true, "tiers": [3], "place": "room-coven", "trinkets": ["dd3_dd1_ancestors_coat", "dd3_dd1_ancestors_moustache_cream"] }
+        { "boss": "brigand_cannon", "altar": true, "tiers": [2], "place": "room-battery", "trinkets": ["dd3_dd1_boss_cannon"] },
+        { "boss": "dreaming_general", "tiers": [3], "place": "room-taproot", "trophy": "trophy_lost_battalion_dreaming_general", "trinkets": ["trinket_forest_boss_reverberating_redoubt", "trinket_forest_boss_footmans_grog"] },
+        { "boss": "mother_of_threads", "beside": true, "tiers": [3], "place": "room-weave", "trinkets": ["dd3_dd1_ancestors_coat", "dd3_dd1_ancestors_moustache_cream"] }
       ],
       "arenas": {
         "hall": ["combat_arena_forest_dungeon_exterior"],
@@ -208,10 +208,10 @@
       "blurb": "A fog-bound shore prowled by coastal crews. Bosses: the Siren, the Drowned Crew, the Leviathan and the Archduke.",
       "dd1_zone": "cove",
       "lairs": [
-        { "boss": "siren", "altar": true, "tiers": [1], "place": "room-strand", "trinkets": ["dd3_dd1_boss_siren"] },
-        { "boss": "drowned_crew", "altar": true, "tiers": [2], "place": "room-loft", "monster": "drowned_captain", "trinkets": ["dd3_dd1_boss_crew"] },
-        { "boss": "leviathan", "tiers": [3], "place": "room-stones", "trophy": "trophy_coastal_boss_leviathan", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
-        { "boss": "archduke", "beside": true, "tiers": [3], "place": "room-garden", "trinkets": ["dd3_dd1_ancestors_signet_ring", "dd3_dd1_ancestors_handkerchief"] }
+        { "boss": "siren", "altar": true, "tiers": [1], "place": "room-reef", "trinkets": ["dd3_dd1_boss_siren"] },
+        { "boss": "drowned_crew", "altar": true, "tiers": [2], "place": "room-wreck", "monster": "drowned_captain", "trinkets": ["dd3_dd1_boss_crew"] },
+        { "boss": "leviathan", "tiers": [3], "place": "room-shrine", "trophy": "trophy_coastal_boss_leviathan", "trinkets": ["trinket_coast_boss_carved_bodkin", "trinket_coast_boss_sodden_sweater"] },
+        { "boss": "archduke", "beside": true, "tiers": [3], "place": "room-bower", "trinkets": ["dd3_dd1_ancestors_signet_ring", "dd3_dd1_ancestors_handkerchief"] }
       ],
       "arenas": {
         "hall": ["combat_arena_coast_dungeon_exterior", "combat_arena_coast_faction"],

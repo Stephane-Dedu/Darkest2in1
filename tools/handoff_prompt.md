@@ -55,7 +55,7 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
 2. **The Mountain's five quests** are there. Check the remaining private Mountain scenery packs on the PC and await the owner's playthrough.
-3. Lairs built for the bosses alone, from DD2's own arenas; more rooms; the Sluice.
+3. Lairs and more rooms are made (30 December, `tools/artkit/lairs.py`, `rooms.py`) and shown to the owner; they are installed once he has said yes, packs and DLL together. Then more halls, and the Sluice's own places.
 4. The brigands' attack on the town. DD1's rules still missing: trinkets against one kind of monster and for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`, "monsterType"), experienced recruits
    with trained skills and steel, a town that stands still when a quest did not count.
 5. The pilot's blows for the other heroes, if the owner likes them.

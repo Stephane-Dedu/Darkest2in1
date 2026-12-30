@@ -23,6 +23,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `arena.py` | Reads one of DD2's battle scenes whole: every part with its paint, lamps and fires (`python arena.py <scene>` lists it); `Arena(scene).thing()` is a stage for the kit |
 | `stage.py` | Composes a new place and bakes it: things, light, haze, sky, a floor by `ground.py`, halos, flames, shafts. `look <file.py> <region/place> <out.png> [camera x,…] [scale]` shows it in half a minute, `bake <file.py> <packs> <out> <region> [place…]` writes glTF, pages, `view.json`, `light.json`; what has not changed comes from the cache |
 | `cathedral.py` | The Darkest Dungeon's places, for `stage.py` |
+| `regions.py` | The later places of DD2's four regions, for `stage.py`: `lairs.py` has the bosses' own, `rooms.py` three more for each; `dens.py` is what both are put together with (`DD3_PACKS`: the finished packs, whose sky they share) |
 | `ground.py` | Paints floors: finds a place's level ground and the light on it, then draws dirt, sand or forest floor under that light |
 | `loading.py` | Cuts the loading pages' pictures out of large drawings of the regions' rooms (`<drawings> <out>`), pack `loading` |
 | `floors.py` | Writes the floors of all places in its table (`packs out-folder [pack/place… \| index]`) and `floors.json` |
@@ -38,6 +39,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 
 Environment: `DD2_BUNDLES` (folder with the game's `*.bundle` files), `KIT_CACHE` (where the renderer is built).
 Python packages: `UnityPy numpy scipy Pillow etcpak xatlas texture2ddecoder`, for `again.py` and `finer.py` also `opencv-python-headless ncnn`.
+Where no package may be installed: `offline/` on `PYTHONPATH` has stand-ins for the first five (`stage.py` and what it needs works with them; `bake.py` wants the real `xatlas`).
 Memory: up to 5 GB for a big object or a gate. One job at a time, one region or a few objects in each process.
 
 Many of DD2's props are painted on one side only: if a model comes out black, turn it by 180 degrees.

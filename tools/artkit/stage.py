@@ -130,6 +130,21 @@ def borrow(packs, place, wanted, least=.1):
     return out
 
 
+def behind(packs, place, kinds=('Firmament', 'Skyline', 'Smoke'), mist=99.):
+    """What hangs behind a finished place (its sky, its far drawings, and its mist from the depth `mist` on), for another place of the same
+    region: the same pictures, which the game then holds once."""
+    from place import Place
+    pack, file = place.split('/')
+    whole, out = Place(packs, pack, file + '.gltf'), []
+    for part in whole.parts:
+        kind = part.name.split('.')[1]
+        if kind in kinds or kind == 'Mist' and part.points[:, 2].min() >= mist:
+            colour = whole.gltf['materials'][part.source['material']]['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1])
+            out.append(Borrowed(part.name, part.points, part.uv, part.faces, part.image, colour, True))
+            out[-1].whole = whole
+    return out
+
+
 class Ground:
     """A level floor from x0 to x1, painted by one of ground.py's functions on papers of its own."""
 
@@ -153,6 +168,10 @@ class Stage:
         self.stars, self.hung = 0, []       # how many stars stand in the sky; what else: (its middle x, y, how wide, turned by, its picture, its cover)
         self._rays = None
         self.loop = self.every = self.moves = None
+        self.behind = []                    # sky and far drawings of a finished place (`behind`), in place of a sky of its own
+        self.film = None                    # the file of a fire film that lies in the pack already (16 x 16 drawings, loops of 64)
+        self.whole = None                   # a finished place that burns with it, for the preview
+        self.detail = 1.3                   # how many dots of its page a pixel of a 1920 wide picture gets, where DD2's paint has as many and the page has room
 
     def endless(self, far, every, squares, moves):
         """A hall that stands behind itself (ExpeditionViewStage.Endless): `thing` is one piece of it, 28 m long, and is put on both sides of itself for its light and its shadows. far: what
@@ -305,9 +324,21 @@ def glimpse(stage, x=0., scale=.5, rows=720, floor=None, count=20, many=4):
         if mine.any():
             out[mine] = paint(m, seen, mine, first)[0]
     clear = [(m.points[m.faces][:, :, 2].mean(), m) for m in stage.thing.meshes if m.paint.cut]
+    clear += [(float(b.points[:, 2].mean()), b) for b in stage.behind]
     clear += [(g.at[2], g) for g in stage.glows + stage.fires] + [(np.mean([c[2] for c in s.corners]), s) for s in stage.shafts]
     for _, m in sorted(clear, key=lambda pair: -pair[0]):
         if isinstance(m, Fire):
+            if stage.film:
+                _burn(stage, m, out, seen, x, scale, w, h)
+            continue
+        if isinstance(m, Borrowed):
+            sheet = soft.Picture(w, h)
+            sheet.draw(fresh.placed(m.points, x, scale), m.faces)
+            mine = (sheet.face >= 0) & (sheet.depth < seen.depth)
+            if mine.any():
+                uv = (m.uv[m.faces[sheet.face[mine]]] * sheet.bary[mine][:, :, None]).sum(1)
+                c = soft.sample(m.whole.paint(m.file), uv[:, 0], 1 - uv[:, 1]).astype(np.float32) / 255 * np.array(m.colour, np.float32)
+                out[mine] = out[mine] * (1 - c[:, 3:]) + c[:, :3] * c[:, 3:]
             continue
         if isinstance(m, (Glow, Shaft)):
             points, uv, faces = m.shape()
@@ -325,6 +356,21 @@ def glimpse(stage, x=0., scale=.5, rows=720, floor=None, count=20, many=4):
             a = np.clip((a - .5) * 1.7 + .5, 0, 1)[:, None]
             out[mine] = out[mine] * (1 - a) + c * a
     return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
+
+
+def _burn(stage, fire, out, seen, x, scale, w, h):
+    """One drawing of a flame into the preview."""
+    whole = stage.whole or stage.behind[0].whole
+    points, uv, faces = flames([fire])
+    sheet = soft.Picture(w, h)
+    sheet.draw(fresh.placed(points, x, scale), faces)
+    mine = (sheet.face >= 0) & (sheet.depth < seen.depth)
+    if stage.film and mine.any():
+        at = (uv[faces[sheet.face[mine]]] * sheet.bary[mine][:, :, None]).sum(1)
+        cell = np.floor(at[:, 0])
+        u, v = (cell % 16 + at[:, 0] - cell) / 16, (np.floor(cell / 16) + at[:, 1]) / 16
+        c = soft.sample(whole.paint(stage.film), u, 1 - v).astype(np.float32) / 255
+        out[mine] = out[mine] * (1 - c[:, 3:]) + np.clip(c[:, :3] * fire.bright, 0, 1) * c[:, 3:]
 
 
 def load(file):
@@ -464,8 +510,12 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     import gates
     out = fresh.Glb(folder, name)
     paper = lambda picture: out.picture(fresh.paint_file((np.clip(picture, 0, 1) * 255 + .5).astype(np.uint8)))
-    sky = firmament(stage)
-    out.add(sky.name, *quad(sky), paper(sky.picture), blend=True, both=True)
+    if stage.behind:
+        heaven = max(stage.behind, key=lambda b: b.points[:, 2].mean())
+        out.add(heaven.name, heaven.points, heaven.uv, heaven.faces, out.known(heaven.file), heaven.colour, blend=True, both=True)
+    else:
+        sky = firmament(stage)
+        out.add(sky.name, *quad(sky), paper(sky.picture), blend=True, both=True)
     # the floor: papers cut into strips on one page
     laid, standing = floors.Page(), []
     shapes = []
@@ -563,9 +613,13 @@ def bake(stage, packs, folder, name, page=4096, say=print):
             clear.append((float(p[f[mine]][:, :, 2].mean()), add(f'Painted.Baked.{k}.cut.{m}', mine)))
     fire = None
     for n, group in enumerate(clusters(stage.fires)):
-        fire = fire if fire is not None else out.picture(fresh.paint_file(gates.film(packs)))
-        clear.append((float(np.mean([g.at[2] for g in group])), (f'Painted.Fire.{n}.8.8.64.30', *flames(group), fire, (group[0].bright,) * 3 + (1.,))))
-    for b in stage.borrowed:
+        cells = 16 if stage.film else 8
+        fire = fire if fire is not None else out.known(stage.film) if stage.film else out.picture(fresh.paint_file(gates.film(packs)))
+        shape = flames(group)
+        if stage.film:
+            shape[1][:, 0] += n % 4 * 64    # the film has four loops
+        clear.append((float(np.mean([g.at[2] for g in group])), (f'Painted.Fire.{n}.{cells}.{cells}.64.30', *shape, fire, (group[0].bright,) * 3 + (1.,))))
+    for b in stage.borrowed + [b for b in stage.behind if b is not heaven]:
         sheet = out.known(b.file) if b.file else None
         if b.blend:
             clear.append((float(b.points[:, 2].mean()), (b.name, b.points, b.uv, b.faces, sheet, b.colour)))
@@ -577,7 +631,7 @@ def bake(stage, packs, folder, name, page=4096, say=print):
         clear.append((float(np.mean([c[2] for c in g.corners])), ('Painted.Shaft', *g.shape(), None, g.colour)))
     for c in stage.cards:
         clear.append((c.z, (c.name, *quad(c), paper(c.picture), c.colour)))
-    for _, one in sorted(clear, key=lambda pair: -pair[0]):
+    for one in joined([one for _, one in sorted(clear, key=lambda pair: -pair[0])]):
         out.add(*one, blend=True, both=True)
     out.write()
     bytes_ = sum(os.path.getsize(os.path.join(folder, f)) for f in [i['uri'] for i in out.doc['images']] + [name + '.bin'] if os.path.exists(os.path.join(folder, f)))
@@ -592,11 +646,27 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     return line, party_light(stage)
 
 
+def joined(parts):
+    """Cut-out pieces that come one after the other are drawn as one, their farthest triangle first: the game keeps 300 parts in order."""
+    out = []
+    for one in parts:
+        if out and one[0].startswith('Painted.Baked.') and out[-1][0].startswith('Painted.Baked.') and one[4] == out[-1][4]:
+            name, points, uv, faces, sheet = out[-1]
+            out[-1] = (name, np.concatenate([points, one[1]]), np.concatenate([uv, one[2]]), np.concatenate([faces, one[3] + len(points)]), sheet)
+        else:
+            out.append(tuple(one))
+    for k, one in enumerate(out):
+        if one[0].startswith('Painted.Baked.'):
+            order = np.argsort(-one[1][one[3]][:, :, 2].mean(1), kind='stable')
+            out[k] = (one[0], one[1], one[2], one[3][order], *one[4:])
+    return out
+
+
 def kept(part, rest, stage, page, say, eyes):
     """Bakes a part, or takes it from the cache when nothing about it has changed: the slow half of a place."""
     import hashlib
     import pickle
-    key = hashlib.sha256(repr((eyes, page, sorted((k, str(v)) for k, v in vars(stage.haze).items()), stage.light.ground.tolist(),
+    key = hashlib.sha256(repr((fresh.EDITION, eyes, page, stage.detail, sorted((k, str(v)) for k, v in vars(stage.haze).items()), stage.light.ground.tolist(),
                                [(l.at.tolist(), np.asarray(l.colour).tolist(), l.reach, l.size, l.wrap) for l in stage.light.lamps], stage.light.lens,
                                stage.light.sky(fresh.around(np.array([[0, 1, 0], [0, -1, 0]], np.float32), 12).reshape(-1, 3)).round(4).tolist())).encode())
     for t in [part, *rest]:
@@ -606,7 +676,7 @@ def kept(part, rest, stage, page, say, eyes):
     file = os.path.join(os.environ.get('KIT_CACHE', '/tmp'), 'baked', key.hexdigest()[:24] + '.pickle')
     if os.path.exists(file):
         return pickle.load(open(file, 'rb'))
-    baked = fresh.bake(part, eyes, stage.light, page=page, others=rest, blocks=rest, haze=stage.haze, say=say)
+    baked = fresh.bake(part, eyes, stage.light, page=page, detail=stage.detail, others=rest, blocks=rest, haze=stage.haze, say=say)
     os.makedirs(os.path.dirname(file), exist_ok=True)
     pickle.dump(baked, open(file, 'wb'), protocol=4)
     return baked

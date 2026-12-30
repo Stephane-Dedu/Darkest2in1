@@ -775,3 +775,124 @@ def hide(sheet, seed, ropes=3.4, wet=.45, glow=0., tone=(.275, .108, .112), fat=
         ink = ink * (1 - np.clip(heat * core, 0, 1) * .75)
     sheen = (.35 + 1.25 * water) * (1 - ink * .8)
     return paint, ink, t, burn, sheen
+
+
+def soil(sheet, seed, of='dirt', bright=1., gleam=.10, earth=None, **how):
+    """Open ground (`dirt`, `sand` or `wood`) for a stage, which wants a floor's own paint and not a factor of its light."""
+    tone, ink, t = globals()[of](sheet, seed, **how)
+    paint = (tone[..., None] if tone.ndim == 2 else tone) * np.asarray(t.earth if earth is None else earth, np.float32) * bright
+    if earth is not None:
+        t.earth = np.asarray(earth, float)
+    return paint.astype(np.float32), ink, t, np.zeros(ink.shape, np.float32), np.full(ink.shape, gleam, np.float32) * (1 - ink)
+
+
+def _cells(sheet, seed, wide, deep, loose=.34, bent=.10):
+    """Stones that lie side by side, none like another: for every dot the number of its stone, how far (in pixels of the picture) it is to
+    the joint, and where in the stone it lies (-1 to 1: left to right, near to far)."""
+    from scipy.spatial import cKDTree
+    d = np.random.default_rng(seed)
+    low, high = float(sheet.z.min()) - 2 * deep, float(sheet.z.max()) + 2 * deep
+    rows, columns = int((high - low) / deep) + 1, int((sheet.x1 - sheet.x0) / wide) + 5
+    j, i = np.mgrid[:rows, :columns]
+    x = sheet.x0 - 2 * wide + (i + .5 * (j % 2) + d.uniform(-loose, loose, i.shape)) * wide
+    z = low + (j + d.uniform(-loose, loose, i.shape)) * deep
+    tree = cKDTree(np.column_stack([x.ravel() / wide, z.ravel() / deep]))
+    px = sheet.x[None] + bent * wide * (sheet.noise(seed + 1, wide * 1.1, deep * 1.1, 2) - .5) * 2
+    pz = sheet.z[:, None] + bent * deep * (sheet.noise(seed + 2, wide * 1.1, deep * 1.1, 2) - .5) * 2
+    far, which = tree.query(np.column_stack([(px / wide).ravel(), (pz / deep).ravel()]).astype(np.float32), k=2, workers=-1)
+    edge = (far[:, 1] - far[:, 0]).reshape(px.shape).astype(np.float32)
+    gy, gx = np.gradient(edge)
+    gap = edge / (np.sqrt(gx * gx + gy * gy) + 1e-5) / sheet.fine
+    mine = which[:, 0].reshape(px.shape)
+    return mine, gap, ((px - x.ravel()[mine]) / wide * 2).astype(np.float32), ((pz - z.ravel()[mine]) / deep * 2).astype(np.float32), len(x.ravel())
+
+
+def cobbles(sheet, seed, wide=.74, deep=.62, tone=(.36, .305, .275), worn=.3, wet=.3, glow=0., litter=1.):
+    """A street: rounded stones in the dirt, each with its own shade, ink between them, light on the edge away from us."""
+    mine, gap, across, along, count = _cells(sheet, seed, wide, deep)
+    d = np.random.default_rng(seed + 7)
+    shade = (d.uniform(.72, 1.22, count) * np.where(d.random(count) < .10, .66, 1.))[mine].astype(np.float32)
+    warm = d.normal(0, .045, count)[mine].astype(np.float32)
+    pen = 1.5 + 2.6 * sheet.noise(seed + 3, .7, .4, 2)
+    ink = np.clip(pen + .5 - gap, 0, 1)
+    dome = np.clip(1.02 + .20 * along - .10 * across - .16 * np.clip(across ** 2 + along ** 2 - .5, 0, 1), .6, 1.3)
+    paint = np.array(tone, np.float32) * (shade * dome * patches(sheet, seed + 5, 5.4, 2.1, .13))[..., None]
+    paint = paint * (1 + warm[..., None] * np.array([1., .1, -1.], np.float32))
+    lip = np.clip(1.5 - np.abs(gap - pen - 1.7), 0, 1) * over(along, .18, 6.) * over(sheet.noise(seed + 6, .5, .3, 2), .40, 6.)
+    paint = paint + (lip * .16)[..., None] * np.array([1.1, 1.02, .96], np.float32)
+    low = np.clip(1.6 - np.abs(gap - pen - 1.8), 0, 1) * over(-along, .25, 6.)
+    paint = paint * (1 - .30 * low[..., None])
+    scratch = over(sheet.noise(seed + 8, .34, .030, 1) * sheet.noise(seed + 9, 1.4, .8, 2), .47, 3.) * (gap > 5)
+    ink = np.maximum(ink, scratch * .55)
+    gone = over(even(sheet.noise(seed + 10, 3.6, 1.5, 3, bent=.5)), 1 - .28 * worn, 6.)              # where the stones lie under dirt
+    paint = paint * (1 - .52 * gone[..., None])
+    ink = ink * (1 - .55 * gone)
+    t = Things(sheet, seed + 60, np.array(tone))
+    d = t.dice
+    for px, pz in t.scatter(.22 * litter, None, far=14):
+        s = 5 * np.exp(d.normal(.25, .5))
+        t.stone(px, pz, s, s * d.uniform(.45, .65), t.paint(*(v * d.uniform(1.05, 1.5) for v in tone)))
+    for px, pz in t.scatter(.10 * litter, gone, far=13):
+        t.hatch(px, pz, d.uniform(6, 12), d.integers(3, 6), d.uniform(1.4, 2.2))
+    burn = np.zeros(ink.shape, np.float32)
+    if glow:
+        heat = ramp(sheet.noise(seed + 11, 6.5, 3.4, 2), .64 - .3 * glow, .80 - .2 * glow)
+        core = np.clip(2.2 - gap, 0, 1) * over(sheet.noise(seed + 12, 1.1, .8, 2), .42, 8.)
+        halo = ndimage.gaussian_filter(core, (2 * sheet.fine, 4 * sheet.fine)) * 1.3
+        burn = np.clip(heat * (core * .9 + halo * .5), 0, 1.1)
+        ink = ink * (1 - np.clip(heat * core, 0, 1) * .8)
+    water = over(even(sheet.noise(seed + 13, 2.7, 1.1, 2, bent=.4)), 1 - wet * .5, 5.)
+    return paint, ink, t, burn, (.30 + 1.1 * water) * (1 - ink) * (1 - .6 * gone)
+
+
+def planks(sheet, seed, wide=.62, long=4.6, tone=(.345, .285, .235), along='z', gaps=.35, moss=0., litter=1.):
+    """Boards, running away from us (along 'z') or from side to side ('x'): grain in ink, nails, gaps, worn ends."""
+    d = np.random.default_rng(seed)
+    x, z = np.broadcast_to(sheet.x[None], (sheet.height, sheet.width)), np.broadcast_to(sheet.z[:, None], (sheet.height, sheet.width))
+    side, run = (x, z) if along == 'z' else (z, x)
+    wide = wide if along == 'z' else wide * .85
+    low, high = float(side.min()), float(side.max())
+    side = side + .035 * (sheet.noise(seed + 1, 3. if along == 'x' else .8, 3., 2) - .5)
+    seams = low - wide + np.concatenate([[0], np.cumsum(d.uniform(.72, 1.3, int((high - low) / wide / .72) + 6) * wide)])
+    board = np.clip(np.searchsorted(seams, side.ravel()).reshape(side.shape) - 1, 0, len(seams) - 2)
+    count = len(seams)
+    start = d.uniform(0, long, count)[board]
+    piece = np.floor((run + 60 + start) / long).astype(np.int64)
+    into = (run + 60 + start) - piece * long
+    end = np.minimum(into, long - into)
+    mine = (board * 37 + piece * 101) % 4096
+    each = d.uniform(.74, 1.22, 4096) * np.where(d.random(4096) < .08, .6, 1.)
+    left, right = side - seams[board], seams[board + 1] - side
+    far = (sheet.z + 23)[:, None]
+    sx, sz = 2300 / far, NEAR / far ** 2                                                              # pixels of the picture to a unit
+    cross, length = (sx, sz) if along == 'z' else (sz, sx)
+    gap = np.minimum(np.minimum(left, right) * cross, end * length)
+    pen = .9 + 2.4 * gaps * sheet.noise(seed + 2, *((.5, 2.4) if along == 'z' else (2.4, .5)), 2)
+    ink = np.clip(pen + .5 - gap, 0, 1)
+    grain = sheet.noise(seed + 3, *((.055, 2.2) if along == 'z' else (2.2, .06)), 2)
+    knot = sheet.noise(seed + 4, *((.22, .9) if along == 'z' else (1.4, .16)), 2)
+    veins = over(grain, .68, 2.2) * over(knot, .42, 5.)
+    paint = np.array(tone, np.float32) * (each[mine] * patches(sheet, seed + 5, 3.8, 2.2, .10) * (.93 + .16 * grain))[..., None].astype(np.float32)
+    ink = np.maximum(ink, veins * .62)
+    lit = np.clip(1.4 - np.abs(left * cross - pen - 1.6), 0, 1) * over(sheet.noise(seed + 6, .8, 1.1, 2), .42, 6.)
+    paint = paint + (lit * .17)[..., None] * np.array([1.05, 1., .92], np.float32)
+    nails = np.zeros(ink.shape, np.float32)
+    for off in (.12, .30):
+        for a in (.22, .78):
+            u = (left - (seams[board + 1] - seams[board]) * a) * cross
+            v = (end - off * 1.2) * length
+            nails = np.maximum(nails, np.clip(1.9 - np.hypot(u, v), 0, 1))
+    ink = np.maximum(ink, nails * (sheet.z[:, None] < 12))
+    if moss:
+        curls = even(sheet.noise(seed + 30, 2.6, 1.3, 3) + .3 * sheet.noise(seed + 31, .24, .16, 1))
+        green = over(curls, 1 - moss)
+        paint = paint * (1 + green[..., None] * (np.array([.62, .98, .84], np.float32) - 1))
+        ink = np.maximum(ink * (1 - .6 * green), np.clip(over(np.roll(curls, max(1, int(1.6 * sheet.fine)), 0), 1 - moss) - green, 0, 1) * .8)
+    t = Things(sheet, seed + 60, np.array(tone))
+    d = t.dice
+    for px, pz in t.scatter(.30 * litter, None, far=13):
+        t.stalk(px, pz, d.uniform(10, 30), d.normal(0, .6), d.uniform(1.1, 2.2), t.paint(*(v * d.uniform(1.0, 1.7) for v in tone)))
+    for px, pz in t.scatter(.10 * litter, None, far=12):
+        s = 4.5 * np.exp(d.normal(.2, .5))
+        t.stone(px, pz, s, s * d.uniform(.45, .65), t.paint(*(v * 1.3 for v in tone)))
+    return paint, ink, t, np.zeros(ink.shape, np.float32), (.30 + .5 * over(sheet.noise(seed + 9, 2.4, 1.3, 2), .55, 8.)) * (1 - ink)

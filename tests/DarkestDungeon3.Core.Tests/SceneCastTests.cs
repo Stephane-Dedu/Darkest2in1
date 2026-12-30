@@ -21,6 +21,8 @@ public class SceneCastTests
             {"file":"room-kitchen.gltf","role":"any","start":0,"width":19.2},
             {"file":"room-feast.gltf","role":"battle","start":0,"width":19.2},
             {"file":"room-barricade.gltf","role":"battle","start":0,"width":19.2},
+            {"file":"room-table.gltf","role":"lair","start":0,"width":19.2},
+            {"file":"room-den.gltf","role":"lair","start":0,"width":19.2},
             {"file":"room-gate.gltf","role":"entrance","start":0,"width":19.2}
           ]
         }
@@ -120,14 +122,42 @@ public class SceneCastTests
         Assert.True(lairs > 0);
     }
 
+    private static JToken Zones() =>
+        JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "zones.json")))["zones"]!;
+
+    [Theory, MemberData(nameof(Quests))]
+    public void ALairIsShownToNobodyWhoDoesNotComeForItsMaster(string zone, string size, string type)
+    {
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var map = MapGenerator.Generate(Dd1.MapGen.Find(zone, size, type), seed, Dd1.Props(zone));
+            foreach (string? guest in new[] { null, "room-feast" })
+            {
+                var cast = Pack().Cast(map, seed, lair: guest);
+                Assert.All(map.Rooms, room => Assert.NotEqual("lair", cast.Room(room.Id).Place.Role));
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryBossOfARegionWaitsInAPlaceOfItsOwn()
+    {
+        foreach (string region in new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" })
+        {
+            var places = Zones()[region]!["lairs"]!.Select(lair => (string?)lair["place"]).ToList();
+            Assert.Equal(4, places.Count);
+            Assert.All(places, place => Assert.NotNull(place));
+            Assert.Equal(4, places.Distinct().Count());
+        }
+    }
+
     [Fact]
     public void ABossWithAPlaceOfItsOwnWaitsThereAndThePartyHasNotSeenItBefore()
     {
-        foreach (var (key, place) in new[] { ("harvest_child", "room-feast"), ("meat_hook", "room-yard") })
+        foreach (var (key, place) in new[] { ("harvest_child", "room-table"), ("meat_hook", "room-den") })
         {
             // As zones.json has it.
-            var boss = Assert.Single(JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "zones.json")))
-                ["zones"]!["dd2_farm"]!["lairs"]!, lair => (string?)lair["boss"] == key);
+            var boss = Assert.Single(Zones()["dd2_farm"]!["lairs"]!, lair => (string?)lair["boss"] == key);
             Assert.Equal(place, (string?)boss["place"]);
             for (int seed = 0; seed < 20; seed++)
             {

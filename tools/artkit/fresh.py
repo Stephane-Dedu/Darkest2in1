@@ -142,16 +142,20 @@ def around(n, count, seed=3):
 
 # ---- the picture ----
 
-def charts(uv, faces):
-    """The islands of a mesh in its paint: one number for every triangle."""
+def charts(uv, faces, points=None):
+    """The islands of a mesh in its paint: one number for every triangle. With its points, pieces that DD2 has painted with the same patch are islands of their own, and so are the two
+    halves of what is mirrored: each of them stands in another light."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    _, same = np.unique(np.round(uv, 5), axis=0, return_inverse=True)
+    _, same = np.unique(np.round(uv, 5) if points is None else np.column_stack([np.round(uv, 5), np.round(points, 4)]), axis=0, return_inverse=True)
     f = same.reshape(-1)[faces]
+    if points is not None:
+        a, b = uv[faces[:, 1]] - uv[faces[:, 0]], uv[faces[:, 2]] - uv[faces[:, 0]]
+        f = f + ((a[:, 0] * b[:, 1] < a[:, 1] * b[:, 0]) * (f.max() + 1))[:, None]
     n = f.max() + 1
     edges = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]])
     _, group = connected_components(coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), (n, n)), False)
-    return group[f[:, 0]]
+    return np.unique(group[f[:, 0]], return_inverse=True)[1].reshape(-1)
 
 
 def density(m, faces):
@@ -162,6 +166,43 @@ def density(m, faces):
     solid = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1)
     e, g = b[:, 1] - b[:, 0], b[:, 2] - b[:, 0]
     return np.sqrt(np.abs(e[:, 0] * g[:, 1] - e[:, 1] * g[:, 0]) / np.maximum(solid, 1e-9))
+
+
+def by_shape(m, faces, fine):
+    """Where DD2 colours a face from a single point of its paint, or from the line at the edge of the next one, it is laid out by its shape, every side of a body by itself: light and
+    air are not the same all over it. fine: how many dots a unit of each face gets. Returns their corners on the paper and the numbers of their islands."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    a = m.points[faces]
+    n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])
+    axis = np.abs(n).argmax(1)
+    side = axis * 2 + (np.take_along_axis(n, axis[:, None], 1)[:, 0] > 0)
+    _, same = np.unique(np.round(m.points, 4), axis=0, return_inverse=True)
+    f = np.unique(same.reshape(-1)[faces] * 6 + side[:, None], return_inverse=True)[1].reshape(-1, 3)
+    edges = np.concatenate([f[:, [0, 1]], f[:, [1, 2]]])
+    _, own = connected_components(coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), (f.max() + 1,) * 2), False)
+    own = np.unique(own[f[:, 0]], return_inverse=True)[1].reshape(-1)
+    most = np.zeros(own.max() + 1)
+    np.maximum.at(most, own, fine)
+    flat = np.take_along_axis(a, np.repeat(np.array([[1, 2], [0, 2], [0, 1]])[axis][:, None], 3, 1), 2) * most[own][:, None, None]
+    low, high = np.full((len(most), 2), 1e9), np.full((len(most), 2), -1e9)
+    for k in range(3):
+        np.minimum.at(low, own, flat[:, k])
+        np.maximum.at(high, own, flat[:, k])
+    wide = np.maximum(high - low, 1e-6)
+    return ((flat - low[own][:, None]) * np.maximum(6. / wide, 1.)[own][:, None]).astype(np.float32), own
+
+
+def across(a):
+    """Triangles' longest side, and how far their third corner is from it."""
+    e, f, g = (a[:, 1] - a[:, 0], a[:, 2] - a[:, 0], a[:, 2] - a[:, 1])
+    long = np.sqrt(np.maximum(np.maximum((e * e).sum(1), (f * f).sum(1)), (g * g).sum(1)))
+    twice = np.sqrt(np.maximum((e * e).sum(1) * (f * f).sum(1) - (e * f).sum(1) ** 2, 0))
+    return long, twice / np.maximum(long, 1e-9)
+
+
+BLOCK = 4                       # light is reckoned once for so many dots a side
+EDITION = 2                     # of the way it is done, for whoever keeps what was baked (stage.kept)
 
 
 def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), least=.12, say=print, haze=None):
@@ -175,38 +216,32 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     number = [i for i, k in enumerate(keep) if k.any()]
     corners = [m.points[m.faces].reshape(-1, 9) for t in (thing, *(blocks or ())) for m in t.meshes if not m.paint.cut]
     rays = soft.Rays(np.concatenate(corners))
+    laid = []                           # of every part: its corners on the paper, their islands, and how far each may shrink
+    for m, faces, pixels in parts:
+        t = texture(m.paint)
+        size = np.array([t.shape[1] * m.paint.tiling[0], t.shape[0] * m.paint.tiling[1]], np.float32)
+        has = density(m, faces)
+        group = charts(m.uv, faces, m.points)
+        n = group.max() + 1
+        order = np.argsort(group, kind='stable')
+        ends = np.searchsorted(group[order], np.arange(n + 1))
+        grown = np.array([np.clip(np.percentile(pixels[order[a:b]], 90) * detail / max(np.median(has[order[a:b]]), 1.), least, 1.25) for a, b in zip(ends, ends[1:])])
+        # every island in its own size: its corners are not shared with another island's
+        flat = m.uv[faces] * size * grown[group][:, None, None]
+        (long, high), (_, tall) = across(flat.astype(np.float64)), across(m.points[faces].astype(np.float64))
+        spot = long < 1.6
+        other = spot | (high < .8) & (tall * pixels > 1.)
+        for kind, fine in ((spot, .3 * pixels), (other & ~spot, detail * pixels)):
+            if kind.any():
+                flat[kind], own = by_shape(m, faces[kind], fine[kind])
+                group = group.copy()
+                group[kind] = group.max() + 1 + own
+        laid.append((flat.astype(np.float32), np.unique(group, return_inverse=True)[1].reshape(-1)))
     factor = 1.
     for attempt in range(12):
         atlas = xatlas.Atlas()
-        for m, faces, pixels in parts:
-            t = texture(m.paint)
-            size = np.array([t.shape[1] * m.paint.tiling[0], t.shape[0] * m.paint.tiling[1]], np.float32)
-            has = density(m, faces)
-            group = charts(m.uv, faces)
-            grown = np.zeros(group.max() + 1)
-            for g in np.unique(group):
-                mine = group == g
-                wanted = np.percentile(pixels[mine], 90) * detail
-                own = max(np.median(has[mine]), 1.)
-                grown[g] = np.clip(wanted / own, least, 1.25)
-            # every island in its own size: its corners are not shared with another island's
-            flat = m.uv[faces] * size * grown[group][:, None, None] * factor
-            # DD2 colours many edges from a single point of its paint. Such an island gets a small patch of its own.
-            width = np.array([np.ptp(flat[group == g].reshape(-1, 2), axis=0).min() if (group == g).any() else 9. for g in range(group.max() + 1)])
-            point = width[group] < 1.6
-            if point.any():
-                t = texture(m.paint)
-                middle = m.uv[faces[point]].mean(1)
-                c = soft.sample(t, middle[:, 0] * m.paint.tiling[0] + m.paint.tiling[2],
-                                middle[:, 1] * m.paint.tiling[1] + m.paint.tiling[3])[:, :3]
-                shade = np.round(c / 24).astype(int) @ [1, 32, 1024]
-                patch = np.array([(0, 0), (9, 0), (0, 9)], np.float32)
-                kinds, which = np.unique(shade, return_inverse=True)
-                flat[point] = patch + (which.reshape(-1)[:, None, None] * 40 + 1e5) * np.array([1, 0], np.float32)
-                group = group.copy()
-                group[point] = group.max() + 1 + which.reshape(-1)
-            atlas.add_uv_mesh(flat.reshape(-1, 2).astype(np.float32), np.arange(flat.shape[0] * 3, dtype=np.uint32).reshape(-1, 3),
-                              group.astype(np.uint32).reshape(-1, 1))
+        for flat, group in laid:
+            atlas.add_uv_mesh((flat * factor).reshape(-1, 2).astype(np.float32), np.arange(len(flat) * 3, dtype=np.uint32).reshape(-1, 3), group.astype(np.uint32).reshape(-1, 1))
         pack = xatlas.PackOptions()
         pack.padding, pack.bilinear, pack.texels_per_unit, pack.resolution = 3, True, 1., page
         pack.rotate_charts, pack.blockAlign, pack.bruteForce = True, False, False
@@ -218,82 +253,109 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
         factor *= .94
     w, h = page, page
     used = atlas.get_utilization(0) if atlas.atlas_count else 0
+    islands = np.cumsum([0] + [group.max() + 1 for _, group in laid])
     if say:
-        say(f'  {sum(len(f) for _, f, _ in parts)} of {sum(len(m.faces) for m in thing.meshes)} triangles seen, '
+        say(f'  {sum(len(f) for _, f, _ in parts)} of {sum(len(m.faces) for m in thing.meshes)} triangles seen, {islands[-1]} islands, '
             f'size x{factor:.2f}, {used:.0%} of the page used')
-    colour, held = np.zeros((h, w, 3), np.float32), np.zeros((h, w), bool)
-    cover = np.full((h, w), 255, np.uint8)
-    low = 4
-    lit, lit_held = np.zeros((h // low, w // low, 3), np.float32), np.zeros((h // low, w // low), bool)
-    veil = None if haze is None else np.zeros((h // low, w // low), np.float32)
-    out = []
+    # everything on one table: islands do not lie over each other
+    points, normals, paints, uvs, index, of = [], [], [], [], [], []
+    count = 0
     for i, (m, faces, _) in enumerate(parts):
-        back, index, uv = atlas[i]
+        back, f, uv = atlas[i]
         corner = faces.reshape(-1)[back]
-        index = index.astype(np.int32)
-        uv = uv * [atlas.width / w, atlas.height / h] if (atlas.width, atlas.height) != (w, h) else uv
-        p, n, t = m.points[corner], m.normals[corner], m.uv[corner]
-        paint = texture(m.paint)
-        s, ty, ox, oy = m.paint.tiling
-        tint, counts = linear(np.array(m.paint.tint, np.float32)), np.zeros((h, w), np.uint8)
-        through = np.zeros((h, w), np.float32) if m.paint.cut else None
-        for a in range(2):              # two samples a side, taken one after the other: a page of 8192 is too much at once
-            for b in range(2):
-                picture = soft.Picture(w, h)
-                picture.draw(np.column_stack([uv[:, 0] * w + .25 - a * .5, uv[:, 1] * h + .25 - b * .5, np.zeros(len(uv)), np.ones(len(uv))]), index)
-                mine = picture.face >= 0
-                f, bary = index[picture.face[mine]], picture.bary[mine][:, :, None]
-                at = (t[f] * bary).sum(1)
-                c = soft.sample(paint, at[:, 0] * s + ox, at[:, 1] * ty + oy) / 255
-                if through is None:
-                    colour[mine] += linear(c[:, :3]) * tint
-                else:
-                    a_ = np.clip((c[:, 3] - .5) * 1.7 + .5, 0, 1)
-                    colour[mine] += linear(c[:, :3]) * tint * a_[:, None]
-                    through[mine] += a_
-                counts[mine] += 1
-        ours = counts > 0
-        if through is None:
-            colour[ours] /= counts[ours][:, None]
-            held |= ours
-        else:
-            cover[ours] = through[ours] / counts[ours] * 255 + .5
-            colour[ours] /= np.maximum(through[ours], 1e-3)[:, None]
-            held |= through > .3
-        picture = soft.Picture(w // low, h // low)
-        picture.draw(np.column_stack([uv[:, 0] * w / low, uv[:, 1] * h / low, np.zeros(len(uv)), np.ones(len(uv))]), index)
-        mine = picture.face >= 0
-        f, bary = index[picture.face[mine]], picture.bary[mine][:, :, None]
-        q, r = (p[f] * bary).sum(1), (n[f] * bary).sum(1)
-        r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
-        value = light.on(rays, q.astype(np.float32), r.astype(np.float32))
-        if m.paint.glow:
-            value = value * (1 - min(1, m.paint.glow)) + m.paint.glow
-        lit[mine] = value
-        lit_held |= mine
-        if veil is not None:
-            veil[mine] = haze.share(q)[:, 0]
-        out.append((p, uv, index, m))
-    where = ndimage.distance_transform_edt(~lit_held, return_distances=False, return_indices=True)
-    lit = lit[where[0], where[1]]
-    lit = np.stack([ndimage.gaussian_filter(lit[:, :, c], .7) for c in range(3)], 2)
-    lit = np.stack([ndimage.zoom(lit[:, :, c], low, order=1, grid_mode=True, mode='nearest') for c in range(3)], 2)
-    colour = colour * lit
-    if veil is not None:
-        veil = ndimage.zoom(ndimage.gaussian_filter(veil[where[0], where[1]], .7), low, order=1, grid_mode=True, mode='nearest')[..., None]
-        colour = colour * (1 - veil) + linear(haze.colour) * veil
-    colour = shown(colour)
+        uvs.append(uv * [atlas.width / w, atlas.height / h] if (atlas.width, atlas.height) != (w, h) else uv)
+        points.append(m.points[corner])
+        normals.append(m.normals[corner])
+        paints.append(m.uv[corner])
+        index.append(f.astype(np.int32) + count)
+        of.append(np.full(len(f), i, np.int32))
+        count += len(corner)
+    points, normals, paints, uvs, index, of = (np.concatenate(a) for a in (points, normals, paints, uvs, index, of))
+    island = np.concatenate([group + first for (_, group), first in zip(laid, islands)]).astype(np.int64)
+    colour, through, counts = np.zeros((h * w, 3), np.float32), np.zeros(h * w, np.float32), np.zeros(h * w, np.uint8)
+    face, share = np.full(h * w, -1, np.int32), np.zeros((h * w, 3), np.float32)
+    for a in range(2):                  # two samples a side, taken one after the other: a page of 8192 is too much at once
+        for b in range(2):
+            picture = soft.Picture(w, h)
+            picture.draw(np.column_stack([uvs[:, 0] * w + .25 - a * .5, uvs[:, 1] * h + .25 - b * .5, np.zeros(len(uvs)), np.ones(len(uvs))]), index)
+            there = np.flatnonzero(picture.face.reshape(-1) >= 0)
+            there = there[np.argsort(of[picture.face.reshape(-1)[there]], kind='stable')]
+            f, bary = picture.face.reshape(-1)[there], picture.bary.reshape(-1, 3)[there]
+            face[there], share[there] = f, bary
+            ends = np.searchsorted(of[f], np.arange(len(parts) + 1))
+            for (m, _, _), c, d in zip(parts, ends, ends[1:]):
+                if c == d:
+                    continue
+                s, ty, ox, oy = m.paint.tiling
+                at = (paints[index[f[c:d]]] * bary[c:d, :, None]).sum(1)
+                got = soft.sample(texture(m.paint), at[:, 0] * s + ox, at[:, 1] * ty + oy) / 255
+                cover = np.clip((got[:, 3] - .5) * 1.7 + .5, 0, 1) if m.paint.cut else np.ones(d - c, np.float32)
+                colour[there[c:d]] += linear(got[:, :3]) * linear(np.array(m.paint.tint, np.float32)) * cover[:, None]
+                through[there[c:d]] += cover
+            counts[there] += 1
+            del picture
+    there = np.flatnonzero(face >= 0)
+    colour[there] /= np.maximum(through[there], 1e-3)[:, None]
+    solid = through[there] / counts[there]
+    through = np.full(h * w, 255, np.uint8)
+    through[there] = solid * 255 + .5
+    held = np.zeros(h * w, bool)
+    held[there] = solid > .3
+    f, bary = index[face[there]], share[there][:, :, None]
+    p, n = (points[f] * bary).sum(1), (normals[f] * bary).sum(1)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    lit = _lit(light, rays, there, island[face[there]], of[face[there]], p, n, w, [m.paint.glow for m, _, _ in parts])
+    colour[there] *= lit
+    if haze is not None:
+        veil = haze.share(p)
+        colour[there] = colour[there] * (1 - veil) + linear(haze.colour) * veil
+    colour, held = shown(colour).reshape(h, w, 3), held.reshape(h, w)
     where = ndimage.distance_transform_edt(~held, return_distances=False, return_indices=True)
-    colour = colour[where[0], where[1]]
-    points = np.concatenate([p for p, _, _, _ in out])
-    uvs = np.concatenate([u for _, u, _, _ in out])
-    first = np.cumsum([0] + [len(p) for p, _, _, _ in out])
-    index = np.concatenate([i + a for (_, _, i, _), a in zip(out, first)])
-    mesh = np.concatenate([np.full(len(i), k) for (_, _, i, _), k in zip(out, number)])
-    picture = (np.clip(colour, 0, 1) * 255 + .5).astype(np.uint8)
-    if any(m.paint.cut for _, _, _, m in out):
-        picture = np.dstack([picture, cover])
-    return dict(points=points, uv=uvs, faces=index, mesh=mesh, picture=picture)
+    picture = (np.clip(colour[where[0], where[1]], 0, 1) * 255 + .5).astype(np.uint8)
+    if any(m.paint.cut for m, _, _ in parts):
+        picture = np.dstack([picture, through.reshape(h, w)])
+    return dict(points=points, uv=uvs, faces=index, mesh=np.array(number)[of], picture=picture)
+
+
+def _lit(light, rays, dots, island, part, p, n, w, glow):
+    """The light on every dot of the page: reckoned once for a block of dots of the same island, smoothed and drawn out within that island alone."""
+    x, y = dots % w, dots // w
+    many = w // BLOCK + 2
+    key = lambda i, bx, by: (i * many + by + 1) * many + bx + 1
+    own = key(island, x // BLOCK, y // BLOCK)
+    aside = np.abs(x % BLOCK - (BLOCK - 1) / 2) + np.abs(y % BLOCK - (BLOCK - 1) / 2)
+    order = np.lexsort((aside, own))
+    first = order[np.concatenate([[True], own[order][1:] != own[order][:-1]])]      # the dot nearest a block's middle stands for it
+    keys = own[first]
+    value = light.on(rays, p[first].astype(np.float32), n[first].astype(np.float32))
+    glows = np.array(glow, np.float32)[part[first]][:, None]
+    value = value * (1 - np.minimum(1, glows)) + glows
+
+    def at(k):
+        i = np.minimum(np.searchsorted(keys, k), len(keys) - 1)
+        return i, keys[i] == k
+    total, weight = value.copy(), np.ones((len(keys), 1), np.float32)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dx or dy:
+                i, there = at(keys + dy * many + dx)
+                k = np.float32(np.exp(-(dx * dx + dy * dy) / (2 * .7 ** 2)))
+                total[there] += value[i[there]] * k
+                weight[there] += k
+    value = total / weight
+    out = np.zeros((len(dots), 3), np.float32)
+    for a in range(0, len(dots), 1 << 21):
+        cut = slice(a, a + (1 << 21))
+        u, v = (x[cut] + .5) / BLOCK - .5, (y[cut] + .5) / BLOCK - .5
+        bx, by = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+        u, v = (u - bx).astype(np.float32), (v - by).astype(np.float32)
+        total, weight = np.zeros((len(u), 3), np.float32), np.zeros((len(u), 1), np.float32)
+        for dx, dy, k in ((0, 0, (1 - u) * (1 - v)), (1, 0, u * (1 - v)), (0, 1, (1 - u) * v), (1, 1, u * v)):
+            i, there = at(key(island[cut], bx + dx, by + dy))
+            total[there] += value[i[there]] * k[there, None]
+            weight[there, 0] += k[there]
+        out[cut] = total / np.maximum(weight, 1e-6)
+    return out
 
 
 # ---- files ----

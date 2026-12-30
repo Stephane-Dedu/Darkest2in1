@@ -212,15 +212,31 @@ public sealed class Soundscape
         ["dd2_city/room-library"] = With("dd2_city", F("amb_city_tile_booksbq_os_sizzle_a", -4), F("amb_city_tile_booksbq_os_sizzle_b", -3)),
         ["dd2_city/room-gallows"] = With("dd2_city", F("amb_city_tile_house_shackles_light_os", 0), F("amb_city_tile_house_shackles_a_os", -4)),
         ["dd2_city/room-gatehouse"] = With("dd2_city", F("amb_city_tile_house_shackles_a_os", -4), F("amb_city_tile_house_shackles_b_os", -4)),
+        ["dd2_city/room-archive"] = With("dd2_city", F("amb_city_tile_booksbq_os_sizzle_a", -2), F("amb_city_tile_booksbq_os_sizzle_b", -1)),
+        ["dd2_city/room-sanctum"] = With("dd2_city", F("amb_city_tile_house_groans_os", -12), F("amb_city_tile_house_creature_scream_os", -18)),
+        ["dd2_city/room-nave"] = With("dd2_city", F("amb_city_tile_house_shackles_light_os", 0), F("amb_city_tile_house_shackles_b_os", -4)),
+        ["dd2_city/room-cistern"] = With("dd2_city", F("amb_city_tile_house_shackles_a_os", -3), F("amb_city_tile_house_shackles_b_os", -3), F("amb_city_tile_graveyard_groans_b_os", -18)),
+        ["dd2_city/room-graves"] = With("dd2_city", F("amb_city_tile_graveyard_groans_a_os", -13), F("amb_city_tile_graveyard_groans_b_os", -14)),
         ["dd2_farm/hall-lane"] = With("dd2_farm", new[] { new Bed("amb_farm_cornstalks_base_loop", Torch.Any, -21) }),
         ["dd2_farm/room-yard"] = With("dd2_farm", new[] { new Bed("amb_farm_cornstalks_base_loop", Torch.Any, -23) }, F("amb_farm_tile_farmstand_flap_os", -12)),
+        ["dd2_farm/room-field"] = With("dd2_farm", new[] { new Bed("amb_farm_cornstalks_base_loop", Torch.Any, -19) }),
         ["dd2_farm/hall-shambles"] = Rotting(-17), ["dd2_farm/room-feast"] = Rotting(-19), ["dd2_farm/room-kitchen"] = Rotting(-19),
+        ["dd2_farm/room-table"] = Rotting(-18), ["dd2_farm/room-den"] = Rotting(-17), ["dd2_farm/room-larder"] = Rotting(-16), ["dd2_farm/room-well"] = Rotting(-19),
         ["dd2_forest/room-aqueduct"] = With("dd2_forest", new[] { new Bed("amb_forest_tile_water_draining_loop_a", Torch.Any, -13) }),
         ["dd2_forest/hall-rampart"] = Manned(), ["dd2_forest/room-checkpoint"] = Manned(), ["dd2_forest/room-outpost"] = Manned(),
+        ["dd2_forest/room-camp"] = Manned(), ["dd2_forest/room-battery"] = Manned(),
+        ["dd2_forest/room-weave"] = With("dd2_forest", F("amb_forest_tile_effigy_os_a", -4), F("amb_forest_tile_effigy_os_b", -4)),
+        ["dd2_forest/room-taproot"] = With("dd2_forest", F("amb_forest_tile_effigy_os_b", -8), F("amb_forest_tile_creature_b", -10)),
+        ["dd2_forest/room-ossuary"] = With("dd2_forest", F("amb_forest_tile_effigy_os_a", -9)),
         ["dd2_coast/hall-pier"] = With("dd2_coast", F("amb_coast_tile_floatingWood", -11)),
         ["dd2_coast/room-quay"] = With("dd2_coast", F("amb_coast_tile_floatingWood", -11)),
         ["dd2_coast/room-loft"] = With("dd2_coast", F("amb_coast_tile_buildingCreaks_os_B", -9), F("amb_coast_tile_windChimes", -12)),
         ["dd2_coast/room-garden"] = With("dd2_coast", F("amb_coast_tile_windChimes", -11)),
+        ["dd2_coast/room-bower"] = With("dd2_coast", F("amb_coast_tile_windChimes", -10)),
+        ["dd2_coast/room-shrine"] = With("dd2_coast", F("amb_coast_dark_OS_waterBubbles_A", -10), F("amb_coast_tile_floatingWood", -11)),
+        ["dd2_coast/room-reef"] = With("dd2_coast", F("amb_coast_dark_OS_waterBubbles_A", -9)),
+        ["dd2_coast/room-wreck"] = With("dd2_coast", F("amb_coast_tile_floatingWood", -8), F("amb_coast_tile_buildingCreaks_os_B", -10)),
+        ["dd2_coast/room-catch"] = With("dd2_coast", F("amb_coast_tile_floatingWood", -11)),
     };
 
     private static Soundscape With(string region, params Family[] noises) => With(region, Array.Empty<Bed>(), noises);
@@ -258,12 +274,15 @@ public sealed class Soundscape
     private static readonly Dictionary<string, string> Grounds = new()
     {
         ["weald"] = "dirt", ["cove"] = "dirt", ["dd2_farm"] = "dirt", ["dd2_forest"] = "dirt", ["dd2_coast"] = "dirt",
-        ["dd2_farm/hall-shambles"] = "mud", ["dd2_farm/room-kitchen"] = "stone",
+        ["dd2_city/room-graves"] = "dirt", ["dd2_city/room-cistern"] = "wet",
+        ["dd2_farm/hall-shambles"] = "mud", ["dd2_farm/room-den"] = "mud", ["dd2_farm/room-larder"] = "mud", ["dd2_farm/room-kitchen"] = "stone",
         ["darkestdungeon_3"] = "mud",
         ["dd2_forest/room-hollow"] = "grass", ["dd2_forest/room-coven"] = "grass", ["dd2_forest/room-aqueduct"] = "wet",
-        ["dd2_coast/hall-shore"] = "wet", ["dd2_coast/room-strand"] = "wet",
+        ["dd2_forest/room-taproot"] = "grass", ["dd2_forest/room-weave"] = "grass", ["dd2_forest/room-camp"] = "grass", ["dd2_forest/room-ossuary"] = "grass",
+        ["dd2_coast/hall-shore"] = "wet", ["dd2_coast/room-strand"] = "wet", ["dd2_coast/room-shrine"] = "wet", ["dd2_coast/room-reef"] = "wet",
+        ["dd2_coast/room-wreck"] = "wet", ["dd2_coast/room-catch"] = "wet", ["dd2_coast/room-bower"] = "stone",
         // Planks: DD1 has no steps on wood, and those on stone come nearest.
-        ["dd2_coast/hall-pier"] = "stone", ["dd2_coast/room-quay"] = "stone", ["dd2_coast/room-loft"] = "stone",
+        ["dd2_coast/hall-pier"] = "stone", ["dd2_coast/room-quay"] = "stone", ["dd2_coast/room-loft"] = "stone", ["dd2_farm/room-table"] = "stone",
     };
 
     /// <summary>What the party walks on, by the names of DD1's footsteps.</summary>

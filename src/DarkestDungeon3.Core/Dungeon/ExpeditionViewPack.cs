@@ -12,7 +12,8 @@ public sealed class ExpeditionViewPack
 {
     public const string Manifest = "view.json";
     public const int MaxManifestBytes = 32 * 1024;
-    private static readonly string[] Roles = { "any", "battle", "boss", "entrance", "quiet", "treasure" };
+    /// <summary>What kind of room a place was made for. A "lair" belongs to one boss, who is met there by its name (<see cref="LairBoss.Place"/>); no other room shows it.</summary>
+    private static readonly string[] Roles = { "any", "battle", "boss", "entrance", "lair", "quiet", "treasure" };
     private readonly Scene[] _halls;
     private readonly Dictionary<string, Scene[]> _rooms;
     public const float RoadFrom = -6f, RoadTo = 12f;

@@ -14171,3 +14171,26 @@ The owner, 21:34: "instead of confession bosses, it implemented dd1 bosses, we s
 - **Keys**: Ctrl+Alt+1 to 5 in one of DD2's regions, estates 2, 9 and 10. DD2's own strength there.
 - DD1's film still ends the last quest, until the mod has an ending of its own (tools/overhaul_roadmap.md, "The last thing to face").
 - Tests: `ConfessionTests`. Never seen in the game. Check there: that each fight opens in its arena, that the party is back in its room after a win, the two bosses that change (arms, body) and the eyes' second fight, and a party with the Shieldbreaker or Sir Vilhelm against the last.
+
+## 30 December 2026 · Lairs of their own, and more rooms (branch claude/bosses-3d)
+
+The owner, 05:58: "before installing show me the room : Boss rooms and variety: the region bosses need lairs of their own, and each region needs more rooms. use the same process you did than for
+the upgrade of low quality textures and new backgrounds". Every region had five rooms and two halls, and its bosses waited in two of the five.
+
+- **Eight lairs** (`tools/artkit/lairs.py`), each after the arena DD2 fights that boss in or of what DD2 has made for him: the Librarian among burning shelves (`room-archive`), the Exemplar before the
+  Cult's church (`room-sanctum`), the Harvest Child's laid table (`room-table`), the Meat Hook's den of hides (`room-den`), the Dreaming General under the roots (`room-taproot`), the Mother of
+  Threads' sewn tree (`room-weave`), the Leviathan's shrine in a sea cave (`room-shrine`), the Archduke's pavilion (`room-bower`).
+- **Twelve rooms** (`rooms.py`), three a region, for any quest: cistern, churchyard, cathedral gate; sunflowers, slaughter yard, well; lost camp, battery, hill of heads; catch, wreck, reef. DD1's bosses, who had
+  borrowed ordinary rooms, wait in seven of them (`place` in `zones.json`): Necromancer churchyard, Prophet cathedral gate, Swine Prince slaughter yard, Flesh well, cannon battery, crew wreck, Siren reef.
+  The Hag keeps her coven.
+- A place's role may be `lair` now (`ExpeditionViewPack.Roles`): it is shown to nobody who does not come for its master. An older DLL refuses a region whose `view.json` has that word, so **the packs and
+  the DLL go in together**. A DLL without the packs is fine: a place that is not there falls back to any room made for a fight.
+- Sounds and steps of the new places in `Soundscape` (families that were in use before, so the banks have them).
+- **What they are made with** (`dens.py`): the air of a region is measured from its older places, and sky and far drawings are read out of the finished pack, so one page of paint serves them all. A
+  model with holes in its paint that DD2 does not call see-through (banners, willows, hanging bodies) is see-through here. `ground.py` has cobbles and boards now, and dirt, sand and forest floor for a new place.
+- **The baker** (`fresh.py`) had three faults that showed on these places, all mended: pieces that DD2 painted with the same patch shared one light; a face whose paint is a single point or a line had no
+  dots of its own and showed what lay beside it on the page; light was smoothed across the borders of islands. Light is reckoned and drawn out within each island now, and haze for every dot. Places that were
+  baked before are untouched. New ones have 1.9 dots for a pixel at 1920 (1.3 before).
+- **Without the packages** (`tools/artkit/offline`): stand-ins of our own for UnityPy, lz4, etcpak, xatlas and texture2ddecoder, for a machine that may not install any. Put the folder on `PYTHONPATH`; it needs numpy, Pillow and gcc.
+  `xatlas.add_mesh` is missing, so objects (`bake.py`) still want the real one.
+- Tests: `SceneCastTests` (a lair is shown to nobody else; every boss of a region has a place of his own). Not seen in the game. Check there: heroes and bosses against the new floors, the gates at the sides, frame times.
