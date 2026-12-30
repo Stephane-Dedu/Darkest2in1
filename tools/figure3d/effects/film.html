@@ -1,0 +1,28 @@
+<!doctype html><canvas id="c" width="512" height="512"></canvas><script src="effekseer.js"></script><script>
+// Plays an Effekseer effect in Effekseer's own runtime, one picture at a time, on nothing: its transparency is kept.
+window.film = (file, frames, step, eye, at, high) => new Promise((resolve, reject) => {
+  const canvas = document.getElementById('c')
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true })
+  effekseer.initRuntime('effekseer.wasm', () => {
+    const e = effekseer.createContext(); e.init(gl)
+    const aspect = canvas.width / canvas.height
+    e.setProjectionOrthographic ? e.setProjectionOrthographic(high * aspect, high, 1, 500) : e.setProjectionPerspective(30, aspect, 1, 500)
+    e.setCameraLookAt(eye[0], eye[1], eye[2], at[0], at[1], at[2], 0, 1, 0)
+    const effect = e.loadEffect(file, 1, () => {
+      e.play(effect, 0, 0, 0)
+      const out = []
+      for (let i = 0; i < frames; i++) {
+        e.update(step)
+        // the same moment on black and on white: what differs tells how much shows through, for paint and for light alike
+        for (const ground of [0, 1]) {
+          gl.clearColor(ground, ground, ground, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+          e.draw()
+          gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true)
+          out.push(canvas.toDataURL('image/png'))
+        }
+      }
+      resolve(out)
+    }, (m, u) => reject(new Error(m + ' ' + u)))
+  }, () => reject(new Error('no runtime')))
+})
+</script>

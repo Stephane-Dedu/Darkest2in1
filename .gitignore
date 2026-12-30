@@ -12,3 +12,8 @@ extracted/
 Directory.Build.local.props
 # Local QA source snapshots, logs, installed hashes and manual acceptance history.
 .qa/
+# figures made with tools/figure3d hold the games' drawings
+tools/figure3d/work/
+tools/figure3d/examples/
+tools/figure3d/env.local
+tools/figure3d/*.so

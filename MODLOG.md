@@ -14250,3 +14250,13 @@ Made by the owner's other agent on `codex/witch-motion`, from 22ee5ff, and insta
 - Tests: `WitchModelTests`, `BossMotionTests.WitchUsesCastAndKeepsEachTargetEffect`. On its own branch 278 Ui and 49 Core tests passed; **not yet compiled together with this branch.**
   Look for "[drawn] Cultist Witch in 3D" in the log. Check there: cast, pull and push, a hit, a death, the room between ranks.
 - The Shieldbreaker was painted anew with DD2's own hero paint and installed at 13:16 (the owner, 09:25: "do you plan on making the textures more darkest dungeon?"). The files are the owner's; the ones before are in `DD3-Studio/output/shieldbreaker-backup-30-dec`.
+
+## 30 December 2026 · Two DD1 enemies as 3D figures with skeletons, and the tools for it (branch claude/bosses-3d)
+
+The owner, 13:23: "good, add them, update the skill, and do a pilot with this new" (Mesh2Motion, Effekseer, FsCheck); 13:33: "by pilot im meaning for exemple the cultist brawler"; 14:23: "same from bosses, same end quality you can start with the swine prince"; 15:30: "swine lacks details and colors off in 3D, and for cultist i think colors are too bright too, original design was darker, more harsh".
+
+- `tools/figure3d`: from DD1's drawing to a skinned glTF with its own clips. The first figures imitated DD1's strokes; after the owner's word the drawing itself goes round the shape, part by part, and light and dark are measured against DD1's. The Cultist Brawler: 62 % black in both, median colour (75, 59, 57), DD1 (81, 63, 61). The Swine Prince: 40 % black, DD1 46 %; (118, 73, 57), DD1 (130, 76, 58).
+- Cultist Brawler: 79,682 triangles, idle, attack, hurt, death. Swine Prince: 138,200 triangles, idle, cleave, claw, hurt, death. Export read back with other code: at most .2 cm off. The figures stay on the owner's machine.
+- **Not in the game.** `GltfModel` reads such files; so far only the F1 test (`ExportedBoss`) shows one. Two ways in: that route made fit for ordinary enemies, or thirteen poses for `BossLife` as the Witch has. The owner decides.
+- FsCheck 3.4.0 in the Core tests: `AnyCaseTests` (any dungeon can be walked, the same seed gives the same dungeon, a damaged DD3P file is refused with `InvalidDataException`, `BossLife` stays finite and comes home). **Written, neither compiled nor run yet.**
+- Effekseer: its own runtime runs headless and an effect becomes a strip of pictures (`tools/figure3d/effects`). No effect of ours yet, nothing in the game.
