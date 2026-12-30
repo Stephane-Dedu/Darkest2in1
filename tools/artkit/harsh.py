@@ -49,6 +49,10 @@ class Harsh:
         d = ((u - x) / w) ** 2 + ((v - y) / np.where(v < y, h, h * 1.35)) ** 2
         return self.low + (1 - self.low) * np.exp(-d ** 1.25)
 
+    def at(self, p):
+        """What is left of the light at places of the room."""
+        return self.fall(*self.dots(p))
+
     @staticmethod
     def dots(p):
         far = p[:, 2] + 23.
@@ -68,7 +72,7 @@ class Harsh:
     def over(self, body, lit, p, n, haze=None):
         """What one sees of a paint (linear) in a light, where it is and which way it looks."""
         u, v = self.dots(p)
-        f = self.fall(u, v)
+        f = self.at(p)
         lit = np.broadcast_to(lit, body.shape) * (f * self.expose)[:, None]
         much = lit @ LUM
         lit = lit / np.sqrt(1 + (much / 1.15) ** 2)[:, None]                        # no lamp burns the drawing away

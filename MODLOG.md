@@ -14273,3 +14273,12 @@ The owner, 08:18: "improve the new background you made using it [Sculta] to matc
 - `drawn.py` cuts a painting of DD1's into pieces and stands them at their depth. Only its ground is in use: four rooms made whole that way are laid aside, since the owner wants no new ones now.
 - The older places of the four regions (entrance, two halls, five rooms each) still have their old light: 23 to 53 of a hundred are black there, and the middle of what is lit is 57 to 96 (the viewer leaves some grounds out, so even that is too dark). They come first in what was proposed to the owner at 20:30: halls and older rooms, then the Mountain, then the two figures into fights, the camps last.
 
+## 30 December 2026 · One older hall under the hard light, as a sample (branch claude/bosses-3d)
+
+The owner, 21:40: "show me in just 1 halls for a region to see what it looks like before / after". The Shroud's landing stage (`hall-pier`).
+
+- `tools/artkit/relit.py`: a finished place of which only its pack is left. Every dot of its pages is found in the room again and lit anew: its lanterns with real shadows, the moon behind, black strokes elsewhere (`Hall`, a `Harsh` whose pools stand along the way). Shapes and design stay. Sky and far drawings become one dark card.
+- `tools/artkit/halls.py`: the hall's values, and pieces of our own in it: a coffin with candles, the harbour's bell, a gibbet in the ruin, a ship's wheel.
+- Black: 23 to 32 of a hundred before, 55 to 66 after; the middle of what is lit 78 to 85 before, 60 to 65 after.
+- **A preview.** The pages exist at full size in memory, but nothing writes them as a pack yet, and the hall's `light.json` is the old one. The owner has not said yet whether the other halls and rooms follow.
+

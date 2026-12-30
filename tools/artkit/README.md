@@ -63,6 +63,8 @@ into its place while it reads the place; without the pack, or when a place was b
 DD1_ROOMS="$dd1/dungeons" DD3_PACKS="$packs" python stage.py look regions.py dd2_coast/room-catch out.png 0 .7
 ```
 
+`relit.py` does the same for a finished place of which only its pack is left, `halls.py` holds the older halls made so (one, as a sample; it shows them, it writes no pack yet).
+
 It prints the share of black, the light of the rest (50, 90 and 98 of a hundred) and its middle colour. DD1's own rooms: .58 to .72 black; 45 to 59, 58 to 90, 68 to 100. Pieces of our own (`own:name`) are Sculta scripts in `sculpted/`;
 `SCULTA` names the tool, and `sculpt.py` paints them.
 
