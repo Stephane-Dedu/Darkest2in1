@@ -14209,3 +14209,20 @@ The owner, 05:58, asked whether the other heroes get the Highwayman's hit effect
 - Sir Vilhelm's and the Shieldbreaker's skills are seen as the ones whose gestures they borrow (`Dd1SkillToDd2.BaseOf`); she only stabs, for she holds a spear. Where neither has a body of DD2's bones, nothing is shown, as before.
 - Tests: `BlowRulesTests` (each hero strikes, whatever flies has a picture, weapons and hands are told by DD2's own names). **Compiled on the PC only.** Never seen in the game. Check there: that the Plague Doctor's flask and the Runaway's
   bottle are not seen twice (DD2 has a prop in the hand), the reach of two-handed weapons, the Abomination in both forms.
+
+## 30 December 2026 · Hands on a curio, in less than half the time (branch claude/bosses-3d)
+
+The owner, 08:05, after a run through the Foetor (a sack, a trap): "the animation for curio interaction are far too long".
+
+- The camera at a hero who opens something (`HandsOn`) kept DD1's times: a second of looking, another where it hurts, .3 s back. Now .35 s, .45 s and .15 s.
+
+| | before | now |
+|---|---|---|
+| a curio | 1.4 s | .6 s |
+| one that hurts | 2.4 s | 1.05 s |
+| a trap disarmed | 1.9 s | .85 s |
+| a trap that goes off | 2.2 s | 1.05 s |
+| rubble by hand, with a shovel | 2.0 s, 1.7 s | .9 s, .75 s |
+
+- A glad hero shows it at once, since there is no time to wait for it. A click still skips what is left.
+- The altar of the past keeps its dark (2.8 s, a boss comes out of it). Tests: `HandsOnTests`.

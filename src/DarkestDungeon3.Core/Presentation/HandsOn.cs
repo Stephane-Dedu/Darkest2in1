@@ -4,9 +4,10 @@ namespace DarkestDungeon3.Core.Presentation;
 
 /// <summary>
 /// DD1's close-up of a hero who lays hands on something (scripts/timescript/investigate_*.times, disarm_*.times) or whom
-/// a trap catches (trap.times). In a tenth of a second the camera is with them and the page is gone; the deed is done, for
-/// a second hero and thing draw closer together, and what comes of it may shake them. DD1 blurs the place behind them;
-/// here it only loses some of its light. Every time is in seconds from the beginning.
+/// a trap catches (trap.times). In a tenth of a second the camera is with them and the page is gone; the deed is done,
+/// hero and thing draw closer together, and what comes of it may shake them. DD1 blurs the place behind them;
+/// here it only loses some of its light. DD1 looks on for a second, and for another where it hurts; to the owner that was
+/// far too long (30 December 2026), so all of it takes less than half as long. Every time is in seconds from the beginning.
 /// </summary>
 public sealed class HandsOn : ICloseUp
 {
@@ -23,9 +24,9 @@ public sealed class HandsOn : ICloseUp
         Sprung,
     }
 
-    public const float In = .1f, Drift = 1f, Out = .3f;
-    private const float Upset = 1f, Struck = 1.8f, UpsetShakes = 4f, TrapShakes = 7f;
-    private const float Large = 1.7f, Dusk = .3f, Night = .5f, Brighter = .4f, Glad = .5f, Rests = .6f, Jolt = .4f;
+    public const float In = .1f, Drift = .35f, Out = .15f;
+    private const float Upset = .45f, Struck = .8f, UpsetShakes = 4f, TrapShakes = 7f;
+    private const float Large = 1.7f, Dusk = .3f, Night = .5f, Brighter = .4f, Rests = .25f, Jolt = .25f;
 
     /// <summary>DD1 shows whom a trap has caught twice as large.</summary>
     public const float Largest = 2f;
@@ -55,10 +56,10 @@ public sealed class HandsOn : ICloseUp
         _since = Math.Max(Opens, at);
     }
 
-    /// <summary>When a hero who is glad of it shows it.</summary>
-    public float Cheers => _since + Math.Min(Glad, _stays * .4f);
+    /// <summary>When a hero who is glad of it shows it: at once, or nobody would see it.</summary>
+    public float Cheers => _since;
 
-    /// <summary>When it shows what the deed did to the hero: DD1 lets the second of looking pass first.</summary>
+    /// <summary>When it shows what the deed did to the hero: the moment of looking passes first.</summary>
     public float Tells => Result == Outcome.Sprung ? _since : _since + _stays;
 
     /// <summary>The camera goes back.</summary>

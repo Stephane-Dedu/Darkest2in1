@@ -24,18 +24,18 @@ public class HandsOnTests
         Assert.Equal(2f, shot.Next(2f));   // a click cannot skip what has not happened
     }
 
-    // investigate_intro: .1 s there and 1 s of looking; investigate_extro: .3 s back. investigate_emphasis: 1 s more.
-    // trap: .1 s there, 1.8 s of shudders, .3 s back.
+    // DD1 takes 1.1 s, 2.1 s where it hurts and 1.9 s for a trap, and .3 s to go back. The owner: "far too long".
     [Theory]
-    [InlineData(HandsOn.Outcome.Well, 1.1f)]
-    [InlineData(HandsOn.Outcome.Idle, 1.1f)]
-    [InlineData(HandsOn.Outcome.Badly, 2.1f)]
-    [InlineData(HandsOn.Outcome.Sprung, 1.9f)]
-    public void It_lasts_as_long_as_in_DD1(HandsOn.Outcome result, float leaves)
+    [InlineData(HandsOn.Outcome.Well, .45f)]
+    [InlineData(HandsOn.Outcome.Idle, .45f)]
+    [InlineData(HandsOn.Outcome.Badly, .9f)]
+    [InlineData(HandsOn.Outcome.Sprung, .9f)]
+    public void It_is_soon_over(HandsOn.Outcome result, float leaves)
     {
         var shot = After(result);
         Assert.Equal(leaves, shot.Leaves, 3);
-        Assert.Equal(leaves + .3f, shot.Ends, 3);
+        Assert.Equal(leaves + .15f, shot.Ends, 3);
+        Assert.InRange(shot.Cheers, HandsOn.In, shot.Leaves - .3f);      // a glad hero is seen to be glad
         Assert.Equal((0f, 1f, 0f), (shot.Near(0f), shot.Page(0f), shot.Dark(0f)));
         Assert.Equal((1f, 0f), (shot.Near(leaves - .01f), shot.Page(leaves - .01f)));
         Assert.Equal((0f, 1f, 0f), (shot.Near(shot.Ends), shot.Page(shot.Ends), shot.Dark(shot.Ends)));
@@ -49,7 +49,7 @@ public class HandsOnTests
         Assert.Equal(0f, shot.Swell(HandsOn.In));
         Assert.True(Enumerable.Range(0, 40).Any(i => Math.Abs(shot.Swell(.7f + i * .01f)) > .01f));
         shot.Turns(HandsOn.Outcome.Idle, 1.1f);
-        Assert.InRange(shot.Leaves, 1.5f, 1.8f);
+        Assert.InRange(shot.Leaves, 1.3f, 1.4f);
         Assert.True(Enumerable.Range(0, 20).Any(i => Math.Abs(shot.Shudder(1.12f + i * .01f).X) > 2f));
         Assert.Equal((0f, 0f), shot.Shudder(1.05f));
         Assert.Equal((0f, 0f), shot.Shudder(shot.Leaves));
@@ -64,7 +64,7 @@ public class HandsOnTests
         var bad = After(HandsOn.Outcome.Badly);
         Assert.Equal(0f, Most(bad, 0f, bad.Tells));
         Assert.InRange(Most(bad, bad.Tells, bad.Tells + .3f), 2.5f, 4f);
-        Assert.InRange(Most(bad, bad.Leaves - .1f, bad.Leaves), 0f, .5f);
+        Assert.InRange(Most(bad, bad.Leaves - .05f, bad.Leaves), 0f, .5f);
         var trap = After(HandsOn.Outcome.Sprung);
         Assert.InRange(Most(trap, HandsOn.In, .4f), 5f, 7f);
     }
@@ -75,7 +75,7 @@ public class HandsOnTests
         var shot = new HandsOn();
         float before = shot.Size(.5f);
         shot.Turns(HandsOn.Outcome.Sprung, .5f);
-        Assert.Equal(.5f + 1.8f, shot.Leaves, 3);
+        Assert.Equal(.5f + .8f, shot.Leaves, 3);
         Assert.InRange(shot.Size(.5f), before - .1f, 2.01f);
         Assert.InRange(shot.Size(.7f), 2f, 2.1f);
     }

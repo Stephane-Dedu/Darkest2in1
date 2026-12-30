@@ -16,7 +16,7 @@ internal sealed partial class CrawlUi
 {
     private const float BackAway = .45f;       // the others stand this far behind, so that nobody walks through them
     private const float HallThing = 1040f, RoomThing = 1180f, WorkNight = .5f, Straightens = .16f;
-    private const float ByHand = 1f, WithATool = .7f, AtATrap = .9f;
+    private const float ByHand = .4f, WithATool = .25f, AtATrap = .35f;     // seconds of work
     private HandsOn _work;
     private HandsOn.Shot _place;
     private ExpeditionState _workFor;

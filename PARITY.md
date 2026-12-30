@@ -1400,6 +1400,10 @@ Built for the Highwayman first (MODLOG "The Highwayman's pilot"). He likes it (3
 - [x] A short video of it with practice figures of our own (28 Dec, 11:02). His word: yes, for the others too (30 Dec, 05:58).
 - [?] The other fourteen heroes: their own weapons, fists and claws; daggers, darts, hatchets, hooks, flasks, bombs and burning bottles that are seen to fly; curses and light without a weapon.
 
+### From his run through the Foetor, 30 December 2026, 08:00 (build 22ee5ff)
+- [?] "the animation for curio interaction are far too long" (08:05): the camera at a hero who opens something stays .6 s instead of 1.4, 1.05 instead of 2.4 where it hurts; traps and rubble likewise.
+- [ ] The Shieldbreaker's 3D model made better, "using sculta and the same process" as the Flesh and the 3D bosses (08:05).
+
 ### From the log of his session of 28 December 2026, 06:00 (build c7f7b7b)
 - [?] A fallen hero's panel with "-39973/28" life for a second after the fight: the panel turns to the next living hero at once.
 - [?] F10 clears the field at once.
