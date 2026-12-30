@@ -14193,6 +14193,8 @@ the upgrade of low quality textures and new backgrounds". Every region had five 
   baked before are untouched. New ones have 1.9 dots for a pixel at 1920 (1.3 before).
 - **Without the packages** (`tools/artkit/offline`): stand-ins of our own for UnityPy, lz4, etcpak, xatlas and texture2ddecoder, for a machine that may not install any. Put the folder on `PYTHONPATH`; it needs numpy, Pillow and gcc.
   `xatlas.add_mesh` is missing, so objects (`bake.py`) still want the real one.
+- After a look at the finished places at twice their size: a page of cut-out paint was solid round its islands, which gave cards a hairline at their edges (`fresh.rimmed`); the cave's landing stage
+  showed the heads of two posts through the rock and two ropes ended in the air. `place.py` draws in the file's order now, as the game does; it had hidden a hanging doll behind the ground.
 - Tests: `SceneCastTests` (a lair is shown to nobody else; every boss of a region has a place of his own). Not seen in the game. Check there: heroes and bosses against the new floors, the gates at the sides, frame times.
 
 ## 30 December 2026 · Every hero's blow is seen to land (branch claude/bosses-3d)

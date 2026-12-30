@@ -317,6 +317,24 @@ def bake(thing, eyes, light, page=4096, detail=1.3, blocks=None, others=(), leas
     return dict(points=points, uv=uvs, faces=index, mesh=np.array(number)[of], picture=picture)
 
 
+def rimmed(baked):
+    """Outside an island of cut-out paint the page is as see-through as the island's own rim: the page round it was solid, and cards got a hairline at their edges."""
+    picture = baked['picture']
+    if picture.shape[2] < 4:
+        return baked
+    h, w = picture.shape[:2]
+    covered = np.zeros((h, w), bool)
+    for a in range(2):                  # the same four samples as in bake()
+        for b in range(2):
+            sheet = soft.Picture(w, h)
+            sheet.draw(np.column_stack([baked['uv'][:, 0] * w + .25 - a * .5, baked['uv'][:, 1] * h + .25 - b * .5, np.zeros(len(baked['uv'])), np.ones(len(baked['uv']))]), baked['faces'])
+            covered |= sheet.face >= 0
+    near = ndimage.distance_transform_edt(~covered, return_distances=False, return_indices=True)
+    picture = picture.copy()
+    picture[:, :, 3] = picture[near[0], near[1], 3]
+    return {**baked, 'picture': picture}
+
+
 def _lit(light, rays, dots, island, part, p, n, w, glow):
     """The light on every dot of the page: reckoned once for a block of dots of the same island, smoothed and drawn out within that island alone."""
     x, y = dots % w, dots // w

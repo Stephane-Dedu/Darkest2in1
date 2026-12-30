@@ -30,9 +30,10 @@ def picture(data):
 class Part:
     """One primitive in the game's space (x right, y up, z away): points, uv (v from the top), triangles, its picture's name."""
 
-    def __init__(self, name, points, uv, faces, colours, image, source):
+    def __init__(self, name, points, uv, faces, colours, image, source, clear=False):
         self.name, self.points, self.uv, self.faces = name, points, uv, faces
         self.colours, self.image, self.source = colours, image, source
+        self.clear = clear          # the game draws it after everything that hides what is behind it, in the file's order
 
     @property
     def solid(self):
@@ -78,7 +79,7 @@ class Place:
             image = self.gltf['images'][self.gltf['textures'][texture['index']]['source']]['uri'] if texture else None
             self.parts.append(Part(material['name'], points,
                                    self.array(at['TEXCOORD_0']).astype(float) if 'TEXCOORD_0' in at else None, faces,
-                                   self.array(at['COLOR_0']) if 'COLOR_0' in at else None, image, prim))
+                                   self.array(at['COLOR_0']) if 'COLOR_0' in at else None, image, prim, material.get('alphaMode') == 'BLEND'))
         for child in node.get('children', []):
             self._walk(child, here)
 
@@ -92,15 +93,16 @@ class Place:
         w, h = int(1920 * scale), int(rows * scale)
         seen = soft.Picture(w, h)
         out = np.zeros((h, w, 3), np.float32)
-        solids = [p for p in self.parts if p.name.split('.')[1] == 'Firmament' or p.solid]
+        solids = [p for p in self.parts if not p.clear]
         firsts = [(seen.draw(_place(p.points, x, scale), p.faces), p) for p in solids]
         for first, p in firsts:
             mine = (seen.face >= first) & (seen.face < first + len(p.faces))
             if mine.any():
                 out[mine] = _colour(self, p, seen, mine, first)[:, :3]
         behind = seen.depth.copy()
-        clear = [p for p in self.parts if p not in solids and p.image and 'Fire' not in p.name]
-        for p in sorted(clear, key=lambda p: -p.points[:, 2].mean()):
+        for p in self.parts:
+            if not p.clear or not p.image or 'Fire' in p.name:
+                continue
             sheet = soft.Picture(w, h)
             sheet.draw(_place(p.points, x, scale), p.faces)
             mine = (sheet.face >= 0) & (sheet.depth < behind)

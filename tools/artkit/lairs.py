@@ -257,9 +257,12 @@ def shrine():
     s.put('coast_dungeon_fork_02', 5.4, 7.7, 1.22, -20, lean=8)
     s.put('coast_dungeon_fork_01', 7.3, 6.8, 1.25, 30, lean=14)
     s.put('coast_dungeon_fork_01', -6.7, 6.4, 1.2, -30, lean=-12)
-    for x, z, name, size, yaw in ((9.4, 8.6, 'coast_pier_prefab_03', .8, 10), (-3.2, 6.9, 'coast_coral_small_01', 1.0, 0), (3.6, 6.8, 'coast_coral_small_03', .72, 0), (-9.9, 6.0, 'coast_coral_small_04', 1., 0), (10.4, 5.9, 'coast_coral_small_02', 1.05, 0), (6.6, 5.4, 'coast_deadfish_01', .5, 0), (-5.2, 5.2, 'coast_deadfish_03', .7, 30)):
+    for x, z, name, size, yaw in ((-3.2, 6.9, 'coast_coral_small_01', 1.0, 0), (3.6, 6.8, 'coast_coral_small_03', .72, 0), (-9.9, 6.0, 'coast_coral_small_04', 1., 0), (10.4, 5.9, 'coast_coral_small_02', 1.05, 0), (6.6, 5.4, 'coast_deadfish_01', .5, 0), (-5.2, 5.2, 'coast_deadfish_03', .7, 30)):
         s.put(name, x, z, size, yaw, tint=1.15)
-    for a, b, sag in (((-7.6, 5.2, 8.6), (-2.6, 7.4, 10.2), .5), ((3.6, 7.2, 10.2), (9.0, 3.4, 8.6), .7), ((-2.2, 2.6, 9.6), (-6.7, .3, 6.6), .3), ((3.0, 2.4, 9.6), (7.2, .3, 6.4), .3)):
+    # a landing stage that ends in the rock: the posts at its back would show only their heads there
+    t = middle(model('coast', 'coast_pier_prefab_03'))
+    s.add(Thing([m for m in t.meshes if m.name not in ('coast_post_short_02', 'coast_post_short_03', 'coast_post_tall_01')]).size(.8).turn(10).tint(1.15).at(x=9.9, z=7.))
+    for a, b, sag in (((-8.3, 5.3, 8.3), (-1.9, 7.0, 10.2), .5), ((3.6, 7.2, 10.2), (9.0, 3.4, 8.6), .7), ((-1.7, 2.75, 10.1), (-6.7, .3, 6.6), .3), ((3.0, 2.4, 9.6), (7.2, .3, 6.4), .3)):
         s.rope(a, b, sag, 1.1)
     for x, z, count in ((-2.2, 6.0, 5), (1.9, 6.1, 5), (-7.9, 4.8, 3), (8.3, 4.9, 3), (4.4, 5.0, 3), (-4.1, 4.9, 3)):
         for _ in range(count):

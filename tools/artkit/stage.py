@@ -675,11 +675,11 @@ def kept(part, rest, stage, page, say, eyes):
                        + repr((m.name, m.paint.tint, m.paint.tiling, m.paint.cut, m.paint.glow, getattr(m.paint.reader, 'path_id', 0))).encode())
     file = os.path.join(os.environ.get('KIT_CACHE', '/tmp'), 'baked', key.hexdigest()[:24] + '.pickle')
     if os.path.exists(file):
-        return pickle.load(open(file, 'rb'))
+        return fresh.rimmed(pickle.load(open(file, 'rb')))
     baked = fresh.bake(part, eyes, stage.light, page=page, detail=stage.detail, others=rest, blocks=rest, haze=stage.haze, say=say)
     os.makedirs(os.path.dirname(file), exist_ok=True)
     pickle.dump(baked, open(file, 'wb'), protocol=4)
-    return baked
+    return fresh.rimmed(baked)
 
 
 def pack(module, packs, folder, region, names=()):
