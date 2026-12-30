@@ -394,13 +394,146 @@ def chip(seed):
     return s
 
 
+# ---- what is thrown: it flies to the right ----
+
+EDGE, STEEL, SHINE, WOOD, HIDE, BRASS = (.022, .020, .024), (.36, .37, .40), (.90, .92, .96), (.30, .17, .085), (.23, .12, .075), (.62, .42, .13)
+ROUND = np.column_stack([np.cos(np.linspace(0, 6.283, 44, endpoint=False)), np.sin(np.linspace(0, 6.283, 44, endpoint=False))])
+
+
+def outlined(s, points, colour, rim=4.5):
+    """A body of one colour in ink; returns the place inside it."""
+    p = np.asarray(points, float)
+    hull = np.concatenate([p, p[:1]])
+    s.shape(p, EDGE)
+    for a, b in zip(hull, hull[1:]):
+        s.stroke(np.linspace(a, b, 3), [rim * 2, rim * 2, rim * 2], EDGE)
+    s.shape(p, colour)
+    return s.mask(p)
+
+
+def dagger():
+    s = Sheet(256, 64, 31)
+    outlined(s, [(100, 22), (206, 20), (249, 32), (206, 43), (100, 42)], STEEL)
+    blade = s.mask([(100, 22), (206, 20), (249, 32), (206, 43), (100, 42)])
+    s.shape([(100, 22), (206, 20), (249, 32), (100, 32)], (.62, .64, .68), within=blade)
+    s.stroke([(104, 25), (204, 23), (238, 30)], [0, 4, 0], SHINE, within=blade)
+    s.stroke([(106, 34), (190, 34)], [4, 0], EDGE, .8, within=blade)
+    outlined(s, [(28, 25), (92, 27), (92, 38), (28, 40)], HIDE, 4)
+    for x in range(36, 90, 11):
+        s.stroke([(x, 25), (x + 5, 40)], [3.5, 3.5], EDGE, .9)
+    outlined(s, [(90, 12), (101, 12), (101, 53), (90, 53)], BRASS, 3.5)
+    s.stroke([(93, 15), (93, 34)], [3, 2], (.96, .80, .42))
+    outlined(s, [18, 32.5] + ROUND * 9, BRASS, 3.5)
+    return s
+
+
+def dart():
+    s = Sheet(192, 48, 32)
+    for up in (-1, 1):
+        outlined(s, [(12, 24 + up * 17), (50, 24 + up * 13), (66, 24), (30, 24)], (.20, .30, .12) if up < 0 else (.13, .20, .08), 3)
+        for x in (24, 36, 48):
+            s.stroke([(x, 24 + up * 13), (x + 9, 24 + up * 3)], [2.6, 1.5], EDGE, .9)
+    outlined(s, [(28, 21), (118, 20.5), (118, 28), (28, 27.5)], WOOD, 3)
+    outlined(s, [(114, 16), (134, 18), (186, 24.5), (134, 31), (114, 33)], STEEL, 3)
+    s.stroke([(118, 20), (136, 21), (172, 24)], [0, 3.4, 0], SHINE)
+    s.shape([158, 24.5] + ROUND * [9, 4.5], (.42, .58, .12), .95)         # what it is dipped in
+    s.shape([168, 27] + ROUND * [3, 6], (.42, .58, .12), .95)
+    return s
+
+
+def hatchet():
+    s = Sheet(192, 192, 33)
+    turn = lambda p: np.asarray(p, float) @ np.array([[.707, .707], [-.707, .707]]) + [96, 96]  # noqa: E731
+    outlined(s, turn([(-92, -6), (52, -8), (52, 8), (-92, 7)]), WOOD, 5)
+    for x in range(-84, -36, 12):
+        s.stroke(turn([(x, -7), (x + 7, 7)]), [5, 5], (.13, .075, .05))
+    head = turn([(24, -16), (52, -16), (64, -52), (40, -72), (6, -66), (14, -34)])
+    inside = outlined(s, head, STEEL, 5)
+    s.shape(turn([(64, -52), (40, -72), (6, -66), (12, -56), (38, -61), (57, -46)]), (.74, .76, .80), within=inside)
+    s.stroke(turn([(61, -53), (40, -69), (10, -64)]), [0, 4.5, 0], SHINE, within=inside)
+    outlined(s, turn([(22, -17), (54, -17), (54, 17), (22, 17)]), (.24, .245, .27), 5)
+    s.stroke(turn([(27, -13), (49, -13)]), [4, 3], (.66, .68, .72))
+    return s
+
+
+def flask():
+    s = Sheet(160, 160, 34)
+    body = [74, 94] + ROUND * 44
+    neck = np.array([(80, 60), (98, 64), (108, 30), (92, 25)])
+    outlined(s, neck, (.42, .50, .47), 5)
+    outlined(s, np.array([(90, 27), (110, 32), (114, 17), (95, 12)]), WOOD, 5)
+    inside = outlined(s, body, (.30, .37, .34), 5.5)
+    s.shape([(20, 90), (54, 82), (90, 92), (130, 84), (130, 150), (20, 150)], (.27, .40, .06), within=inside)
+    s.shape([74, 106] + ROUND * [34, 25], (.42, .58, .10), .9, soft=3, within=inside)
+    for x, y, r in ((58, 100, 6), (84, 112, 8), (94, 96, 4.5), (66, 118, 4)):
+        s.shape([x, y] + ROUND * r, (.66, .80, .26), within=inside)
+        s.shape([x - r * .3, y - r * .3] + ROUND * r * .35, (.93, .98, .72), within=inside)
+    b = np.linspace(3.35, 4.75, 14)
+    s.stroke([74, 94] + 34 * np.column_stack([np.cos(b), np.sin(b)]), [0, 9, 7, 0], (.93, .98, .95))
+    return s
+
+
+def bomb():
+    s = Sheet(160, 160, 35)
+    inside = outlined(s, [72, 92] + ROUND * 45, (.145, .145, .165), 5.5)
+    s.shape([82, 104] + ROUND * 40, (.065, .065, .08), 1, soft=3, within=inside)
+    b = np.linspace(3.4, 4.9, 14)
+    s.stroke([72, 92] + 33 * np.column_stack([np.cos(b), np.sin(b)]), [0, 9, 7, 0], (.80, .82, .88))
+    outlined(s, np.array([(84, 54), (102, 62), (110, 45), (92, 37)]), (.24, .245, .27), 5)
+    s.stroke([(101, 41), (108, 26), (120, 22)], [8, 7, 6], EDGE)
+    s.stroke([(101, 41), (108, 26), (120, 22)], [4, 3.5, 3], (.66, .56, .40))
+    a = np.arange(14) / 14 * 6.283
+    star = np.where(np.arange(14) % 2 == 0, 26., 9.)[:, None] * np.column_stack([np.cos(a), np.sin(a)])
+    s.shape([126, 24] + star * .95, (1., .52, .10), .95, soft=1.2)
+    s.shape([126, 24] + star * .55, (1., .95, .74))
+    return s
+
+
+def hook():
+    s = Sheet(224, 112, 36)
+    line = np.column_stack([np.linspace(4, 92, 12), 56 + 5 * np.sin(np.linspace(0, 7, 12))])
+    s.stroke(line, [15, 15], EDGE)
+    s.stroke(line, [8.5, 8.5], (.50, .40, .26))
+    for k in range(1, 11):
+        s.stroke([line[k] + [-4, -5], line[k] + [4, 5]], [3, 3], EDGE)
+    b = np.linspace(-1.75, 2.35, 26)
+    bow = [158, 56] + np.column_stack([np.cos(b) * 44, np.sin(b) * 40])
+    s.stroke(np.concatenate([[(88, 24), (120, 18)], bow]), [15, 20, 22, 22, 18, 3], EDGE)
+    s.stroke(np.concatenate([[(90, 25), (120, 19)], bow[:-1]]), [6, 11, 13, 13, 9, 0], STEEL)
+    s.stroke(bow[2:19] - [3, 3], [0, 4.5, 4.5, 0], SHINE)
+    outlined(s, [88, 40] + ROUND * [13, 17], (.24, .245, .27), 5)
+    s.shape([88, 41] + ROUND * [6, 9], EDGE)
+    barb = np.array([bow[-1], bow[-1] + [6, -30], bow[-1] + [-20, -13]])
+    outlined(s, barb, STEEL, 4)
+    return s
+
+
+def brand():
+    s = Sheet(224, 112, 37)
+    d = s.dice
+    c = np.array([168., 58.])
+    for much, colour, wide in ((1., (.86, .16, .02), 1.), (.80, (1., .46, .05), .74), (.56, (1., .84, .34), .46)):
+        for k in range(9):                                                      # the flame lies back on its way
+            y = (k - 4) * 6.2 * wide
+            long = (150 - abs(k - 4) * 17) * much * d.uniform(.78, 1.)
+            line = np.column_stack([np.linspace(c[0] + 14, c[0] - long, 9), c[1] + y * np.linspace(1, 1.25, 9) + np.cumsum(d.normal(0, 1.7, 9))])
+            s.stroke(line, [21 * wide, 20 * wide, 12 * wide, 0], colour, .95, soft=1.)
+    outlined(s, np.array([(142, 43), (176, 42), (190, 51), (214, 53), (214, 64), (190, 66), (176, 74), (142, 73)]), (.16, .20, .10), 4.5)
+    s.stroke([(148, 48), (175, 47)], [0, 5, 0], (.74, .84, .52))
+    s.shape(np.array([(136, 40), (158, 46), (152, 58), (160, 70), (136, 76), (120, 58)]), (1., .70, .20), .92, soft=2.4)
+    return s
+
+
 if __name__ == '__main__':
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     made = {**{f'cut_{k}': cut(k + 3) for k in range(3)}, **{f'stab_{k}': stab(k + 5) for k in range(2)}, **{f'hole_{k}': hole(k + 7) for k in range(2)},
             **{f'bruise_{k}': bruise(k + 9) for k in range(2)}, 'burn_0': burn(11), 'burn_1': burn(12), 'ember_0': burn(11, True), 'ember_1': burn(12, True),
             **{f'blight_{k}': blight(k + 13) for k in range(2)}, 'ball': ball(), 'streak': streak(), **{f'smoke_{k}': smoke(k + 15) for k in range(3)},
-            'spark': spark(), 'drop': drop(), **{f'flash_{k}': flash(k + 18) for k in range(2)}, **{f'chip_{k}': chip(k + 20) for k in range(2)}, **{f'splinter_{k}': splinter(k + 23) for k in range(2)}}
+            'spark': spark(), 'drop': drop(), **{f'flash_{k}': flash(k + 18) for k in range(2)}, **{f'chip_{k}': chip(k + 20) for k in range(2)}, **{f'splinter_{k}': splinter(k + 23) for k in range(2)},
+            **{f.__name__: f() for f in (dagger, dart, hatchet, flask, bomb, hook, brand)}}
+    only = sys.argv[2:]
+    made = {name: sheet for name, sheet in made.items() if not only or name in only}
     for name, sheet in made.items():
         sheet.save(f'{out}/{name}.png')
     print(len(made), 'pictures,', sum(os.path.getsize(f'{out}/{n}.png') for n in made) >> 10, 'KB')

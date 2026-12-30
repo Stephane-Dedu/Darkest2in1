@@ -1391,13 +1391,14 @@ pictures of the mod's own code (`tools/standin`) and by tests.
     log names whose coroutine held a long frame up (28 Dec, MODLOG "Every page of paint once").
 
 ### The Highwayman's pilot (owner, 28 December 2026, 07:06 and 07:09: "dynamic combat")
-All of it is built for the Highwayman only, drawn in the stand-in, never seen in the game (MODLOG "The Highwayman's pilot"). The other heroes follow if he likes it.
+Built for the Highwayman first (MODLOG "The Highwayman's pilot"). He likes it (30 December, 05:58), so all of DD2's heroes have it now (MODLOG "Every hero's blow is seen to land").
 - [?] The blow: both stand still for a breath at the touch, and the body is thrown the way the weapon goes.
 - [?] The shot: a ball that is seen to fly from the pistol to the target; the pistol kicks.
 - [?] Marks that stay until the fight ends: cuts, stabs, bullet holes; burns and blight from whoever caused them.
 - [?] Different results: sparks on a shield when blocked, a chip out of the wall when missed; critical and killing blows stand longer.
 - [?] "for the dodge, maybe sideway would look better than matrix dodge" (11:02): whoever is missed steps aside, towards the player, and the blow goes by behind them.
-- [x] A short video of it with practice figures of our own (28 Dec, 11:02). His word on it is awaited.
+- [x] A short video of it with practice figures of our own (28 Dec, 11:02). His word: yes, for the others too (30 Dec, 05:58).
+- [?] The other fourteen heroes: their own weapons, fists and claws; daggers, darts, hatchets, hooks, flasks, bombs and burning bottles that are seen to fly; curses and light without a weapon.
 
 ### From the log of his session of 28 December 2026, 06:00 (build c7f7b7b)
 - [?] A fallen hero's panel with "-39973/28" life for a second after the fight: the panel turns to the next living hero at once.

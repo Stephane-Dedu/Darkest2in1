@@ -13,10 +13,10 @@ using UnityEngine;
 namespace DarkestDungeon3.Dd2;
 
 /// <summary>
-/// What is seen of a blow; so far the Highwayman's (the pilot of 28 December 2026). DD2 lands a blow with a cut of its camera: in the first
-/// frame the hero still winds up and the target is already hurt. Here the target stands as it stood until the blade or the ball is
-/// there; both hold still for a breath, and the body goes the way the weapon went (Core's BlowRules). A hit leaves its mark, a blocked
-/// one throws sparks, a shot that misses goes into the wall.
+/// What is seen of a hero's blow. DD2 lands a blow with a cut of its camera: in the first frame the hero still winds up and the target is
+/// already hurt. Here the target stands as it stood until the weapon, the ball or what is thrown is there; both hold still for a breath,
+/// and the body goes the way the weapon went (Core's BlowRules, which knows every skill). A hit leaves its mark, a blocked one throws
+/// sparks, a shot that misses goes into the wall.
 /// </summary>
 internal static class Blows
 {
@@ -39,7 +39,8 @@ internal static class Blows
     private sealed class Swing
     {
         public Stand By;
-        public BlowKind Kind;
+        public Blow Blow;
+        public BlowKind Kind => Blow.Kind;
         public string Skill;
         public int Frame;
         public float Clock = -1f, Side = 1f;
@@ -133,12 +134,13 @@ internal static class Blows
     /// <param name="share">The part of its whole life the blow took.</param>
     internal static void Strike(CombatActorBhv by, CombatActorBhv on, string skill, bool hit, bool crit, bool kill, bool blocked, float share, bool burns, bool blights)
     {
-        var kind = by == null ? BlowKind.None : BlowRules.KindOf(skill);
+        var blow = by == null ? default : BlowRules.Of(skill);
+        var kind = blow.Kind;
         if (!hit)
         {
             var gone = Of(on);
             if (gone.Frame != Time.frameCount) gone.Remember();
-            var miss = new Miss { On = gone, Begins = kind == BlowKind.Shot ? BlowRules.Levels * .6f : 0f, Wide = BlowRules.Sidestep(Tall(on)) };
+            var miss = new Miss { On = gone, Begins = BlowRules.Flies(kind) ? BlowRules.Levels * .6f : 0f, Wide = BlowRules.Sidestep(Tall(on)) };
             Misses.Add(miss);
             gone.Owner = miss;
         }
@@ -152,7 +154,7 @@ internal static class Blows
         var swing = Swings.LastOrDefault(s => s.By.Actor == by && s.Frame == Time.frameCount && s.Skill == skill);
         if (swing == null)
         {
-            Swings.Add(swing = new Swing { By = Of(by), Kind = kind, Skill = skill, Frame = Time.frameCount });
+            Swings.Add(swing = new Swing { By = Of(by), Blow = blow, Skill = skill, Frame = Time.frameCount });
             swing.By.Remember();
             swing.By.Owner = swing;
         }
@@ -160,7 +162,7 @@ internal static class Blows
         if (struck.Frame != Time.frameCount) struck.Remember();
         var (units, degrees) = BlowRules.Throw(kind, share, crit, blocked);
         var one = new Hit { On = struck, Lands = hit, Crit = crit, Kill = kill, Blocked = blocked, Share = share, Stands = BlowRules.Stands(kind, crit, kill), Units = units,
-            Degrees = degrees, Marks = BlowRules.Marks(kind, burns, blights).ToArray() };
+            Degrees = degrees, Marks = BlowRules.Marks(blow, burns, blights, hurts: share > 0f).ToArray() };
         swing.Hits.Add(one);
         if (hit) struck.Owner = one;
     }
@@ -226,10 +228,10 @@ internal static class Blows
         foreach (var hit in swing.Hits)
             if (hit.Lands && hit.On.Owner == hit && hit.On.There) hit.On.Meet();
         if (begins) Aim(swing, camera);
-        if (swing.Kind == BlowKind.Shot && !swing.Fired)
+        if (BlowRules.Flies(swing.Kind) && !swing.Fired)
         {
             foreach (var hit in swing.Hits)
-                if (!hit.Lands) Seek(hit, swing.Way, camera, Mathf.CeilToInt(MostLooks * step / BlowRules.Levels));
+                if (!hit.Lands && BlowRules.Scars(swing.Blow.Flies)) Seek(hit, swing.Way, camera, Mathf.CeilToInt(MostLooks * step / BlowRules.Levels));
             if (swing.Clock >= BlowRules.Levels) Shoot(swing, camera);
         }
 
@@ -285,8 +287,8 @@ internal static class Blows
         var towards = swing.Hits.Aggregate(Vector3.zero, (sum, hit) => sum + hit.On.Actor.transform.position - from);
         swing.Side = Vector3.Dot(towards, right) < 0f ? -1f : 1f;
         swing.Way = right * swing.Side;
-        if (swing.Kind == BlowKind.Shot) return;
-        Follow(swing);
+        if (BlowRules.Flies(swing.Kind)) return;
+        if (swing.Kind != BlowKind.Force) Follow(swing);
         foreach (var hit in swing.Hits)
         {
             hit.At = BlowRules.Swing;
@@ -305,26 +307,27 @@ internal static class Blows
 
     private static float Half(CombatActorBhv actor) => SeenBody.BodiesOf(actor).Select(body => body.bounds.extents.x).DefaultIfEmpty(.35f).Max();
 
-    // The pistol points at them now: it fires.
+    // The pistol points at them now: it fires. Or the arm is stretched out: the hand lets go.
     private static void Shoot(Swing swing, Camera camera)
     {
         swing.Fired = true;
         if (swing.By.Owner == swing) swing.By.Show(1f);
-        var muzzle = Muzzle(swing);
-        Fire(muzzle, swing.Way);
-        var (balls, apart) = BlowRules.Load(swing.Skill);
+        var muzzle = swing.Kind == BlowKind.Shot ? Muzzle(swing) : Limb(swing, hands: true) is { } hand ? hand.position : swing.By.Actor.transform.position + Vector3.up * 1.25f + swing.Way * .45f;
+        if (swing.Kind == BlowKind.Shot) Fire(muzzle, swing.Way);
+        int balls = swing.Blow.Count;
+        float apart = swing.Blow.Apart;
         foreach (var hit in swing.Hits)
         {
             var chest = Chest(hit.On.Actor);
             if (hit.Lands) hit.Aim = hit.Blocked && Shield(hit, swing.Way) is { } shield ? shield : chest + camera.transform.up * Roll(-.08f, .10f);
             else if (hit.Wall == null) hit.Aim = chest + swing.Way * 7f + camera.transform.up * Roll(.4f, 1.6f) + camera.transform.forward * 9f;
-            float flies = BlowRules.Flies(Vector3.Distance(muzzle, hit.Aim));
+            float flies = BlowRules.Flies(Vector3.Distance(muzzle, hit.Aim), swing.Kind);
             hit.At = swing.Clock + flies;
             int number = Mathf.Max(1, Mathf.CeilToInt((float)balls / swing.Hits.Count));
             // A ball that misses goes by behind them: on the same line of the picture, only farther away.
             var from = hit.Lands ? muzzle : Vector3.LerpUnclamped(camera.transform.position, muzzle, Behind);
             for (int i = 0; i < number; i++)
-                Ball(from, hit.Aim + camera.transform.up * (apart * Spread(i, number)) + swing.Way * (apart * .4f * Roll(-1f, 1f)), flies, behind: !hit.Lands);
+                Send(swing.Blow.Flies, from, hit.Aim + camera.transform.up * (apart * Spread(i, number)) + swing.Way * (apart * .4f * Roll(-1f, 1f)), flies, swing.Side, behind: !hit.Lands);
         }
     }
 
@@ -381,21 +384,53 @@ internal static class Blows
         return end.Aggregate(Vector3.zero, (sum, point) => sum + point) / end.Count;
     }
 
-    // The way the point of the blade takes from the wind-up to DD2's pose of the blow. The point is what is farthest from every joint.
+    // The way that what strikes takes from the wind-up to DD2's pose of the blow: the point of a weapon, or a fist, a foot, a claw.
     private static void Follow(Swing swing)
     {
-        swing.By.Show(0f);
-        if (swing.By.Carries("wpn_blade") is not { } blade || !Tell(blade)) return;
-        var joints = blade.bones.Where(bone => bone != null).Select(bone => bone.position).ToArray();
-        if (joints.Length == 0) return;
-        int tip = Enumerable.Range(0, Points.Count).OrderByDescending(i => joints.Min(joint => (joint - Points[i]).sqrMagnitude)).First();
-        for (int i = 0; i <= 10; i++)
+        swing.By.Show(1f);
+        var (weapon, tip) = swing.Blow.Bare ? default : Weapon(swing);
+        var limb = weapon == null ? Limb(swing) : null;
+        for (int i = 0; i <= 10 && (weapon != null || limb != null); i++)
         {
             swing.By.Show(i / 10f);
-            if (Tell(blade)) swing.Path.Add(Points[tip]);
+            if (weapon == null) swing.Path.Add(limb.position);
+            else if (Tell(weapon)) swing.Path.Add(Points[tip]);
         }
         swing.By.Show(0f);
     }
+
+    // Of the weapons in their hands the one that reaches farthest towards them in the pose of the blow, and its point: what is far from every joint, and of two ends the one that goes ahead.
+    private static (SkinnedMeshRenderer Weapon, int Tip) Weapon(Swing swing)
+    {
+        (SkinnedMeshRenderer Weapon, int Tip) best = default;
+        float reach = float.MinValue;
+        foreach (var part in swing.By.Weapons())
+        {
+            var joints = part.bones.Where(bone => bone != null).Select(bone => bone.position).ToArray();
+            if (joints.Length == 0 || !Tell(part)) continue;
+            var far = new float[Points.Count];
+            float farthest = 0f;
+            for (int i = 0; i < far.Length; i++)
+            {
+                var point = Points[i];
+                far[i] = float.MaxValue;
+                foreach (var joint in joints) far[i] = Mathf.Min(far[i], (joint - point).sqrMagnitude);
+                farthest = Mathf.Max(farthest, far[i]);
+            }
+            for (int i = 0; i < far.Length; i++)
+            {
+                if (far[i] < farthest * .75f) continue;
+                float ahead = Vector3.Dot(Points[i], swing.Way);
+                if (ahead <= reach) continue;
+                reach = ahead;
+                best = (part, i);
+            }
+        }
+        return best;
+    }
+
+    // Of their hands and feet the one that reaches farthest towards them.
+    private static Transform Limb(Swing swing, bool hands = false) => swing.By.Limbs(hands).OrderByDescending(bone => Vector3.Dot(bone.position, swing.Way)).FirstOrDefault();
 
     // Where the points of something carried are in the world now, in Points.
     private static bool Tell(SkinnedMeshRenderer part)
@@ -425,18 +460,19 @@ internal static class Blows
         }
         var seen = new SeenBody(hit.On.Actor, camera);
         if (seen.Parts.Count == 0) { Splash(swing, hit, hit.Aim); return; }
-        var (at, along) = swing.Kind == BlowKind.Shot ? (seen.On(hit.Aim, out _), Vector2.right) : Where(swing, hit, seen);
+        bool aimed = BlowRules.Flies(swing.Kind) || swing.Kind == BlowKind.Force;
+        var (at, along) = aimed ? (seen.On(hit.Aim, out _), Vector2.right) : Where(swing, hit, seen);
         if (!seen.Touch(ref at, out float deep)) { Splash(swing, hit, hit.Aim); return; }
         Splash(swing, hit, seen.World(at, deep));
         if (hit.Blocked) return;
-        var (balls, apart) = BlowRules.Load(swing.Skill);
-        int number = swing.Kind == BlowKind.Shot ? Mathf.Max(1, Mathf.CeilToInt((float)balls / swing.Hits.Count(h => h.Lands))) : 1;
+        float apart = swing.Blow.Apart;
+        int number = BlowRules.Flies(swing.Kind) ? Mathf.Max(1, Mathf.CeilToInt((float)swing.Blow.Count / swing.Hits.Count(h => h.Lands))) : 1;
         for (int i = 0; i < number; i++)
         {
             var place = at + new Vector2(apart * .5f * Roll(-1f, 1f), apart * Spread(i, number));
             if (i > 0 && !seen.Touch(ref place, out deep)) continue;
             foreach (var mark in hit.Marks)
-                if (i == 0 || mark == MarkKind.Hole) BodyMarks.Leave(hit.On.Actor, seen, mark, place, deep, along, hit.Share, hit.Crit);
+                if (i == 0 || mark is MarkKind.Hole or MarkKind.Stab) BodyMarks.Leave(hit.On.Actor, seen, mark, place, deep, along, hit.Share, hit.Crit);
         }
     }
 
@@ -488,9 +524,18 @@ internal static class Blows
             Air.Add("spark", new Flecks.Fleck { At = muzzle, Moves = way * Roll(2.5f, 5f) + Vector3.up * Roll(-1f, 1.3f), Size = Roll(.016f, .026f), Long = 4f, Falls = 7f, Slows = 2f, Lives = Roll(.08f, .2f), Paint = Color.white });
     }
 
-    private static void Ball(Vector3 from, Vector3 to, float seconds, bool behind)
+    // What flies from the pistol or the hand, larger than life, with a streak behind it.
+    private static void Send(string what, Vector3 from, Vector3 to, float seconds, float side, bool behind)
     {
         var moves = (to - from) / seconds;
+        if (what != "ball")
+        {
+            var (size, length, turns, glows) = BlowRules.Looks(what);
+            Air.Add("streak", new Flecks.Fleck { At = from - moves.normalized * .28f, Moves = moves, Size = .06f, Long = 7f, Lives = seconds, Waits = .006f, Paint = new Color(1f, 1f, 1f, .5f), Stays = true, Behind = behind });
+            Air.Add(what, new Flecks.Fleck { At = from, Moves = moves, Size = size, Long = length, Turn = length > 0f ? 0f : Roll(0f, 360f), Turns = -turns * side, Lives = seconds + .001f,
+                Paint = new Color(1f, 1f, 1f, 5f), Lit = !glows, Behind = behind }, 3005);
+            return;
+        }
         Air.Add("streak", new Flecks.Fleck { At = from - moves.normalized * .30f, Moves = moves, Size = .085f, Long = 8f, Lives = seconds, Waits = .006f, Paint = new Color(1f, 1f, 1f, .85f), Stays = true, Behind = behind });
         Air.Add("ball", new Flecks.Fleck { At = from, Moves = moves, Size = .13f, Lives = seconds + .001f, Paint = new Color(1f, 1f, 1f, 5f), Behind = behind }, 3005);
     }
@@ -508,7 +553,9 @@ internal static class Blows
             }
             return;
         }
-        int drops = Mathf.RoundToInt(6f + 16f * Mathf.Clamp01(hit.Share * 2f)) + (hit.Crit ? 6 : 0);
+        // No wound, no blood: fire, light, a flask and a curse have DD2's own show.
+        if (!hit.Marks.Any(mark => mark is not (MarkKind.Burn or MarkKind.Blight))) return;
+        int drops = Mathf.RoundToInt((6f + 16f * Mathf.Clamp01(hit.Share * 2f)) * (swing.Kind == BlowKind.Blunt ? .5f : 1f)) + (hit.Crit ? 6 : 0);
         for (int i = 0; i < drops; i++)
             Air.Add("drop", new Flecks.Fleck { At = at, Moves = swing.Way * Roll(.6f, 4.6f) + Vector3.up * Roll(-.6f, 2.7f), Size = Roll(.022f, .056f), Long = Roll(1.2f, 2.4f), Falls = 9.5f, Slows = 1.1f,
                 Lives = Roll(.22f, .55f), Waits = hit.Stands * .35f, Paint = Color.white, Lit = true, Stays = true }, FightDark.MonstersQueue);

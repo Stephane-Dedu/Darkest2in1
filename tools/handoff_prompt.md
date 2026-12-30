@@ -58,7 +58,7 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 3. Lairs and more rooms are made (30 December, `tools/artkit/lairs.py`, `rooms.py`) and shown to the owner; they are installed once he has said yes, packs and DLL together. Then more halls, and the Sluice's own places.
 4. The brigands' attack on the town. DD1's rules still missing: trinkets against one kind of monster and for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`, "monsterType"), experienced recruits
    with trained skills and steel, a town that stands still when a quest did not count.
-5. The pilot's blows for the other heroes, if the owner likes them.
+5. The pilot's blows are there for all of DD2's heroes (30 December, `BlowRules.Skills`). Watch the first fight with a Plague Doctor or Runaway: is the flask seen twice?
 6. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY).
 7. The owner's later ideas: Haunting Memories, Faded Memory, DD2's shop supplies on curios, inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant.
 

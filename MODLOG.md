@@ -14194,3 +14194,18 @@ the upgrade of low quality textures and new backgrounds". Every region had five 
 - **Without the packages** (`tools/artkit/offline`): stand-ins of our own for UnityPy, lz4, etcpak, xatlas and texture2ddecoder, for a machine that may not install any. Put the folder on `PYTHONPATH`; it needs numpy, Pillow and gcc.
   `xatlas.add_mesh` is missing, so objects (`bake.py`) still want the real one.
 - Tests: `SceneCastTests` (a lair is shown to nobody else; every boss of a region has a place of his own). Not seen in the game. Check there: heroes and bosses against the new floors, the gates at the sides, frame times.
+
+## 30 December 2026 · Every hero's blow is seen to land (branch claude/bosses-3d)
+
+The owner, 05:58, asked whether the other heroes get the Highwayman's hit effects too: "yes".
+
+- **One table of blows** (`BlowRules.Skills`): what each skill of DD2's fifteen heroes is to look at. Cut, stab, blunt and shot as before; new are **thrown** (something leaves the hand and flies there) and **force** (a curse,
+  a shout, light, what comes out of the ground: nothing of ours is seen on the way, DD2 has its own show). Paths and training follow the ordinary name. Left out: what only marks, lures or prepares.
+- **What strikes** is found instead of named: of the weapons a hero holds (`msh_<hero>_wpn_...`) the one that reaches farthest towards the target in DD2's pose of the blow, and its point. A fist, a boot and the Abomination's
+  claws are the bone of a hand or foot that reaches farthest.
+- **Thrown**: dagger, dart, hatchet, hook, flask, bomb, burning bottle (seven pictures of our own, `tools/artkit/blows.py`, `data/blows`). Those with a point fly it first, the others turn over and over. A dagger, a dart or a hatchet that misses
+  takes its chip out of the wall behind, as a ball does; a flask is only gone.
+- **What stays** follows the skill: a flask leaves no hole but its blight, light burns, a demon's hand bruises, rain of the Flagellant's blood cuts. What takes no life (a shove, a shout) leaves no wound and throws no blood; blunt weapons throw half as much.
+- Sir Vilhelm's and the Shieldbreaker's skills are seen as the ones whose gestures they borrow (`Dd1SkillToDd2.BaseOf`); she only stabs, for she holds a spear. Where neither has a body of DD2's bones, nothing is shown, as before.
+- Tests: `BlowRulesTests` (each hero strikes, whatever flies has a picture, weapons and hands are told by DD2's own names). **Compiled on the PC only.** Never seen in the game. Check there: that the Plague Doctor's flask and the Runaway's
+  bottle are not seen twice (DD2 has a prop in the hand), the reach of two-handed weapons, the Abomination in both forms.

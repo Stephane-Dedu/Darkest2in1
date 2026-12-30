@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Combat;
+using DarkestDungeon3.Core.Presentation;
 using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
@@ -91,6 +93,13 @@ internal sealed class Stand
         for (int i = 0; i < _bones.Length; i++)
             if (_bones[i] != null) (_bones[i].localPosition, _bones[i].localRotation) = (_placesNow[i], _turnsNow[i]);
     }
+
+    /// <summary>What they hold that strikes.</summary>
+    internal IEnumerable<SkinnedMeshRenderer> Weapons() => Actor == null ? Enumerable.Empty<SkinnedMeshRenderer>() : Actor.GetComponentsInChildren<SkinnedMeshRenderer>()
+        .Where(part => part.enabled && !part.forceRenderingOff && part.sharedMesh != null && BlowRules.IsWeapon(part.sharedMesh.name));
+
+    /// <summary>The bones of their hands and feet, or of the hands alone.</summary>
+    internal IEnumerable<Transform> Limbs(bool hands) => _bones.Where(bone => bone != null && BlowRules.IsLimb(bone.name, hands));
 
     /// <summary>One of the things they carry, by a part of its name.</summary>
     internal SkinnedMeshRenderer Carries(string what) => Actor == null ? null : Actor.GetComponentsInChildren<SkinnedMeshRenderer>()
