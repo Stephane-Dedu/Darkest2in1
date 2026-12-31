@@ -82,6 +82,26 @@ public class BossBonesTests
     }
 
     [Fact]
+    public void Its_contour_is_as_wide_everywhere_and_does_not_come_apart_at_a_hard_edge()
+    {
+        // Two leaves that meet in one line, each with a normal of its own.
+        var model = Figure();
+        var skin = model.Primitives[0];
+        skin.Positions = new[] { 0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f };
+        skin.Normals = new[] { 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f };
+        (skin.Uv, skin.Joints, skin.Triangles) = (new float[12], new int[24], new[] { 0, 1, 2, 3, 4, 5 });
+        skin.Weights = Enumerable.Range(0, 24).Select(i => i % 4 == 0 ? 1f : 0f).ToArray();
+        var life = new BossBones(model, BossScore.Parse(Moves));
+        var at = new float[18];
+        life.Step(0f);
+        life.Shape(0, 6, at);
+        for (int v = 0; v < 6; v++)
+            Assert.InRange(MathF.Sqrt(Enumerable.Range(v * 3, 3).Sum(i => (life.Contour[i] - at[i]) * (life.Contour[i] - at[i]))), BossBones.Line * .99f, BossBones.Line * 1.01f);
+        for (int i = 0; i < 6; i++) Assert.Equal(life.Contour[i], life.Contour[i + 9], 5);
+        Assert.NotEqual(life.Normals[2], life.Normals[11], 2);
+    }
+
+    [Fact]
     public void The_blow_is_there_with_the_camera_and_stays_until_it_leaves()
     {
         var film = new Film().Play(.5f).Do("ready_melee", "attack_melee").Play(1f);

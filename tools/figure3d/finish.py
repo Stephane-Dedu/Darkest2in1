@@ -1,0 +1,379 @@
+"""The DD2 finish: a painted part as DD2's own artists would leave it.
+
+DD2's two pages are of another kind than DD1's drawings. The ink is cut, not brushed: hard edges, and from the shaded side of every form tapered slashes
+that run with it; the lit side stays clean and has a thin bright edge. The colour under it is dark and painted: warm where the light falls,
+cool where it does not, and black areas keep a dark colour, so that a cut in them shows cloth and not a hole. Seams, hems and whatever
+touches something else has a line.
+
+    python do.py <folder> finish [names]     after paint and export: every part once more, two minutes; without paint's own time only if nothing was painted since
+
+The figure's coat.py says what each part is made of: FINISH = [('how a name starts', 'cloth', {changes}), ...], the first that fits. What it writes are the
+exported figure's own pages, out/<name>_colour.png and _ink.png; the ones before are kept beside them as drawn_colour.png and drawn_ink.png.
+
+`Finish(part, stuff, ...).pages()` works on the surface, in centimetres: a part is what painter.Look holds (see keep()), a stuff one of STUFFS."""
+import os
+import pickle
+import time
+
+import paths  # noqa: F401
+import cv2
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+import paint
+import painter
+import soft
+
+unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)  # noqa: E731
+smooth = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))  # noqa: E731
+A = np.radians(-55.)                                     # whence the fight sees them, and the light it has there (BossPaint.Light)
+SIDE, SEEN = np.array([np.cos(A), 0, -np.sin(A)]), np.array([np.sin(A), 0, np.cos(A)])
+KEY = unit(.45 * SIDE + np.array([0, .62, 0]) + .64 * SEEN)
+
+RED = [(15, 8, 17), (36, 12, 23), (68, 17, 27), (102, 28, 32), (136, 52, 44)]
+STUFFS = {
+    # colours from shade to light; edge: the bright line; slash: how far, how wide, how close together the cuts are (cm); folds: long cuts for each square metre, in the light and in the dark
+    'cloth': dict(hues=RED, edge=(176, 98, 78), slash=(8., 1.2, 2.5), folds=(22, 46), long=(9, 26), soft=.30, own=.14),
+    'leather': dict(hues=[(18, 8, 15), (44, 13, 21), (80, 21, 28), (114, 35, 35), (150, 66, 52)], edge=(172, 104, 86), slash=(3.6, .85, 1.7), deep=3.4, folds=(16, 40), long=(4, 10), soft=.16, own=.2),
+    'iron': dict(hues=[(12, 15, 23), (31, 38, 48), (56, 65, 74), (96, 106, 111), (156, 165, 163)], edge=(192, 199, 192), slash=(2.4, .6, 1.2), folds=(0, 0), long=(2, 5), soft=.12, own=.0, metal=1.),
+    'brass': dict(hues=[(18, 19, 21), (43, 44, 35), (80, 77, 51), (126, 118, 76), (186, 175, 119)], edge=(222, 212, 160), slash=(4.5, .9, 1.7), folds=(0, 30), long=(4, 9), soft=.16, own=.15, metal=.45),
+    'wood': dict(hues=[(20, 11, 12), (50, 25, 18), (92, 48, 25), (140, 82, 42), (190, 126, 72)], edge=(222, 170, 116), slash=(3., .7, 1.3), folds=(60, 60), long=(3, 9), soft=.13, own=.15),
+    'paper': dict(hues=[(34, 25, 25), (76, 58, 45), (116, 95, 67), (150, 128, 90), (184, 164, 120)], edge=(208, 192, 150), slash=(0, 0, 1), folds=(0, 0), long=(4, 9), soft=.07, own=.2),
+    'skin': dict(hues=[(33, 20, 25), (72, 48, 43), (115, 85, 68), (156, 126, 98), (202, 177, 143)], edge=(224, 206, 176), slash=(1.6, .42, .85), folds=(0, 0), long=(2, 4), soft=.12, own=.2),
+    'meat': dict(hues=[(28, 8, 15), (70, 15, 21), (120, 36, 33), (166, 82, 64), (214, 162, 130)], edge=(232, 196, 166), slash=(3., .8, 1.5), folds=(0, 0), long=(3, 7), soft=.16, own=.35),
+}
+
+
+def lines_of(P, F, crease=52.):
+    """Points along the hems and sharp edges of a mesh, half a centimetre apart."""
+    _, one = np.unique(np.round(P, 3), axis=0, return_inverse=True)
+    f = one.reshape(-1)[F]
+    keep = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
+    f, F = f[keep], F[keep]
+    n = unit(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]))
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    at = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    t = np.tile(np.arange(len(f)), 3)
+    key = np.sort(e, 1) @ np.array([len(P) + 1, 1])
+    order = np.argsort(key, kind='stable')
+    key, at, t = key[order], at[order], t[order]
+    first = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
+    many = np.diff(np.r_[first, len(key)])
+    two = first[many == 2]
+    sharp = two[(n[t[two]] * n[t[two + 1]]).sum(1) < np.cos(np.radians(crease))]
+    out = []
+    for i in np.r_[first[many == 1], sharp]:
+        a, b = P[at[i, 0]], P[at[i, 1]]
+        out.append(a + (b - a) * np.linspace(0, 1, max(2, int(np.linalg.norm(b - a) / .4) + 1))[:, None])
+    return np.concatenate(out) if out else np.zeros((0, 3))
+
+
+class Finish:
+    def __init__(s, d, stuff, lines=None, others=None, seed=0, low=.62, text=False):
+        """d: the part. lines: points of its hems and creases (as modelled). others: a tree of everybody else's surface (as it stands).
+        low: how dark the feet are."""
+        s.d, s.m, s.cm, s.text, s.low = d, stuff, d['step'], text, low
+        s.rng = np.random.default_rng(seed)
+        s.seed = seed
+        on = d['on']
+        s.pad = p = min(d['w'] // 2, int(12 / s.cm)) if d['wrap'] else 0
+        round_ = lambda a: np.pad(a, ((0, 0), (p, p)) + ((0, 0),) * (a.ndim - 2), mode='wrap') if p else a  # noqa: E731
+        s.near = ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True) if not on.all() else None
+
+        def full(v):
+            a = np.zeros(on.shape + v.shape[1:], np.float32)
+            a[on] = v
+            return round_(a if s.near is None else a[s.near[0], s.near[1]])
+
+        s.N, s.P, s.sky = full(d['N']), full(d['P']), full(d['sky'])
+        s.Q = full(d['Q'])
+        s.rgb, s.ink = (round_(a if s.near is None else a[s.near[0], s.near[1]]) for a in (d['rgb'], d['ink']))
+        s.h, s.w = s.ink.shape
+        s.lines, s.others = lines, others
+        s.y, s.x = (np.indices((s.h, s.w), np.float32) * s.cm)
+
+    def blur(s, a, cm):
+        return cv2.GaussianBlur(a.astype(np.float32), (0, 0), max(.4, cm / s.cm), borderType=cv2.BORDER_REPLICATE)
+
+    # ---- where the light is ----
+    def measured(s):
+        m = s.m
+        K = s.blur(s.ink, m['soft'])
+        B = (K > .5).astype(np.uint8)
+        if not s.text:                                                       # no crumbs: DD2's knife leaves none
+            for v in (0, 1):
+                n, lab, st, _ = cv2.connectedComponentsWithStats((B == v).astype(np.uint8), connectivity=4)
+                small = st[:, cv2.CC_STAT_AREA] < (.9 if m['slash'][1] > 1 else .35) / s.cm ** 2
+                small[0] = False
+                B[small[lab]] = 1 - v
+        s.B = B.astype(bool)
+        s.lit, s.dark = cv2.distanceTransform(B, cv2.DIST_L2, 5) * s.cm, cv2.distanceTransform(1 - B, cv2.DIST_L2, 5) * s.cm
+        s.d = s.lit - s.dark
+        g = s.blur(s.d, .5)
+        s.gy, s.gx = np.gradient(g)
+        n = np.maximum(np.hypot(s.gx, s.gy), 1e-6)
+        s.gx, s.gy = s.gx / n, s.gy / n
+        Py, Px = np.gradient(s.P, axis=(0, 1))
+        lx, ly = (Px @ KEY), (Py @ KEY)
+        n = np.maximum(np.hypot(lx, ly), 1e-6)
+        s.lx, s.ly = s.blur(lx / n, 1.5), s.blur(ly / n, 1.5)
+        s.side = s.blur(s.gx * s.lx + s.gy * s.ly, .5)                       # > 0: the black lies on the side the light does not come from
+        k = int(5 / s.cm) | 1
+        s.room = cv2.dilate(s.lit, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+        s.ndl = s.N @ KEY
+        # which way the forms run: along the edges of the drawing, and where there are none, down the part
+        gy, gx = np.gradient(s.blur(s.ink, .8))
+        a, b, c = s.blur(gx * gx, 3.), s.blur(gx * gy, 3.), s.blur(gy * gy, 3.)
+        calm = np.percentile(a + c, 60) + 1e-9
+        hang = -1 if m.get('hangs') else 1                                   # a sleeve's folds hang from the arm, across the part; all others run down it
+        s.way = .5 * np.arctan2(2 * b, a - c + hang * calm * 1.1) + np.pi / 2
+        return s
+
+    def combed(s, fine, far, seed):
+        """Brush marks that run with the forms, -.5 to .5: noise drawn out along the way."""
+        rng = np.random.default_rng(seed)
+        n = cv2.resize(rng.random((max(2, int(s.h * s.cm / fine)), max(2, int(s.w * s.cm / fine))), np.float32), (s.w, s.h), interpolation=cv2.INTER_CUBIC)
+        y0, x0 = np.indices((s.h, s.w), np.float32)
+        v0, total, step = np.stack([np.cos(s.way), np.sin(s.way)], -1).astype(np.float32), n.copy(), max(1., far / s.cm / 20)
+        for sign in (-1, 1):
+            x, y, go = x0.copy(), y0.copy(), v0 * sign
+            for _ in range(10):
+                x, y = x + go[..., 0] * step, y + go[..., 1] * step
+                v = cv2.remap(v0, x, y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)
+                go = v * np.where((v * go).sum(-1, keepdims=True) < 0, -1, 1).astype(np.float32)
+                total += cv2.remap(n, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        a, b = np.percentile(total, (3, 97))
+        return np.clip((total - a) / max(b - a, 1e-6), 0, 1) - .5
+
+    # ---- the knife ----
+    def _along(s):
+        """How far along the edge the nearest place of it lies, cm, for every dot."""
+        run = np.zeros((s.h, s.w), np.float32)
+        got = np.zeros((s.h, s.w), bool)
+        lines, _ = cv2.findContours((~s.B).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+        for i, c in enumerate(lines):
+            c = c[:, 0]
+            if len(c) < 5:
+                continue
+            q = ndimage.uniform_filter1d(c.astype(np.float32), min(9, len(c)), axis=0, mode='wrap')
+            t = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))] * s.cm
+            run[c[:, 1], c[:, 0]], got[c[:, 1], c[:, 0]] = t + 977. * i, True
+        if not got.any():
+            return run
+        i = ndimage.distance_transform_edt(~got, return_distances=False, return_indices=True)
+        return run[i[0], i[1]]
+
+    def cuts(s):
+        far, wide, step = s.m['slash']
+        ink = np.clip(s.d / s.cm + .5, 0, 1)
+        if far <= 0:
+            return ink
+        t = s._along()
+        table = np.random.default_rng(s.seed + 5).random((4, 4096)).astype(np.float32)
+
+        def teeth(depth, reach, wide, step, lean, shift):
+            u = (t + depth * lean) / step + shift
+            u = u + .35 * paint.noise(t / step / 1.7, np.zeros_like(t), s.seed + 3).astype(np.float32)
+            k = np.floor(u)
+            i = k.astype(np.int64) % 4096
+            long_ = reach * (.35 + .65 * table[0, i] ** 1.3)
+            half = wide * (.65 + .5 * table[1, i]) * .5 * np.clip(1 - depth / np.maximum(long_, .05), 0, 1) ** .85
+            return np.where(half > 1e-4, (half - np.abs(u - k - .5) * step) / s.cm, -9.)               # > 0 in the tooth
+        shaded = smooth(s.side, .02, .35)
+        reach = np.minimum(far, s.room * 1.5) * shaded
+        black = teeth(np.maximum(s.lit, 0), reach, wide, step, .55, 0.)
+        ink = np.where(s.B, np.minimum(ink, np.clip(.5 - black, 0, 1)), ink)
+        pale = teeth(np.maximum(s.dark, 0), np.minimum(far * .5, s.room * .9 + .4) * (.25 + .75 * shaded), wide * .62, step, -.55, .5)
+        return np.where(~s.B, np.maximum(ink, np.clip(pale + .5, 0, 1)), ink)
+
+    def _strokes(s, many, long_, wide, where, ink):
+        """Long cuts that run with the forms. where: how likely a place is."""
+        area = s.h * s.w * s.cm ** 2 / 1e4
+        n = s.rng.poisson(many * area)
+        out = np.zeros((s.h, s.w), np.uint8)
+        w = np.maximum(where, 0).reshape(-1)
+        if not n or w.sum() <= 0:
+            return out
+        cum = np.cumsum(w, dtype=np.float64)
+        at = np.searchsorted(cum, s.rng.random(n) * cum[-1])
+        for y, x in zip(*np.divmod(at, s.w)):
+            L, W, bend = s.rng.uniform(*long_) / s.cm, s.rng.uniform(.6, 1.15) * wide / s.cm, s.rng.normal(0, .004)
+            pts = []
+            for way in (-1, 1):
+                q, go, line = np.array([x, y], float), None, []
+                for k in range(int(L / 2 / 2)):
+                    i, j = int(np.clip(q[1], 0, s.h - 1)), int(np.clip(q[0], 0, s.w - 1))
+                    a = s.way[i, j]
+                    v = np.array([np.cos(a), np.sin(a)])
+                    go = v * way * (1 if v[1] >= 0 else -1) if go is None else unit(go * .8 + v * (1 if v @ go > 0 else -1) * .2)
+                    go = go + np.array([-go[1], go[0]]) * bend
+                    q = q + go * 2
+                    if not (0 <= q[0] < s.w and 0 <= q[1] < s.h) or where[int(q[1]), int(q[0])] <= 0:
+                        break
+                    line.append(q)
+                pts = pts[::-1] + line if way < 0 else pts + line
+                pts = pts[::-1] if way < 0 and False else pts
+                if way < 0:
+                    pts = line[::-1] + [np.array([x, y], float)]
+            if len(pts) < 5:
+                continue
+            p = np.array(pts)
+            v = unit(np.gradient(p, axis=0))
+            u = np.linspace(0, 1, len(p))
+            half = (W / 2 * np.minimum(1, len(p) * 2 / (L * .5)) * np.sin(np.pi * u ** .62) ** .9)[:, None]
+            nrm = np.stack([-v[:, 1], v[:, 0]], 1)
+            poly = np.concatenate([p + nrm * half, (p - nrm * half)[::-1]])
+            cv2.fillPoly(out, [np.round(poly * 16).astype(np.int32)], 255, lineType=cv2.LINE_AA, shift=4)
+        return out
+
+    def pages(s):
+        s.measured()
+        m, cm = s.m, s.cm
+        ink = s.cuts()
+        dark_folds = np.zeros_like(ink)
+        if m['folds'][0]:
+            k = s._strokes(m['folds'][0], m['long'], m['slash'][1] * .62, (s.lit > 1.) * (1.2 - s.ndl), ink) / 255.
+            ink = np.minimum(ink, 1 - k)
+        if m['folds'][1]:
+            open_ = (s.dark > m['slash'][1] * .8) * (s.dark < m.get('deep', 99.)) * np.clip(s.sky * 1.2 - .1, 0, 1) * np.clip(.55 + s.ndl, .08, 1) ** 1.5
+            dark_folds = s._strokes(m['folds'][1], (m['long'][0] * 1.2, m['long'][1] * 1.5), m['slash'][1] * .75, open_, ink) / 255.
+            ink = np.maximum(ink, dark_folds)
+
+        # hems, creases, and what touches something else
+        edge = np.full((s.h, s.w), 99., np.float32)
+        if s.lines is not None and len(s.lines):
+            edge = cKDTree(s.lines).query(s.Q.reshape(-1, 3), workers=2, distance_upper_bound=6.)[0].reshape(s.h, s.w).astype(np.float32)
+            edge = np.minimum(edge, 99.)
+        thick = m.get('line', {'cloth': .85, 'leather': .7}.get(m.get('name'), .55) if not s.text else .5)
+        wob = .7 + .6 * paint.noise(s.x / 5., s.y / 5., s.seed + 8).astype(np.float32)
+        if thick > 0:
+            ink = np.minimum(ink, np.clip((edge - thick * wob) / cm + .5, 0, 1))
+        touch = np.full_like(edge, 99.)
+        if s.others is not None:
+            touch = np.minimum(s.others.query(s.P.reshape(-1, 3), workers=2, distance_upper_bound=8.)[0].reshape(s.h, s.w), 99.).astype(np.float32)
+            ink = np.minimum(ink, np.clip((touch - (0. if m.get('small') else .55) * wob) / cm + .5, 0, 1)) if not m.get('small') else ink
+
+        # ---- colour ----
+        light = s.rgb @ np.array([.30, .59, .11], np.float32)
+        own = s.blur(light, .25) - s.blur(np.where(s.B, light, s.blur(light * s.B, 3.) / np.maximum(s.blur(s.B, 3.), .05)), 3.)
+        streak = s.combed(.55, 7., s.seed + 1) * .6 + s.combed(1.6, 12., s.seed + 2) * .4
+        swell = np.clip(s.lit / (s.room + .4), 0, 1) ** .7
+        form = .40 * smooth(s.ndl, -.35, .95) + .22 * np.clip(s.sky, 0, 1) + .38 * swell
+        if m.get('metal'):                                                   # a hard streak of light, and a dull one that comes from below
+            H = unit(KEY + SEEN)
+            nh, up = s.N @ H, s.N @ unit(np.array([.25, -.5, .4]))
+            shine = smooth(nh + streak * .05, .87, .91) * .50 + smooth(up + streak * .06, .70, .78) * .16
+            form = form * (1 - .45 * m['metal']) + m['metal'] * shine - .06 * m['metal']
+        tall = s.P[..., 1] / max(1e-6, s.P[..., 1].max()) if s.top is None else s.P[..., 1] / s.top
+        value = form + streak * .20 + own * 1.1
+        value = np.where(ink > .5, value, value * .5) + m.get('lift', 0.)
+        value = value * np.where(s.B, 1., .52) * (1. if m.get('small') else .55 + .45 * smooth(touch, .3, 5.)) * (s.low + (1 - s.low) * smooth(tall, .05, .75))
+        hues = np.array(m['hues'], np.float32) / 255.
+        t = np.clip(value * 1.02, 0, 1) * (len(hues) - 1)
+        i = np.minimum(t.astype(int), len(hues) - 2)
+        f = (t - i)[..., None]
+        C = hues[i] * (1 - f) + hues[i + 1] * f
+        # what DD1's painter chose for the place stays in it, at the lightness it has here
+        l = C @ np.array([.30, .59, .11], np.float32)
+        tone = s.blur3(s.rgb, .3)
+        tone = tone / np.maximum(tone @ np.array([.30, .59, .11], np.float32), .03)[..., None] * l[..., None]
+        C = C * (1 - m['own']) + np.clip(tone, 0, 1) * m['own']
+        # the bright edge: on the side of the light, just inside the ink, and along the hems
+        fine = .30 * max(thick, .3) / .55
+        broken = smooth(paint.noise(s.x / 6., s.y / 6., s.seed + 11).astype(np.float32), .34, .46)
+        line = lambda far, at: np.clip((fine - np.abs(far - at)) / cm + .5, 0, 1)  # noqa: E731
+        rim = (s.side < -.45) * line(s.lit, fine * 1.1) * (s.room > 1.4)
+        hem = line(edge, thick * 1.35 + fine) * (s.ndl > .1)
+        r = np.clip(np.maximum(rim, hem) * broken * smooth(s.ndl, -.05, .45), 0, 1)[..., None] * (.62 if not s.text else .4)
+        C = C * (1 - r) + np.array(m['edge'], np.float32) / 255. * r
+        p = s.pad
+        cut = lambda z: z[:, p:s.w - p] if p else z  # noqa: E731
+        return np.clip(cut(C), 0, 1).astype(np.float32), np.clip(cut(ink), 0, 1).astype(np.float32)
+
+    top = None
+
+    def blur3(s, a, cm):
+        return np.stack([s.blur(a[..., k], cm) for k in range(3)], -1)
+
+
+# ---- a whole figure ----
+
+def keep(coat, pieces, out):
+    """Paints the figure and keeps every part as it stood before it went on the page: out/parts (a gigabyte)."""
+    folder, now = os.path.join(out, 'parts'), {}
+    os.makedirs(folder, exist_ok=True)
+    p = coat.made()
+    over, read, f = p.over, painter.Look.read, lambda a: np.asarray(a, np.float32)  # noqa: E731
+
+    def last(piece, c, rgb, ink):
+        rgb, ink = over(piece, c, rgb, ink) if over else (rgb, ink)
+        now.update(name=piece.name, c=c, rgb=rgb, ink=ink)
+        return rgb, ink
+
+    def reading(c, picture, st):
+        if now.get('c') is c:
+            d = dict(name=now['name'], w=c.w, h=c.h, on=c.on, wrap=c.wrap, up=c.up, low=c.low, size=c.size, step=painter.dress_step(c), Q=f(c.Q), N=f(c.N), P=f(c.P), sky=f(c.sky), rgb=f(np.clip(now['rgb'], 0, 1)), ink=f(np.clip(now['ink'], 0, 1)), st=f(st))
+            with open(f"{folder}/{now['name']}.pickle", 'wb') as t:
+                pickle.dump(d, t, protocol=4)
+            now.clear()
+        return read(c, picture, st)
+    p.over, painter.Look.read = last, reading
+    try:
+        p.run(pieces, out)
+    finally:
+        painter.Look.read = read
+
+
+def _read(d, picture):
+    q = (d['st'] - d['low']) / d['size'] * [d['w'], d['h']]
+    if d['up']:
+        q[:, 1] = d['h'] - q[:, 1]
+    q = q.astype(np.float32) - .5
+    return np.concatenate([cv2.remap(picture, q[a:a + 30000, :1], q[a:a + 30000, 1:], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).reshape((-1,) + picture.shape[2:]) for a in range(0, len(q), 30000)])
+
+
+def run(coat, name, out, only=(), group=lambda n: 'body', size=4096):
+    began = time.time()
+    with open(f'{out}/{name}.pickle', 'rb') as f:
+        k = pickle.load(f)
+    part = lambda n: pickle.load(open(f'{out}/parts/{n}.pickle', 'rb'))  # noqa: E731
+    count, near = k['count'], {}
+    for n in k['names']:
+        d = part(n)
+        near[n] = d['P'][::max(1, int((.5 / d['step']) ** 2))]
+    top = max(p[:, 1].max() for p in near.values())
+    at = np.column_stack([k['uv'][:, 0] * size, (1 - k['uv'][:, 1]) * size, np.zeros(len(k['uv'])), np.ones(len(k['uv']))]).astype(np.float32)
+    sheet = soft.Picture(size, size)
+    sheet.draw(at, k['F'])
+    face = sheet.face.reshape(-1)
+    seen = np.flatnonzero(face >= 0)
+    owner = (np.searchsorted(count, k['F'][:, 0], 'right') - 1)[face[seen]]
+    kept = out + '/parts/finished.npz'
+    base, ink = (np.load(kept)[q] for q in ('base', 'ink')) if only else (np.zeros((size * size, 3), np.float32), np.ones(size * size, np.float32))
+    for j, n in enumerate(k['names']):
+        there = np.flatnonzero(owner == j)
+        if not len(there) or only and not n.startswith(tuple(only)):
+            continue
+        d = part(n)
+        assert len(d['st']) == len(there), 'the figure was laid out anew since its parts were kept: paint it again'
+        kind, more = next((w, x) for s, w, x in coat.FINISH if n.startswith(s))
+        m = dict(STUFFS[kind], name=kind, **{a: b for a, b in more.items() if a not in STUFFS[kind]})
+        m.update(more)
+        F = k['F'][(k['F'][:, 0] >= count[j]) & (k['F'][:, 0] < count[j + 1])] - count[j]
+        rest = [p for q, p in near.items() if q != n and group(q) == group(n)]
+        f = Finish(d, m, lines_of(k['P'][count[j]:count[j + 1]], F), cKDTree(np.concatenate(rest)) if rest else None, seed=j, text=m.get('text', False))
+        f.top = top
+        c, i = f.pages()
+        base[seen[there]], ink[seen[there]] = _read(d, c), _read(d, i)
+        print(f"{time.time() - began:6.1f} s {n}: {(i[d['on']] < .5).mean():.0%} black", flush=True)
+    np.savez(kept, base=base, ink=ink)
+    empty = np.ones(size * size, bool)
+    empty[seen] = False
+    i = ndimage.distance_transform_edt(empty.reshape(size, size), return_distances=False, return_indices=True)
+    for what, a in (('colour', base.reshape(size, size, 3)), ('ink', ink.reshape(size, size))):
+        file, old = f'{out}/{name}_{what}.png', f'{out}/drawn_{what}.png'
+        if os.path.exists(file) and not os.path.exists(old):
+            os.rename(file, old)
+        Image.fromarray((np.clip(a[i[0], i[1]], 0, 1) * 255 + .5).astype(np.uint8)).save(file, compress_level=3)

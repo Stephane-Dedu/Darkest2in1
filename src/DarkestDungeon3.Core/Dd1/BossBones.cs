@@ -33,7 +33,7 @@ public sealed class BossBones : IBossLife
     private readonly Bone[] _bones;
     private readonly int[] _order, _joints;                 // parents before their children
     private readonly float[][] _bind;
-    private readonly float[] _weights;
+    private readonly float[] _weights, _out;                // _out: which way a corner goes for the contour, the same for all that lie in one place
     private readonly BossBend _bend;
     private readonly float _own;
     // For every bone 3 numbers for its place, 4 for its turn, 3 for its size.
@@ -52,6 +52,10 @@ public sealed class BossBones : IBossLife
     public float[] Uv => _skin.Uv;
     /// <summary>The normals of the last <see cref="Shape"/>.</summary>
     public float[] Normals { get; }
+    /// <summary>The corners of its contour after the last <see cref="Shape"/>: the same ones, moved outwards by <see cref="Line"/>.</summary>
+    public float[] Contour { get; }
+    /// <summary>How thick the line round its forms is, in the arena's units.</summary>
+    public const float Line = .0085f;
     public BossScore Score => _score;
 
     /// <param name="own">From 0 to 1, another one for each of them.</param>
@@ -78,6 +82,8 @@ public sealed class BossBones : IBossLife
         (_now, _from, _other) = (new float[_bones.Length * Wide], new float[_bones.Length * Wide], new float[_bones.Length * Wide]);
         (_world, _matrix) = (new float[_bones.Length * 12], new float[_joints.Length * 12]);
         Normals = new float[Corners * 3];
+        Contour = new float[Corners * 3];
+        _out = Outwards(_skin.Positions, _skin.Normals);
 
         _weights = new float[Corners * 4];
         for (int v = 0; v < Corners; v++)
@@ -93,6 +99,28 @@ public sealed class BossBones : IBossLife
         Triangles = (int[])_skin.Triangles.Clone();
         for (int i = 0; i + 2 < Triangles.Length; i += 3) (Triangles[i + 1], Triangles[i + 2]) = (Triangles[i + 2], Triangles[i + 1]);
         Reset();
+    }
+
+    // At a hard edge several corners lie in one place, each with a normal of its own. The contour would come apart there.
+    private static float[] Outwards(float[] places, float[] normals)
+    {
+        var sum = new Dictionary<(int, int, int), (float X, float Y, float Z)>();
+        static int Round(float f) => (int)Math.Round(f * 10000f);
+        (int, int, int) At(int v) => (Round(places[v * 3]), Round(places[v * 3 + 1]), Round(places[v * 3 + 2]));
+        for (int v = 0; v < places.Length / 3; v++)
+        {
+            sum.TryGetValue(At(v), out var s);
+            sum[At(v)] = (s.X + normals[v * 3], s.Y + normals[v * 3 + 1], s.Z + normals[v * 3 + 2]);
+        }
+        var way = new float[places.Length];
+        for (int v = 0; v < places.Length / 3; v++)
+        {
+            var (x, y, z) = sum[At(v)];
+            float length = (float)Math.Sqrt(x * x + y * y + z * z);
+            if (length < 1e-3f) (x, y, z, length) = (normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2], 1f);   // a leaf: its two sides
+            (way[v * 3], way[v * 3 + 1], way[v * 3 + 2]) = (x / length, y / length, z / length);
+        }
+        return way;
     }
 
     private static int[] Order(Bone[] bones)
@@ -278,10 +306,11 @@ public sealed class BossBones : IBossLife
     public void Shape(int from, int to, float[] places)
     {
         float[] p = _skin.Positions, n = _skin.Normals;
-        float tall = _score.Tall;
+        float tall = _score.Tall, line = Line / _score.Size;
         for (int v = from; v < to; v++)
         {
             int at = v * 3;
+            float ox = _out[at], oy = _out[at + 1], oz = _out[at + 2], hx = 0f, hy = 0f, hz = 0f;
             float x = 0f, y = 0f, z = 0f, nx = 0f, ny = 0f, nz = 0f, px = p[at], py = p[at + 1], pz = p[at + 2], qx = n[at], qy = n[at + 1], qz = n[at + 2];
             for (int k = v * 4; k < v * 4 + 4; k++)
             {
@@ -294,6 +323,9 @@ public sealed class BossBones : IBossLife
                 nx += weight * (_matrix[m] * qx + _matrix[m + 1] * qy + _matrix[m + 2] * qz);
                 ny += weight * (_matrix[m + 4] * qx + _matrix[m + 5] * qy + _matrix[m + 6] * qz);
                 nz += weight * (_matrix[m + 8] * qx + _matrix[m + 9] * qy + _matrix[m + 10] * qz);
+                hx += weight * (_matrix[m] * ox + _matrix[m + 1] * oy + _matrix[m + 2] * oz);
+                hy += weight * (_matrix[m + 4] * ox + _matrix[m + 5] * oy + _matrix[m + 6] * oz);
+                hz += weight * (_matrix[m + 8] * ox + _matrix[m + 9] * oy + _matrix[m + 10] * oz);
             }
             float across = x * _rx - z * _rz, deep = x * _dx - z * _dz, row = BossBend.Row(y / tall);
             int high = (int)row;
@@ -306,6 +338,11 @@ public sealed class BossBones : IBossLife
             Normals[at] = (nx * _rx - nz * _rz) * length;
             Normals[at + 1] = ny * length;
             Normals[at + 2] = (nx * _dx - nz * _dz) * length;
+            length = (float)Math.Sqrt(hx * hx + hy * hy + hz * hz);
+            length = length > 1e-9f ? line / length : 0f;
+            Contour[at] = places[at] + (hx * _rx - hz * _rz) * length;
+            Contour[at + 1] = places[at + 1] + hy * length;
+            Contour[at + 2] = places[at + 2] + (hx * _dx - hz * _dz) * length;
         }
     }
 

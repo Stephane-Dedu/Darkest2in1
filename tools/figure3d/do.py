@@ -13,6 +13,7 @@
     python do.py <folder> see                painted, from every side:                         look/painted.png
     python do.py <folder> beside <state>…    under DD1's own drawings (DD1_MONSTERS):          look/beside.jpg
     python do.py <folder> export             through Mesh2Motion, checked:                     out/<name>.gltf .bin _colour.png _ink.png
+    python do.py <folder> finish [names]     the DD2 finish on the exported figure's pages (finish.py):  out/<name>_colour.png _ink.png
     python do.py <folder> film               every clip once, from the exported file:          look/film.mp4"""
 import os
 import subprocess
@@ -120,6 +121,12 @@ elif what == 'export':
     import clips
     import job
     job.export(OUT, NAME, body.RIG, clips.all_of(), f'{OUT}/{NAME}.gltf')
+elif what == 'finish':
+    import coat
+    import finish
+    if not os.path.exists(OUT + '/parts') or not more and os.path.getmtime(OUT + '/parts') < os.path.getmtime(OUT + '/base.png') - 900:
+        finish.keep(coat, body.all_of(), OUT)
+    finish.run(coat, NAME, OUT, more, coat.made().group)
 elif what == 'film':
     import film
     m = film.Shown(f'{OUT}/{NAME}.gltf')

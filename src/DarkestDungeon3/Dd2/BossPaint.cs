@@ -22,7 +22,7 @@ internal sealed class BossPaint
     // DD2's shadow on a figure is blue and pale. DD1's is nearly black already in the paint; so much is left of the light beside it.
     private static readonly Color Shade = new(.36f, .40f, .47f, 0f);
     // Measured beside DD2's own heroes in the same light: with it he is no brighter than they are.
-    private const float Strength = .58f;
+    private const float Strength = .56f;
 
     private static readonly int Opacity = Shader.PropertyToID("_Opacity"), Brightness = Shader.PropertyToID("_Brightness"), Ceiling = Shader.PropertyToID("_GradientCeiling");
     private static readonly (int Colour, int Power, int From, int Far, int Falloff) Key = Lamp("_KeyPoint"), Back = Lamp("_BackPoint");
@@ -30,8 +30,8 @@ internal sealed class BossPaint
         Shader.PropertyToID(name + "Pos"), Shader.PropertyToID(name + "Distance"), Shader.PropertyToID(name + "Falloff"));
 
     private static Material _donor;
-    private readonly Material _solid, _fade;
-    private readonly Texture2D _colour, _ink;
+    private readonly Material _solid, _fade, _line, _lineFade;
+    private readonly Texture2D _colour, _ink, _black;
     private readonly MaterialPropertyBlock _tint = new();
 
     /// <summary>Where the corners have to stand in the mesh for the light to come from <see cref="Light"/>: all of them, moved by this.</summary>
@@ -80,13 +80,28 @@ internal sealed class BossPaint
         _fade.SetFloat("_Mode", 1f);
         _fade.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
         _fade.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        // The line round every form: the same paint, but there is nothing on its pages.
+        _black = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = name + " line", hideFlags = HideFlags.HideAndDontSave };
+        var dots = new Color32[16];
+        for (int i = 0; i < dots.Length; i++) dots[i] = new Color32(0, 0, 0, 255);
+        _black.SetPixels32(dots);
+        _black.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+        (_line, _lineFade) = (Black(_solid), Black(_fade));
+
+        Material Black(Material like)
+        {
+            var paint = new Material(like) { name = like.name + " line", hideFlags = HideFlags.HideAndDontSave, renderQueue = like.renderQueue };
+            paint.SetTexture("_Base", _black);
+            paint.SetTexture("_Ink", _black);
+            return paint;
+        }
     }
 
     /// <summary>The figure for one camera.</summary>
     /// <param name="scale">How large one of the mesh's units is.</param>
     /// <param name="tall">How high the figure stands in the arena.</param>
     /// <param name="lit">So much of all its light is left.</param>
-    internal void Draw(Mesh mesh, Vector3 feet, float scale, float tall, in HeroLight light, float lit, float seen, Camera camera, int layer)
+    internal void Draw(Mesh mesh, Mesh contour, Vector3 feet, float scale, float tall, in HeroLight light, float lit, float seen, Camera camera, int layer)
     {
         var paint = seen < 1f ? _fade : _solid;
         if (paint == null || paint.shader == null || _colour == null || _ink == null) throw new InvalidOperationException("The boss's paint became unavailable");
@@ -96,7 +111,9 @@ internal sealed class BossPaint
         _tint.SetFloat(Ceiling, feet.y + 2.4f);
         Set(Key, light.Right, feet - middle, tall, lit);
         Set(Back, light.Left, feet - middle, tall, lit);
-        Graphics.DrawMesh(mesh, Matrix4x4.TRS(middle, Quaternion.identity, Vector3.one * scale), paint, layer, camera, 0, _tint, ShadowCastingMode.Off, receiveShadows: false);
+        var place = Matrix4x4.TRS(middle, Quaternion.identity, Vector3.one * scale);
+        Graphics.DrawMesh(mesh, place, paint, layer, camera, 0, _tint, ShadowCastingMode.Off, receiveShadows: false);
+        Graphics.DrawMesh(contour, place, seen < 1f ? _lineFade : _line, layer, camera, 0, _tint, ShadowCastingMode.Off, receiveShadows: false);
     }
 
     // As ActorLamps has them for DD2's own: beside the chest, and as much further away as the figure is taller.
@@ -144,7 +161,7 @@ internal sealed class BossPaint
 
     internal void Release()
     {
-        foreach (var thing in new Object[] { _solid, _fade, _colour, _ink })
+        foreach (var thing in new Object[] { _solid, _fade, _line, _lineFade, _colour, _ink, _black })
             if (thing != null) Object.Destroy(thing);
     }
 }

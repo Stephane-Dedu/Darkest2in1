@@ -32,7 +32,8 @@ internal sealed class BossFigure
     private (BossBones Bones, PaintedPicture Colour, PaintedPicture Ink) _awake;
     private BossBones _bones;
     private BossPaint _paint;
-    private Vector3[] _normals;
+    private Vector3[] _normals, _around;
+    private Mesh _contour;
     private IBossLife _life;
     private float[] _places;
     private Action<int> _share;
@@ -126,6 +127,7 @@ internal sealed class BossFigure
             bones.Step(Time.unscaledTime);
             _points = new Vector3[bones.Corners];
             _normals = new Vector3[bones.Corners];
+            _around = new Vector3[bones.Corners];
             _places = new float[bones.Corners * 3];
             var uv = new Vector2[bones.Corners];
             var red = new Color32[bones.Corners];                                   // as DD2's own figures have it: red is their shading
@@ -141,6 +143,16 @@ internal sealed class BossFigure
             _mesh.colors32 = red;
             _mesh.triangles = bones.Triangles;
             _mesh.bounds = new Bounds(BossPaint.Middle + new Vector3(0f, bones.Score.Tall * .5f, 0f), Vector3.one * bones.Score.Tall * 4f);   // no clip leaves it
+            // What is seen of it is its inside, wherever it stands out behind the figure.
+            var inside = (int[])bones.Triangles.Clone();
+            for (int i = 0; i + 2 < inside.Length; i += 3) (inside[i + 1], inside[i + 2]) = (inside[i + 2], inside[i + 1]);
+            _contour = new Mesh { name = _name + " line", hideFlags = HideFlags.HideAndDontSave, indexFormat = IndexFormat.UInt32 };
+            _contour.MarkDynamic();
+            _contour.vertices = _around;
+            _contour.normals = _normals;
+            _contour.uv = new Vector2[bones.Corners];
+            _contour.triangles = inside;
+            _contour.bounds = _mesh.bounds;
             Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
         }
         (_awake, _waking) = (default, null);
@@ -240,7 +252,9 @@ internal sealed class BossFigure
         _life.Step(Time.unscaledTime);
         Parallel.For(0, Shares, _share ??= Shape);
         _mesh.SetVertices(_points, 0, _points.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
-        if (_bones != null) _mesh.SetNormals(_normals, 0, _normals.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+        if (_bones == null) return;
+        _mesh.SetNormals(_normals, 0, _normals.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+        _contour.SetVertices(_around, 0, _around.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
     }
 
     private void Shape(int part)
@@ -252,11 +266,12 @@ internal sealed class BossFigure
             for (int i = from, j = from * 3; i < to; i++, j += 3) _points[i] = new Vector3(_places[j], _places[j + 1], _places[j + 2]);
             return;
         }
-        var (middle, normals) = (BossPaint.Middle, _bones.Normals);
+        var (middle, normals, around) = (BossPaint.Middle, _bones.Normals, _bones.Contour);
         for (int i = from, j = from * 3; i < to; i++, j += 3)
         {
             _points[i] = new Vector3(_places[j] + middle.x, _places[j + 1] + middle.y, _places[j + 2] + middle.z);
             _normals[i] = new Vector3(normals[j], normals[j + 1], normals[j + 2]);
+            _around[i] = new Vector3(around[j] + middle.x, around[j + 1] + middle.y, around[j + 2] + middle.z);
         }
     }
 
@@ -272,7 +287,7 @@ internal sealed class BossFigure
                 if (!Wake()) return false;
                 if (seen <= .004f) return true;
                 Pose(action, pose, since);
-                _paint.Draw(_mesh, feet, _bones.Score.Size, _height, light, lit, seen, camera, layer);
+                _paint.Draw(_mesh, _contour, feet, _bones.Score.Size, _height, light, lit, seen, camera, layer);
                 return true;
             }
             light = light.Dimmed(lit);
@@ -305,13 +320,14 @@ internal sealed class BossFigure
     internal void Release()
     {
         if (_mesh != null) Object.Destroy(_mesh);
+        if (_contour != null) Object.Destroy(_contour);
         if (_fade != null) Object.Destroy(_fade);
         if (_solid != null) Object.Destroy(_solid);
         if (_picture != null) Object.Destroy(_picture);
         _paint?.Release();
         _paint = null;
         _reading = null;
-        (_waking, _awake, _bones, _normals) = (null, default, null, null);
+        (_waking, _awake, _bones, _normals, _around) = (null, default, null, null, null);
         _life = null;
         _points = null;
         _places = null;
