@@ -214,6 +214,9 @@ public sealed class ExpeditionViewPack
 
     public Scene Camp { get; set; }
 
+    /// <summary>The rooms beyond the altars of the past, by boss (<see cref="PaintedPasts"/>).</summary>
+    public IReadOnlyDictionary<string, Scene> Pasts { get; set; }
+
     public IReadOnlyList<Scene> Halls => _halls;
 
     /// <summary>The places a room can show, and whether each was made for another kind of room.</summary>

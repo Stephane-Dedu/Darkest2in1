@@ -22,6 +22,9 @@ Carry on without asking, commit and push often, install only while the game is c
 
 ## The owner's words that rule now
 Newest wins.
+- **31 Dec, 14:52: "when touching the altar, can you make a transition, into the original boss room reworked in 3D ?"** Each of DD1's eight old bosses has a room of his own now, made of one of DD1's paintings
+  (pack `past`, `ExpeditionViewStage.Beyond.cs`); the altar's place burns away before it and comes back when he is dead. This lifts "no new rooms for now" for these eight only. A place made of DD1's paint is
+  baked with `true = True` (`tools/artkit/grade.py`), or DD2's colour table turns its colours.
 - **31 Dec, 13:04: "you can implement the dd2 design for every boss btw, this is the new source of truth everywhere".** The DD2 painting (`tools/figure3d/finish.py`; the look he approved on the Necromancer
   at 11:57) is how every boss looks, in every fight and not only when an altar calls. A boss with a finished figure stands everywhere (`BossFigure.Stands`). New and reworked figures get it as their last step.
 - 31 Dec, 13:00, an idea, not yet an order: "maybe some missions would be double missions, like in the foetor, there would be a path that leads into warrens of some sort". Answered: yes, for the altar quests, one

@@ -9,7 +9,7 @@ namespace DarkestDungeon3.Dd2;
 /// <summary>
 /// What an altar of the past does to the place round it (<see cref="Altar"/>). While nobody has touched it, it only glows.
 /// Then every fire and lamp of the place goes out, and the altar is the one light left while the old boss stands there.
-/// When he is dead the place gets its own light back.
+/// When he is dead the place gets its own light back. With the pack "past" the place then opens into his own (ExpeditionViewStage.Beyond.cs).
 /// </summary>
 internal sealed partial class ExpeditionViewStage
 {
@@ -33,9 +33,6 @@ internal sealed partial class ExpeditionViewStage
     private Texture2D _haloPicture;
     private MaterialPropertyBlock _haloTint;
 
-    /// <summary>The place's light is still going out. The old boss waits for the dark.</summary>
-    internal bool PastComing(Driver driver) => WantsPast(driver) && _painted && _geometry != null && _past < 1f;
-
     /// <summary>The dark round the altar has a light of its own: the torch darkens it no further.</summary>
     private static bool WantsPast(Driver driver) => driver is { Phase: Phase.Crawling or Phase.Fighting }
         && driver.Crawl?.CurrentRoom is { CurioId: Altar.CurioId, CurioTaken: true, Cleared: false };
@@ -45,8 +42,9 @@ internal sealed partial class ExpeditionViewStage
         bool wanted = WantsPast(driver) && _painted && _geometry != null;
         if (wanted && !_pastWanted) _wokenAt = Time.unscaledTime;
         _pastWanted = wanted;
+        TickBeyond(driver, wanted);
         if (driver?.Expedition is not { InRoom: true }) { _past = 0f; return; }     // the place itself was left
-        _past = Mathf.MoveTowards(_past, wanted ? 1f : 0f, Mathf.Min(.1f, Time.unscaledDeltaTime) / (wanted ? OutSeconds : BackSeconds));
+        _past = PastStep(wanted);
     }
 
     /// <summary>A part of the place while its light goes out: how much of it is left, and in which colour.</summary>

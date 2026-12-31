@@ -261,7 +261,7 @@ internal sealed partial class ExpeditionViewStage
     /// <summary>The objects of the place on show, for a camera that sees it through <paramref name="space"/>.</summary>
     private void DrawProps(Matrix4x4 space, Camera cam)
     {
-        if (_atCamp || _choice == null) return;
+        if (Apart || _choice == null) return;
         DrawImages(space, cam);
         if (_standing.Count == 0) return;
         if (_propSolid == null)

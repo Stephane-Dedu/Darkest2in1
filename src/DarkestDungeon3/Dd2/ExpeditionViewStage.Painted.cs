@@ -104,6 +104,7 @@ internal sealed partial class ExpeditionViewStage
                 {
                     ReadLight(pack, region);
                     ReadCamp(pack, region);
+                    ReadPasts(pack);
                     return pack;
                 }
             }
@@ -138,6 +139,19 @@ internal sealed partial class ExpeditionViewStage
         catch (Exception ex)
         {
             Plugin.Log.LogWarning("[expedition3d] " + region + " camp: " + ex.Message + "; the party camps in its room");
+        }
+    }
+
+    private static void ReadPasts(ExpeditionViewPack pack)
+    {
+        try
+        {
+            pack.Pasts = PaintedPasts.Load(PaintedRoot);
+            if (pack.Pasts.Count > 0) Plugin.Log.LogInfo($"[expedition3d] {pack.Pasts.Count} rooms beyond the altars");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("[expedition3d] the past: " + ex.Message + "; the old bosses come out into the dark round their altars");
         }
     }
 
@@ -393,6 +407,11 @@ internal sealed partial class ExpeditionViewStage
         {
             light *= CloseLight;
             if (part.Paint.renderQueue >= AtTheLens) strength *= 1f - Mathf.Clamp01(_close.Dark * 1.6f);   // DD1 takes the foreground away
+            plain = false;
+        }
+        if (Burning && part.Paint.renderQueue >= AtTheLens)
+        {
+            strength *= NearestBehindFire;
             plain = false;
         }
         switch (part.Part.Kind)

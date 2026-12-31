@@ -70,6 +70,18 @@ DD1_ROOMS="$dd1/dungeons" DD3_PACKS="$packs" python stage.py look regions.py dd2
 It prints the share of black, the light of the rest (50, 90 and 98 of a hundred) and its middle colour. DD1's own rooms: .58 to .72 black; 45 to 59, 58 to 90, 68 to 100. Pieces of our own (`own:name`) are Sculta scripts in `sculpted/`;
 `SCULTA` names the tool, and `sculpt.py` paints them.
 
+## DD1's own rooms, for the past
+
+`drawn.py` cuts one of DD1's room paintings into pieces and stands them at their depth. The rooms beyond the altars (Core `PaintedPasts`) are made that
+way: the region `past` of a module of places, one place for each boss by his key in `data/zones.json`, baked like any other
+(`stage.py bake <module> <packs> <out> past [boss…]`, one minute each) and put into volumes with `pack.py write <out>/past <packs>/past`; the folder
+also needs the fire's film that the places name. The module itself holds the outlines of DD1's paintings and stays with the private sources.
+
+`grade.py`: DD2 leads every picture through a colour table that makes grey blue, orange rose and teal azure. A place with `true = True` is baked for
+that: its pages hold the colours of which the table makes the wanted ones (within one step of 255). `DD2_TABLE` names the picture of the table that the
+pretend game draws (`lut=<name>`); it is made of DD2's, so it stays out of Git. Measured against DD1's paintings in the game: before, the wreck
+had half its red and 1.4 times its blue.
+
 ## Walls
 
 Run from this directory. The city asset bundle must be in `DD2_BUNDLES`. Use a new private destination outside the packs.

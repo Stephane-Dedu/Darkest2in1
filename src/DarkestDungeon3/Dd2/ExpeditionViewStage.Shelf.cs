@@ -89,6 +89,11 @@ internal sealed partial class ExpeditionViewStage
             wanted.Remove(next);
             wanted.Insert(Math.Min(1, wanted.Count), next);
         }
+        if (Beyond(Driver.Instance) is { } room)                                 // its door may open at any moment
+        {
+            wanted.Remove(room);
+            wanted.Insert(room == here ? 0 : Math.Min(1, wanted.Count), room);
+        }
         _shelf.Want(wanted);
         bool late = here != null && here.Painted && _shelf.Get(here) == null || next != null && next.Painted
             && _shelf.Get(next) == null;

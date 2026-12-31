@@ -661,7 +661,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void BeginTravel(int roomId)
     {
-        if (ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true) return;
+        if (ExpeditionViewStage.Instance is { } view && (view.IsCrossing(Expedition) || view.BeyondHolds)) return;
         var edge = Expedition.Map.FindCorridor(Expedition.RoomId, roomId);
         if (edge != null) ExpeditionViewStage.Instance?.BeginPassage(Expedition, edge.Id, Expedition.RoomId, 0f);
         Dd1Audio.Door(opens: true);
@@ -1235,7 +1235,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
     {
-        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing && Time.unscaledTime >= _fightNotBefore)
+        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing && !BeyondOpens && Time.unscaledTime >= _fightNotBefore)
         {
             StartFight(kind, heroesSurprised, monstersSurprised);
             return;
@@ -1247,11 +1247,15 @@ internal sealed partial class Driver : MonoBehaviour
     /// <summary>The dark is still spreading round the party (<see cref="ExpeditionViewStage.StarsComing"/>).</summary>
     private bool StarsComing => ExpeditionViewStage.Instance?.StarsComing(this) == true;
 
+    /// <summary>The altar is still opening into the old boss's own room (<see cref="ExpeditionViewStage.BeyondOpens"/>).</summary>
+    private bool BeyondOpens => ExpeditionViewStage.Instance?.BeyondOpens(this) == true;
+    private const float BeyondPatience = 10f;
+
     private void StartComingFight()
     {
         if (_comingFight is not { } coming) return;
         float waited = Time.unscaledTime - coming.Since;
-        if (Time.unscaledTime < _fightNotBefore || !PartyStands && waited < RunOutPatience || StarsComing && waited < StarPatience
+        if (Time.unscaledTime < _fightNotBefore || !PartyStands && waited < RunOutPatience || StarsComing && waited < StarPatience || BeyondOpens && waited < BeyondPatience
             || !CombatAssetPrewarm.Ready && waited < _fightPatience)
         {
             Gui.HoldAnnouncement();

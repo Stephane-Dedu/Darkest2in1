@@ -28,7 +28,7 @@ internal sealed partial class ExpeditionViewStage
 
     private void DrawRun(ExpeditionState exp, ExpeditionViewPack.Scene scene, float party, float view, Matrix4x4 space)
     {
-        if (!scene.Painted || _atCamp)
+        if (!scene.Painted || Apart)
         {
             _dusted = HeroStage.FootfallCount;
             return;

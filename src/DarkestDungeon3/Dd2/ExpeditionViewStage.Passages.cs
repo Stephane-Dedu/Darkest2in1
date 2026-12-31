@@ -185,7 +185,7 @@ internal sealed partial class ExpeditionViewStage
     }
 
     internal bool HasGates(ExpeditionState exp) =>
-        (_gateParts.Count > 0 || GatesStand) && !_atCamp && TextureFor(exp) != null;
+        (_gateParts.Count > 0 || GatesStand) && !Apart && TextureFor(exp) != null;
 
     internal bool BeginPassage(ExpeditionState exp, int corridor, int room, float pace)
     {
@@ -350,7 +350,7 @@ _arrivedAt = -1;
 
     private void DrawGates(ExpeditionState exp, ExpeditionViewPack.Scene scene, Matrix4x4 space, Camera cam)
     {
-        if (_atCamp || cam == null) return;
+        if (Apart || cam == null) return;
         if (GatesStand) DrawRegionGates(exp, scene, space, cam);
         else
         {

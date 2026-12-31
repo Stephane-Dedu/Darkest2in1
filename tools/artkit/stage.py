@@ -539,8 +539,13 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     """Writes one place; returns its line for view.json and its light."""
     import floors
     import gates
+    import grade
     out = fresh.Glb(folder, name)
-    paper = lambda picture: out.picture(fresh.paint_file((np.clip(picture, 0, 1) * 255 + .5).astype(np.uint8)))
+    true = grade.known() if getattr(stage, 'true', False) else None                       # its colours are to be seen as they are painted
+    assert true or not getattr(stage, 'true', False), 'DD2_TABLE names no colour table (grade.py)'
+    print_ = lambda picture, *how: fresh.paint_file(true.page(picture) if true else picture, *how)
+    shone = lambda colour: (*(float(c) for c in true.before(np.array(colour[:3], np.float32))), *colour[3:]) if true else colour
+    paper = lambda picture: out.picture(print_((np.clip(picture, 0, 1) * 255 + .5).astype(np.uint8)))
     heaven = None
     if stage.behind and not stage.harsh:
         heaven = max(stage.behind, key=lambda b: b.points[:, 2].mean())
@@ -600,7 +605,7 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     whole = laid.picture()
     whole = np.pad(whole, ((0, -whole.shape[0] % 32), (0, 0), (0, 0)), 'edge')                # the smaller sizes want whole blocks too
     size = np.array([floors.WIDE, whole.shape[0]], np.float32)
-    floor_page = out.picture(fresh.paint_file(whole, floors.MIPS))
+    floor_page = out.picture(print_(whole, floors.MIPS))
     first = np.cumsum([0] + [len(q) for q, _, _ in shapes])
     flip = lambda uv: np.column_stack([uv[:, 0] / size[0], uv[:, 1] / size[1]])
     out.add(f'Painted.Hearth.{stage.hearth}.floor' if stage.hearth else 'Painted.Floor', np.concatenate([q for q, _, _ in shapes]), flip(np.concatenate([a for _, a, _ in shapes])),
@@ -630,7 +635,7 @@ def bake(stage, packs, folder, name, page=4096, say=print):
     for k, part in enumerate(parts):
         rest = [q for q in parts if q is not part] if not stage.loop else stage.loop[2] if k == 0 else []
         baked = kept(part, rest, stage, page, say, tuple(stage.along) if stage.loop and k else stage.eyes)
-        sheet = out.picture(fresh.paint_file(baked['picture']))
+        sheet = out.picture(print_(baked['picture']))
         p, uv, f, mesh = baked['points'], baked['uv'], baked['faces'], baked['mesh']
         thin = np.array([m.paint.cut for m in part.meshes])[mesh]
 
@@ -663,9 +668,9 @@ def bake(stage, packs, folder, name, page=4096, say=print):
         else:
             out.add(b.name, b.points, b.uv, b.faces, sheet, b.colour)
     for g in stage.glows:
-        clear.append((g.at[2], ('Painted.Pool' if g.flat else 'Painted.Halo', *g.shape(), None, g.colour)))
+        clear.append((g.at[2], ('Painted.Pool' if g.flat else 'Painted.Halo', *g.shape(), None, shone(g.colour))))
     for g in stage.shafts:
-        clear.append((float(np.mean([c[2] for c in g.corners])), ('Painted.Shaft', *g.shape(), None, g.colour)))
+        clear.append((float(np.mean([c[2] for c in g.corners])), ('Painted.Shaft', *g.shape(), None, shone(g.colour))))
     for c in stage.cards:
         clear.append((c.z, (c.name, *quad(c), paper(c.picture), c.colour)))
     for one in joined([one for _, one in sorted(clear, key=lambda pair: -pair[0])]):
@@ -721,7 +726,7 @@ def kept(part, rest, stage, page, say, eyes):
 
 
 def pack(module, packs, folder, region, names=()):
-    """Bakes places of one region; view.json and light.json name all that are there."""
+    """Bakes places of one region; view.json and light.json name all that are there. The region "past" is the pack of the old bosses' rooms."""
     folder = os.path.join(folder, region)
     os.makedirs(folder, exist_ok=True)
     notes = os.path.join(folder, '.places.json')
@@ -736,6 +741,9 @@ def pack(module, packs, folder, region, names=()):
     json.dump(dict(version=1, region=region, painted=1, corridors=[v[0] for k, v in sorted(known.items()) if 'end' in v[0]],
                    rooms=[v[0] for k, v in sorted(known.items()) if 'end' not in v[0]]), open(os.path.join(folder, 'view.json'), 'w'), indent=1)
     json.dump(dict(version=1, scenes={k + '.gltf': v[1] for k, v in sorted(known.items())}), open(os.path.join(folder, 'light.json'), 'w'), separators=(',', ':'))
+    if region == 'past':                                                          # the rooms beyond the altars, by boss (Core PaintedPasts)
+        json.dump(dict(version=1, pasts=[dict(boss=k, file=v[0]['file'], width=v[0]['width']) for k, v in sorted(known.items())]),
+                  open(os.path.join(folder, 'pasts.json'), 'w'), indent=1)
 
 
 def camp(module, packs, folder, region):

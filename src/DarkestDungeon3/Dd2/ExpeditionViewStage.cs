@@ -158,7 +158,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
                 if (_geometry == null) return !_plateFailed;
                 return false;
             }
-            return true;
+            return !(Burning && _shelf?.Get(scene) != null);        // it is there this very frame: no dark in between
         }
         return false;
     }
@@ -198,7 +198,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         if (exp == null || _choice == null || _region == null || Shade > 0f || string.IsNullOrEmpty(_choice.File))
             return null;
         string name = _region + "-" + (_painted ? "" : "earlier-")
-            + (_atCamp ? "camp" : Path.GetFileNameWithoutExtension(_choice.File));
+            + (_beyond ? "beyond-" : "") + (_atCamp ? "camp" : Path.GetFileNameWithoutExtension(_choice.File));
         if (driver.Phase == Phase.Fighting)
         {
             if (!Dd1Backdrop.ShowsPartyScene || !(Dd2Combat.CoverAlpha <= 0f)) return null;
@@ -254,6 +254,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             NearShown = Closing ? _close.Near : 0f;
         }
         if (camera != _camera || _geometry == null) return;
+        KeepPicture(_target);
         _colours.Finish(_target);
         _frames.Complete();
     }
@@ -435,8 +436,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             Mathf.Min(.1f, Time.unscaledDeltaTime) / .32f);
         _viewX = party;
         int waterFrame = _waterMaterials.Count == 0 ? 0 : ExpeditionWater.Frame(Time.unscaledTime);
-        bool dark = _void > 0f || _past > 0f;
-        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark || AltarGlows || ImageMoves
+        bool dark = _void > 0f || _past > 0f || Burning;
+        bool moved = _frames.Request(exp, x, _focus, waterFrame) || IsCrossing(exp) || _gatesChanged || directionChanged || dark || _keep || AltarGlows || ImageMoves
             || TickCloseUp();
         _gatesChanged = false;
         if (moved)
@@ -454,16 +455,18 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         // a gate the party disappears in).
         bool covers = !battleSnapshot && (!IsCrossing(exp) || CameOut) && PartyTextureFor(exp) != null;
         bool withParty = !battleSnapshot && DrawPartyInScene(exp, scene, party, x);
-        _partyAlone = moved && covers && withParty;
+        _partyAlone = moved && covers && withParty && !_keep;
         bool redraw = !_partyAlone && (moved || _frames.Behind);
         // The place's own objects know nothing of the dark, nor of standing there more than once: then their parts are drawn one by one.
         bool byHand = dark || Endless;
         if (_geometry.activeSelf == byHand) _geometry.SetActive(!byHand);
         if (redraw)
         {
-            if (byHand) DrawPlace(Matrix4x4.Translate(Origin), _camera);
-            DrawGates(exp, scene, Matrix4x4.Translate(Origin), _camera);
-            DrawProps(Matrix4x4.Translate(Origin), _camera);
+            var place = BehindSheet(Matrix4x4.Translate(Origin), _camera);
+            if (byHand) DrawPlace(place, _camera);
+            DrawBurning(Matrix4x4.Translate(Origin), _camera);
+            DrawGates(exp, scene, place, _camera);
+            DrawProps(place, _camera);
             DrawStars(scene, Matrix4x4.Translate(Origin), x, _camera);
         }
         _camera.enabled = redraw;
@@ -651,7 +654,8 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         float height = width * .375f;
         _camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(anchor - eye));
         _camera.projectionMatrix = Matrix4x4.Frustum(-width * horizontal, width * (1 - horizontal),
-            -height * vertical, height * (1 - vertical), Near, Far);
+            -height * vertical, height * (1 - vertical), Near, FarNow);
+        _camera.farClipPlane = FarNow;
         uint ambient = RegionalScenery.For(_region).Ambient;
         _camera.backgroundColor = OnRoad ? RoadSky : new Color32((byte)(ambient >> 16), (byte)(ambient >> 8), (byte)ambient, 255);
     }
@@ -878,6 +882,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
     {
         ReleaseStars();
         ReleaseHalo();
+        ReleaseBeyond();
         ReleaseImages();
         ReleaseGates();
         ReleaseScene();

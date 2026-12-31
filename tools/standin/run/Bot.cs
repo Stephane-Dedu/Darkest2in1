@@ -94,6 +94,7 @@ namespace Run
         /// <summary>What must be the same after quitting to the menu and coming back.</summary>
         static string Mark(ExpeditionState x) => $"room {x.RoomId} hall {x.CorridorId}#{x.TileIndex}>{x.HeadingRoomId} light {x.Light:0} hungry {x.Hungry} curio {x.PendingCurio != null} spoils {x.PendingSpoils != null} camp {x.Camp?.RespiteLeft} goal {x.GoalProgress} won {x.BattlesWon} steps {x.StepsTaken} pack {string.Join(" ", x.Pack.Items.OrderBy(i => i.Key).Select(i => i.Key + i.Value))} party " + string.Join(" ", x.Party.Select(id => { var h = Troupe.Get(D.Party?.Guid(id) ?? 0); return h == null || h.dead ? "dead" : $"{h.hp:0.0}/{h.stress:0.0}"; }));
         /// <summary>The player leaves for DD2's menu wherever the party is, opens the estate again and goes on.</summary>
+        public static void QuitNow(string where) { dice ??= new System.Random(1); if (!Quit(where)) throw new Exception("could not come back from " + where); }
         static bool Quit(string where)
         {
             quits++; Count("quit " + where); var before = Mark(D.Expedition); if (Dd2Combat.InFight) Battle.Drop(); Troupe.Driving = false; Host.Fighting = false; Ring.Running = false; Steps(3); if (D.Phase != Phase.Off) { Halt("leaving for the menu while " + where); return false; }

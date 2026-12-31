@@ -55,7 +55,7 @@ internal sealed partial class ExpeditionViewStage
     internal bool StarsComing(Driver driver) => WantsStars(driver) && _painted && _geometry != null && !_starsFailed && _sky < 1f;
 
     /// <summary>The stars have a light of their own, and so has an altar of the past: the dying torch darkens them no further.</summary>
-    internal float TorchOver(float light) => Mathf.Lerp(Mathf.Lerp(light, 75f, _sky), 80f, _past);
+    internal float TorchOver(float light) => Mathf.Lerp(Mathf.Lerp(light, 75f, _sky), 80f, _beyond ? 1f : _past);
 
     private static bool WantsStars(Driver driver) =>
         driver?.Crawl?.Visitor is { } visitor && driver.Phase is Phase.Crawling or Phase.Fighting

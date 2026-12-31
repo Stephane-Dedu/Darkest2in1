@@ -68,7 +68,7 @@ internal sealed partial class ExpeditionViewStage
 
         var (first, last) = CopiesInView();
         for (int n = first; n <= last; n++) Look(_solids, Matrix4x4.Translate(Origin) * CopyPose(n));
-        if (Runtime.Driver.Instance?.Expedition is { } exp && GatesStand && !_atCamp)
+        if (Runtime.Driver.Instance?.Expedition is { } exp && GatesStand && !Apart)
             foreach (bool ahead in new[] { false, true })
             {
                 if (!Stands(exp, ahead)) continue;

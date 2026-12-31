@@ -45,6 +45,7 @@ internal sealed partial class ExpeditionViewStage
     private SceneCast.Look LookHere(ExpeditionState exp, bool camp)
     {
         if (camp && _catalog?.Camp != null) return new SceneCast.Look(_catalog.Camp, false);
+        if (_beyond && Beyond(Driver.Instance) is { } room) return new SceneCast.Look(room, false);
         return _catalog?.Cast(exp)?.Here(exp) ?? default;
     }
 

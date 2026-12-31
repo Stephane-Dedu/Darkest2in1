@@ -94,7 +94,7 @@ internal sealed partial class ExpeditionViewStage
     private void DrawSceneCurios(ExpeditionState exp, ExpeditionViewPack.Scene scene, Matrix4x4 regionToParty)
     {
         _nextCurios.Clear();
-        if (_atCamp) return;
+        if (Apart) return;
         var crawl = Driver.Instance.Crawl;
         var corridor = exp.InRoom ? null : crawl.CurrentCorridor;
         void Submit(string id, bool used, int tile)

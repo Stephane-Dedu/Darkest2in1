@@ -86,12 +86,14 @@ internal sealed partial class ExpeditionViewStage
             var relativeEye = _camera.transform.position - (Origin + Vector3.right * x);
             PartyCamera.transform.SetPositionAndRotation(floor + relativeEye * scale, _camera.transform.rotation);
             PartyCamera.nearClipPlane = Near;
-            PartyCamera.farClipPlane = Far;
+            PartyCamera.farClipPlane = FarNow;
             PartyCamera.projectionMatrix = _camera.projectionMatrix;
             PartyCamera.backgroundColor = _camera.backgroundColor;
-            DrawPlace(regionToParty, PartyCamera);
-            DrawGates(exp, scene, regionToParty, PartyCamera);
-            DrawProps(regionToParty, PartyCamera);
+            var place = BehindSheet(regionToParty, PartyCamera);
+            DrawPlace(place, PartyCamera);
+            DrawBurning(regionToParty, PartyCamera);
+            DrawGates(exp, scene, place, PartyCamera);
+            DrawProps(place, PartyCamera);
             DrawStars(scene, regionToParty, view, PartyCamera);
             DrawSceneCurios(exp, scene, regionToParty);
             DrawRun(exp, scene, x, view, regionToParty);
