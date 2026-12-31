@@ -240,14 +240,19 @@ public sealed class ExpeditionViewPack
     private SceneCast _cast;
 
     /// <summary>How this region's places are dealt out over the map of an expedition. Kept for the map the party is on.</summary>
-    public SceneCast Cast(ExpeditionState exp) =>
-        exp?.Map == null ? null : Cast(exp.Map, exp.Seed, exp.Quest?.MapName == PlotMap.Opening, ZoneBase.BossOf(exp.Quest)?.Place);
+    public SceneCast Cast(ExpeditionState exp)
+    {
+        if (exp?.Map == null) return null;
+        var boss = ZoneBase.BossOf(exp.Quest);
+        return Cast(exp.Map, exp.Seed, exp.Quest?.MapName == PlotMap.Opening, boss?.Place, boss?.OldPlace);
+    }
 
     /// <param name="lair">The place the quest's boss waits in, if it has one of its own.</param>
-    public SceneCast Cast(DungeonMap map, int seed, bool oldRoad = false, string lair = null)
+    /// <param name="oldLair">Where it waits when this pack does not have that place.</param>
+    public SceneCast Cast(DungeonMap map, int seed, bool oldRoad = false, string lair = null, string oldLair = null)
     {
         if (map == null) return null;
-        if (_cast == null || !_cast.IsFor(map, seed)) _cast = new SceneCast(this, map, seed, oldRoad, lair);
+        if (_cast == null || !_cast.IsFor(map, seed)) _cast = new SceneCast(this, map, seed, oldRoad, RoomNamed(lair) != null ? lair : oldLair);
         return _cast;
     }
 

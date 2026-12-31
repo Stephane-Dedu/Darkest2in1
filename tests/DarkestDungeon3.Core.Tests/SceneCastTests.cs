@@ -1,6 +1,7 @@
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
 using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Tests;
@@ -167,6 +168,45 @@ public class SceneCastTests
                 Assert.Equal(1, map.Rooms.Count(room => cast.Room(room.Id).Place == cast.Room(map.BossRoomId).Place));
                 // A place this region does not have (another pack): any made for a fight.
                 Assert.Equal("battle", Pack().Cast(map, seed, lair: "room-moon").Room(map.BossRoomId).Place.Role);
+            }
+        }
+    }
+
+    /// <summary>The places for a fight or for anything that the regions had before their bosses got lairs. A player's packs may still be those.</summary>
+    private static readonly Dictionary<string, string[]> Older = new()
+    {
+        ["dd2_city"] = new[] { "room-library", "room-gallows", "room-court", "room-pyre" },
+        ["dd2_farm"] = new[] { "room-yard", "room-kitchen", "room-feast", "room-barricade" },
+        ["dd2_forest"] = new[] { "room-aqueduct", "room-hollow", "room-coven", "room-checkpoint" },
+        ["dd2_coast"] = new[] { "room-strand", "room-loft", "room-stones", "room-garden" },
+    };
+
+    [Fact]
+    public void InAPackWithoutLairsABossWaitsWhereHeDidBefore()
+    {
+        ZoneEncounters.Load(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "zones.json"));
+        foreach (var (region, places) in Older)
+        {
+            string rooms = string.Join(",", places.Select((place, i) => $$"""{"file":"{{place}}.gltf","role":"{{(i < 2 ? "any" : "battle")}}","start":0,"width":19.2}"""));
+            string older = $$"""{"version":1,"region":"{{region}}","painted":1,"corridors":[{"file":"hall-a.gltf","start":-14,"end":14,"width":19.2}],"rooms":[{{rooms}}]}""";
+            foreach (var boss in ZoneBase.BossesOf(region))
+            {
+                string waits = places.Contains(boss.Place) ? boss.Place : boss.OldPlace;
+                Assert.Contains(waits, places);
+                for (int seed = 0; seed < 10; seed++)
+                {
+                    string zone = ZoneBase.Of(region);
+                    var exp = new ExpeditionState
+                    {
+                        Map = MapGenerator.Generate(Dd1.MapGen.Find(zone, "medium", "kill_boss"), seed, Dd1.Props(zone)), Seed = seed,
+                        Quest = new QuestOffer { Dungeon = region, Type = "kill_boss", IsPlot = true, PlotId = boss.QuestId(region, boss.Tiers[0]), BossId = boss.Key },
+                    };
+                    Assert.Equal(waits, Name(ExpeditionViewPack.Parse(older, region, ".").Cast(exp).Room(exp.Map.BossRoomId)));
+                    // As soon as the pack has the lair, he waits there.
+                    string newer = older.Replace("\"rooms\":[", "\"rooms\":[{\"file\":\"" + boss.Place + ".gltf\",\"role\":\"lair\",\"start\":0,\"width\":19.2},");
+                    if (!places.Contains(boss.Place))
+                        Assert.Equal(boss.Place, Name(ExpeditionViewPack.Parse(newer, region, ".").Cast(exp).Room(exp.Map.BossRoomId)));
+                }
             }
         }
     }

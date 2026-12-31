@@ -14369,3 +14369,10 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - New orders in the stand-in: `camefrom`, `flee`, `quit`, `lut`, `quiet`. What waits for a camera's picture needs `film` or `live`.
 - Played in the stand-in: all eight, touched, opened, fought; the Necromancer also won, fled from and touched again, left for the menu while it burns and while he fights, gone home from straight out of his room, and without the pack. A robot played his whole quest and left the game 25 times on the way, six times with the fight coming and six times in it. No failure in any. Six of the others were played by the Sprawl's altar, because only the Sprawl's painted pack is on this machine.
 - Core 2,192 of 2,192, Ui 278 of 279 (`where.exe`). Not in the owner's game.
+
+## 31 December 2026 · A boss without his lair waits where he did before (branch claude/bosses-3d)
+
+- The owner, 17:51, "yes" to installing `a22a962`. Compared with his folder first: his packs are the older ones, without the twenty later rooms, while `zones.json` sends fifteen of the sixteen bosses into places from those (`room-graves`, `room-archive`…). `SceneCast` then took any room made for a fight: the Librarian in the court or by the pyre instead of among his shelves, the Necromancer's altar no longer at the gallows. What he had since `af2371a` would have been gone.
+- `old_place` in `lairs` (`LairBoss.OldPlace`): where a boss waits as long as the region's pack has no `place`. The values are those of `22ee5ff`. So **a new DLL goes with older packs now**; the other way round, an older DLL still refuses a `view.json` with the word "lair".
+- Test: all sixteen, with the older packs and with their lair in the pack; without the change it fails at the gallows. Seen in the stand-in with his own city pack: the altar at the gallows, the Librarian in the library. The Shieldbreaker's file from his folder is read by the new reader (37,918 vertices).
+- Core 2,193 of 2,193, Ui 278 of 279 (`where.exe`).

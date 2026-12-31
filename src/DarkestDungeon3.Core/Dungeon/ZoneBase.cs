@@ -28,11 +28,14 @@ public sealed class LairBoss
     public readonly string Trophy;
     /// <summary>The painted place it waits in (a room's file without its ending); null: any made for a fight.</summary>
     public readonly string Place;
+    /// <summary>Where it waits as long as the region's pack has no <see cref="Place"/>: the one of the older places that suits it. Packs are installed by hand, and later than a DLL.</summary>
+    public readonly string OldPlace;
 
     public LairBoss(string key, IReadOnlyList<int> tiers, bool altar = false, bool second = false, IReadOnlyList<string> trinkets = null,
-        string place = null, string trophy = null, string monster = null)
+        string place = null, string trophy = null, string monster = null, string oldPlace = null)
     {
         (Key, Tiers, Altar, Second, Place, Trophy, Monster) = (key, tiers ?? new[] { 1, 2, 3 }, altar, second, place, trophy, monster ?? key);
+        OldPlace = oldPlace;
         Trinkets = trinkets ?? Array.Empty<string>();
     }
 

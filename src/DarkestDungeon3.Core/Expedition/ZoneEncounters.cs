@@ -55,7 +55,7 @@ public sealed class ZoneEncounters
             Core.Dungeon.ZoneBase.Register(p.Name, (string)p.Value["dd1_zone"], (p.Value["lairs"] as JArray)?.Select(lair =>
                 new Core.Dungeon.LairBoss((string)lair["boss"], (lair["tiers"] as JArray)?.Select(t => (int)t).ToList(), (bool?)lair["altar"] ?? false,
                     (bool?)lair["beside"] ?? false, (lair["trinkets"] as JArray)?.Select(t => (string)t).ToList(), (string)lair["place"], (string)lair["trophy"],
-                    (string)lair["monster"])).ToList());
+                    (string)lair["monster"], (string)lair["old_place"])).ToList());
         }
         return z;
     }
