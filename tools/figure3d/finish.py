@@ -5,12 +5,16 @@ that run with it; the lit side stays clean and has a thin bright edge. The colou
 cool where it does not, and black areas keep a dark colour, so that a cut in them shows cloth and not a hole. Seams, hems and whatever
 touches something else has a line.
 
-    python do.py <folder> finish [names]     after paint and export: every part once more, two minutes; without paint's own time only if nothing was painted since
+    python do.py <folder> finish [names]     after export: the first time it paints the figure again and keeps its parts (4 to 7 minutes), then 2 to 5 minutes;
+                                             with names only the parts that start so, on top of the last whole run
 
-The figure's coat.py says what each part is made of: FINISH = [('how a name starts', 'cloth', {changes}), ...], the first that fits. What it writes are the
+The figure's coat.py says what each part is made of: FINISH = [('how a name starts', 'cloth', {changes}), ...], the first that fits. It stands at the end,
+under a line `# ---- finish ----`: what is changed below that line does not ask for new paint. What it writes are the
 exported figure's own pages, out/<name>_colour.png and _ink.png; the ones before are kept beside them as drawn_colour.png and drawn_ink.png.
 
 `Finish(part, stuff, ...).pages()` works on the surface, in centimetres: a part is what painter.Look holds (see keep()), a stuff one of STUFFS."""
+import glob
+import hashlib
 import os
 import pickle
 import time
@@ -32,18 +36,40 @@ A = np.radians(-55.)                                     # whence the fight sees
 SIDE, SEEN = np.array([np.cos(A), 0, -np.sin(A)]), np.array([np.sin(A), 0, np.cos(A)])
 KEY = unit(.45 * SIDE + np.array([0, .62, 0]) + .64 * SEEN)
 
-RED = [(15, 8, 17), (36, 12, 23), (68, 17, 27), (102, 28, 32), (136, 52, 44)]
 STUFFS = {
-    # colours from shade to light; edge: the bright line; slash: how far, how wide, how close together the cuts are (cm); folds: long cuts for each square metre, in the light and in the dark
-    'cloth': dict(hues=RED, edge=(176, 98, 78), slash=(8., 1.2, 2.5), folds=(22, 46), long=(9, 26), soft=.30, own=.14),
-    'leather': dict(hues=[(18, 8, 15), (44, 13, 21), (80, 21, 28), (114, 35, 35), (150, 66, 52)], edge=(172, 104, 86), slash=(3.6, .85, 1.7), deep=3.4, folds=(16, 40), long=(4, 10), soft=.16, own=.2),
+    # hues: five colours from shade to light, or 'own': made from what DD1 painted there (ramp); edge: the bright line, 'own' too; slash: how far, how wide, how close together the cuts are (cm); folds: long cuts for each square metre, in the light and in the dark;
+    # own: how much of DD1's own hue a place keeps; pits: black spots narrower than this (cm) are spots, not shade: no slashes, no bright edge; band: light lies in bars across a flat face;
+    # broad: how much of what DD1 painted light or dark over a wide place stays so; plain: the black comes from the form and not from DD1's ink (borrowed paint, small things)
+    'cloth': dict(hues='own', edge='own', slash=(8., 1.2, 2.5), folds=(22, 46), long=(9, 26), soft=.30, own=.14),
+    'leather': dict(hues='own', edge='own', slash=(3.6, .85, 1.7), deep=3.4, folds=(16, 40), long=(4, 10), soft=.16, own=.2),
+    'hide': dict(hues='own', edge='own', slash=(5.5, 1.05, 2.1), folds=(10, 14), long=(5, 14), soft=.22, own=.8, pits=1.1, broad=.9),
     'iron': dict(hues=[(12, 15, 23), (31, 38, 48), (56, 65, 74), (96, 106, 111), (156, 165, 163)], edge=(192, 199, 192), slash=(2.4, .6, 1.2), folds=(0, 0), long=(2, 5), soft=.12, own=.0, metal=1.),
+    'plate': dict(hues=[(10, 13, 20), (25, 31, 41), (45, 53, 62), (80, 90, 96), (146, 156, 156)], edge=(186, 194, 190), slash=(5., 1., 1.9), folds=(0, 0), long=(3, 9), soft=.14, own=.4, metal=1., band=True),
     'brass': dict(hues=[(18, 19, 21), (43, 44, 35), (80, 77, 51), (126, 118, 76), (186, 175, 119)], edge=(222, 212, 160), slash=(4.5, .9, 1.7), folds=(0, 30), long=(4, 9), soft=.16, own=.15, metal=.45),
+    'gold': dict(hues=[(22, 13, 13), (58, 37, 22), (106, 74, 35), (160, 118, 58), (218, 180, 108)], edge=(236, 208, 150), slash=(3., .7, 1.4), folds=(0, 0), long=(3, 8), soft=.14, own=.1, metal=.45),
     'wood': dict(hues=[(20, 11, 12), (50, 25, 18), (92, 48, 25), (140, 82, 42), (190, 126, 72)], edge=(222, 170, 116), slash=(3., .7, 1.3), folds=(60, 60), long=(3, 9), soft=.13, own=.15),
     'paper': dict(hues=[(34, 25, 25), (76, 58, 45), (116, 95, 67), (150, 128, 90), (184, 164, 120)], edge=(208, 192, 150), slash=(0, 0, 1), folds=(0, 0), long=(4, 9), soft=.07, own=.2),
     'skin': dict(hues=[(33, 20, 25), (72, 48, 43), (115, 85, 68), (156, 126, 98), (202, 177, 143)], edge=(224, 206, 176), slash=(1.6, .42, .85), folds=(0, 0), long=(2, 4), soft=.12, own=.2),
+    'gem': dict(hues='own', edge='own', slash=(0, 0, 1), folds=(0, 0), long=(1, 2), soft=.05, own=.8, small=True, line=0., lift=.35),
     'meat': dict(hues=[(28, 8, 15), (70, 15, 21), (120, 36, 33), (166, 82, 64), (214, 162, 130)], edge=(232, 196, 166), slash=(3., .8, 1.5), folds=(0, 0), long=(3, 7), soft=.16, own=.35),
 }
+
+
+def ramp(rgb, ink):
+    """Five colours from shade to light, and the bright edge, out of what DD1 painted on a part: its own hue, as dark as DD2 paints, purple where the
+    light does not come, warm where it does."""
+    lum = np.array([.30, .59, .11], np.float32)
+    f = rgb[ink > .6].reshape(-1, 3)
+    f = f if len(f) > 50 else rgb.reshape(-1, 3)
+    l = f @ lum
+    mid = np.median(f[(l >= np.percentile(l, 45)) & (l <= np.percentile(l, 92))], 0)
+    top = float(np.clip(mid @ lum * 1.10 + .03, .20, .66))
+    one = lambda c: np.asarray(c, float) / max(float(np.dot(c, lum)), 1e-3)  # noqa: E731
+    out = []
+    for part, cool, warm in ((.14, .60, 0), (.27, .32, 0), (.46, .08, 0), (.70, 0, .06), (1., 0, .20)):
+        c = one(mid) * (1 - cool - warm) + one((.34, .20, .46)) * cool + one((1., .76, .52)) * warm
+        out.append(np.clip(c * part * top, 0, 1) * 255)
+    return out, mid, np.clip((one(mid) * .6 + one((1., .86, .72)) * .4) * min(.80, top * 1.35), 0, 1) * 255
 
 
 def lines_of(P, F, crease=52.):
@@ -92,6 +118,9 @@ class Finish:
         s.rgb, s.ink = (round_(a if s.near is None else a[s.near[0], s.near[1]]) for a in (d['rgb'], d['ink']))
         s.h, s.w = s.ink.shape
         s.lines, s.others = lines, others
+        if 'own' in (str(stuff['hues']), str(stuff['edge'])):
+            hues, s.mid, edge = ramp(d['rgb'][on], d['ink'][on])
+            s.m = dict(stuff, hues=hues if isinstance(stuff['hues'], str) else stuff['hues'], edge=edge if isinstance(stuff['edge'], str) else stuff['edge'])
         s.y, s.x = (np.indices((s.h, s.w), np.float32) * s.cm)
 
     def blur(s, a, cm):
@@ -100,7 +129,8 @@ class Finish:
     # ---- where the light is ----
     def measured(s):
         m = s.m
-        K = s.blur(s.ink, m['soft'])
+        ink = s.ink if not m.get('plain') else smooth(s.N @ KEY + .5 * (s.sky - .6) + .25 * (paint.noise(s.x / 3., s.y / 3., s.seed + 21).astype(np.float32) - .5), -.30, .10).astype(np.float32)
+        K = s.blur(ink, m['soft'])
         B = (K > .5).astype(np.uint8)
         if not s.text:                                                       # no crumbs: DD2's knife leaves none
             for v in (0, 1):
@@ -123,6 +153,7 @@ class Finish:
         k = int(5 / s.cm) | 1
         s.room = cv2.dilate(s.lit, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
         s.ndl = s.N @ KEY
+        s.mass = cv2.dilate(s.dark, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))) * 2 if m.get('pits') else None
         # which way the forms run: along the edges of the drawing, and where there are none, down the part
         gy, gx = np.gradient(s.blur(s.ink, .8))
         a, b, c = s.blur(gx * gx, 3.), s.blur(gx * gy, 3.), s.blur(gy * gy, 3.)
@@ -183,6 +214,8 @@ class Finish:
             return np.where(half > 1e-4, (half - np.abs(u - k - .5) * step) / s.cm, -9.)               # > 0 in the tooth
         shaded = smooth(s.side, .02, .35)
         reach = np.minimum(far, s.room * 1.5) * shaded
+        if s.mass is not None:
+            reach = reach * smooth(s.mass, s.m['pits'], s.m['pits'] * 3)
         black = teeth(np.maximum(s.lit, 0), reach, wide, step, .55, 0.)
         ink = np.where(s.B, np.minimum(ink, np.clip(.5 - black, 0, 1)), ink)
         pale = teeth(np.maximum(s.dark, 0), np.minimum(far * .5, s.room * .9 + .4) * (.25 + .75 * shaded), wide * .62, step, -.55, .5)
@@ -246,7 +279,7 @@ class Finish:
         if s.lines is not None and len(s.lines):
             edge = cKDTree(s.lines).query(s.Q.reshape(-1, 3), workers=2, distance_upper_bound=6.)[0].reshape(s.h, s.w).astype(np.float32)
             edge = np.minimum(edge, 99.)
-        thick = m.get('line', {'cloth': .85, 'leather': .7}.get(m.get('name'), .55) if not s.text else .5)
+        thick = m.get('line', {'cloth': .85, 'leather': .7, 'hide': .7}.get(m.get('name'), .55) if not s.text else .5)
         wob = .7 + .6 * paint.noise(s.x / 5., s.y / 5., s.seed + 8).astype(np.float32)
         if thick > 0:
             ink = np.minimum(ink, np.clip((edge - thick * wob) / cm + .5, 0, 1))
@@ -264,10 +297,14 @@ class Finish:
         if m.get('metal'):                                                   # a hard streak of light, and a dull one that comes from below
             H = unit(KEY + SEEN)
             nh, up = s.N @ H, s.N @ unit(np.array([.25, -.5, .4]))
-            shine = smooth(nh + streak * .05, .87, .91) * .50 + smooth(up + streak * .06, .70, .78) * .16
+            bar = 1. if not m.get('band') else smooth(np.sin((s.x * .8 + s.y * .6) / (.5 * min(s.h, s.w) * cm) * 2 * np.pi + streak * .8), .62, .74)
+            shine = smooth(nh + streak * .05, .87, .91) * bar * .50 + smooth(up + streak * .06, .70, .78) * .16
             form = form * (1 - .45 * m['metal']) + m['metal'] * shine - .06 * m['metal']
         tall = s.P[..., 1] / max(1e-6, s.P[..., 1].max()) if s.top is None else s.P[..., 1] / s.top
         value = form + streak * .20 + own * 1.1
+        if m.get('broad'):
+            wide = s.blur(light * s.B, 5.) / np.maximum(s.blur(s.B, 5.), .05)
+            value = value + m['broad'] * np.clip(wide - np.median(wide[s.B]) if s.B.any() else 0., -.15, .30)
         value = np.where(ink > .5, value, value * .5) + m.get('lift', 0.)
         value = value * np.where(s.B, 1., .52) * (1. if m.get('small') else .55 + .45 * smooth(touch, .3, 5.)) * (s.low + (1 - s.low) * smooth(tall, .05, .75))
         hues = np.array(m['hues'], np.float32) / 255.
@@ -278,13 +315,17 @@ class Finish:
         # what DD1's painter chose for the place stays in it, at the lightness it has here
         l = C @ np.array([.30, .59, .11], np.float32)
         tone = s.blur3(s.rgb, .3)
-        tone = tone / np.maximum(tone @ np.array([.30, .59, .11], np.float32), .03)[..., None] * l[..., None]
+        tone = tone / np.maximum(tone @ np.array([.30, .59, .11], np.float32), .03)[..., None]
+        if s.mid is not None:                                                # its hue, turned as the part's own is: warm in the light, cool out of it
+            tone = tone * (C / np.maximum(l, 1e-3)[..., None]) / np.maximum(s.mid / max(1e-3, float(s.mid @ np.array([.30, .59, .11]))), .15).astype(np.float32)
+            tone = tone / np.maximum(tone @ np.array([.30, .59, .11], np.float32), .03)[..., None]
+        tone = tone * l[..., None]
         C = C * (1 - m['own']) + np.clip(tone, 0, 1) * m['own']
         # the bright edge: on the side of the light, just inside the ink, and along the hems
         fine = .30 * max(thick, .3) / .55
         broken = smooth(paint.noise(s.x / 6., s.y / 6., s.seed + 11).astype(np.float32), .34, .46)
         line = lambda far, at: np.clip((fine - np.abs(far - at)) / cm + .5, 0, 1)  # noqa: E731
-        rim = (s.side < -.45) * line(s.lit, fine * 1.1) * (s.room > 1.4)
+        rim = (s.side < -.45) * line(s.lit, fine * 1.1) * (s.room > 1.4) * (1. if s.mass is None else smooth(s.mass, m['pits'], m['pits'] * 2))
         hem = line(edge, thick * 1.35 + fine) * (s.ndl > .1)
         r = np.clip(np.maximum(rim, hem) * broken * smooth(s.ndl, -.05, .45), 0, 1)[..., None] * (.62 if not s.text else .4)
         C = C * (1 - r) + np.array(m['edge'], np.float32) / 255. * r
@@ -292,13 +333,48 @@ class Finish:
         cut = lambda z: z[:, p:s.w - p] if p else z  # noqa: E731
         return np.clip(cut(C), 0, 1).astype(np.float32), np.clip(cut(ink), 0, 1).astype(np.float32)
 
-    top = None
+    top = mid = None
 
     def blur3(s, a, cm):
         return np.stack([s.blur(a[..., k], cm) for k in range(3)], -1)
 
 
 # ---- a whole figure ----
+
+def _made_of(folder):
+    """The figure's own files, without what is said about its finish."""
+    text = [open(f, encoding='utf-8').read().split('# ---- finish ----')[0].rstrip() for f in sorted(glob.glob(folder + '/*.py') + glob.glob(folder + '/*.sculta'))]
+    return hashlib.md5('\0'.join(text).encode()).hexdigest()
+
+
+def stale(folder, out):
+    """Whether the parts have to be painted again."""
+    try:
+        return open(out + '/parts/whole').read() != _made_of(folder)
+    except OSError:
+        return True
+
+
+def kept(folder, out):
+    open(out + '/parts/whole', 'w').write(_made_of(folder))
+
+
+def material(coat, names):
+    """What each part is made of: name -> (stuff, changes). Says at once which part was forgotten."""
+    table = getattr(coat, 'FINISH', None)
+    assert table, "coat.py has no FINISH: a table that says what each part is made of (see the top of finish.py)"
+    made = {n: next(((w, x) for s, w, x in table if n.startswith(s)), None) for n in names}
+    missing = [n for n, m in made.items() if m is None or m[0] not in STUFFS]
+    assert not missing, f"FINISH says nothing usable about: {', '.join(missing)}. Stuffs: {', '.join(STUFFS)}"
+    return made
+
+
+def _fits(out, name):
+    """The exported figure must lie on the same page: its colours and what has just been painted are compared."""
+    old = next(f for f in (f'{out}/drawn_colour.png', f'{out}/{name}_colour.png') if os.path.exists(f))
+    a, b = (np.asarray(Image.open(f).convert('RGB').resize((512, 512))).astype(float) for f in (old, out + '/base.png'))
+    assert np.abs(a - b).mean() < 8, 'the exported figure was laid out differently: run export, then finish'
+
 
 def keep(coat, pieces, out):
     """Paints the figure and keeps every part as it stood before it went on the page: out/parts (a gigabyte)."""
@@ -336,10 +412,11 @@ def _read(d, picture):
 
 def run(coat, name, out, only=(), group=lambda n: 'body', size=4096):
     began = time.time()
+    _fits(out, name)
     with open(f'{out}/{name}.pickle', 'rb') as f:
         k = pickle.load(f)
     part = lambda n: pickle.load(open(f'{out}/parts/{n}.pickle', 'rb'))  # noqa: E731
-    count, near = k['count'], {}
+    count, near, made = k['count'], {}, material(coat, k['names'])
     for n in k['names']:
         d = part(n)
         near[n] = d['P'][::max(1, int((.5 / d['step']) ** 2))]
@@ -358,7 +435,7 @@ def run(coat, name, out, only=(), group=lambda n: 'body', size=4096):
             continue
         d = part(n)
         assert len(d['st']) == len(there), 'the figure was laid out anew since its parts were kept: paint it again'
-        kind, more = next((w, x) for s, w, x in coat.FINISH if n.startswith(s))
+        kind, more = made[n]
         m = dict(STUFFS[kind], name=kind, **{a: b for a, b in more.items() if a not in STUFFS[kind]})
         m.update(more)
         F = k['F'][(k['F'][:, 0] >= count[j]) & (k['F'][:, 0] < count[j + 1])] - count[j]

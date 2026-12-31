@@ -14334,3 +14334,12 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - `Strength` is .56 with the new pages. In the stand-in his lit parts have their middle at 55, the heroes 28 to 51; black 52 %. A picture takes 2.3 ms on two slow cores with the contour.
 - Mistakes on the way: a tooth whose width has run out still draws a hairline unless it is left out; brush marks from turned coordinates make swirls, noise drawn out along the way does not; hems on chain links swallow them (`line=0`).
 - Core 2,176 of 2,176. Still not in the owner's game.
+
+## 31 December 2026 · The DD2 finish for every figure (branch claude/bosses-3d)
+
+- The owner approved the Necromancer's finish and wants the same way for every rework. Tried on the Swine Prince, who is flesh, steel and gold where the Necromancer is cloth and chains. Three faults of the first try, mended in `finish.py`: a wide blade of `iron` was one white sheet (`plate`: darker, light in bars), a crown went to black mush (`gold`, `plain`: the black comes from the form), and a body's second hue was lost (`hide`, `own`, `broad`; `pits` keeps pores from getting slashes and bright edges).
+- Colours of `cloth`, `leather` and `hide` are now made from what DD1 painted on the part (`ramp`). The Necromancer's own colours stand in his table: his two pages came out the same to the dot.
+- `do.py <figure> compare` draws the pages before and after under a fight's light. `finish` sees by itself whether the figure's files changed since its parts were kept, and names a part that `FINISH` forgot.
+- `moves/swine_prince.json`: with it and his packed folder he fights in the stand-in with his own skeleton, cleaver, swipe, struck and fall, and no line of the mod was changed for him. His lit parts have their middle at 58, the Highwayman's and the Crusader's 43 and 48.
+- As before, DD1's shape comes only when an altar calls these bosses (`asold` in the stand-in); an ordinary boss quest shows DD2's own body.
+- Core 2,176 of 2,176, his moves among them for tiers A to C. Not in the owner's game.

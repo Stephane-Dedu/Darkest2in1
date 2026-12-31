@@ -1,0 +1,15 @@
+{
+  "model": "swine_prince.gltf",
+  "tall": 4.51,
+  "size": 0.73,
+  "turn": 55,
+  "back": 0.4,
+  "idle": "swine_prince_idle",
+  "death": "swine_prince_death",
+  "falls": 2.7,
+  "hurt": { "clip": "swine_prince_hurt", "wind": 0, "hit": 0.2, "hold": 0.6 },
+  "deeds": {
+    "attack_melee": { "clip": "swine_prince_cleave", "wind": 0.5, "hit": 0.69, "hold": 1.15 },
+    "attack_claw": { "clip": "swine_prince_claw", "wind": 0.5, "hit": 0.67, "hold": 1.12 }
+  }
+}
