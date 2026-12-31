@@ -14,9 +14,26 @@ namespace Run
     {
         static Driver D => Driver.Instance; static Session S => Session.Current;  static string zone = "dd2_city", type = "explore", goal = "explore_all_rooms"; static int length = 1, seed = 7; static string way; static float turned = float.NaN; static float[] yaws; static float light = -1; static string[] party = { "highwayman", "man_at_arms", "plague_doctor", "vestal" };
         static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture); static int I(string s) => int.Parse(s);
+        static bool home;
+        /// <summary>The orders one after another. "listen=file": from there on they are the lines of this file, taken as they are written, until one says "end". The clock stands
+        /// in between, so whoever writes them can look at a picture first and then decide, as a player does. An order that fails is told and the play goes on.</summary>
         public static void Go(IEnumerable<string> orders)
         {
-            bool home = false; foreach (var o in orders)
+            foreach (var o in orders)
+            {
+                if (!o.StartsWith("listen=")) { One(o); continue; }
+                var file = o.Substring(7); long at = 0; var rest = ""; bool on = true; Console.WriteLine("listening to " + file);
+                while (on)
+                {
+                    if (!File.Exists(file) || new FileInfo(file).Length <= at) { System.Threading.Thread.Sleep(20); continue; }
+                    using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { f.Position = at; rest += new StreamReader(f).ReadToEnd(); at = f.Length; }
+                    int end; while (on && (end = rest.IndexOf('\n')) >= 0) { var line = rest.Substring(0, end).Trim(); rest = rest.Substring(end + 1); if (line == "end") on = false; else if (line != "") try { One(line); } catch (Exception x) { Console.WriteLine($"order failed: {line}: {x.GetType().Name} {x.Message}"); } }
+                    Console.Out.Flush();
+                }
+            }
+        }
+        static void One(string o)
+        {
             {
                 int e = o.IndexOf('='); string k = e < 0 ? o : o.Substring(0, e), v = e < 0 ? "" : o.Substring(e + 1); var a = v.Split(','); if (Environment.GetEnvironmentVariable("MARK") != null) Console.WriteLine($"{(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalSeconds:0.00}s order {o}"); switch (k)
                 {
@@ -56,6 +73,7 @@ namespace Run
                     case "props": { int n = I(a[0]); int gap = I(a[1]); for (int i = 0; i < n; i++) { Stage.Film(gap); foreach (var act in UnityEngine.Object.FindObjectsOfType<Assets.Code.Actor.ActorBhv>().Where(z => z.GetActorGuid() == 100)) { var r = act.GetComponentsInChildren<SkinnedMeshRenderer>().OrderByDescending(z => z.localBounds.size.y).FirstOrDefault(); if (r is null) continue; var b = Reg.Need<SRend>(r).block; string V(string q) { if (b == null) return "-"; return b.props.TryGetValue(Ids.Of(q), out var o) ? (o is Vector4 w ? $"({w.x:0.00} {w.y:0.00} {w.z:0.00})" : o is Color c ? $"({c.r:0.00} {c.g:0.00} {c.b:0.00})" : $"{o:0.00}") : "none"; } Console.WriteLine($"props {i,2} {(act.GetComponent<Assets.Code.Combat.CombatActorBhv>() != null ? "fight" : "stage")} {r.name} bright {V("_Brightness")} tint {V("_ColorTintColor")} {V("_ColorTintIntensity")}/{V("_ColorTintOpacity")} sat {V("_Saturation")} shadow {V("_ShadowColour")} key {V("_KeyPointIntensity")} {V("_KeyPointColor")} back {V("_BackPointIntensity")} probe {RenderSettings.ambientProbe[0, 0]:0.000}/{RenderSettings.ambientProbe[2, 0]:0.000} fog {Shader.GetGlobalFloat("_FogEnabled")} all {string.Join(" ", b == null ? new string[0] : b.props.Select(z => Ids.Name(z.Key) + "=" + (z.Value is Vector4 w4 ? $"{w4.x:0.00},{w4.y:0.00},{w4.z:0.00}" : z.Value is Color c4 ? $"{c4.r:0.00},{c4.g:0.00},{c4.b:0.00}" : z.Value is float f4 ? f4.ToString("0.00") : z.Value?.GetType().Name)))} fake {V("_FakeLight0")} thr {V("_ShadowThreshold")} words {string.Join("+", r.sharedMaterial.shaderKeywords)}"); } } break; }
                     case "event": Session.Current.Save.Estate.TownEventId = v; break;   // the week's event in the Hamlet
                     case "bot": if (a.Length > 2) Bot.Harm = F(a[2]); if (a.Length > 3) Bot.QuitOneIn = I(a[3]); Bot.Bosses = a.Length > 4; Bot.Go(a.Length > 0 && a[0] != "" ? I(a[0]) : 3, a.Length > 1 ? I(a[1]) : 1); break;   // a pretend player for some weeks
+                    case "auto": Bot.On(v); break; case "harm": Bot.Harm = F(v); break; case "resume": Scenes.Resume(); home = true; break;   // auto=fight: the robot plays on until then
                     case "monkey": Bot.Monkey(I(a[0]), a.Length > 1 ? I(a[1]) : 1); break;   // presses anything anywhere
                     case "portraits": foreach (var t in Enum.GetValues(typeof(Assets.Code.Actor.ResourceActor.PortraitIconType))) { var sp = ActorResources.Get(v)?.GetPortraitIconByType((Assets.Code.Actor.ResourceActor.PortraitIconType)t); Console.WriteLine($"{v} {t}: {sp?.name} {sp?.rect.width}x{sp?.rect.height}"); } break;
                     case "gallery": Gallery.Take(a); break;   // DD2's creatures side by side

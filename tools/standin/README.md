@@ -87,6 +87,13 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   sends it straight to the goal, `TRACE=1` prints its way. Ten seconds a week; no more
   than two at once (memory). Its estates are never the same twice: keep the log of a run that stopped.
 
+- playing by hand: `listen=<file>` takes the next orders from that file, line by line as somebody writes them, until `end`: look at a picture,
+  then decide, as a player does. `auto=fight|curio|trap|spoils|hunger|camp|room|complete|end` lets the pretend player lead on until then, `resume` opens the estate that
+  lies in the save folder (`home` starts a new one), `harm=<x>` says how hard the pretended fights are. 3D things need `live` before a click and `live=0` after it.
+- a sensible pretend player: `THRIFT=1` before `bot=` makes it choose rested heroes, fitting quests, provisions, houses, smith, Guild and trinkets; `LEDGER=1` prints one line
+  a mission for a spreadsheet: week, region, type, length, difficulty, story, result, rooms, hall squares, battles there and fought, seconds walked, gold found, in gems and as reward,
+  heirlooms found and as reward, trinkets, stress, deaths, gold before spending, spent, on what, gold after, trinkets stored, roster, mean and highest resolve, regions' experience
+
 `memory[=lines]` prints what the pictures would take on the graphics card, the largest first. `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
 
 ## Whole fights by DD2's own rules
@@ -102,7 +109,11 @@ hold: here all of them do, also those `patches.sh` cannot try.
 - `./fights.sh tell <level> <seed> "<monsters>" ...`: these groups turn by turn (`tell 1 3 "maggot_A maggot_A cultist_witch_A"`).
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
   `bench=traits[,n]`: fights of heroes with each affliction and virtue; `bench=kits[,class…]`: a player clicks through every hero's skills; `bench=levels[,class…]`: every skill at each of the Guild's levels, and whether
-  the town, the fight and DD2's own sums say the same. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills.
+  the town, the fight and DD2's own sums say the same. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
+- `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=mission,<region>,<level>,<fights>,<parties>,<seed>[,<camps>]`: whole missions. The same four heroes go from fight to fight with the
+  life and stress they have left, a third of the fights against DD2's own groups; food, hunger, a camp's rest and three stress a fight in between. The last line says how many parties
+  came back and how much life and stress they brought to each fight. `SKILLS=2 WEAR=dd3_dd1_snake_oil,dd3_dd1_warriors_bracer` before it: heroes a player would send at level 3 (4 and better trinkets
+  at 5). `HEAL=.08`: so much life back after every fight won. Twelve parties of six fights take a minute; two run at once on 8 GB.
 - In the pages' own fight `foes=<id>,<id>,...` (before `fight`) sets the enemies: DD1 monsters (`skeleton_common_A`) or DD2 classes, on
   their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another
   (`fight film=1.5 fightend film=.6 fight film=3 shot=name`).

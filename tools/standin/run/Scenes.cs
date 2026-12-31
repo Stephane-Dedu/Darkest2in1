@@ -10,6 +10,8 @@ namespace Run
         static void Skip() { CinematicPlayer.Queue.Clear(); CinematicPlayer._playing = null; }
         /// <summary>The menu's own preparation, then a new estate.</summary>
         public static void Home(bool town = true, string name = "Sim") { var p = Session.SlotPath(2); foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.GetDirectoryName(p), System.IO.Path.GetFileNameWithoutExtension(p) + "*")) System.IO.File.Delete(f); CampaignAssets.Begin(); Stage.Until(() => { if (town) HamletStage.Instance?.Request(); return CampaignAssets.Status.Ready && (!town || HamletStage.Instance?.Ready == true); }, 30, "the menu's preparation"); D.EnterHamlet(2, name); S.Save.Estate.OpeningRaidPending = false; Skip(); Stage.Step(3); }
+        /// <summary>The estate that lies in the save folder, opened as the menu does it: in the Hamlet or in the middle of an expedition.</summary>
+        public static void Resume() { CampaignAssets.Begin(); Stage.Until(() => CampaignAssets.Status.Ready, 30, "the menu's preparation"); D.EnterHamlet(2); Skip(); Stage.Step(3); Stage.Until(() => D.Phase is Phase.Hamlet or Phase.Fighting || D.Phase == Phase.Crawling && !D.Arriving, 40, "the estate"); Skip(); Console.WriteLine($"resumed: week {S.Save.Estate.Week}, {D.Phase}"); }
         /// <summary>How experienced the four are (resolve).</summary>
         public static int Resolve;
         public static List<HeroRecord> Four(params string[] cls) { var rng = new DarkestDungeon3.Core.Rng(11); var l = new List<HeroRecord>(); foreach (var c in cls) { var h = S.Hamlet.MakeHero(c, rng, level: Resolve); S.Save.Estate.Roster.Add(h); l.Add(h); } return l; }

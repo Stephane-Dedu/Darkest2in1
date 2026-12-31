@@ -63,6 +63,7 @@ namespace Run
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
             else if (what == "levels") Levels(a.Skip(1).ToArray());
             else if (what == "kits") Kits(a.Skip(1).ToArray());
+            else if (what == "mission") Missions(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), a.Length > 5 ? int.Parse(a[5]) : 1, a.Length > 6 ? int.Parse(a[6]) : 0);
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
             Say("done", watch);
         }
@@ -373,6 +374,62 @@ namespace Run
             foreach (var d in Deeds.OrderBy(d => d.Key)) Console.WriteLine($"bench: deed {d.Key} x{d.Value}");
         }
 
+        // Who goes from one fight into the next, and how they came out of the last: their class, the part of their life they have, their stress.
+        private static List<(string Class, float Life, float Stress)> _carry, _after;
+
+        /// <summary>
+        /// A mission: the same four go from fight to fight with what life and stress they have left, a third of the fights against the region's own as in the mod. In between they eat
+        /// (a provision gives 5 %, four each at most; the halls' hunger another 5 % now and then), the road frays them a little, and in the camps they feast (25 %, 10 stress) and tend
+        /// their wounds (20 %, 15 stress). Nobody retreats. Told is how far they come.
+        /// </summary>
+        private static void Missions(string region, int level, int fights, int count, int seed, int camps)
+        {
+            Troupe.Hosting = true;
+            var battles = Session.Current.Content.Battles;
+            var life = new float[fights]; var stress = new float[fights]; var met = new int[fights];
+            int through = 0, whole = 0, lost = 0, deaths = 0; float foodEaten = 0;
+            for (int m = 0; m < count; m++)
+            {
+                var rng = new Rng(seed * 7919 + m);
+                var four = Party.Select(c => (Class: c, Life: 1f, Stress: 0f)).ToList();
+                var eaten = Party.ToDictionary(c => c, _ => 0);
+                var told = new List<string>();
+                for (int k = 0; k < fights && four.Count > 0; k++)
+                {
+                    string where = k % 3 == 2 ? "room" : "hall";
+                    List<string> monsters = null, bodies = null;
+                    for (int t = 0; t < 30 && bodies == null; t++)      // a body may be missing here, though the game has it
+                        if (battles.RollEncounter(region, level, where, rng) is { Count: > 0 } group && Dd1FoeClasses.HaveBodies(group)) bodies = Dd1FoeClasses.Group(monsters = group);
+                    met[k]++; life[k] += four.Sum(h => h.Life) / 4f; stress[k] += four.Average(h => h.Stress);
+                    Captain.Begin(seed * 1000 + m * 40 + k);
+                    _carry = four;
+                    if (rng.Next(3) == 0 || bodies == null) Natives(region, level, where, rng); else Fight(string.Join(" ", monsters), bodies, level);
+                    _carry = null;
+                    deaths += four.Count - _after.Count;
+                    four = _after.ToList();
+                    bool camp = camps > 0 && (k + 1) % Math.Max(1, (fights + camps) / (camps + 1)) == 0 && k + 1 < fights;
+                    for (int i = 0; i < four.Count; i++)
+                    {
+                        var h = four[i];
+                        while (h.Life < .8f && eaten[h.Class] < 4) { h.Life += .05f; eaten[h.Class]++; foodEaten++; }
+                        if (k % 3 == 2) h.Life += .05f;
+                        h.Life += Healed;
+                        h.Stress += 3f;
+                        if (camp) { h.Life += .45f; h.Stress -= 25f; }
+                        four[i] = (h.Class, Math.Min(1f, h.Life), Math.Max(0f, h.Stress));
+                    }
+                    told.Add($"{four.Sum(h => h.Life) / 4f * 100:0}{(four.Count < 4 ? "/" + four.Count : "")}{(camp ? "c" : "")}");
+                }
+                if (four.Count == 4) whole++; if (four.Count > 0) through++; else lost++;
+                Console.WriteLine($"bench: mission {m + 1}: {four.Count} come back, life after each fight {string.Join(" ", told)}");
+            }
+            Console.WriteLine($"bench: MISSION {region} {level}, {fights} fights, {camps} camps, {count} parties: all four back {100 * whole / count} %, some {100 * (through - whole) / count} %, nobody {100 * lost / count} %; {(float)deaths / count:0.0} dead each; life before fight 1.. " +
+                string.Join(" ", life.Select((l, k) => met[k] == 0 ? "-" : $"{100 * l / met[k]:0}")) + "; stress " + string.Join(" ", stress.Select((l, k) => met[k] == 0 ? "-" : $"{l / met[k]:0}")) + $"; food {foodEaten / count:0}");
+        }
+
+        // HEAL=.08: so much of their life the heroes get back after every fight they win
+        private static readonly float Healed = float.TryParse(Environment.GetEnvironmentVariable("HEAL"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float healed) ? healed : 0f;
+
         /// <summary>Fights of heroes who are all afflicted, or virtuous, in the same way.</summary>
         private static void Traits(int count)
         {
@@ -436,7 +493,7 @@ namespace Run
         {
             var game = Singleton<GameTypeMgr>.Instance;
             var library = LibraryActors.LibraryActorsInstance;
-            var heroes = Party.Select(library.CreateActor).ToList();
+            var heroes = (_carry?.Select(h => h.Class) ?? Party).Select(library.CreateActor).ToList();
             var foes = classes.Select(library.CreateActor).ToList();
             Troupe.Party.Clear();
             Troupe.Party.AddRange(heroes);
@@ -450,9 +507,11 @@ namespace Run
                 Dd1Stress.Bind(hero, Session.Current.Hamlet.MakeHero(hero.ActorDataId, new Rng((int)g), 0),
                     _trait == null ? null : new() { TraitId = _trait.Id, Virtuous = _trait.Virtuous });
                 if (_trait != null) hero.m_Stress = _trait.Virtuous ? 4.5f : 12f;
-                if (Taught > 0) Trained(hero, Taught);
+                string only = Only.FirstOrDefault(id => HeroSkills.ForClass(hero.ActorDataId).Any(skill => skill.Id == id));
+                if (Taught > 0 || only != null) Trained(hero, Math.Max(1, Taught), only);
                 Dd1Stress.CompleteRestore(hero);
                 Grown(hero, level);
+                if (_carry != null) { hero.m_Hp = Math.Max(1f, _carry[worn].Life * hero.GetHpMax(true, true)); hero.m_Stress = _carry[worn].Stress / 10f; }
                 if (worn < Wearers) Wear(hero);
                 worn++;
             }
@@ -518,10 +577,13 @@ namespace Run
             var dead = party.Where(h => h == null || !h.IsLiving || h.ActorDataClass.ContainsTag("corpse")).ToList();
             float all = party.Except(dead).Sum(h => h.GetHpMax(true, true)) + dead.Count * party.Except(dead).Select(h => h.GetHpMax(true, true)).DefaultIfEmpty(1f).Average();
             float left = party.Except(dead).Sum(h => h.HpRaw);
+            _after = party.Where(h => !dead.Contains(h)).Select(h => (h.ActorDataId, h.HpRaw / Math.Max(1f, h.GetHpMax(true, true)), h.Stress * 10f)).ToList();
             return (group, rounds, 100f * (1f - left / all), party.Except(dead).Sum(h => h.Stress * 10) / 4f, dead.Count, end);
         }
 
         // SKILLS=<level>: the heroes' skills as the Guild teaches them (DD2's own first version without it).
+        // ONLY=pd_blinding_gas: whoever knows this skill uses nothing else
+        private static readonly string[] Only = Environment.GetEnvironmentVariable("ONLY")?.Split(',') ?? Array.Empty<string>();
         private static readonly int Taught = int.TryParse(Environment.GetEnvironmentVariable("SKILLS"), out int taught) ? taught : 0;
 
         // WEAR=dd3_dd1_dd_trinket [WEARERS=3]: DD1's or DD2's trinkets for all heroes, or for the first ones.

@@ -9,12 +9,13 @@ Carry on without asking, commit and push often, install only while the game is c
    Read the last six entries of `MODLOG.md`. Check the installed DLL's ProductVersion for the deployed commit. This branch also changes `data/zones.json`: it has to go into the plugin's `data` folder with the DLLs.
    **Installed on 31 December, 18:10: `1.0.0+6e2f222`** (after his "yes" at 17:51), with the ten painted figures (`PrivateHeroModels/<family>/figure`) and the pack `past`. The twenty later rooms are not on the PC.
    Way back: `<file>.22ee5ff-witch-rollback` beside the four plugin files and `data/zones.json`. He has not played it yet. In the log look for "8 rooms beyond the altars", "the altar opens", "the past closes", `[drawn]` and `[confession]`; in `scenery-check` for the frames while an altar burns.
-2. **The owner played last** on 29 December, 18:17 to 18:20, with `0ecfb86`: the Hag, the Prophet and the Swine Prince were seen in 3D, no error of ours. The motion that came after (`22ee5ff`) and the Mountain have not been played.
-3. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
-4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
+2. **His last words, 31 December:** play it through and tell the major flaws; hits first, curios second; "priorise yours findings with my findings, so we have a list to work on"; "blinding gas should stun". The answer is the work list below.
+3. **The owner played last** on 29 December, 18:17 to 18:20, with `0ecfb86`: the Hag, the Prophet and the Swine Prince were seen in 3D, no error of ours. The motion that came after (`22ee5ff`) and the Mountain have not been played.
+4. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
+5. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
    **The Cultist Witch in 3D** (30 December) is on this branch since; she is in the installed plugin. Never install a build that lacks `WitchModel.cs`, or she is gone from the game.
-5. **His to decide:** the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"). DD2's close-up cuts off tall bosses' heads (offered, no answer).
-6. **Next**, unless he reports something: a map and places for the fifth quest; the confession bosses measured on the bench; then the list below. DD1's question before the provisioner is built (`SecondThoughts`).
+6. **His to decide:** the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"). DD2's close-up cuts off tall bosses' heads (offered, no answer).
+7. **Next**, unless he reports something: a map and places for the fifth quest; the confession bosses measured on the bench; then the list below. DD1's question before the provisioner is built (`SecondThoughts`).
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
@@ -64,11 +65,24 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 3. A boss: does it stand in its place, does the fight begin at once, is it as hard as it should be (MODLOG, the tables of 28 December).
 4. No `stuck death` lines, no `[letters]` warning.
 
+## The work list of 31 December (the owner's points and those of a played-through campaign, ranked; he has it as a doc with pictures)
+1. **Hits** (owner, "too goofy … more use of the mesh"). DD2's bodies take one still clip and `Stand.Push` tips and slides the root (`Blows.cs`, `BlowRules.Throw`: .53 units, 21.9 degrees). Wanted: the blow runs through the bones
+   (chest, then head, arms, weapon), feet planted, a step back for a heavy one, cloth after the body, axe turns, stab folds, club throws. The bosses bend already (`BossBend.Struck`). One monster and one boss first, filmed before and after:
+   `foes=brigand_cutthroat_A,… fight …`, then `blow=maa_crush,hero:1,foe:0,hit+crit,.5` and `frames=name,36,30,9,.44,.18,.78,.68`.
+2. **Halls** half as long as DD1's and crammed: `MapGenerator` lays `spacing - 1` squares. DD1: `spacing` squares and an empty one at each door. Then look at light, hunger, stress and torches for a whole quest again (`bench=mission`, robot).
+3. **Curios** as DD1 drew them, in 3D and with the DD2 painting, like the bosses, closed and used. By how often they are met: four chests and the torch holder; the four pairs that share a model; twenty others (giant fish, old tree, coral, cabinet, iron maiden…); sack, pack, crate, books last.
+4. **The Old Road counts as two quests** (`Estate.QuestsCompleted = 1`, `Homecoming` adds one): everything opens one quest early. Small.
+5. **A curio hides behind the leader** when the party comes from the right or stops on it, looks like the scenery until the party stands there, and has no key (DD1 has one).
+6. **One rank of the Guild decides veteran quests** (rank 2 26 %, rank 3 93 % of the parties come back whole). The owner's call.
+7. **Nothing explains the game** in the dungeon: DD1's forty help cards (`shared/tutorial_popup`, texts `tutorial_popup_*`) lie in his DD1.
+8. **A curio's result is written twice**, the second time in a tip under the mouse, over Continue. 9. **The Old Road pays the loot of a random group.** 10. **Quest marks look alike**, their tip shows no reward. 11. **"Camera motion" and "Reset view"** stand in the
+   Hamlet's sky. 12. **At low light the fourth monster nearly vanishes** (his call). 13. **Blinding Gas** (owner) stuns: built, waits for his yes to install.
+
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
 2. **The Mountain's five quests** are there. Check the remaining private Mountain scenery packs on the PC and await the owner's playthrough.
 3. Lairs and more rooms are made (30 December, `tools/artkit/lairs.py`, `rooms.py`), put under DD1's hard light the same evening (`harsh.py`; it needs `DD1_ROOMS`) and shown to the owner; they are installed once he has said yes. A DLL that knows `old_place` (31 December) goes with the older packs too; the new packs need a DLL that knows "lair". One older hall (`halls.py`) was relit as a sample; the others follow if he wants them. Then more halls, and the Sluice's own places.
-4. The brigands' attack on the town. DD1's rules still missing: trinkets against one kind of monster and for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`, "monsterType"), experienced recruits
+4. The brigands' attack on the town. DD1's rules still missing: trinkets for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`), experienced recruits
    with trained skills and steel, a town that stands still when a quest did not count.
 5. The pilot's blows are there for all of DD2's heroes (30 December, `BlowRules.Skills`). Watch the first fight with a Plague Doctor or Runaway: is the flask seen twice?
 6. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY).
