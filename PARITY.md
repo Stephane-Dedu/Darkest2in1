@@ -1530,3 +1530,4 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [ ] Vilhelm in Darkest Dungeon 2's own style, "maybe remaking his entire model if necessary" (owner, 27 December, for later).
 
 - [?] Cultist Witch in 3D (30 December, from `codex/witch-motion`): stands in ordinary fights and in the old encounters while her two private files are there. Spell timing, room between ranks, hits and death are to be seen in the game.
+- [ ] DD1's bosses in 3D with skeletons of their own (31 December, "do the other bosses"): Swine Prince, Necromancer, Hag, Prophet and Siren are finished figures on the owner's machine, shown to him as films. No code puts them into a fight yet (MODLOG "The other DD1 bosses as 3D figures").

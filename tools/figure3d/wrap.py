@@ -179,7 +179,7 @@ def on(look, rgb, ink, C, K, A, gain=1., fall=0.):
     return rgb * (1 - a[..., None]) + look.full(C.astype(np.float32)) * a[..., None], ink * (1 - a) + look.full(K.astype(np.float32), 1.) * a
 
 
-def cutout(name, mask, per, thick, least=14.):
+def cutout(name, mask, per, thick, least=14., grid=7.):
     """A plate cut out of a drawing: mask (True inside), per: its dots a centimetre, thick(x, y) -> half the thickness at places of the plate (cm).
     Its first two numbers lie in the drawing (x to the right, y down), the third across. Holes stay holes. Its paper is the drawing itself, both sides."""
     from forms import Piece
@@ -195,15 +195,15 @@ def cutout(name, mask, per, thick, least=14.):
         k = cv2.approxPolyDP((c * per).astype(np.float32)[:, None], .28 * per, True)[:, 0] / per
         out = []
         for a, b in zip(k, np.roll(k, -1, 0)):                                       # long straight ones get points on the way
-            n = max(1, int(np.linalg.norm(b - a) / 6.))
+            n = max(1, int(np.linalg.norm(b - a) / (grid * .86)))
             out += [a + (b - a) * j / n for j in range(n)]
         rims.append(np.array(out))
     rim = np.concatenate(rims)
     h, w = m.shape
-    gx, gy = np.meshgrid(np.arange(3, w / per, 7.), np.arange(3, h / per, 7.))
+    gx, gy = np.meshgrid(np.arange(grid * .43, w / per, grid), np.arange(grid * .43, h / per, grid))
     g = np.column_stack([gx.reshape(-1), gy.reshape(-1)])
     deep = cv2.distanceTransform(np.pad(m, 1), cv2.DIST_L2, 5)[1:-1, 1:-1] / per
-    g = g[deep[(g[:, 1] * per).astype(int).clip(0, h - 1), (g[:, 0] * per).astype(int).clip(0, w - 1)] > 2.5]
+    g = g[deep[(g[:, 1] * per).astype(int).clip(0, h - 1), (g[:, 0] * per).astype(int).clip(0, w - 1)] > grid * .36]
     P = np.concatenate([rim, g])
     F = Delaunay(P).simplices
     far = deep > .12
@@ -226,3 +226,76 @@ def cutout(name, mask, per, thick, least=14.):
     p = Piece(name, V, faces, st, None, 30, line=1.4)
     p.extra['charts'] = np.concatenate([np.zeros(len(F), int), np.ones(len(F), int), np.zeros(len(walls), int)])
     return p
+
+
+# ---- by place: for shapes that know where they are (garments.py) ----
+def folded(a, front):
+    """The way round (radians) as -1..1 across a drawing: `front` is the side it was drawn from; behind, the same again, mirrored."""
+    s = ((np.asarray(a) - front) / np.pi + .5) % 2
+    return np.where(s > 1, 2 - s, s) * 2 - 1
+
+
+def edges(sheet_, smooth=9, gaps=False):
+    """How far a drawing goes to the left and right in every row of its own dots."""
+    m = sheet_.soft > .5
+    n = m.shape[0]
+    has = m.any(1)
+    l, r = np.where(has, m.argmax(1), np.nan), np.where(has, m.shape[1] - m[:, ::-1].argmax(1), np.nan)
+    i = np.arange(n)
+    l, r = (np.interp(i, i[has], v[has]) for v in (l, r))
+    k = max(3, int(smooth * sheet_.big) | 1)
+    return [ndimage.uniform_filter1d(ndimage.median_filter(v, k, mode='nearest'), k, mode='nearest') / sheet_.big for v in (l, r)]
+
+
+def rowed(sheet_, y, s, edge=.94, lim=None, smooth=9, low=None):
+    """Across the drawing at row y (its dots, down), s: -1..1 between its two edges. lim: (left, right) that it never leaves; low: rows below take this one's width."""
+    l, r = edges(sheet_, smooth)
+    at = np.arange(len(l)) / sheet_.big
+    q = np.minimum(y, low) if low is not None else y
+    a, b = np.interp(q, at, l), np.interp(q, at, r)
+    if lim is not None:
+        a, b = np.clip(a, *lim), np.clip(b, *lim)
+    x = (a + b) / 2 + np.asarray(s) * edge * (b - a) / 2
+    return sheet_.at(x * sheet_.big, np.asarray(y) * sheet_.big)
+
+
+def banded(sheet_, line, half, t, s):
+    """Along a line of the drawing (places, its dots), t: 0..1; s: -1..1 across, `half` wide (a number, or a list along it)."""
+    line = np.asarray(line, float)
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    u = np.linspace(0, 1, 200)
+    c = np.stack([np.interp(u * far[-1], far, line[:, k]) for k in range(2)], 1)
+    c = ndimage.uniform_filter1d(c, 9, axis=0, mode='nearest')
+    w = unit(np.gradient(c, axis=0))
+    h = np.interp(u, np.linspace(0, 1, np.size(half)), np.atleast_1d(half))
+    get = lambda v: np.interp(np.clip(t, 0, 1), u, v)  # noqa: E731
+    k = np.asarray(s) * get(h)
+    return sheet_.at((get(c[:, 0]) - k * get(w[:, 1])) * sheet_.big, (get(c[:, 1]) + k * get(w[:, 0])) * sheet_.big)
+
+
+def blank(sheet_, *shapes):
+    """These polygons (its dots) become plain black: what is drawn there is a shape of its own on the figure."""
+    for p in shapes:
+        cv2.fillPoly(sheet_.d['ink'], [np.round(np.array(p, float) * sheet_.big).astype(np.int32)], 0)
+    return sheet_
+
+
+def polar(sheet_, origin, theta, t, near=0., edge=.96, smooth=7., widest=None):
+    """Hair and fur that is drawn away from one place: theta: which way (radians, 0 to the right, more: down), t: 0..1 from there to where the drawing ends that way."""
+    o = np.asarray(origin, float)
+    th = np.linspace(-np.pi, np.pi, 721)
+    r = np.arange(0, widest or 900, 1.)
+    x, y = o[0] + np.cos(th)[:, None] * r, o[1] + np.sin(th)[:, None] * r
+    m = ndimage.map_coordinates(sheet_.soft, [np.clip(y * sheet_.big, -1, 9999), np.clip(x * sheet_.big, -1, 9999)], order=1, mode='constant') > .5
+    far = np.where(m.any(1), len(r) - 1 - m[:, ::-1].argmax(1), 0.)
+    far = ndimage.gaussian_filter1d(ndimage.median_filter(far, 9, mode='wrap'), smooth, mode='wrap') * edge
+    R = near + (np.interp((np.asarray(theta) + np.pi) % (2 * np.pi) - np.pi, th, far) - near) * np.clip(t, 0, 1)
+    return sheet_.at((o[0] + np.cos(theta) * R) * sheet_.big, (o[1] + np.sin(theta) * R) * sheet_.big)
+
+
+def through(look, sheet_, x, y, side, least=.05, full=.30, both=True):
+    """The same drawing on both sides of a thing: x, y: its places on the drawing (dots); side: whence it was drawn."""
+    C, K, m = sheet_.at(np.asarray(x) * sheet_.big, np.asarray(y) * sheet_.big)
+    f = look.M @ unit(np.asarray(side, float))
+    f = np.abs(f) if both else f
+    return C, K, np.clip(m * 2, 0, 1) * np.clip((f - least) / (full - least), 0, 1)

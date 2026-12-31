@@ -7,6 +7,7 @@
     coat.py         made() -> painter.Painter
 
     python do.py <folder> shape              sculpts, counts, and draws it in clay:            <folder>/look/shape.png
+    python do.py <folder> grid <state>[:clip:moment]   DD1's drawing beside it, under one grid of its units: look/grid.png
     python do.py <folder> poses              the moments that matter of every clip, in clay:   look/poses.png
     python do.py <folder> paint [names]      all of it, or only pieces whose names start so:   out/base.png, out/ink.png
     python do.py <folder> see                painted, from every side:                         look/painted.png
@@ -55,6 +56,34 @@ if what == 'shape':
     print(len(pieces), 'pieces,', sum(len(p.F) for p in pieces), 'triangles:', *[f'{p.name} {len(p.F)}' for p in sorted(pieces, key=lambda p: -len(p.F))[:12]])
     m = see.Bare(pieces, body.RIG, body.TINT)
     see.row([see.clay(m, None, y, **cam()) for y in (-90, -55, 0, 55, 180)] + [see.clay(m, None, -40, **face)], 3).save(LOOK + '/shape.png')
+elif what == 'grid':                                                                # DD1's drawing and the clay figure under one grid of DD1's units: state[:clip:moment]
+    import dd1ref
+    import numpy as np
+    from PIL import ImageDraw
+    dd1ref.D = os.path.join(os.environ['DD1_MONSTERS'], body.DD1, 'anim', body.DD1 + '.sprite.')
+    m, ims, box, K = see.Bare(body.all_of(), body.RIG, body.TINT), [], getattr(body, 'SHEET', (-330, -40, 330, 560)), 1.6
+    C = {}
+    for s in more or ['combat']:
+        st, n, f = (s.split(':') + ['', '0'])[:3]
+        pose = None
+        if n:
+            import clips
+            C = C or clips.all_of()
+            pose = C[n][int(float(f) * (len(C[n]) - 1))]
+        size = (int((box[2] - box[0]) * K), int((box[3] - box[1]) * K))
+        cm, u0 = body.CM, getattr(body, 'U0', 0.)
+        mid = body.SEEN * ((box[0] + box[2]) / 2 - u0) * cm + np.array([0, (box[1] + box[3]) / 2 * cm, 0])
+        pair = [dd1ref.drawn(st, 0., K=K, box=box, back=(120, 120, 125))[0], see.clay(m, pose, np.degrees(body.YAW), middle=mid, high=(box[3] - box[1]) * cm, size=size, line=.8, back=(120, 120, 125))]
+        for im in pair:
+            d = ImageDraw.Draw(im)
+            for x in range(-600, 601, 50):
+                X = (x - box[0]) * K
+                d.line((X, 0, X, im.height), fill=(0, 200, 200) if x % 100 == 0 else (90, 145, 145)); d.text((X + 2, 2), str(x), fill=(255, 255, 0))
+            for y in range(-100, 900, 50):
+                Y = (box[3] - y) * K
+                d.line((0, Y, im.width, Y), fill=(0, 200, 200) if y % 100 == 0 else (90, 145, 145)); d.text((2, Y + 2), str(y), fill=(255, 255, 0))
+        ims += pair
+    see.row(ims, 2).save(LOOK + '/grid.png')
 elif what == 'poses':
     import clips
     C = clips.all_of()

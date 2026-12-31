@@ -1,5 +1,6 @@
 """Cloth: a sheet over two numbers, with folds pressed into it where lines are drawn."""
 import numpy as np
+from scipy.spatial import cKDTree
 
 import paths  # noqa: F401
 from forms import lined, sheet, unit

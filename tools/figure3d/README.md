@@ -5,5 +5,7 @@ Tools for figures with a skeleton of their own: flesh as blended volumes, Mesh2M
     cp env.example env.local; . ./env.local; ./setup.sh      # fetches Mesh2Motion 342da14 (MIT, clips CC0) and three r187 into work/
 
 - `volumes.py` flesh, papers for the painter, horns, tubes. `rigkit.py`, `moves.py` skeleton, clips, hands, springs, cloth in strands. `painter.py` paint by example and DD1's blacks. `wrap.py` the drawing round the shape. `job.py`, `node/rig.ts` export through Mesh2Motion's own code. `film.py`, `see.py` pictures.
+- `garments.py` what is worn and carried, `hands.py` hands with claws: shapes that know their own places, so that the drawing goes on by place (`wrap.rowed`, `folded`, `banded`, `polar`).
+- `parts.py <family> [state]` and `grid.py <family> <out.png> <state>…` show what DD1 drew, under a grid; `do.py <figure> grid <state>` puts the clay figure beside it; `measure.py <figure>` compares black, light and colour.
 - `effects/film.py` turns an Effekseer effect into a transparent strip of pictures; it wants `effekseer.js` and `effekseer.wasm` of EffekseerForWebGL (MIT) beside it.
 - **Nothing here is of the games.** What the tools make holds DD1's drawings and DD2's paint: figures, their folders and everything in `out/` and `look/` stay on the owner's machine.
