@@ -112,7 +112,9 @@ elif what == 'beside':
         _, n, f = (s.split(':') + ['idle', '0'])[:3]
         k = cam(S, 1.12) if n == 'idle' else dict(cam(S), **getattr(body, 'STAGE', CAM))
         low.append(see.view(m, C[n][int(float(f) * (len(C[n]) - 1))], -55, **k))
-    rest = [see.view(m, clips.REST, y, **cam(S)) for y in (0, 60, 180)] + [see.view(m, clips.REST, -40, **dict(face, size=S))]
+    n, f = getattr(clips, 'TURN', ('', 0))                                          # a moment to turn it round in, where the pose it was painted in shows what clips hide
+    held = C[n][int(f * (len(C[n]) - 1))] if n else clips.REST
+    rest = [see.view(m, held, y, **cam(S)) for y in (0, 60, 180)] + [see.view(m, held, -40, **dict(face, size=S))]
     see.row(top + low + rest, len(more)).save(LOOK + '/beside.jpg', quality=91)
 elif what == 'export':
     import clips
