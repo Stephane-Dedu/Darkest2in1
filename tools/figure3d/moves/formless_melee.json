@@ -1,0 +1,5 @@
+{
+  "model": "flesh_melee.gltf", "tall": 2.14, "size": 0.75, "turn": 55, "back": 0.1, "idle": "flesh_melee_idle", "death": "flesh_melee_death", "falls": 2.6, "comes": "flesh_melee_rise", "leaves": "flesh_melee_sink",
+  "hurt": { "clip": "flesh_melee_hurt", "wind": 0, "hit": 0.06, "hold": 0.5 },
+  "deeds": { "attack_melee": { "clip": "flesh_melee_bite", "wind": 0.5, "hit": 0.7, "hold": 1.05 } }
+}

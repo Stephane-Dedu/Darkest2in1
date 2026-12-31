@@ -1,0 +1,5 @@
+{
+  "model": "flesh_guard.gltf", "tall": 2.72, "size": 0.75, "turn": 55, "back": 0.1, "idle": "flesh_guard_idle", "death": "flesh_guard_death", "falls": 2.7, "comes": "flesh_guard_rise", "leaves": "flesh_guard_sink",
+  "hurt": { "clip": "flesh_guard_hurt", "wind": 0, "hit": 0.06, "hold": 0.5 },
+  "deeds": { "attack_melee": { "clip": "flesh_guard_lash", "wind": 0.48, "hit": 0.72, "hold": 1.15 } }
+}

@@ -49,7 +49,8 @@ public class BossBonesTests
 
     private sealed class Film
     {
-        public readonly BossBones Life = new(Figure(), BossScore.Parse(Moves));
+        public readonly BossBones Life;
+        public Film(BossBones life = null) => Life = life ?? new(Figure(), BossScore.Parse(Moves));
         public readonly float[] At = new float[9];
         public float Now, Fastest;
 
@@ -189,6 +190,24 @@ public class BossBonesTests
         Assert.ThrowsAny<FormatException>(() => new BossBones(Figure(), BossScore.Parse(Moves.Replace(right, wrong))));
     }
 
+    [Fact]
+    public void What_becomes_something_else_sinks_and_what_it_becomes_rises()
+    {
+        string both = Moves.Replace("\"falls\": 2.2,", "\"falls\": 2.2, \"comes\": \"ritual\", \"leaves\": \"claw\",");
+        var life = new BossBones(Figure(), BossScore.Parse(both));
+        Assert.Equal((2f, 1.6f), (life.ComesFor, life.LeavesFor));
+        var film = new Film(life).Do("comes").Play(.9f);
+        Assert.InRange(film.Arm, 44f, 46f);                              // the clip itself, from its first moment
+        film.Do("idle").Play(1f);
+        Assert.InRange(film.Arm, -1f, 1f);
+        film.Do("leaves").Play(.4f);
+        Assert.InRange(film.Arm, -21f, -19f);
+        // Without such clips it stands there as ever.
+        Assert.InRange(new Film().Do("comes").Play(.9f).Arm, -1f, 1f);
+        Assert.InRange(new Film().Do("leaves").Play(.4f).Arm, -1f, 1f);
+        Assert.ThrowsAny<FormatException>(() => new BossBones(Figure(), BossScore.Parse(both.Replace("\"comes\": \"ritual\"", "\"comes\": \"nowhere\""))));
+    }
+
     [Theory]
     [InlineData('A')]
     [InlineData('B')]
@@ -204,8 +223,11 @@ public class BossBonesTests
             var score = BossScore.Parse(File.ReadAllText(file));
             var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), Path.GetFileNameWithoutExtension(file), tier);
             Assert.NotNull(art);
-            var poses = art.Skills.Select(skill => art.Of(skill).Pose).Where(pose => pose != null && BossMotion.UsesMesh(pose) && BossMotion.ActionFor(pose, false) is "melee" or "special").Distinct().ToList();
-            Assert.NotEmpty(poses);
+            // The Hag's pot has a skill in DD1 that nobody has drawn. The Siren's song shows a mermaid there; her figure sings it as herself.
+            bool Drawn(string pose) => Dd1MonsterArt.Pose(Dd1TestInstall.Find(), Path.GetFileNameWithoutExtension(file), pose) is var sheet && File.Exists(Path.Combine(sheet.Folder, sheet.Stem + ".skel"));
+            var poses = art.Skills.Select(skill => art.Of(skill).Pose).Where(pose => pose != null && Drawn(pose)).Distinct().ToList();
+            Assert.Equal(file.Contains("cauldron"), poses.Count == 0);
+            Assert.All(poses, pose => Assert.True(BossMotion.ActionFor(pose, false) is "melee" or "special", pose));
             Assert.All(poses, pose => Assert.True(score.Deeds.ContainsKey(pose), $"{file}: {pose}"));
         }
     }

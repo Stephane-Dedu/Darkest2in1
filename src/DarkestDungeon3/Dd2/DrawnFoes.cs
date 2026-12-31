@@ -36,7 +36,8 @@ internal static class DrawnFoes
         public Dd1MonsterArt Art;
         public CombatActorBhv Actor;
         public readonly SpineFigure Sheet = new();
-        public BossFigure Boss;
+        public BossFigure Boss, Old;            // Old: what it was before (Was), while that sinks away
+        public string Was;
         public readonly Dictionary<Renderer, bool> Hidden = new();
         public HeroLight Light = HeroLight.None;
         public Vector3 Feet;
@@ -91,7 +92,8 @@ internal static class DrawnFoes
     internal static void AsTheyWere() => _asTheyWere = true;
 
     /// <summary>Whether DD1's own drawing stands in the fight for this foe.</summary>
-    internal static bool Stands(Dd1Foe foe) => foe != null && !_failed && (foe.Body.Drawn || _asTheyWere ||
+    /// <remarks>A boss whose figure is finished stands in every fight: DD2's painting is how they look everywhere (the owner, 31 December 2026).</remarks>
+    internal static bool Stands(Dd1Foe foe) => foe != null && !_failed && (foe.Body.Drawn || _asTheyWere || BossFigure.Stands(foe.Family) ||
         foe.Family == WitchModel.Family && (_witchInstalled ??= WitchModel.Installed(Plugin.HeroModelPath?.Value)));
 
     internal static bool Has(uint guid) => Standing.ContainsKey(guid);
@@ -121,9 +123,12 @@ internal static class DrawnFoes
                 if (known != null && known.Foe.Empty == foe.Monster)
                 {
                     Fall(known, dies: false);                        // it lets go first, and is the other one after that
-                    if (known.Age < TipSeconds) { known.Actor = fighter; continue; }
+                    if (known.Age < (known.Boss is { HasBones: true, Falls: { } tips } ? tips : TipSeconds)) { known.Actor = fighter; continue; }
                 }
                 string was = known != null && known.Foe.Shapes.Any(shape => shape.Monster == foe.Monster) ? known.Foe.Family : null;
+                BossFigure old = was != null && known.Boss is { HasBones: true, Departs: true } ? known.Boss : null;
+                if (old != null) known.Boss = null;                  // it is seen for a moment longer
+                bool filled = known != null && known.Foe.Full == foe.Monster;
                 if (known != null) Leave(guid, known);               // a corpse that was raised is somebody new
                 char tier = Core.Expedition.Dd1Bestiary.Split(foe.Monster).Tier;
                 if (Dd1MonsterArt.Read(Session.Current?.Dd1, foe.Family, tier) is not { } art || Pose(foe.Family, "combat") is not { } film) continue;
@@ -134,23 +139,52 @@ internal static class DrawnFoes
                 Plugin.Log.LogInfo($"[drawn] {foe.Monster} prepared with DD1's poses");
                 Listen();
                 Expect(foe, art);
-                if (was != null) Mutate(Standing[guid], known, was);
+                if (was != null) Mutate(Standing[guid], known, was, old);
+                else if (filled && Standing[guid].Boss is { Arrives: true } full && full.Warm()) Arrive(Standing[guid], known);
                 else if (known != null && known.Foe.Next == foe.Monster) Become(Standing[guid], known);
             }
             foreach (var one in Standing.Values)
                 if (one.Actor != null && fighters.Contains(one.Actor)) Undress(one);
                 else if (one.Rests) Crumble(one);
             if (Ahead.Count > 0 && Ahead.Dequeue() is var next) SpineFigure.Of(next.Folder, next.Stem);
+            foreach (var form in SpareForms.Values) form.Warm();
         }
         catch (Exception e) { Fail(e); }
     }
 
     // The Flesh becomes something else before a round. DD1 has a picture of its own for each of the twelve ways.
-    private static void Mutate(One one, One before, string was)
+    // Figures sink into the heap as what they were, and rise out of it as what they are.
+    private static void Mutate(One one, One before, string was, BossFigure old)
     {
-        if (!Turn(one, before, Mutation(), was + "_to_" + one.Foe.Family)) return;
+        if (old != null && one.Boss is { Arrives: true })
+        {
+            (one.Called, one.There, one.Seen, one.Feet, one.Light, one.Came) = (true, true, 1f, before.Feet, before.Light, before.Came);
+            (one.Old, one.Was, one.Pose, one.Loop, one.Since, one.Turns) = (old, was, "mutate", false, Time.unscaledTime, old.LeavesFor + WaitsForm);
+        }
+        else
+        {
+            if (old != null) Spare(was, old);
+            if (!Turn(one, before, Mutation(), was + "_to_" + one.Foe.Family)) return;
+        }
         Dd1Audio.Play(Dd1Cries.Event("_shared/formless_shared", "mutate"));
         Dd1Audio.Play(Dd1Cries.Event(was, "mutate_from"));
+    }
+
+    /// <summary>So long a heap waits for the next form to be read before DD1's drawing stands there.</summary>
+    private const float WaitsForm = 4f;
+
+    // The figure takes the place of what stood there, with a clip for it.
+    private static void Arrive(One one, One before)
+    {
+        (one.There, one.Seen, one.Feet, one.Light) = (true, 1f, before.Feet, before.Light);
+        (one.Pose, one.Clip, one.Loop, one.Since, one.Turns) = ("arrives", "combat", false, Time.unscaledTime, one.Boss.ComesFor);
+    }
+
+    private static void Spare(string family, BossFigure form)
+    {
+        if (SpareForms.ContainsKey(family)) { form.Release(); return; }
+        form.Rest();
+        SpareForms.Add(family, form);
     }
 
     // Somebody's life was out, and it is not over: he grows into his next form, as DD1 drew it for the one he was.
@@ -174,16 +208,13 @@ internal static class DrawnFoes
     private static SpineFigure.Film Mutation() => Dd1MonsterArt.Burst(Session.Current?.Dd1, "formless", "formless_mutate") is { } file ? SpineFigure.Of(file.Folder, file.Stem) : null;
 
     /// <summary>Some of them are becoming others. Nobody acts before that has been seen.</summary>
-    internal static bool Changing => Standing.Count > 0 && Standing.Values.Any(one => one.Pose == "mutate" && one.Age < one.Turns);
+    internal static bool Changing => Standing.Count > 0 && Standing.Values.Any(one => one.Pose is "mutate" or "arrives" && one.Age < one.Turns);
 
     private static void Leave(uint guid, One one)
     {
         foreach (var part in one.Hidden) if (part.Key != null) part.Key.forceRenderingOff = part.Value;
-        if (one.Boss != null && one.Foe.Shapes.Count > 0 && !SpareForms.ContainsKey(one.Foe.Family))
-        {
-            one.Boss.Rest();
-            SpareForms.Add(one.Foe.Family, one.Boss);
-        }
+        one.Old?.Release();
+        if (one.Boss != null && (one.Foe.Shapes.Count > 0 || one.Foe.Full != null || one.Foe.Empty != null)) Spare(one.Foe.Family, one.Boss);
         else one.Boss?.Release();
         one.Sheet.Release();
         Standing.Remove(guid);
@@ -194,6 +225,7 @@ internal static class DrawnFoes
         foreach (var one in Standing.ToList()) Leave(one.Key, one.Value);
         foreach (var form in SpareForms.Values) form.Release();
         SpareForms.Clear();
+        BossFigure.Forget();
         foreach (var sheet in Bursts.Select(b => b.Sheet).Concat(Holding.Values.Select(h => h.Sheet))) sheet.Release();
         Bursts.Clear();
         Holding.Clear();
@@ -248,7 +280,7 @@ internal static class DrawnFoes
         float now = Time.unscaledTime;
         if (!e.m_IsSelected) { one.WindsUntil = Mathf.Min(one.WindsUntil, now + .6f); return; }      // the blow comes right after this
         var skill = one.Foe.Skills.FirstOrDefault(s => s.Ways.Any(w => w.Id == e.m_SkillId));
-        if (skill == null || one.Art.Of(skill.Dd1.Id) is not { } deed || !BossMotion.UsesMesh(deed.Pose)) return;
+        if (skill == null || one.Art.Of(skill.Dd1.Id) is not { } deed || !Shows(one, deed.Pose)) return;
         string winds = "ready_" + BossMotion.ActionFor(deed.Pose, false);
         if (one.Winds != winds || one.WindsPose != deed.Pose || now > one.WindsUntil) one.WindsSince = now;
         (one.Winds, one.WindsPose, one.WindsUntil) = (winds, deed.Pose, now + 6f);
@@ -284,6 +316,7 @@ internal static class DrawnFoes
         }
         if (foe.Full == null) return;
         string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
+        if (!SpareForms.ContainsKey(full) && BossFigure.Stands(full) && BossFigure.Begin(full) is { } filled) SpareForms.Add(full, filled);
         foreach (string pose in new[] { "combat", "defend", "release" }) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, full, pose));
         if (Dd1MonsterArt.Burst(Session.Current.Dd1, full, Taken) is { } holds) Ahead.Enqueue(holds);
         Dd1Audio.Expect(new[] { "vo_hurt", "vo_death", "vo_aggro", "vo_release", "capture_fade_in", "capture_fade_out", Inside }.Select(sound => Dd1Cries.Event(full, sound)));
@@ -487,7 +520,7 @@ internal static class DrawnFoes
     private static void Draw(One one, Camera camera, int layer)
     {
         if (one.Actor != null && (!one.Falls || one.Rests)) one.Feet = one.Actor.transform.position;
-        float age = one.Age, lit = _asTheyWere ? Dd1FoeLooks.Lit * ByTheAltar : 1f;
+        float age = one.Age, lit = _asTheyWere ? Dd1FoeLooks.Lit * ByTheAltar : one.Boss is { HasBones: true } ? ByTheAltar : 1f;     // measured beside DD2's heroes in all four regions: a finished figure wants the same everywhere
         if (one.Flies && !one.Falls && age > CrySeconds + FlightSeconds + 3f) one.Flies = false;      // DD2 has kept it: it is back
         if (!one.Falls && !one.Flies && !one.Loop && age > Over(one)) Show(one, "combat", loop: true);
         if (one.Flies && age > CrySeconds + FlightSeconds) return;
@@ -501,7 +534,15 @@ internal static class DrawnFoes
         var way = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
         float size = one.Pose == "mutate" && one.From > 0f ? Mathf.Lerp(one.From, one.Size, Mathf.SmoothStep(0f, 1f, one.Age / Mathf.Max(.1f, one.Turns))) : one.Size;
         var feet = one.Feet + way * (one.Foe.Body.Back + (one.Boss?.Back ?? 0f)) + Stirs(one, way);
-        if (one.Boss != null && BossMotion.UsesMesh(one.Pose))
+        if (one.Old != null)
+        {
+            if (one.Pose == "mutate" && (age < one.Old.LeavesFor || !one.Boss.Warm())
+                && one.Old.Draw("leaves", one.Pose, one.Since, feet, one.Light, lit, one.Seen, camera, layer)) return;
+            Spare(one.Was, one.Old);
+            one.Old = null;
+            if (one.Pose == "mutate") (one.Pose, one.Clip, one.Since, one.Turns) = ("arrives", "combat", Time.unscaledTime, one.Boss.ComesFor);
+        }
+        if (one.Boss != null && Shows(one, one.Pose))
         {
             string action = BossMotion.ActionFor(one.Pose, one.Falls), pose = one.Pose;
             float since = one.Since;
@@ -520,12 +561,14 @@ internal static class DrawnFoes
 
     private static float Falls(One one) => one.Boss is { Lives: true, Falls: { } seconds } ? seconds : FallSeconds;
 
-    private static bool Lives(One one) => one.Boss is { Lives: true } && BossMotion.UsesMesh(one.Pose);
+    private static bool Lives(One one) => one.Boss is { Lives: true } && Shows(one, one.Pose);
+
+    private static bool Shows(One one, string pose) => BossMotion.UsesMesh(pose) || one.Boss != null && one.Boss.Has(pose);
 
     // How long a pose is shown. A mesh stays in it until DD2's camera leaves, as DD2's own figures do, and has time to come back.
     private static float Over(One one)
     {
-        if (one.Pose == "mutate") return one.Turns;
+        if (one.Pose is "mutate" or "arrives") return one.Turns;
         if (!Lives(one)) return one.Pose == "defend" ? HurtSeconds : StrikeSeconds;
         if (one.Missed) return BossLife.Returns;
         return Mathf.Min(BossLife.Longest, one.Let is { } let ? Mathf.Max(let - one.Since, .55f) + BossLife.Returns : BossLife.Longest);
@@ -540,7 +583,7 @@ internal static class DrawnFoes
             float flight = Mathf.Clamp01((age - CrySeconds) / FlightSeconds);
             return Shiver(age, CrySeconds, .025f) + Vector3.up * (7f * flight * flight) + right * (2.6f * flight);
         }
-        if (one.Falls || one.Loop || one.Pose == "mutate") return Vector3.zero;
+        if (one.Falls || one.Loop || one.Pose is "mutate" or "arrives") return Vector3.zero;
         // A mesh bends and shudders by itself: only the step into the blow is left.
         if (Lives(one)) return one.Pose == "defend" || one.Boss.HasBones ? Vector3.zero : right * (-one.Reach * BossLife.Steps(age, one.Let is { } let ? Time.unscaledTime - Mathf.Max(let, one.Since + .55f) : null));
         if (one.Pose == "defend") return right * (.12f * Mathf.Exp(-age * 6f)) + Shiver(age, .25f, .03f);

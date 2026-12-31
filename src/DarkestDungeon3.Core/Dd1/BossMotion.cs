@@ -74,6 +74,7 @@ public sealed class BossMotion
 
     // The Flesh has twelve different transitions. Keep the whole original sequence until combat resumes.
     // The Siren's song shows another creature altogether, the woman she pretends to be. That one stays DD1's drawing.
+    // A figure with a skeleton has a clip for it, and stays what it is (BossScore.Deeds).
     public static bool UsesMesh(string pose) => pose is not ("mutate" or "dead") && !IsIllusion(pose);
 
     /// <summary>A pose in which the drawing shows a different body than the mesh has.</summary>
@@ -83,7 +84,8 @@ public sealed class BossMotion
     public static string ActionFor(string pose, bool falling) => falling ? "death" : pose switch
     {
         "attack_claw" or "attack_ranged" or "attack_heal" => "special",
-        "attack_debris" or "attack_gibber" or "attack_conch" => "special",
+        "attack_debris" or "attack_gibber" or "attack_conch" or "attack_lure" => "special",
+        "arrives" => "comes",
         "attack_season" or "attack_spell" or "attack_taste" => "special",
         "attack_melee" or "attack_tenderize" => "melee", "defend" => "hurt", _ => "idle"
     };

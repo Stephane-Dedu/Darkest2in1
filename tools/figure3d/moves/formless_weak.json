@@ -1,0 +1,5 @@
+{
+  "model": "flesh_weak.gltf", "tall": 1.42, "size": 0.75, "turn": 55, "back": 0, "idle": "flesh_weak_idle", "death": "flesh_weak_death", "falls": 2.6, "comes": "flesh_weak_rise", "leaves": "flesh_weak_sink",
+  "hurt": { "clip": "flesh_weak_hurt", "wind": 0, "hit": 0.05, "hold": 0.5 },
+  "deeds": { "attack_heal": { "clip": "flesh_weak_mend", "wind": 0.9, "hit": 1.34, "hold": 1.6 } }
+}

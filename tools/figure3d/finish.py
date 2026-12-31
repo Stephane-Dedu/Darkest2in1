@@ -39,10 +39,13 @@ KEY = unit(.45 * SIDE + np.array([0, .62, 0]) + .64 * SEEN)
 STUFFS = {
     # hues: five colours from shade to light, or 'own': made from what DD1 painted there (ramp); edge: the bright line, 'own' too; slash: how far, how wide, how close together the cuts are (cm); folds: long cuts for each square metre, in the light and in the dark;
     # own: how much of DD1's own hue a place keeps; pits: black spots narrower than this (cm) are spots, not shade: no slashes, no bright edge; band: light lies in bars across a flat face;
-    # broad: how much of what DD1 painted light or dark over a wide place stays so; plain: the black comes from the form and not from DD1's ink (borrowed paint, small things)
+    # broad: how much of what DD1 painted light or dark over a wide place stays so; plain: the black comes from the form and not from DD1's ink (borrowed paint, small things);
+    # low: how much of its light the floor's end of a figure keeps (.62);
+    # keep: how much of DD1's own light stays, whatever the light does here (eyes, embers, lamps: 'kept')
     'cloth': dict(hues='own', edge='own', slash=(8., 1.2, 2.5), folds=(22, 46), long=(9, 26), soft=.30, own=.14),
     'leather': dict(hues='own', edge='own', slash=(3.6, .85, 1.7), deep=3.4, folds=(16, 40), long=(4, 10), soft=.16, own=.2),
     'hide': dict(hues='own', edge='own', slash=(5.5, 1.05, 2.1), folds=(10, 14), long=(5, 14), soft=.22, own=.8, pits=1.1, broad=.9),
+    'hair': dict(hues='own', edge='own', slash=(3.4, .55, 1.15), folds=(60, 90), long=(9, 30), deep=5., soft=.12, own=.45, line=.4),
     'iron': dict(hues=[(12, 15, 23), (31, 38, 48), (56, 65, 74), (96, 106, 111), (156, 165, 163)], edge=(192, 199, 192), slash=(2.4, .6, 1.2), folds=(0, 0), long=(2, 5), soft=.12, own=.0, metal=1.),
     'plate': dict(hues=[(10, 13, 20), (25, 31, 41), (45, 53, 62), (80, 90, 96), (146, 156, 156)], edge=(186, 194, 190), slash=(5., 1., 1.9), folds=(0, 0), long=(3, 9), soft=.14, own=.4, metal=1., band=True),
     'brass': dict(hues=[(18, 19, 21), (43, 44, 35), (80, 77, 51), (126, 118, 76), (186, 175, 119)], edge=(222, 212, 160), slash=(4.5, .9, 1.7), folds=(0, 30), long=(4, 9), soft=.16, own=.15, metal=.45),
@@ -51,6 +54,7 @@ STUFFS = {
     'paper': dict(hues=[(34, 25, 25), (76, 58, 45), (116, 95, 67), (150, 128, 90), (184, 164, 120)], edge=(208, 192, 150), slash=(0, 0, 1), folds=(0, 0), long=(4, 9), soft=.07, own=.2),
     'skin': dict(hues=[(33, 20, 25), (72, 48, 43), (115, 85, 68), (156, 126, 98), (202, 177, 143)], edge=(224, 206, 176), slash=(1.6, .42, .85), folds=(0, 0), long=(2, 4), soft=.12, own=.2),
     'gem': dict(hues='own', edge='own', slash=(0, 0, 1), folds=(0, 0), long=(1, 2), soft=.05, own=.8, small=True, line=0., lift=.35),
+    'kept': dict(hues='own', edge='own', slash=(0, 0, 1), folds=(0, 0), long=(1, 2), soft=.05, own=1., small=True, line=0., keep=.9),
     'meat': dict(hues=[(28, 8, 15), (70, 15, 21), (120, 36, 33), (166, 82, 64), (214, 162, 130)], edge=(232, 196, 166), slash=(3., .8, 1.5), folds=(0, 0), long=(3, 7), soft=.16, own=.35),
 }
 
@@ -96,14 +100,24 @@ def lines_of(P, F, crease=52.):
     return np.concatenate(out) if out else np.zeros((0, 3))
 
 
+def _nearest(tree, places, reach):
+    """How far the nearest of them is, 99 where none is within reach."""
+    p = places.reshape(-1, 3)
+    out = np.empty(len(p), np.float32)
+    for a in range(0, len(p), 1 << 20):
+        out[a:a + (1 << 20)] = np.minimum(tree.query(p[a:a + (1 << 20)], workers=2, distance_upper_bound=reach)[0], 99.)
+    return out
+
+
 class Finish:
     def __init__(s, d, stuff, lines=None, others=None, seed=0, low=.62, text=False):
         """d: the part. lines: points of its hems and creases (as modelled). others: a tree of everybody else's surface (as it stands).
         low: how dark the feet are."""
-        s.d, s.m, s.cm, s.text, s.low = d, stuff, d['step'], text, low
+        s.m, s.cm, s.text, s.low = stuff, float(d['step']), text, stuff.get('low', low)      # a plain float: numpy's own would make every page twice as large
         s.rng = np.random.default_rng(seed)
         s.seed = seed
         on = d['on']
+        s.own_ramp = ramp(d['rgb'][on], d['ink'][on]) if 'own' in (str(stuff['hues']), str(stuff['edge'])) else None
         s.pad = p = min(d['w'] // 2, int(12 / s.cm)) if d['wrap'] else 0
         round_ = lambda a: np.pad(a, ((0, 0), (p, p)) + ((0, 0),) * (a.ndim - 2), mode='wrap') if p else a  # noqa: E731
         s.near = ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True) if not on.all() else None
@@ -119,8 +133,12 @@ class Finish:
         s.h, s.w = s.ink.shape
         s.lines, s.others = lines, others
         if 'own' in (str(stuff['hues']), str(stuff['edge'])):
-            hues, s.mid, edge = ramp(d['rgb'][on], d['ink'][on])
+            hues, s.mid, edge = s.own_ramp
             s.m = dict(stuff, hues=hues if isinstance(stuff['hues'], str) else stuff['hues'], edge=edge if isinstance(stuff['edge'], str) else stuff['edge'])
+        for k in ('N', 'P', 'Q', 'sky', 'rgb', 'ink'):                       # a large part has fifteen million dots: nothing of it is kept twice
+            d.pop(k)
+        s.near = None
+        s.on = round_(cv2.dilate(on.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool))        # what is looked at in the end, and a dot around it
         s.y, s.x = (np.indices((s.h, s.w), np.float32) * s.cm)
 
     def blur(s, a, cm):
@@ -139,6 +157,7 @@ class Finish:
                 small[0] = False
                 B[small[lab]] = 1 - v
         s.B = B.astype(bool)
+        del K, ink
         s.lit, s.dark = cv2.distanceTransform(B, cv2.DIST_L2, 5) * s.cm, cv2.distanceTransform(1 - B, cv2.DIST_L2, 5) * s.cm
         s.d = s.lit - s.dark
         g = s.blur(s.d, .5)
@@ -212,6 +231,7 @@ class Finish:
             long_ = reach * (.35 + .65 * table[0, i] ** 1.3)
             half = wide * (.65 + .5 * table[1, i]) * .5 * np.clip(1 - depth / np.maximum(long_, .05), 0, 1) ** .85
             return np.where(half > 1e-4, (half - np.abs(u - k - .5) * step) / s.cm, -9.)               # > 0 in the tooth
+        s.gx = s.gy = s.lx = s.ly = None
         shaded = smooth(s.side, .02, .35)
         reach = np.minimum(far, s.room * 1.5) * shaded
         if s.mass is not None:
@@ -274,69 +294,81 @@ class Finish:
             dark_folds = s._strokes(m['folds'][1], (m['long'][0] * 1.2, m['long'][1] * 1.5), m['slash'][1] * .75, open_, ink) / 255.
             ink = np.maximum(ink, dark_folds)
 
+        # From here on every dot is on its own: only those that are looked at, one after the other. A large part fills a fifth of its picture.
+        here = s.on
+        full, ink = ink, ink[here]
+        lum = np.array([.30, .59, .11], np.float32)
+        x, y, lit, dark_side, room, ndl, sky = (a[here] for a in (s.x, s.y, s.lit, s.B, s.room, s.ndl, s.sky))
+        hills = lambda size, seed: np.concatenate([paint.noise(x[a:a + (1 << 20)] / size, y[a:a + (1 << 20)] / size, s.seed + seed).astype(np.float32) for a in range(0, len(x), 1 << 20)])  # noqa: E731
         # hems, creases, and what touches something else
-        edge = np.full((s.h, s.w), 99., np.float32)
-        if s.lines is not None and len(s.lines):
-            edge = cKDTree(s.lines).query(s.Q.reshape(-1, 3), workers=2, distance_upper_bound=6.)[0].reshape(s.h, s.w).astype(np.float32)
-            edge = np.minimum(edge, 99.)
+        far_ = np.full(len(x), 99., np.float32)
+        edge = _nearest(cKDTree(s.lines), s.Q[here], 6.) if s.lines is not None and len(s.lines) else far_
+        s.Q = None
         thick = m.get('line', {'cloth': .85, 'leather': .7, 'hide': .7}.get(m.get('name'), .55) if not s.text else .5)
-        wob = .7 + .6 * paint.noise(s.x / 5., s.y / 5., s.seed + 8).astype(np.float32)
+        wob = .7 + .6 * hills(5., 8)
         if thick > 0:
             ink = np.minimum(ink, np.clip((edge - thick * wob) / cm + .5, 0, 1))
-        touch = np.full_like(edge, 99.)
+        P, N = s.P[here], s.N[here]
+        s.P = s.N = None
+        touch = far_
         if s.others is not None:
-            touch = np.minimum(s.others.query(s.P.reshape(-1, 3), workers=2, distance_upper_bound=8.)[0].reshape(s.h, s.w), 99.).astype(np.float32)
-            ink = np.minimum(ink, np.clip((touch - (0. if m.get('small') else .55) * wob) / cm + .5, 0, 1)) if not m.get('small') else ink
+            touch = _nearest(s.others, P, 8.)
+            if not m.get('small'):
+                ink = np.minimum(ink, np.clip((touch - .55 * wob) / cm + .5, 0, 1))
 
         # ---- colour ----
-        light = s.rgb @ np.array([.30, .59, .11], np.float32)
-        own = s.blur(light, .25) - s.blur(np.where(s.B, light, s.blur(light * s.B, 3.) / np.maximum(s.blur(s.B, 3.), .05)), 3.)
-        streak = s.combed(.55, 7., s.seed + 1) * .6 + s.combed(1.6, 12., s.seed + 2) * .4
-        swell = np.clip(s.lit / (s.room + .4), 0, 1) ** .7
-        form = .40 * smooth(s.ndl, -.35, .95) + .22 * np.clip(s.sky, 0, 1) + .38 * swell
+        light = s.rgb @ lum
+        own = (s.blur(light, .25) - s.blur(np.where(s.B, light, s.blur(light * s.B, 3.) / np.maximum(s.blur(s.B, 3.), .05)), 3.))[here]
+        streak = (s.combed(.55, 7., s.seed + 1) * .6 + s.combed(1.6, 12., s.seed + 2) * .4)[here]
+        swell = np.clip(lit / (room + .4), 0, 1) ** .7
+        form = .40 * smooth(ndl, -.35, .95) + .22 * np.clip(sky, 0, 1) + .38 * swell
         if m.get('metal'):                                                   # a hard streak of light, and a dull one that comes from below
             H = unit(KEY + SEEN)
-            nh, up = s.N @ H, s.N @ unit(np.array([.25, -.5, .4]))
-            bar = 1. if not m.get('band') else smooth(np.sin((s.x * .8 + s.y * .6) / (.5 * min(s.h, s.w) * cm) * 2 * np.pi + streak * .8), .62, .74)
+            nh, up = N @ H, N @ unit(np.array([.25, -.5, .4]))
+            bar = 1. if not m.get('band') else smooth(np.sin((x * .8 + y * .6) / (.5 * min(s.h, s.w) * cm) * 2 * np.pi + streak * .8), .62, .74)
             shine = smooth(nh + streak * .05, .87, .91) * bar * .50 + smooth(up + streak * .06, .70, .78) * .16
             form = form * (1 - .45 * m['metal']) + m['metal'] * shine - .06 * m['metal']
-        tall = s.P[..., 1] / max(1e-6, s.P[..., 1].max()) if s.top is None else s.P[..., 1] / s.top
+        tall = P[:, 1] / (max(1e-6, P[:, 1].max()) if s.top is None else s.top)
         value = form + streak * .20 + own * 1.1
         if m.get('broad'):
             wide = s.blur(light * s.B, 5.) / np.maximum(s.blur(s.B, 5.), .05)
-            value = value + m['broad'] * np.clip(wide - np.median(wide[s.B]) if s.B.any() else 0., -.15, .30)
+            value = value + m['broad'] * np.clip(wide[here] - np.median(wide[s.B]) if s.B.any() else 0., -.15, .30)
         value = np.where(ink > .5, value, value * .5) + m.get('lift', 0.)
-        value = value * np.where(s.B, 1., .52) * (1. if m.get('small') else .55 + .45 * smooth(touch, .3, 5.)) * (s.low + (1 - s.low) * smooth(tall, .05, .75))
+        value = value * np.where(dark_side, 1., .52) * (1. if m.get('small') else .55 + .45 * smooth(touch, .3, 5.)) * (s.low + (1 - s.low) * smooth(tall, .05, .75))
         hues = np.array(m['hues'], np.float32) / 255.
         t = np.clip(value * 1.02, 0, 1) * (len(hues) - 1)
-        i = np.minimum(t.astype(int), len(hues) - 2)
-        f = (t - i)[..., None]
+        i = np.minimum(t.astype(np.int32), len(hues) - 2)
+        f = (t - i)[:, None].astype(np.float32)
         C = hues[i] * (1 - f) + hues[i + 1] * f
         # what DD1's painter chose for the place stays in it, at the lightness it has here
-        l = C @ np.array([.30, .59, .11], np.float32)
-        tone = s.blur3(s.rgb, .3)
-        tone = tone / np.maximum(tone @ np.array([.30, .59, .11], np.float32), .03)[..., None]
+        l = C @ lum
+        tone = s.blur3(s.rgb, .3, here)
+        tone = tone / np.maximum(tone @ lum, .03)[:, None]
         if s.mid is not None:                                                # its hue, turned as the part's own is: warm in the light, cool out of it
-            tone = tone * (C / np.maximum(l, 1e-3)[..., None]) / np.maximum(s.mid / max(1e-3, float(s.mid @ np.array([.30, .59, .11]))), .15).astype(np.float32)
-            tone = tone / np.maximum(tone @ np.array([.30, .59, .11], np.float32), .03)[..., None]
-        tone = tone * l[..., None]
+            tone = tone * (C / np.maximum(l, 1e-3)[:, None]) / np.maximum(s.mid / max(1e-3, float(s.mid @ np.array([.30, .59, .11]))), .15).astype(np.float32)
+            tone = tone / np.maximum(tone @ lum, .03)[:, None]
+        tone = tone * l[:, None]
         C = C * (1 - m['own']) + np.clip(tone, 0, 1) * m['own']
         # the bright edge: on the side of the light, just inside the ink, and along the hems
         fine = .30 * max(thick, .3) / .55
-        broken = smooth(paint.noise(s.x / 6., s.y / 6., s.seed + 11).astype(np.float32), .34, .46)
+        broken = smooth(hills(6., 11), .34, .46)
         line = lambda far, at: np.clip((fine - np.abs(far - at)) / cm + .5, 0, 1)  # noqa: E731
-        rim = (s.side < -.45) * line(s.lit, fine * 1.1) * (s.room > 1.4) * (1. if s.mass is None else smooth(s.mass, m['pits'], m['pits'] * 2))
-        hem = line(edge, thick * 1.35 + fine) * (s.ndl > .1)
-        r = np.clip(np.maximum(rim, hem) * broken * smooth(s.ndl, -.05, .45), 0, 1)[..., None] * (.62 if not s.text else .4)
+        rim = (s.side[here] < -.45) * line(lit, fine * 1.1) * (room > 1.4) * (1. if s.mass is None else smooth(s.mass[here], m['pits'], m['pits'] * 2))
+        hem = line(edge, thick * 1.35 + fine) * (ndl > .1)
+        r = np.clip(np.maximum(rim, hem) * broken * smooth(ndl, -.05, .45), 0, 1)[:, None] * (.62 if not s.text else .4)
         C = C * (1 - r) + np.array(m['edge'], np.float32) / 255. * r
+        if m.get('keep'):
+            C = C * (1 - m['keep']) + np.clip(s.blur3(s.rgb, .12, here) * .86, 0, 1) * m['keep']
+        page = np.zeros((s.h, s.w, 3), np.float32)
+        page[here], full[here] = np.clip(C, 0, 1), ink
         p = s.pad
         cut = lambda z: z[:, p:s.w - p] if p else z  # noqa: E731
-        return np.clip(cut(C), 0, 1).astype(np.float32), np.clip(cut(ink), 0, 1).astype(np.float32)
+        return cut(page), np.clip(cut(full), 0, 1).astype(np.float32)
 
     top = mid = None
 
-    def blur3(s, a, cm):
-        return np.stack([s.blur(a[..., k], cm) for k in range(3)], -1)
+    def blur3(s, a, cm, here):
+        return np.stack([s.blur(a[..., k], cm)[here] for k in range(3)], -1)
 
 
 # ---- a whole figure ----

@@ -64,7 +64,7 @@ class Lit(Model):
 
 def compare(out, name, face, to):
     m = Lit(f'{out}/{name}.gltf')
-    idle = next(c for c in m.clips if c.endswith('idle'))
+    idle = next((c for c in m.clips if c.endswith('idle')), None) or next((c for c in m.clips if c.endswith('full')), next(iter(m.clips)))
     V = m.skin(idle, .3)[0]
     a = np.radians(-55.)
     across, tall = -(V[:, [0, 2]] @ [np.cos(a), -np.sin(a)]), V[:, 1]
@@ -81,7 +81,7 @@ def compare(out, name, face, to):
         sheet.append([m.draw(idle, .3, c, h) for c, h in views])
         p = sheet[-1][0][1].astype(float) @ [.2126, .7152, .0722]
         c, k = np.asarray(Image.fromarray(m.c).resize((1024, 1024))).astype(float) @ [.2126, .7152, .0722], m.i[::4, ::4, 0]
-        print(f"{'as drawn' if what == 'drawn' else 'finished'}: {(p < 16).mean():.0%} black, lit 50/90/98 of a hundred {np.percentile(p[p >= 16], (50, 90, 98)).round().astype(int).tolist()};",
+        print(f"{'as drawn' if what == 'drawn' or not os.path.exists(f'{out}/drawn_colour.png') else 'finished'}: {(p < 16).mean():.0%} black, lit 50/90/98 of a hundred {np.percentile(p[p >= 16], (50, 90, 98)).round().astype(int).tolist()};",
               f'colour page, middle {np.median(c[c > 3]):.0f}; ink page, neither black nor white {((k > 80) & (k < 200)).mean():.0%}')
     im = Image.new('RGB', (720 * 3, 720 * len(sheet)))
     for j, row in enumerate(sheet):

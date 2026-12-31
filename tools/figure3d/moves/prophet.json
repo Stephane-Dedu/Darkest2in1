@@ -1,0 +1,7 @@
+{
+  "model": "prophet.gltf", "tall": 2.95, "size": 0.97, "turn": 55, "back": 0.3, "idle": "prophet_idle", "death": "prophet_death", "falls": 3.0,
+  "hurt": { "clip": "prophet_hurt", "wind": 0, "hit": 0.15, "hold": 0.76 },
+  "deeds": { "attack_melee": { "clip": "prophet_eyes", "wind": 0.52, "hit": 0.7, "hold": 1.25 },
+              "attack_debris": { "clip": "prophet_rubble", "wind": 0.9, "hit": 1.42, "hold": 1.8 },
+              "attack_gibber": { "clip": "prophet_gibber", "wind": 0.48, "hit": 0.62, "hold": 1.75 } }
+}

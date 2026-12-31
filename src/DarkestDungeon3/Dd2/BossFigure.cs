@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
@@ -24,14 +25,51 @@ internal sealed class BossFigure
 
     private BossFigure(string name, float height) => (_name, _height) = (name, height);
 
+    // What several of them share in one fight: the model as it was read, and the paint on the card.
+    private sealed class Stock
+    {
+        public Task<(GltfModel Model, PaintedPicture Colour, PaintedPicture Ink)> Read;
+        public BossPaint Paint;
+    }
+
+    private static readonly Dictionary<string, Stock> Stocks = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, bool> Finished = new(StringComparer.Ordinal);
+
+    // The Hag's pot is two monsters in DD1. It is one figure with two sets of moves.
+    private static (string Folder, string Moves) Place(string root, string family) => family is "cauldron_empty" or "cauldron_full"
+        ? (Path.Combine(root, "cauldron", "figure"), family + ".json") : (Path.Combine(root, family, "figure"), "moves.json");
+
+    /// <summary>Whether a finished figure (skeleton, clips, DD2's paint) lies there for this family. Such a one stands in every fight.</summary>
+    internal static bool Stands(string family)
+    {
+        if (Finished.TryGetValue(family, out bool there)) return there;
+        string root = Plugin.HeroModelPath?.Value;
+        if (!string.IsNullOrEmpty(root) && Known(family).Name != null)
+        {
+            var (folder, moves) = Place(root, family);
+            there = File.Exists(Path.Combine(folder, moves)) && File.Exists(Path.Combine(folder, "colour.dd3t")) && File.Exists(Path.Combine(folder, "ink.dd3t"))
+                && SystemInfo.SupportsTextureFormat(TextureFormat.BC7);
+        }
+        return Finished[family] = there;
+    }
+
+    /// <summary>The fight is over: nothing of theirs stays on the card.</summary>
+    internal static void Forget()
+    {
+        foreach (var stock in Stocks.Values) stock.Paint?.Release();
+        Stocks.Clear();
+        Finished.Clear();
+    }
+
     private const int Shares = 6;
     private static int _made;
 
     private Task<(BossMotion Motion, BossLife Life, byte[] Picture)> _reading;
-    private Task<(BossBones Bones, PaintedPicture Colour, PaintedPicture Ink)> _waking;
-    private (BossBones Bones, PaintedPicture Colour, PaintedPicture Ink) _awake;
-    private BossBones _bones;
-    private BossPaint _paint;
+    private Task<BossBones> _waking;
+    private BossBones _awake, _bones;
+    private BossScore _score;
+    private Stock _stock;
+    private bool _broken;
     private Vector3[] _normals, _around;
     private Mesh _contour;
     private IBossLife _life;
@@ -44,10 +82,8 @@ internal sealed class BossFigure
     private MaterialPropertyBlock _tint;
     private Vector3[] _points;
 
-    internal static BossFigure Begin(string family)
-    {
-        // Only known families can resolve private files. Heights stay fixed throughout each fight.
-        var (stem, name, height) = family switch
+    // Only known families can resolve private files. Heights stay fixed throughout each fight.
+    private static (string Stem, string Name, float Height) Known(string family) => family switch
         {
             "swine_prince" => ("prince", "Swine Prince", 3.3f),
             "necromancer" => ("necromancer", "Necromancer", 2.85f),
@@ -60,9 +96,14 @@ internal sealed class BossFigure
             "siren" => ("siren", "Siren", 2.62f),
             "hag" => ("hag", "Hag", 3.2f),
             WitchModel.Family => (WitchModel.Stem, "Cultist Witch", 1.9f),
+            "cauldron_empty" or "cauldron_full" => (null, "Cauldron", 0f),
             _ => (null, null, 0f)
         };
-        if (stem == null) return null;
+
+    internal static BossFigure Begin(string family)
+    {
+        var (stem, name, height) = Known(family);
+        if (name == null) return null;
         try
         {
             PaintReady();
@@ -70,7 +111,9 @@ internal sealed class BossFigure
             if (string.IsNullOrEmpty(root)) return null;
             string folder = Path.Combine(root, family);
             float own = _made++ * .618f % 1f;
-            if (Boned(Path.Combine(folder, "figure"), name, own) is { } boned) return boned;
+            var (bones, moves) = Place(root, family);
+            if (Boned(bones, moves, name, own) is { } boned) return boned;
+            if (stem == null) return null;
             string mesh = Path.Combine(folder, stem + ".bin"), png = Path.Combine(folder, stem + ".png");
             if (!File.Exists(mesh) || !File.Exists(png)) return null;
             // Read while the fight is coming in. Only the main thread touches Unity objects.
@@ -91,18 +134,21 @@ internal sealed class BossFigure
     }
 
     // The figure with a skeleton. Where a file of it is missing or the card cannot read its pictures, the other kind stands there.
-    private static BossFigure Boned(string folder, string name, float own)
+    private static BossFigure Boned(string folder, string file, string name, float own)
     {
-        string moves = Path.Combine(folder, "moves.json"), colour = Path.Combine(folder, "colour.dd3t"), ink = Path.Combine(folder, "ink.dd3t");
+        string moves = Path.Combine(folder, file), colour = Path.Combine(folder, "colour.dd3t"), ink = Path.Combine(folder, "ink.dd3t");
         if (!File.Exists(moves) || !File.Exists(colour) || !File.Exists(ink) || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7)) return null;
         BossScore score;
         try { score = BossScore.Parse(File.ReadAllText(moves)); }
         catch (Exception e) { Plugin.Log.LogWarning($"[drawn] {name}: {e.Message}; his older figure stands there"); return null; }
         string model = Path.Combine(folder, score.Model);
         if (!File.Exists(model)) return null;
+        if (!Stocks.TryGetValue(folder, out var stock))
+            Stocks[folder] = stock = new Stock { Read = Task.Run(() => (GltfModel.Load(model), BossPaint.Read(colour), BossPaint.Read(ink))) };
+        var read = stock.Read;
         return new BossFigure(name, score.Tall * score.Size)
         {
-            _waking = Task.Run(() => (new BossBones(GltfModel.Load(model), score, own), BossPaint.Read(colour), BossPaint.Read(ink))),
+            _score = score, _stock = stock, _waking = Task.Run(async () => new BossBones((await read).Model, score, own)),
         };
     }
 
@@ -110,20 +156,22 @@ internal sealed class BossFigure
     private bool Wake()
     {
         if (_bones != null) return true;
-        if (_awake.Bones == null)
+        if (_awake == null)
         {
             if (!_waking.IsCompleted) return false;
             _awake = _waking.GetAwaiter().GetResult();
         }
-        if (_paint == null)
+        if (_stock.Paint == null)
         {
             if (!BossPaint.Ready) return false;
-            using (FrameTally.Time("a boss's pictures")) _paint = new BossPaint(_name, _awake.Colour, _awake.Ink);
+            var (model, colour, ink) = _stock.Read.GetAwaiter().GetResult();
+            using (FrameTally.Time("a boss's pictures")) _stock.Paint = new BossPaint(_name, colour, ink);
+            _stock.Read = Task.FromResult((model, (PaintedPicture)null, (PaintedPicture)null));       // forty megabytes that nobody needs twice
             return false;
         }
         using (FrameTally.Time("a boss's mesh"))
         {
-            var bones = _awake.Bones;
+            var bones = _awake;
             bones.Step(Time.unscaledTime);
             _points = new Vector3[bones.Corners];
             _normals = new Vector3[bones.Corners];
@@ -155,9 +203,27 @@ internal sealed class BossFigure
             _contour.bounds = _mesh.bounds;
             Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
         }
-        (_awake, _waking) = (default, null);
+        (_awake, _waking) = (null, null);
         return true;
     }
+
+    /// <summary>One more step towards being ready, before anybody sees it. True once it is.</summary>
+    internal bool Warm()
+    {
+        if (_bones != null) return true;
+        if (_waking == null || _broken) return false;
+        try { return Wake(); }
+        catch (Exception e) { _broken = true; Warn(e); return false; }
+    }
+
+    /// <summary>Whether it has a clip of its own for this pose, also where DD1's drawing shows somebody else in it.</summary>
+    internal bool Has(string pose) => pose != null && _score != null && _score.Deeds.ContainsKey(pose);
+
+    /// <summary>It has clips for coming out of what it was before, and for going into what it will be.</summary>
+    internal bool Arrives => _score?.Comes != null;
+    internal bool Departs => _score?.Leaves != null;
+    internal float ComesFor => _bones?.ComesFor ?? 0f;
+    internal float LeavesFor => _bones?.LeavesFor ?? 0f;
 
     private static Shader _shader;
     private static AsyncOperationHandle<Shader> _shaderAsset;
@@ -287,7 +353,7 @@ internal sealed class BossFigure
                 if (!Wake()) return false;
                 if (seen <= .004f) return true;
                 Pose(action, pose, since);
-                _paint.Draw(_mesh, _contour, feet, _bones.Score.Size, _height, light, lit, seen, camera, layer);
+                _stock.Paint.Draw(_mesh, _contour, feet, _bones.Score.Size, _height, light, lit, seen, camera, layer);
                 return true;
             }
             light = light.Dimmed(lit);
@@ -324,10 +390,8 @@ internal sealed class BossFigure
         if (_fade != null) Object.Destroy(_fade);
         if (_solid != null) Object.Destroy(_solid);
         if (_picture != null) Object.Destroy(_picture);
-        _paint?.Release();
-        _paint = null;
         _reading = null;
-        (_waking, _awake, _bones, _normals, _around) = (null, default, null, null, null);
+        (_waking, _awake, _bones, _normals, _around) = (null, null, null, null, null);
         _life = null;
         _points = null;
         _places = null;

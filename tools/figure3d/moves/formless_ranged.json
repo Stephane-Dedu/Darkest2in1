@@ -1,0 +1,5 @@
+{
+  "model": "flesh_ranged.gltf", "tall": 2.29, "size": 0.75, "turn": 55, "back": 0.1, "idle": "flesh_ranged_idle", "death": "flesh_ranged_death", "falls": 2.6, "comes": "flesh_ranged_rise", "leaves": "flesh_ranged_sink",
+  "hurt": { "clip": "flesh_ranged_hurt", "wind": 0, "hit": 0.06, "hold": 0.5 },
+  "deeds": { "attack_ranged": { "clip": "flesh_ranged_spit", "wind": 0.55, "hit": 0.76, "hold": 1.28 } }
+}

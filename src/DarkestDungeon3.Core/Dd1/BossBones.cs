@@ -28,7 +28,7 @@ public sealed class BossBones : IBossLife
 
     private readonly BossScore _score;
     private readonly GltfModel.Primitive _skin;
-    private readonly GltfModel.Clip _idle, _death;
+    private readonly GltfModel.Clip _idle, _death, _comes, _leaves;
     private readonly Dictionary<string, GltfModel.Clip> _clips;
     private readonly Bone[] _bones;
     private readonly int[] _order, _joints;                 // parents before their children
@@ -57,6 +57,9 @@ public sealed class BossBones : IBossLife
     /// <summary>How thick the line round its forms is, in the arena's units.</summary>
     public const float Line = .0085f;
     public BossScore Score => _score;
+    /// <summary>How long it takes to come out of what it was before, and to go into what it will be.</summary>
+    public float ComesFor => _comes?.Duration ?? 0f;
+    public float LeavesFor => _leaves?.Duration ?? 0f;
 
     /// <param name="own">From 0 to 1, another one for each of them.</param>
     public BossBones(GltfModel model, BossScore score, float own = 0f)
@@ -73,6 +76,7 @@ public sealed class BossBones : IBossLife
         _clips = model.Animations.GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         GltfModel.Clip Clip(string name) => _clips.TryGetValue(name, out var clip) && clip.Duration > 0f ? clip : throw new FormatException("The boss figure has no clip " + name);
         (_idle, _death) = (Clip(score.Idle), Clip(score.Death));
+        (_comes, _leaves) = (score.Comes == null ? null : Clip(score.Comes), score.Leaves == null ? null : Clip(score.Leaves));
         foreach (var deed in score.Deeds.Values.Append(score.Hurt))
             if (deed.Hold > Clip(deed.Clip).Duration + .01f) throw new FormatException("moves.json goes beyond the clip " + deed.Clip);
 
@@ -153,12 +157,18 @@ public sealed class BossBones : IBossLife
     /// <summary>What it does, and since when. The same again changes nothing.</summary>
     public void Act(string action, string pose, float since)
     {
-        if (action is not ("ready_melee" or "ready_special" or "melee" or "special" or "hurt" or "dodge" or "death")
-            || action is not ("hurt" or "dodge" or "death") && _score.Deeds.Count == 0) action = "idle";
+        if (action switch
+            {
+                "hurt" or "dodge" or "death" => false,
+                "comes" => _comes == null,
+                "leaves" => _leaves == null,
+                "ready_melee" or "ready_special" or "melee" or "special" => _score.Deeds.Count == 0,
+                _ => true,
+            }) action = "idle";
         if (action == _action && (action == "idle" || since == _since && pose == _pose)) return;
         bool blow = action is "melee" or "special";
         // Whoever has wound up for this very blow goes on from there.
-        Blend(since, action switch { "idle" => .30f, "hurt" => .06f, "dodge" => .10f, "death" => .10f, _ => blow ? .06f : .24f });
+        Blend(since, action switch { "idle" => .30f, "hurt" => .06f, "dodge" => .10f, "death" or "leaves" => .10f, "comes" => .01f, _ => blow ? .06f : .24f });
         (_action, _pose, _since, _let, _waits) = (action, pose, since, false, false);
     }
 
@@ -198,7 +208,7 @@ public sealed class BossBones : IBossLife
     private void Pose(float now)
     {
         float t = Math.Max(0f, now - _since);
-        if (_action == "death") Sample(_death, t, _now);
+        if (_action is "death" or "comes" or "leaves") Sample(_action == "death" ? _death : _action == "comes" ? _comes : _leaves, t, _now);
         else if (Deed is { } deed) Sample(_clips[deed.Clip], Moment(deed, now, t), _now);
         else
         {

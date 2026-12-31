@@ -28,10 +28,17 @@ def made(source, out, moves=None):
     model, = glob.glob(os.path.join(source, '*.gltf'))
     name = os.path.basename(model)[:-5]
     g = json.load(open(model))
-    m = json.load(open(moves or os.path.join(HERE, 'moves', name + '.json')))
-    for d in [m['hurt'], *m['deeds'].values()]:
-        assert 0 <= d['wind'] <= d['hit'] <= d['hold'] <= longest(g, d['clip']) + .01, f'the moments of {d["clip"]}: {d}, it is {longest(g, d["clip"]):.2f} s long'
-    longest(g, m['idle']), longest(g, m['death'])
+    family, at = os.path.basename(os.path.dirname(os.path.abspath(out))), os.path.join(HERE, 'moves')
+    # one set of moves, or for a thing that is several monsters in DD1 (the Hag's pot) one for each of them
+    sets = {'moves.json': moves or os.path.join(at, family + '.json')} if moves or os.path.exists(os.path.join(at, family + '.json')) else {os.path.basename(f): f for f in glob.glob(os.path.join(at, family + '_*.json'))}
+    assert sets, f'no moves for {family} in {at}: the out folder has to be <family>/figure, with DD1\'s own name for it'
+    sets = {k: json.load(open(f)) for k, f in sets.items()}
+    for m in sets.values():
+        for d in [m['hurt'], *m['deeds'].values()]:
+            assert 0 <= d['wind'] <= d['hit'] <= d['hold'] <= longest(g, d['clip']) + .01, f'the moments of {d["clip"]}: {d}, it is {longest(g, d["clip"]):.2f} s long'
+        for k in ('idle', 'death', 'comes', 'leaves'):
+            if k in m:
+                longest(g, m[k])
     os.makedirs(out, exist_ok=True)
     for page in ('colour', 'ink'):
         rgb = np.asarray(Image.open(os.path.join(source, f'{name}_{page}.png')).convert('RGB'))
@@ -45,9 +52,10 @@ def made(source, out, moves=None):
     buffer, = g['buffers']
     with open(os.path.join(source, buffer['uri']), 'rb') as f, open(os.path.join(out, name + '.bin'), 'wb') as t:
         t.write(f.read())
-    buffer['uri'], m['model'] = name + '.bin', name + '.gltf'
+    buffer['uri'] = name + '.bin'
     json.dump(g, open(os.path.join(out, name + '.gltf'), 'w'), separators=(',', ':'))
-    json.dump(m, open(os.path.join(out, 'moves.json'), 'w'), indent=1)
+    for k, m in sets.items():
+        json.dump(dict(m, model=name + '.gltf'), open(os.path.join(out, k), 'w'), indent=1)
     return {f: os.path.getsize(os.path.join(out, f)) for f in sorted(os.listdir(out))}
 
 

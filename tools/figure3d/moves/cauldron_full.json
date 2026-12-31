@@ -1,0 +1,5 @@
+{
+  "model": "cauldron.gltf", "tall": 1.86, "size": 0.97, "turn": 55, "back": 0, "idle": "cauldron_full", "death": "cauldron_release", "falls": 2.2, "comes": "cauldron_in",
+  "hurt": { "clip": "cauldron_struck_full", "wind": 0, "hit": 0.05, "hold": 0.4 },
+  "deeds": { }
+}

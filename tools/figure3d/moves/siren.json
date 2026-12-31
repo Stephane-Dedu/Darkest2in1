@@ -1,0 +1,6 @@
+{
+  "model": "siren.gltf", "tall": 2.75, "size": 0.95, "turn": 55, "back": 0.35, "idle": "siren_idle", "death": "siren_death", "falls": 3.0,
+  "hurt": { "clip": "siren_hurt", "wind": 0, "hit": 0.16, "hold": 0.78 },
+  "deeds": { "attack_lure": { "clip": "siren_lure", "wind": 0.7, "hit": 1.1, "hold": 2.25 },
+              "attack_conch": { "clip": "siren_conch", "wind": 0.62, "hit": 0.9, "hold": 2.0 } }
+}

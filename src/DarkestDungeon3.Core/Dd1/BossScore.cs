@@ -32,6 +32,9 @@ public sealed class BossScore
     /// <summary>For how long its fall is shown.</summary>
     public float Falls { get; private set; }
     public Deed Hurt { get; private set; }
+    /// <summary>The clip it comes with when it takes the place of what it was before, and the one it goes with when it becomes something else. Null where it has none.</summary>
+    public string Comes { get; private set; }
+    public string Leaves { get; private set; }
     /// <summary>By DD1's pose (attack_melee ...).</summary>
     public IReadOnlyDictionary<string, Deed> Deeds { get; private set; }
 
@@ -58,6 +61,7 @@ public sealed class BossScore
         {
             Model = model, Tall = Number(root, "tall", .1f, 20f), Size = Number(root, "size", .01f, 20f), Turn = Number(root, "turn", -180f, 180f), Back = root["back"] == null ? 0f : Number(root, "back", 0f, 2f),
             Idle = Text("idle"), Death = Text("death"), Falls = Number(root, "falls", .5f, 8f), Hurt = Read(root["hurt"], "hurt"), Deeds = deeds,
+            Comes = root["comes"] == null ? null : Text("comes"), Leaves = root["leaves"] == null ? null : Text("leaves"),
         };
     }
 }
