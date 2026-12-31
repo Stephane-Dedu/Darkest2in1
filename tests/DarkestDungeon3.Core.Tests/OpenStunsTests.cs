@@ -33,4 +33,37 @@ public class OpenStunsTests
     [InlineData("")]
     [InlineData(null)]
     public void OtherSkillsStayAsTheyAre(string native) => Assert.Same(native, OpenStuns.Rewrite(native));
+
+    // The owner's word: Blinding Gas stuns, as in DD1, where it may be thrown three times in a fight. DD2's blindness stays.
+    [Theory]
+    [InlineData("pd_blinding_gas", "target_effects,add_1_blind,\ntarget_apply_limit_effects,prime_combo_25pct,\ntarget_apply_limit,1,\n",
+        "target_effects,add_1_stun,add_1_blind,\ntarget_apply_limit_effects,prime_combo_25pct,\ntarget_apply_limit,1,\n")]
+    [InlineData("pd_blinding_gas_u", "target_effects,add_1_blind,add_1_daze,\n", "target_effects,add_1_stun,add_1_blind,\n")]
+    public void BlindingGasStunsAsInDd1(string skill, string native, string open)
+    {
+        Assert.Equal(open, OpenStuns.Rewrite("ActorDataEffects", skill, native));
+        Assert.Equal(open, OpenStuns.Rewrite("ActorDataEffects", skill, open));
+        Assert.Equal("m_IsFriendly,False,\nm_Limit,3,\nm_Cooldown,1,\n", OpenStuns.Rewrite("ActorDataSkill", skill, "m_IsFriendly,False,\nm_Cooldown,1,\n"));
+    }
+
+    [Theory]
+    [InlineData("ActorDataEffects", "gr_shadow_fade", "target_effects,add_1_blind,\n")]
+    [InlineData("ActorDataSkill", "pd_noxious_blast", "m_IsFriendly,False,\nm_Cooldown,1,\n")]
+    [InlineData("ActorDataStats", "pd_blinding_gas", "key_map,crit_chance,\nadd_stats,0.05,\n")]
+    public void OnlyThatSkillLearnsToStun(string type, string skill, string native) => Assert.Same(native, OpenStuns.Rewrite(type, skill, native));
+
+    [Fact]
+    public void TheGuildSaysThatBlindingGasStuns()
+    {
+        var data = TrinketDescriptions.Load(Dd2TestInstall.StreamingAssets(), includeHeroes: true);
+        foreach (string id in new[] { "pd_blinding_gas", "pd_blinding_gas_u" })
+        {
+            string words = data.SkillEffects(id, out bool complete);
+            Assert.True(complete);
+            Assert.Contains("Uses 3", words);
+            Assert.Contains("Stun", words);
+            Assert.Contains("Blind", words);
+            Assert.DoesNotContain("Daze", words);
+        }
+    }
 }
