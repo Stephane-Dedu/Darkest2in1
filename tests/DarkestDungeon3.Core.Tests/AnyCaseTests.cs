@@ -127,12 +127,16 @@ public class AnyCaseTests
             else life.Reset();
             Play(order / 255f);                                                     // the next may come before this one is over
         }
-        life.Act("idle", now);
+        // Its breath runs from the moment it comes to rest. A last deed makes sure that is now, also where it was at rest already.
+        life.Act("hurt", now);
+        Play(.1f);
+        float rests = now;
+        life.Act("idle", rests);
         Play(3f);
         var rest = new BossLife(BossMotion.Read(new MemoryStream(Figure(6, 2))), .3f);
-        rest.Act("idle", 0f);
+        rest.Act("idle", rests);
         var home = new float[18];
-        for (float t = 0f; t < now; t += 1f / 30f) rest.Step(t);
+        for (float t = rests; t < now; t += 1f / 30f) rest.Step(t);
         rest.Shape(0, 6, home);
         for (int i = 0; i < 18; i++) Assert.InRange(places[i] - home[i], -.08f, .08f);
     }).QuickCheckThrowOnFailure();
