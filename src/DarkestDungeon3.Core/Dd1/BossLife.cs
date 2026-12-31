@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using DarkestDungeon3.Core.Presentation;
 
 namespace DarkestDungeon3.Core.Dd1;
 
@@ -11,10 +10,9 @@ namespace DarkestDungeon3.Core.Dd1;
 /// blow throws the whole of it by <see cref="BlowRules"/>. Times are in seconds, places in the mesh's own measure: it is 1 tall and
 /// looks to -x.
 /// </summary>
-public sealed class BossLife
+public sealed class BossLife : IBossLife
 {
-    private const int Poses = 13, Past = 160, Lags = 12, Heights = 12, MostHits = 4;
-    private const float Tall = 1.3f;
+    private const int Poses = 13, Past = 160, Lags = 12;
     /// <summary>How long it takes to come back to rest once DD2 lets go.</summary>
     public const float Returns = .72f;
     /// <summary>When a blow that nobody lets go of is over.</summary>
@@ -73,19 +71,16 @@ public sealed class BossLife
         },
     };
 
-    private struct Hit { public float At, Units, Lean, Stands; }
-
     private readonly BossMotion _motion;
     private readonly float[] _loose, _height;       // for every corner: its row in the table of lags, and in the table of heights
     private readonly float _floor, _own;            // _own: no two of them breathe together
     private readonly float[] _from = new float[Poses], _now = new float[Poses], _start = new float[Poses];
     private readonly float[] _past = new float[Past * Poses], _times = new float[Past];
     private readonly float[] _rows = new float[Lags * Poses], _active = new float[Lags * Poses];
-    private readonly float[] _across = new float[Heights], _deep = new float[Heights];
+    private readonly BossBend _bend;
     private readonly int[] _used = new int[Poses];
-    private readonly List<Hit> _hits = new();
     private int _count, _last = -1, _many;
-    private float _wide = 1f, _high = 1f, _lag = .16f, _bent;
+    private float _lag = .16f;
     private string _action;
     private float _since;
     private bool _let, _waits;
@@ -96,6 +91,7 @@ public sealed class BossLife
     {
         _motion = motion;
         _own = Math.Max(0f, Math.Min(1f, own));
+        _bend = new BossBend(_own);
         int corners = motion.UV.Length / 2;
         (_loose, _height) = (new float[corners], new float[corners]);
         var rest = motion.Poses[0];
@@ -118,7 +114,7 @@ public sealed class BossLife
         for (int i = 0; i < corners; i++)
         {
             _loose[i] = Math.Min(1f, _loose[i] / most) * (Lags - 1.001f);
-            _height[i] = Math.Max(0f, Math.Min(1f, rest[i * 3 + 1] / Tall)) * (Heights - 1.001f);
+            _height[i] = BossBend.Row(rest[i * 3 + 1]);
         }
         float floor = 0f;
         foreach (var pose in motion.Poses)
@@ -133,8 +129,8 @@ public sealed class BossLife
         Array.Clear(_now, 0, Poses);
         Array.Clear(_from, 0, Poses);
         _now[0] = _from[0] = 1f;
-        _hits.Clear();
-        (_count, _last, _action, _let, _waits, _lag, _bent) = (0, -1, null, false, false, .16f, 0f);
+        _bend.Reset();
+        (_count, _last, _action, _let, _waits, _lag) = (0, -1, null, false, false, .16f);
     }
 
     /// <summary>What it does, and since when. The same again changes nothing.</summary>
@@ -167,11 +163,9 @@ public sealed class BossLife
     /// <param name="units">How far it is thrown, in its own heights.</param>
     /// <param name="degrees">How far its top leans away.</param>
     /// <param name="stands">How long everything stands still at the touch.</param>
-    public void Struck(float at, float units, float degrees, float stands)
-    {
-        if (_hits.Count == MostHits) _hits.RemoveAt(0);
-        _hits.Add(new Hit { At = at, Units = units, Lean = degrees * (float)Math.PI / 180f, Stands = stands });
-    }
+    public void Struck(float at, float units, float degrees, float stands) => _bend.Struck(at, units, degrees, stands);
+
+    void IBossLife.Act(string action, string pose, float since) => Act(action, since);
 
     /// <summary>The next picture. Everything <see cref="Shape"/> needs is ready then.</summary>
     public void Step(float now)
@@ -196,7 +190,7 @@ public sealed class BossLife
                 if (Math.Abs(_rows[row * Poses + k]) > 1e-4f) { _used[_many++] = k; break; }
         for (int row = 0; row < Lags; row++)
             for (int k = 0; k < _many; k++) _active[row * _many + k] = _rows[row * Poses + _used[k]];
-        Bend(now, passed);
+        _bend.Step(now, passed, _action, _since, _let);
     }
 
     // The mix of poses as it was at an earlier moment.
@@ -259,42 +253,6 @@ public sealed class BossLife
         _now[0] = 1f - _now[1] - _now[with];
     }
 
-    // What is not in the poses: the throw of a blow, which runs up through the body, a tremble, and the weight that shifts from foot to foot.
-    private void Bend(float now, float passed)
-    {
-        float most = 0f, shudder = 0f;
-        for (int i = _hits.Count - 1; i >= 0; i--)
-            if (now - _hits[i].At > Longest + 1f) _hits.RemoveAt(i);
-        foreach (var hit in _hits)
-        {
-            most = Math.Max(most, BlowRules.Thrown(now - hit.At - hit.Stands) * Math.Min(1f, hit.Lean / .16f));
-            shudder += .006f * BlowRules.Shudders(now - hit.At, hit.Stands);
-        }
-        bool falls = _action == "death";
-        float winds = _action.StartsWith("ready", StringComparison.Ordinal) ? Math.Min(1f, Math.Max(0f, now - _since - .2f) / .4f) : 0f;
-        // Whoever is hurt stays a little bent for as long as DD2 looks at them.
-        float bent = _action == "hurt" && !_let && _hits.Count > 0 && now - _since > .1f ? .42f * _hits[_hits.Count - 1].Lean : 0f;
-        _bent += (bent - _bent) * (1f - (float)Math.Exp((bent > _bent ? -11f : -6f) * passed));
-        for (int row = 0; row < Heights; row++)
-        {
-            float high = Tall * row / (Heights - 1), across = shudder, deep = 0f;
-            foreach (var hit in _hits)
-            {
-                float thrown = BlowRules.Thrown(now - hit.At - hit.Stands - .03f * high);
-                across += thrown * (hit.Units + hit.Lean * high);
-            }
-            across += _bent * high;
-            if (!falls)
-            {
-                float turn = now + _own * 20f;
-                across += .009f * high * high * (float)Math.Sin(turn * 1.7f - high * 1.2f) + winds * .0035f * high * (float)Math.Sin(now * 58f);
-                deep = .012f * high * high * (float)Math.Sin(turn * 1.15f - high * .9f);
-            }
-            (_across[row], _deep[row]) = (across, deep);
-        }
-        (_high, _wide) = (1f - .05f * most, 1f + .035f * most);
-    }
-
     /// <summary>Where these corners are now. Several parts may be asked for at the same time.</summary>
     public void Shape(int from, int to, float[] places)
     {
@@ -313,9 +271,9 @@ public sealed class BossLife
             }
             int high = (int)_height[i];
             part = _height[i] - high;
-            places[at] = x * _wide + _across[high] + (_across[high + 1] - _across[high]) * part;
-            places[at + 1] = Math.Max(_floor, y * _high);
-            places[at + 2] = z * _wide + _deep[high] + (_deep[high + 1] - _deep[high]) * part;
+            places[at] = x * _bend.Wide + _bend.Across[high] + (_bend.Across[high + 1] - _bend.Across[high]) * part;
+            places[at + 1] = Math.Max(_floor, y * _bend.High);
+            places[at + 2] = z * _bend.Wide + _bend.Deep[high] + (_bend.Deep[high + 1] - _bend.Deep[high]) * part;
         }
     }
 

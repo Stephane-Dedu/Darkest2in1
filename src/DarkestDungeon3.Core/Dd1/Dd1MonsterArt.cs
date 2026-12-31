@@ -26,6 +26,9 @@ public sealed class Dd1MonsterArt
     /// <summary>What bursts over it when it dies.</summary>
     public string Death { get; private set; }
 
+    /// <summary>The skills it has a picture for.</summary>
+    public IEnumerable<string> Skills => _deeds.Keys;
+
     /// <summary>What it shows with a skill, or null when DD1 says nothing.</summary>
     public Deed Of(string skill) => skill != null && _deeds.TryGetValue(skill, out var deed) ? deed : null;
 

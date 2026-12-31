@@ -61,6 +61,13 @@ namespace Run
             Assets.Code.Combat.Events.EventCombatSkillPresentation.Trigger(new Assets.Code.Combat.Presentation.SkillPresentationData(self, 0, id, null, default));
             if (hero >= 0) Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(self.GetActorGuid(), Fighter(shown[hero]), default);
         }
+        /// <summary>foewinds=index,DD1's skill: it has chosen this one and winds up; foelets=index: DD2's camera leaves it.</summary>
+        public static void Winds(int foe, string skill)
+        {
+            var self = Fighter(against[foe]); var id = Dd1FoeClasses.Of(self.ActorInstance.ActorDataId).Skills.First(s => s.Dd1.Id == skill).Ways[0].Id;
+            Assets.Code.Actor.Events.EventSkillSelectionChanged.Trigger(true, self.GetActorGuid(), id, false, false);
+        }
+        public static void Lets(int foe) => DrawnFoes.LetsGo(Fighter(against[foe]));
         /// <summary>aim=hero,…: the ranks something will come down on; aim=none: it has.</summary>
         public static void Aim(int[] heroes) { DarkestDungeon3.Ui.AimSign.Forget(); foreach (int h in heroes) DarkestDungeon3.Ui.AimSign.Over(Fighter(shown[h])); }
         public static readonly List<string> Also = new(), Front = new();

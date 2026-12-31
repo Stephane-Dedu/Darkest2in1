@@ -46,7 +46,7 @@ internal static class DrawnFoes
         public bool Loop = true, There, Called, Falls, Flies;
         // A mesh only: when DD2's camera let go of it, what it winds up for since when and until when, and whether a blow went by.
         public float? Let;
-        public string Winds;
+        public string Winds, WindsPose;
         public float WindsSince, WindsUntil;
         public bool Missed;
         public bool Lies, Rests;             // DD2 has made a corpse of it; DD1's picture of that is shown
@@ -62,7 +62,7 @@ internal static class DrawnFoes
         public readonly SpineFigure Sheet = new();
         public CombatActorBhv On;
         public Vector3 At;
-        public float Since, Length, Height, Size;
+        public float Since, Length, Height, Size, Back;     // Back: as far behind the place as whoever it comes from
     }
 
     // What lies on a hero who is held: it comes, stays for as long as they are, and goes.
@@ -250,8 +250,8 @@ internal static class DrawnFoes
         var skill = one.Foe.Skills.FirstOrDefault(s => s.Ways.Any(w => w.Id == e.m_SkillId));
         if (skill == null || one.Art.Of(skill.Dd1.Id) is not { } deed || !BossMotion.UsesMesh(deed.Pose)) return;
         string winds = "ready_" + BossMotion.ActionFor(deed.Pose, false);
-        if (one.Winds != winds || now > one.WindsUntil) one.WindsSince = now;
-        (one.Winds, one.WindsUntil) = (winds, now + 6f);
+        if (one.Winds != winds || one.WindsPose != deed.Pose || now > one.WindsUntil) one.WindsSince = now;
+        (one.Winds, one.WindsPose, one.WindsUntil) = (winds, deed.Pose, now + 6f);
     }
 
     // A pose that is not shown is nothing to DD2's fight.
@@ -372,7 +372,7 @@ internal static class DrawnFoes
         one.Flies = skill.Dd1.Id == "escape";
         bool missed = data.SkillResults is { Count: > 0 } results && results.All(result => result is { IsHit: false });
         Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, missed ? one.Skill + "_miss" : one.Skill));
-        Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet, one.Size, caster: one.Boss);
+        Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet, one.Size, caster: one.Boss, back: one.Boss?.Back ?? 0f);
     }
 
     private static void OnStruck(EventCombatPresentationSkillTarget e)
@@ -413,7 +413,7 @@ internal static class DrawnFoes
         }
         Show(one, "defend", loop: false, clip: "death");
         Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_death"));
-        Blow(one.Foe.Family, one.Art.Death, null, one.Feet, one.Size);
+        Blow(one.Foe.Family, one.Art.Death, null, one.Feet, one.Size, back: one.Boss?.Back ?? 0f);
     }
 
     // A corpse is struck once more, or lies there no longer.
@@ -432,11 +432,11 @@ internal static class DrawnFoes
         return true;
     }
 
-    private static void Blow(string family, string burst, CombatActorBhv on, Vector3 at, float size, float height = 0f, BossFigure caster = null)
+    private static void Blow(string family, string burst, CombatActorBhv on, Vector3 at, float size, float height = 0f, BossFigure caster = null, float back = 0f)
     {
         if (Session.Current?.Dd1 is not { } dd1 || Dd1MonsterArt.Burst(dd1, family, burst) is not { } file
             || SpineFigure.Of(file.Folder, file.Stem) is not { Skeleton: { } skeleton } film || skeleton.Animations.FirstOrDefault() is not { } clip) return;
-        Bursts.Add(new Burst { Film = film, Clip = clip.Name, Length = clip.Duration, On = on, At = at, Since = Time.unscaledTime, Height = height, Size = size,
+        Bursts.Add(new Burst { Film = film, Clip = clip.Name, Length = clip.Duration, On = on, At = at, Since = Time.unscaledTime, Height = height, Size = size, Back = back,
             Caster = WitchModel.CasterEffect(family, burst) ? caster : null });
     }
 
@@ -475,7 +475,7 @@ internal static class DrawnFoes
                 float age = Time.unscaledTime - burst.Since;
                 if (age > burst.Length) { burst.Sheet.Release(); Bursts.RemoveAt(i); continue; }
                 if (burst.On != null) burst.At = burst.On.transform.position;
-                var (at, size) = (burst.At + Vector3.up * burst.Height, burst.Size);
+                var (at, size) = (burst.At + Vector3.up * burst.Height + Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized * burst.Back, burst.Size);
                 Before(camera, ref at, ref size);
                 burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, at, size, HeroLight.None, 1f, camera, layer, nearer: 2,
                     witchCast: burst.Caster is { Lives: true });
@@ -491,7 +491,7 @@ internal static class DrawnFoes
         if (one.Flies && !one.Falls && age > CrySeconds + FlightSeconds + 3f) one.Flies = false;      // DD2 has kept it: it is back
         if (!one.Falls && !one.Flies && !one.Loop && age > Over(one)) Show(one, "combat", loop: true);
         if (one.Flies && age > CrySeconds + FlightSeconds) return;
-        if (one.Falls && !one.Rests && !one.Flies && age > FallSeconds)
+        if (one.Falls && !one.Rests && !one.Flies && age > Falls(one))
         {
             if (!one.Lies || !(one.Rests = Show(one, "dead", loop: true))) return;
         }
@@ -500,24 +500,25 @@ internal static class DrawnFoes
             one.Light = HeroLight.Mix(one.Light, place.LightOnFigure(FightLight.ScreenX(one.Feet)), Mathf.Min(1f, Time.unscaledDeltaTime * 6f));
         var way = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
         float size = one.Pose == "mutate" && one.From > 0f ? Mathf.Lerp(one.From, one.Size, Mathf.SmoothStep(0f, 1f, one.Age / Mathf.Max(.1f, one.Turns))) : one.Size;
-        var feet = one.Feet + way * one.Foe.Body.Back + Stirs(one, way);
-        var light = lit < 1f ? one.Light.Dimmed(lit) : one.Light;
+        var feet = one.Feet + way * (one.Foe.Body.Back + (one.Boss?.Back ?? 0f)) + Stirs(one, way);
         if (one.Boss != null && BossMotion.UsesMesh(one.Pose))
         {
-            string action = BossMotion.ActionFor(one.Pose, one.Falls);
+            string action = BossMotion.ActionFor(one.Pose, one.Falls), pose = one.Pose;
             float since = one.Since;
             if (action == "hurt" && one.Missed) action = "dodge";
             else if (action == "idle" && one.Winds != null)
             {
-                if (Time.unscaledTime < one.WindsUntil) (action, since) = (one.Winds, one.WindsSince);
+                if (Time.unscaledTime < one.WindsUntil) (action, pose, since) = (one.Winds, one.WindsPose, one.WindsSince);
                 else one.Winds = null;
             }
-            float seen = one.Falls ? one.Seen * Mathf.Clamp01((FallSeconds - one.Age) / .2f) : one.Seen;
-            if (one.Boss.Draw(action, since, feet, light, seen, camera, layer)) return;
+            float seen = one.Falls ? one.Seen * Mathf.Clamp01((Falls(one) - one.Age) / (one.Boss.HasBones ? .5f : .2f)) : one.Seen;
+            if (one.Boss.Draw(action, pose, since, feet, one.Light, lit, seen, camera, layer)) return;
         }
-        one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, light, one.Seen, camera, layer,
+        one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, layer,
             nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
     }
+
+    private static float Falls(One one) => one.Boss is { Lives: true, Falls: { } seconds } ? seconds : FallSeconds;
 
     private static bool Lives(One one) => one.Boss is { Lives: true } && BossMotion.UsesMesh(one.Pose);
 
@@ -541,7 +542,7 @@ internal static class DrawnFoes
         }
         if (one.Falls || one.Loop || one.Pose == "mutate") return Vector3.zero;
         // A mesh bends and shudders by itself: only the step into the blow is left.
-        if (Lives(one)) return one.Pose == "defend" ? Vector3.zero : right * (-one.Reach * BossLife.Steps(age, one.Let is { } let ? Time.unscaledTime - Mathf.Max(let, one.Since + .55f) : null));
+        if (Lives(one)) return one.Pose == "defend" || one.Boss.HasBones ? Vector3.zero : right * (-one.Reach * BossLife.Steps(age, one.Let is { } let ? Time.unscaledTime - Mathf.Max(let, one.Since + .55f) : null));
         if (one.Pose == "defend") return right * (.12f * Mathf.Exp(-age * 6f)) + Shiver(age, .25f, .03f);
         float reach = Mathf.Max(one.Reach, .08f);
         float lunge = age < .1f ? age / .1f : Mathf.Clamp01(1f - (age - .1f) / (StrikeSeconds - .1f));

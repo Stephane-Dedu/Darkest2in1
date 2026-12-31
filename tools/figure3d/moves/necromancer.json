@@ -1,0 +1,10 @@
+{
+  "model": "necromancer.gltf",
+  "tall": 2.72, "size": 0.95, "turn": 55, "back": 0.5,
+  "idle": "necromancer_idle", "death": "necromancer_death", "falls": 2.9,
+  "hurt": { "clip": "necromancer_hurt", "wind": 0, "hit": 0.13, "hold": 0.72 },
+  "deeds": {
+    "attack_melee": { "clip": "necromancer_claw", "wind": 0.5, "hit": 0.69, "hold": 1.14 },
+    "attack_ranged": { "clip": "necromancer_ritual", "wind": 0.5, "hit": 0.9, "hold": 1.7 }
+  }
+}

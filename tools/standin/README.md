@@ -55,6 +55,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - creatures: `gallery=name,seconds,id[@turn][,id…]` (DD2's enemies side by side as they stand in a fight, 2.45 units each)
 - Vilhelm's skills: `act=skill,seconds[,total[,x of each foe]]` poses him in the fight (`+seconds` lets it run); `ROOT=1` tells where his palm and fingers point
 - skills: `describe=vilhelm` or `describe=<skill id>` (DD2's own classes read the rules and write what a skill does), `act=<skill>,<seconds>[,<total>[,x of each foe]]` in a fight (Sir Vilhelm at a moment of a skill; negative: before the blow, `+0`: runs on)
+- a boss in his turn: `asold` before `fight` (DD1's own drawing or figure stands there, as when an altar calls), `foewinds=index,DD1's skill` (he winds up), `foelets=index` (DD2's camera leaves him)
 - a hero at work: `live[=0]` (the cameras run during clicks and steps, as in the game), `bag=holy_water:2,torch` (what the party carries besides),
   `hands=hand|<item>|clear|shovel|disarm` (the page's own way of doing it, with the close-up), `gesture=<animator state>` (everybody on the road)
 - places: `look=<part of a room's or hall's file name>[,*]` (the party stands there now, `*` turned round), `nogate`, `raw=name` (the place's own picture,

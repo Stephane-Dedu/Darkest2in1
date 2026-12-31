@@ -750,7 +750,7 @@ internal static class Dd1MonsterView
                 float since = m.Since;
                 bool cast = m.Family == WitchModel.Family && action == "special";
                 if (cast) (action, since) = WitchModel.Cast(m.Since, Time.unscaledTime, TargetDelay);
-                modeled = m.Boss.Draw(action, since, anchor, Core.Dungeon.HeroLight.None.Dimmed(light), 1f, cam, layer);
+                modeled = m.Boss.Draw(action, m.Anim, since, anchor, Core.Dungeon.HeroLight.None, light, 1f, cam, layer);
                 if (modeled && cast && action == "special") m.Boss.LetGo(m.Since + AttackSeconds - BossLife.Returns);
             }
         }

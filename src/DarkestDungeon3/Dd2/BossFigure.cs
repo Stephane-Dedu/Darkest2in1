@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -11,7 +12,11 @@ using Object = UnityEngine.Object;
 
 namespace DarkestDungeon3.Dd2;
 
-/// <summary>One private boss mesh. DrawnFoes keeps the original poses, sounds and bursts for this actor.</summary>
+/// <summary>
+/// One private boss mesh. DrawnFoes keeps the original poses, sounds and bursts for this actor. There are two kinds: a skeleton with clips
+/// of its own (<c>&lt;family&gt;/figure/moves.json</c> beside it, <see cref="BossBones"/>, in DD2's own figure paint), and where that is not
+/// there, thirteen poses in one picture (<see cref="BossLife"/>).
+/// </summary>
 internal sealed class BossFigure
 {
     private readonly string _name;
@@ -23,7 +28,12 @@ internal sealed class BossFigure
     private static int _made;
 
     private Task<(BossMotion Motion, BossLife Life, byte[] Picture)> _reading;
-    private BossLife _life;
+    private Task<(BossBones Bones, PaintedPicture Colour, PaintedPicture Ink)> _waking;
+    private (BossBones Bones, PaintedPicture Colour, PaintedPicture Ink) _awake;
+    private BossBones _bones;
+    private BossPaint _paint;
+    private Vector3[] _normals;
+    private IBossLife _life;
     private float[] _places;
     private Action<int> _share;
     private int _frame = -1;
@@ -58,10 +68,11 @@ internal sealed class BossFigure
             string root = Plugin.HeroModelPath?.Value;
             if (string.IsNullOrEmpty(root)) return null;
             string folder = Path.Combine(root, family);
+            float own = _made++ * .618f % 1f;
+            if (Boned(Path.Combine(folder, "figure"), name, own) is { } boned) return boned;
             string mesh = Path.Combine(folder, stem + ".bin"), png = Path.Combine(folder, stem + ".png");
             if (!File.Exists(mesh) || !File.Exists(png)) return null;
             // Read while the fight is coming in. Only the main thread touches Unity objects.
-            float own = _made++ * .618f % 1f;
             return new BossFigure(name, height) { _reading = Task.Run(() =>
             {
                 using var file = File.OpenRead(mesh);
@@ -76,6 +87,64 @@ internal sealed class BossFigure
             }) };
         }
         catch (Exception e) { Warn(e); return null; }
+    }
+
+    // The figure with a skeleton. Where a file of it is missing or the card cannot read its pictures, the other kind stands there.
+    private static BossFigure Boned(string folder, string name, float own)
+    {
+        string moves = Path.Combine(folder, "moves.json"), colour = Path.Combine(folder, "colour.dd3t"), ink = Path.Combine(folder, "ink.dd3t");
+        if (!File.Exists(moves) || !File.Exists(colour) || !File.Exists(ink) || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7)) return null;
+        BossScore score;
+        try { score = BossScore.Parse(File.ReadAllText(moves)); }
+        catch (Exception e) { Plugin.Log.LogWarning($"[drawn] {name}: {e.Message}; his older figure stands there"); return null; }
+        string model = Path.Combine(folder, score.Model);
+        if (!File.Exists(model)) return null;
+        return new BossFigure(name, score.Tall * score.Size)
+        {
+            _waking = Task.Run(() => (new BossBones(GltfModel.Load(model), score, own), BossPaint.Read(colour), BossPaint.Read(ink))),
+        };
+    }
+
+    // One thing a frame: its pictures alone are forty megabytes.
+    private bool Wake()
+    {
+        if (_bones != null) return true;
+        if (_awake.Bones == null)
+        {
+            if (!_waking.IsCompleted) return false;
+            _awake = _waking.GetAwaiter().GetResult();
+        }
+        if (_paint == null)
+        {
+            if (!BossPaint.Ready) return false;
+            using (FrameTally.Time("a boss's pictures")) _paint = new BossPaint(_name, _awake.Colour, _awake.Ink);
+            return false;
+        }
+        using (FrameTally.Time("a boss's mesh"))
+        {
+            var bones = _awake.Bones;
+            bones.Step(Time.unscaledTime);
+            _points = new Vector3[bones.Corners];
+            _normals = new Vector3[bones.Corners];
+            _places = new float[bones.Corners * 3];
+            var uv = new Vector2[bones.Corners];
+            var red = new Color32[bones.Corners];                                   // as DD2's own figures have it: red is their shading
+            for (int i = 0; i < uv.Length; i++) (uv[i], red[i]) = (new Vector2(bones.Uv[i * 2], bones.Uv[i * 2 + 1]), new Color32(255, 0, 0, 255));
+            _life = bones;
+            _bones = bones;
+            for (int part = 0; part < Shares; part++) Shape(part);
+            _mesh = new Mesh { name = _name, hideFlags = HideFlags.HideAndDontSave, indexFormat = IndexFormat.UInt32 };
+            _mesh.MarkDynamic();
+            _mesh.vertices = _points;
+            _mesh.normals = _normals;
+            _mesh.uv = uv;
+            _mesh.colors32 = red;
+            _mesh.triangles = bones.Triangles;
+            _mesh.bounds = new Bounds(BossPaint.Middle + new Vector3(0f, bones.Score.Tall * .5f, 0f), Vector3.one * bones.Score.Tall * 4f);   // no clip leaves it
+            Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
+        }
+        (_awake, _waking) = (default, null);
+        return true;
     }
 
     private static Shader _shader;
@@ -145,6 +214,15 @@ internal sealed class BossFigure
     /// <summary>The mesh is what is seen, not DD1's drawing.</summary>
     internal bool Lives => _mesh != null && _life != null;
 
+    /// <summary>It steps into its blows and falls by itself.</summary>
+    internal bool HasBones => _bones != null;
+
+    /// <summary>How far behind its place it stands.</summary>
+    internal float Back => _bones?.Score.Back ?? 0f;
+
+    /// <summary>How long its fall is seen, where that is longer than DD1's.</summary>
+    internal float? Falls => _bones?.Score.Falls;
+
     internal void LetGo(float at) => _life?.LetGo(at);
 
     /// <param name="units">How far it is thrown, where a man is 1.9 tall.</param>
@@ -154,28 +232,50 @@ internal sealed class BossFigure
     internal void Rest() => _life?.Reset();
 
     // Once a frame, whichever camera asks first. Sixty thousand corners are shared out among the processor's threads.
-    private void Pose(string action, float since)
+    private void Pose(string action, string pose, float since)
     {
-        _life.Act(action, since);
+        _life.Act(action, pose, since);
         if (_frame == Time.frameCount) return;
         _frame = Time.frameCount;
         _life.Step(Time.unscaledTime);
         Parallel.For(0, Shares, _share ??= Shape);
         _mesh.SetVertices(_points, 0, _points.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+        if (_bones != null) _mesh.SetNormals(_normals, 0, _normals.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
     }
 
     private void Shape(int part)
     {
         int from = (int)((long)_points.Length * part / Shares), to = (int)((long)_points.Length * (part + 1) / Shares);
         _life.Shape(from, to, _places);
-        for (int i = from, j = from * 3; i < to; i++, j += 3) _points[i] = new Vector3(_places[j], _places[j + 1], _places[j + 2]);
+        if (_bones == null)
+        {
+            for (int i = from, j = from * 3; i < to; i++, j += 3) _points[i] = new Vector3(_places[j], _places[j + 1], _places[j + 2]);
+            return;
+        }
+        var (middle, normals) = (BossPaint.Middle, _bones.Normals);
+        for (int i = from, j = from * 3; i < to; i++, j += 3)
+        {
+            _points[i] = new Vector3(_places[j] + middle.x, _places[j + 1] + middle.y, _places[j + 2] + middle.z);
+            _normals[i] = new Vector3(normals[j], normals[j + 1], normals[j + 2]);
+        }
     }
 
     /// <summary>False keeps DD1's drawing visible while loading or if this one figure fails.</summary>
-    internal bool Draw(string action, float since, Vector3 feet, HeroLight light, float seen, Camera camera, int layer)
+    /// <param name="pose">DD1's pose that stands for what it does: a figure with a skeleton has a clip for each.</param>
+    /// <param name="lit">How much of the place's light is left. The other kind has it in its light already.</param>
+    internal bool Draw(string action, string pose, float since, Vector3 feet, HeroLight light, float lit, float seen, Camera camera, int layer)
     {
         try
         {
+            if (_waking != null || _bones != null)
+            {
+                if (!Wake()) return false;
+                if (seen <= .004f) return true;
+                Pose(action, pose, since);
+                _paint.Draw(_mesh, feet, _bones.Score.Size, _height, light, lit, seen, camera, layer);
+                return true;
+            }
+            light = light.Dimmed(lit);
             if (_reading != null)
             {
                 if (!_reading.IsCompleted || !PaintReady()) return false;
@@ -188,7 +288,7 @@ internal sealed class BossFigure
             var paint = seen < 1f ? _fade : _solid;
             if (_mesh == null || _picture == null || paint == null || paint.shader == null || !paint.shader.isSupported)
                 throw new InvalidOperationException("Boss mesh or paint became unavailable");
-            Pose(action, since);
+            Pose(action, pose, since);
             var (r, g, b) = light.Even(.9f, .225f, 0f, 1.6f);
             float exposure = Mathf.Pow(2f, -FightEffects.RestExposure);
             _tint.SetColor("_BaseColor", new Color(r * exposure, g * exposure, b * exposure, seen).gamma);
@@ -208,7 +308,10 @@ internal sealed class BossFigure
         if (_fade != null) Object.Destroy(_fade);
         if (_solid != null) Object.Destroy(_solid);
         if (_picture != null) Object.Destroy(_picture);
+        _paint?.Release();
+        _paint = null;
         _reading = null;
+        (_waking, _awake, _bones, _normals) = (null, default, null, null);
         _life = null;
         _points = null;
         _places = null;
