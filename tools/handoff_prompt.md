@@ -1,16 +1,18 @@
-# Handoff, 29 December 2026
+# Handoff, 31 December 2026
 
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten entries, search the rest), the checklist is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are
 in `tools/handoff_history.md`.
 
-## Now (29 December, night)
+## Now (31 December, evening)
 Carry on without asking, commit and push often, install only while the game is closed.
 1. **Branch `claude/bosses-3d`** is ahead of main: DD3 Studio, the 3D Prophet, Siren and Hag, the boss keys, the 3D bosses' shader, size and motion, Escape on an expedition, and the Mountain's five confessions.
    Read the last six entries of `MODLOG.md`. Check the installed DLL's ProductVersion for the deployed commit. This branch also changes `data/zones.json`: it has to go into the plugin's `data` folder with the DLLs.
+   **Installed on 31 December, 18:10: `1.0.0+6e2f222`** (after his "yes" at 17:51), with the ten painted figures (`PrivateHeroModels/<family>/figure`) and the pack `past`. The twenty later rooms are not on the PC.
+   Way back: `<file>.22ee5ff-witch-rollback` beside the four plugin files and `data/zones.json`. He has not played it yet. In the log look for "8 rooms beyond the altars", "the altar opens", "the past closes", `[drawn]` and `[confession]`; in `scenery-check` for the frames while an altar burns.
 2. **The owner played last** on 29 December, 18:17 to 18:20, with `0ecfb86`: the Hag, the Prophet and the Swine Prince were seen in 3D, no error of ours. The motion that came after (`22ee5ff`) and the Mountain have not been played.
 3. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
 4. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
-   **The Cultist Witch in 3D** (30 December) is on this branch since; the plugin that was installed on 30 December, 12:54, is `1.0.0-witch-preview+22ee5ff`. Never install a build that lacks `WitchModel.cs`, or she is gone from the game.
+   **The Cultist Witch in 3D** (30 December) is on this branch since; she is in the installed plugin. Never install a build that lacks `WitchModel.cs`, or she is gone from the game.
 5. **His to decide:** the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"). DD2's close-up cuts off tall bosses' heads (offered, no answer).
 6. **Next**, unless he reports something: a map and places for the fifth quest; the confession bosses measured on the bench; then the list below. DD1's question before the provisioner is built (`SecondThoughts`).
 
