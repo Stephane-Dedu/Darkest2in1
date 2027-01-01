@@ -14484,3 +14484,5 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
   The log says `[assets] N of DD2's <kind> are there for the player` instead of the three lines of old.
 - `UpdateTally`: Unity's `MonoBehaviourCallbackHooks` lies in no namespace. The warning "Could not find type named" at the start of his log of 21:16 was this.
 - Ten tours compared with the yardstick (town, houses, map, supplies, sheets, opening, results, curios, robot, foes1): 126 pictures dot for dot, all saves, 6,370 sounds, the log but for the lines named above.
+- **The dark round the party in a fight** (`TorchDark.Veils`, `FightDark`): two veils of 651 corners, worked out twice a corner for every picture of the game. Now once, and not at all where
+  the dark is the same everywhere. Under Mono .132 to .021 ms a picture; to the last digit the same (tested), three fight tours dot for dot.

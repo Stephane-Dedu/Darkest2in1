@@ -62,6 +62,23 @@ public class TorchDarkTests
 
     [Theory]
     [InlineData(0f)]
+    [InlineData(12f)]
+    [InlineData(61f)]
+    [InlineData(100f)]
+    public void Many_points_at_once_come_to_the_same_dark(float light)
+    {
+        float[] x = new float[60 * 60], y = new float[x.Length], figures = new float[x.Length], scene = new float[x.Length];
+        for (int i = 0; i < x.Length; i++) (x[i], y[i]) = (-480f + i % 60 * 48.8f, -270f + i / 60 * 27.4f);
+        for (float time = 0f; time < 2f; time += .07f)
+        {
+            var dark = TorchDark.At(light, time);
+            dark.Veils(x, y, figures, scene);
+            for (int i = 0; i < x.Length; i++) Assert.True(figures[i] == dark.VeilOnFigures(x[i], y[i]) && scene[i] == dark.VeilOnScene(x[i], y[i]), $"{x[i]}, {y[i]}");
+        }
+    }
+
+    [Theory]
+    [InlineData(0f)]
     [InlineData(44f)]
     public void The_last_rank_stands_out_from_the_wall(float light)
     {

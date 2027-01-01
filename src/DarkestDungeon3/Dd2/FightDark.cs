@@ -15,10 +15,21 @@ internal static class FightDark
     private const int Columns = 30, Rows = 20;
     private const float Margin = 0.25f;   // past the page, for a window of another shape
 
-    private static readonly Color[] Veil = new Color[(Columns + 1) * (Rows + 1)];
+    private const int Corners = (Columns + 1) * (Rows + 1);
+    private static readonly Color[] Veil = new Color[Corners];      // black; only how much of it changes
+    private static readonly float[] AtX = new float[Corners], AtY = new float[Corners], OnFigures = new float[Corners], OnScene = new float[Corners];
     private static Material _paint, _paintBehind;
     private static Mesh _sheet, _behind;
     private static int _frame = -1;
+
+    static FightDark()
+    {
+        for (int i = 0; i < Corners; i++)
+        {
+            AtX[i] = Gui.W * (i % (Columns + 1) * (1f + 2f * Margin) / Columns - Margin);
+            AtY[i] = Gui.H * (i / (Columns + 1) * (1f + 2f * Margin) / Rows - Margin);
+        }
+    }
 
     /// <param name="scene">The picture of the place behind the fighters, as this camera sees it.</param>
     internal static void Draw(Camera camera, int layer, Transform scene)
@@ -37,11 +48,9 @@ internal static class FightDark
         if (_frame != Time.frameCount)
         {
             _frame = Time.frameCount;
-            var dark = Darkness.Now(ExpeditionViewStage.Instance?.TorchOver(exp.Light) ?? exp.Light);
-            for (int i = 0; i < Veil.Length; i++) { var at = PagePoint(i); Veil[i] = new Color(0f, 0f, 0f, dark.VeilOnFigures(at.x, at.y)); }
-            _sheet.colors = Veil;
-            for (int i = 0; i < Veil.Length; i++) { var at = PagePoint(i); Veil[i] = new Color(0f, 0f, 0f, dark.VeilOnScene(at.x, at.y)); }
-            _behind.colors = Veil;
+            Darkness.Now(ExpeditionViewStage.Instance?.TorchOver(exp.Light) ?? exp.Light).Veils(AtX, AtY, OnFigures, OnScene);
+            Lay(OnFigures, _sheet);
+            Lay(OnScene, _behind);
         }
         Hang(camera, layer, _sheet, _paint, camera.nearClipPlane * 1.5f + 0.01f);
         // Just before the scene, so that only what no fighter covers is darkened by it.
@@ -57,18 +66,16 @@ internal static class FightDark
             paint, layer, camera, 0, null, ShadowCastingMode.Off, receiveShadows: false);
     }
 
-    private static Vector2 PagePoint(int corner) => new(
-        Gui.W * (corner % (Columns + 1) * (1f + 2f * Margin) / Columns - Margin),
-        Gui.H * (corner / (Columns + 1) * (1f + 2f * Margin) / Rows - Margin));
+    private static void Lay(float[] dark, Mesh sheet)
+    {
+        for (int i = 0; i < dark.Length; i++) Veil[i].a = dark[i];
+        sheet.colors = Veil;
+    }
 
     private static Mesh Sheet()
     {
-        var corners = new Vector3[Veil.Length];
-        for (int i = 0; i < corners.Length; i++)
-        {
-            var at = PagePoint(i);
-            corners[i] = new Vector3(at.x - Gui.W / 2f, Gui.H / 2f - at.y, 0f);
-        }
+        var corners = new Vector3[Corners];
+        for (int i = 0; i < corners.Length; i++) corners[i] = new Vector3(AtX[i] - Gui.W / 2f, Gui.H / 2f - AtY[i], 0f);
         var faces = new int[Columns * Rows * 6];
         for (int row = 0, n = 0; row < Rows; row++)
             for (int column = 0; column < Columns; column++)

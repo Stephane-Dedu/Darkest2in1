@@ -52,6 +52,29 @@ public readonly struct TorchDark
     /// <summary>…and one between them, which takes the rest from the scene.</summary>
     public float VeilOnScene(float x, float y) => 1f - (float)Math.Pow(Left(x, y) / OnFigures(x, y), 2.2);
 
+    /// <summary>Both veils at many points at once, to the last digit what the two above say: a fight asks anew for every picture of the game.</summary>
+    /// <param name="x">Where the points lie, page units; <paramref name="y"/>, <paramref name="onFigures"/> and <paramref name="onScene"/> are as long.</param>
+    public void Veils(float[] x, float[] y, float[] onFigures, float[] onScene)
+    {
+        // Most points lie where the dark is the same everywhere: near the party, and beyond the reach.
+        Veils(Middle, out float figuresNear, out float sceneNear);
+        Veils(Middle * (1f - (1f - Far)), out float figuresFar, out float sceneFar);
+        for (int i = 0; i < x.Length; i++)
+        {
+            float across = (x[i] - X) / ReachX, down = (y[i] - Y) / ReachY, reach = across * across + down * down;
+            if (reach <= Clear * Clear) (onFigures[i], onScene[i]) = (figuresNear, sceneNear);
+            else if (reach >= 1f) (onFigures[i], onScene[i]) = (figuresFar, sceneFar);
+            else Veils(Middle * (1f - (1f - Far) * Shape((float)Math.Sqrt(reach))), out onFigures[i], out onScene[i]);
+        }
+    }
+
+    private static void Veils(float left, out float onFigures, out float onScene)
+    {
+        float figure = FiguresKeep + (1f - FiguresKeep) * left;
+        onFigures = 1f - (float)Math.Pow(figure, 2.2);
+        onScene = 1f - (float)Math.Pow(left / figure, 2.2);
+    }
+
     /// <summary>How much of the far dark lies at this share of the reach.</summary>
     public static float Shape(float reach)
     {
