@@ -127,7 +127,10 @@ internal static class HamletPreview
         if (_checkStep is 39 or 44) return new Event { type=EventType.KeyDown,keyCode=KeyCode.Return };
         if (_checkStep is 40 or 45) return new Event { type=EventType.KeyDown,keyCode=KeyCode.Escape };
         if (_checkStep is 41 or 42 or 46 or 47)
-            return new Event { type=_checkStep is 41 or 46?EventType.MouseDown:EventType.MouseUp,button=0,mousePosition=HamletUi.CameraMotionButton.center };
+        {
+            if (_checkStep is 41 or 46) Dd2.HamletStage.SetMotion(!Dd2.HamletStage.MotionEnabled);     // it stands in the options
+            return new Event { type = EventType.Repaint, mousePosition = new Vector2(150, 930) };
+        }
         if (_checkStep < 20 || _checkStep is 28 or 29)
         {
             if (_checkStep % 2 == 1) return new Event { type = EventType.KeyDown, keyCode = KeyCode.Escape };

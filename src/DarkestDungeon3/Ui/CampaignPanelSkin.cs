@@ -50,7 +50,7 @@ internal static class CampaignPanelSkin
     }
 
     // How a text fits its place, measured once: pages draw the same hundred texts in every frame.
-    private static readonly Dictionary<(string Text, int Pixels, bool Heading, float Width, float Height), (string Shown, int Pixels, bool OneLine)> Fitted = new();
+    private static readonly Dictionary<(string Text, int Pixels, bool Heading, float Width, float Height), (string Shown, int Pixels, bool OneLine, bool Cut)> Fitted = new();
     private static Font _fittedFont, _fittedHeading;
 
     internal static void Text(Rect rect, string text, float size, Color colour, TextAnchor align, bool heading)
@@ -65,14 +65,14 @@ internal static class CampaignPanelSkin
         }
         var key = (text, Size(size, heading), heading, rect.width, rect.height);
         if (!Fitted.TryGetValue(key, out var fit)) Fitted[key] = fit = Fit(rect, text, key.Item2, align, heading);
-        if (!ReferenceEquals(fit.Shown, text) && rect.Contains(Event.current.mousePosition)) Gui.Tip(text);
+        if (fit.Cut && rect.Contains(Event.current.mousePosition)) Gui.Tip(text);
         var style = ExpeditionSkin.PanelTextStyle(fit.Pixels, align, heading, wrap: !fit.OneLine);
         style.normal.textColor = Active ? Colour(colour) : colour;
         GUI.Label(rect, fit.Shown, style);
     }
 
     /// <summary>The size at which a text fits its place, and the text itself or as much of it as fits.</summary>
-    private static (string Shown, int Pixels, bool OneLine) Fit(Rect rect, string text, int pixels, TextAnchor align, bool heading)
+    private static (string Shown, int Pixels, bool OneLine, bool Cut) Fit(Rect rect, string text, int pixels, TextAnchor align, bool heading)
     {
         int minimum = Mathf.Min(pixels, rect.height < 25 ? 16 : 18);
         var style = ExpeditionSkin.PanelTextStyle(pixels, align, heading);
@@ -87,11 +87,11 @@ internal static class CampaignPanelSkin
             style = ExpeditionSkin.PanelTextStyle(--pixels, align, heading, wrap: !singleLine);
         // Fixed rows stay fixed. Long names get an ellipsis and retain their full text on hover.
         // Larger prose rectangles continue to wrap, measured by the very same native font/style.
-        if (Fits(text)) return (text, pixels, singleLine);
+        if (Fits(text)) return (text, pixels, singleLine, false);
         string shortened = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "");
         while (shortened.Length > 1 && !Fits(shortened + "…"))
             shortened = shortened.Substring(0, shortened.Length - 1);
-        return (shortened.TrimEnd() + "…", pixels, singleLine);
+        return (shortened.TrimEnd() + "…", pixels, singleLine, true);
     }
 
     internal static void Frame(Rect rect, Texture art = null, float artOpacity = .20f)

@@ -29,7 +29,8 @@ internal static class Blows
     {
         public Stand On;
         public bool Lands, Crit, Kill, Blocked, Done;
-        public float Share, At = float.MaxValue, Stands, Units, Degrees;
+        public float Share, At = float.MaxValue, Stands, Units, Degrees, Let = float.MaxValue;       // Let: when DD2 lets go of the hurt
+        public Reeling Reeling;
         public MarkKind[] Marks;
         public Vector3 Aim;
         public ExpeditionViewStage.WallSpot? Wall;       // what a shot that misses flies into
@@ -49,6 +50,11 @@ internal static class Blows
         public Vector3 Way;                      // across the picture, from the striker to the struck
         public readonly List<Hit> Hits = new();
         public readonly List<Vector3> Path = new();
+        public float Spin = 1f;                  // which way round an edge turns whom it strikes
+
+        /// <summary>When the last of them has come to rest and stands as DD2 has him.</summary>
+        public float Ends => Hits.Where(hit => hit.Lands && hit.At < float.MaxValue && hit.On.Bends)
+            .Select(hit => hit.Kill ? hit.At + hit.Stands + hit.Reeling.Ends : Mathf.Min(hit.Let, Reeling.Longest) + Reeling.Takes).DefaultIfEmpty(0f).Max();
     }
 
     // Somebody a blow has missed: DD2 lets them draw back, here they step out of the line as well.
@@ -162,7 +168,7 @@ internal static class Blows
         if (struck.Frame != Time.frameCount) struck.Remember();
         var (units, degrees) = BlowRules.Throw(kind, share, crit, blocked);
         var one = new Hit { On = struck, Lands = hit, Crit = crit, Kill = kill, Blocked = blocked, Share = share, Stands = BlowRules.Stands(kind, crit, kill), Units = units,
-            Degrees = degrees, Marks = BlowRules.Marks(blow, burns, blights, hurts: share > 0f).ToArray() };
+            Degrees = degrees, Reeling = new Reeling(kind, share, crit, blocked, struck.Walks, kill), Marks = BlowRules.Marks(blow, burns, blights, hurts: share > 0f).ToArray() };
         swing.Hits.Add(one);
         if (hit) struck.Owner = one;
     }
@@ -193,7 +199,7 @@ internal static class Blows
                 var swing = Swings[i];
                 bool begins = swing.Clock < 0f;
                 swing.Clock = begins ? 0f : swing.Clock + step;
-                if (!swing.By.There || swing.Clock > Over) { Swings.RemoveAt(i--); continue; }
+                if (!swing.By.There || swing.Clock > Mathf.Max(Over, swing.Ends)) { Swings.RemoveAt(i--); continue; }
                 Act(swing, camera, begins, step);
             }
             for (int i = Stains.Count - 1; i >= 0; i--)
@@ -253,9 +259,14 @@ internal static class Blows
             float since = swing.Clock - hit.At;
             if (hit.Lands && hit.On.Owner == hit && hit.On.There)
             {
-                hit.On.Show(BlowRules.Gives(since, hit.Stands));
-                float thrown = BlowRules.Thrown(since - hit.Stands);
-                hit.On.Push(swing.Way * (hit.Units * thrown + .013f * BlowRules.Shudders(since, hit.Stands)), -hit.Degrees * swing.Side * thrown, ahead);
+                if (hit.Let == float.MaxValue && (hit.On.LetGo >= 0f || swing.Clock > Reeling.Longest)) hit.Let = swing.Clock;
+                if (hit.On.Bends) hit.On.Reel(hit.Reeling, since, hit.Stands, hit.Kill || hit.Let == float.MaxValue ? -1f : swing.Clock - hit.Let, swing.Way, swing.Spin);
+                else
+                {
+                    hit.On.Show(BlowRules.Gives(since, hit.Stands));
+                    float thrown = BlowRules.Thrown(since - hit.Stands);
+                    hit.On.Push(swing.Way * (hit.Units * thrown + .013f * BlowRules.Shudders(since, hit.Stands)), -hit.Degrees * swing.Side * thrown, ahead);
+                }
             }
             if (hit.Done || since < 0f) continue;
             hit.Done = true;
@@ -297,6 +308,9 @@ internal static class Blows
         if (swing.Path.Count < 3 || swing.Hits.FirstOrDefault(hit => hit.Lands) is not { } met) return;
         // The blade is in the body where its point comes nearest to it; what is missing is a step.
         int near = Nearest(swing, met.Aim);
+        // It takes the shoulder it meets along with it, into the picture or out of it.
+        float into = Vector3.Dot(swing.Path[Mathf.Min(near + 1, swing.Path.Count - 1)] - swing.Path[near - 1], Vector3.Cross(Vector3.up, -swing.Way));
+        swing.Spin = into < 0f ? -1f : 1f;
         swing.Meets = Mathf.Clamp(near / (swing.Path.Count - 1f), .3f, .92f);
         float front = Vector3.Dot(met.Aim, swing.Way) - Half(met.On.Actor) * .55f;
         swing.Step = Mathf.Clamp(front - Vector3.Dot(swing.Path[near], swing.Way), 0f, LongestStep);
@@ -606,6 +620,16 @@ internal static class Blows
                 if (stand.Frame != Time.frameCount) stand.Remember();
             }
             catch (Exception e) { Fail(e); }
+        }
+    }
+
+    // Whoever is hurt gathers himself until DD2 lets him stand up.
+    [HarmonyPatch(typeof(CombatActorBhv), nameof(CombatActorBhv.FinishHitReaction))]
+    private static class AfterTheHurt
+    {
+        private static void Prefix(CombatActorBhv __instance)
+        {
+            if (_listens && __instance != null && Stands.TryGetValue(__instance, out var stand)) stand.LetGo = Time.time;
         }
     }
 }

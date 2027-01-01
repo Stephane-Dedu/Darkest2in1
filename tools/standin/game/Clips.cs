@@ -98,6 +98,22 @@ namespace N
         static AnimatorClipInfo[] Of(Player p, int i, float w) { if (p.g == null || i < 0 || p.g.states[i].managed == null) return Array.Empty<AnimatorClipInfo>(); return new[] { new AnimatorClipInfo { m_ClipInstanceID = p.g.states[i].managed.GetInstanceID(), m_Weight = w } }; } public static int GetAnimatorClipInfoCount(Animator a, int l, bool cur) => cur ? GetCurrentAnimatorClipInfo(a, l).Length : GetNextAnimatorClipInfo(a, l).Length;
         public static AnimatorClipInfo[] GetCurrentAnimatorClipInfo(Animator a, int l) { var p = P(a); return Of(p, p.now, p.next < 0 ? 1 : 1 - Math.Clamp(p.fade / p.fadeLen, 0, 1)); } public static AnimatorClipInfo[] GetNextAnimatorClipInfo(Animator a, int l) { var p = P(a); return Of(p, p.next, p.next < 0 ? 0 : Math.Clamp(p.fade / p.fadeLen, 0, 1)); }
         public static void SetFloatString(Animator a, string n, float v) => P(a).Set(StringToHash(n), v); public static void SetFloatID(Animator a, int n, float v) => P(a).Set(n, v); public static void SetBoolString(Animator a, string n, bool v) => P(a).Set(StringToHash(n), v ? 1 : 0); public static void SetBoolID(Animator a, int n, bool v) => P(a).Set(n, v ? 1 : 0); public static void SetIntegerString(Animator a, string n, int v) => P(a).Set(StringToHash(n), v); public static void SetIntegerID(Animator a, int n, int v) => P(a).Set(n, v); public static void SetTriggerString(Animator a, string n) => P(a).Set(StringToHash(n), 1); public static void SetTriggerID(Animator a, int n) => P(a).Set(n, 1); public static void ResetTriggerString(Animator a, string n) => P(a).Set(StringToHash(n), 0); public static void ResetTriggerID(Animator a, int n) => P(a).Set(n, 0);
+        public static bool get_hasTransformHierarchy(Animator a) => !A(a).packed;
         public static bool GetBoolString(Animator a, string n) => P(a).Get(StringToHash(n)) != 0; public static bool GetBoolID(Animator a, int n) => P(a).Get(n) != 0; public static float GetFloatString(Animator a, string n) => P(a).Get(StringToHash(n)); public static float GetFloatID(Animator a, int n) => P(a).Get(n); public static int GetIntegerString(Animator a, string n) => (int)P(a).Get(StringToHash(n)); public static int GetIntegerID(Animator a, int n) => (int)P(a).Get(n);
+    }
+    public static class UnityEngine_AnimatorUtility
+    {
+        /// <summary>The bones that lie side by side under their animator go back into their tree, and the skins find them.</summary>
+        public static void DeoptimizeTransformHierarchy(GameObject go)
+        {
+            var a = Reg.Need<SAnim>(go.GetComponent<Animator>()); if (!a.packed || Reg.Of(a.avatar) is not SAvatar known) return; var top = a.go.tr; var flat = top.kids.GroupBy(k => k.go.name).ToDictionary(k => k.Key, k => k.First()); var tree = new Dictionary<string, STr> { [""] = top };
+            foreach (var path in known.paths.Values.Where(p => p != "").OrderBy(p => p.Count(c => c == '/')))
+            {
+                int cut = path.LastIndexOf('/'); string name = path.Substring(cut + 1); var on = tree[cut < 0 ? "" : path.Substring(0, cut)];
+                if (!flat.TryGetValue(name, out var bone)) { bone = Reg.Of<STr>(new GameObject(name).transform); World.Parent(bone, on, false); } else if (on != top) World.Parent(bone, on, true); tree[path] = bone;
+            }
+            foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { var r = Reg.Need<SRend>(skin); if (Reg.Of(r.mesh) is not SMesh mesh || mesh.boneNames == null) continue; Transform At(uint hash) => known.paths.TryGetValue(hash, out var p) && tree.TryGetValue(p, out var t) ? (Transform)t.managed : null; r.bones = mesh.boneNames.Select(At).ToArray(); r.root = At(mesh.rootName); }
+            a.packed = false; (a.player as Player)?.Rebind();
+        }
     }
 }

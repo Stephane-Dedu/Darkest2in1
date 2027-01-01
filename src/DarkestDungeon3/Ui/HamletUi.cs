@@ -397,9 +397,9 @@ internal sealed partial class HamletUi
             WantsEmbark = true;
         }
 
-        // Ours, not DD1's: the DD2 regions option and the way back to DD2's menu, small at the bar's left end.
+        // Ours, not DD1's: the options and the way back to DD2's menu, small at the bar's left end.
         var regionsButton = new Rect(14, BarY + 22, 110, 34);
-        Gui.Text(regionsButton, "Regions", 20, regionsButton.Contains(Event.current.mousePosition) || _regionsOpen ? Color.white : Gui.Dd1Class, TextAnchor.MiddleLeft);
+        Gui.Text(regionsButton, "Options", 20, regionsButton.Contains(Event.current.mousePosition) || _regionsOpen ? Color.white : Gui.Dd1Class, TextAnchor.MiddleLeft);
         if (Gui.Hotspot(regionsButton)) _regionsOpen = !_regionsOpen;
         var leave = new Rect(14, BarY + 62, 110, 34);
         Gui.Text(leave, "Leave", 20, leave.Contains(Event.current.mousePosition) ? Color.white : Gui.Dd1Class, TextAnchor.MiddleLeft);
@@ -414,29 +414,23 @@ internal sealed partial class HamletUi
     private void DrawRegions()
     {
         var zones = CampaignRegions.Options.ToList();
-        var panel = new Rect(300, BarY - 120 - zones.Count * 74, 860, 110 + zones.Count * 74);
+        int rows = zones.Count + 1;
+        var panel = new Rect(300, BarY - 120 - rows * 74, 860, 110 + rows * 74);
         Gui.Fill(panel, new Color(0.03f, 0.025f, 0.02f, 0.96f));
         Gui.Fill(new Rect(panel.x, panel.y, panel.width, 2), new Color(0.45f, 0.38f, 0.24f));
-        Gui.Text(new Rect(panel.x + 24, panel.y + 12, 600, 44), "Campaign regions", 32, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(panel.x + 24, panel.y + 54, panel.width - 48, 30), "Choose available areas. Each keeps its own quests and progress.", 18, Gui.Dd1Class);
+        Gui.Text(new Rect(panel.x + 24, panel.y + 12, 600, 44), "Options", 32, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        Gui.Text(new Rect(panel.x + 24, panel.y + 54, panel.width - 48, 30), "The regions open to this estate. Each keeps its own quests and progress.", 18, Gui.Dd1Class);
         if (Gui.DdButton(new Rect(panel.xMax - 108, panel.y + 14, 84, 38), "Close", size: 18)) _regionsOpen = false;
+        if (OptionRow(panel, zones.Count, Dd2.HamletStage.MotionEnabled, "A living town", "", "The camera comes closer when a house opens, and the chimneys smoke. Wheel and middle button move the view."))
+            Dd2.HamletStage.SetMotion(!Dd2.HamletStage.MotionEnabled);
         for (int i = 0; i < zones.Count; i++)
         {
             string z = zones[i];
             bool on = CampaignRegions.Enabled(E, z);
-            var row = new Rect(panel.x + 24, panel.y + 96 + i * 74, panel.width - 48, 66);
-            if (row.Contains(Event.current.mousePosition)) Gui.Fill(row, new Color(1, 1, 1, 0.04f));
-            var box = new Rect(row.x + 4, row.y + 16, 32, 32);
-            Gui.Fill(box, new Color(0.12f, 0.1f, 0.07f));
-            Gui.Fill(new Rect(box.x, box.y, box.width, 2), new Color(0.45f, 0.38f, 0.24f));
-            if (on) Gui.Fill(new Rect(box.x + 7, box.y + 7, 18, 18), Gui.Gold);
             E.ZoneXp.TryGetValue(z, out int xp);
-            Gui.Text(new Rect(row.x + 52, row.y + 2, 400, 34), S.Zones.ZoneName(z), 26, on ? Gui.Dd1Name : Gui.Dd1Class, TextAnchor.MiddleLeft, heading: true);
             string state = !on ? "Off" : CampaignRegions.Unlocked(E, S.Campaign, z)
                 ? $"Level {S.Campaign.ZoneLevel(xp)}" : $"Opens after {CampaignRegions.UnlockAfter(S.Campaign, z)} quests";
-            Gui.Text(new Rect(row.x + 460, row.y + 2, 300, 34), state, 18, Gui.Dd1Class, TextAnchor.MiddleRight);
-            Gui.Text(new Rect(row.x + 52, row.y + 34, row.width - 60, 28), S.Zones.Blurb(z), 17, Gui.Dd1Text, TextAnchor.MiddleLeft);
-            if (Gui.Hotspot(row))
+            if (OptionRow(panel, i, on, S.Zones.ZoneName(z), state, S.Zones.Blurb(z)))
             {
                 S.Hamlet.SetZoneToggle(z, !on);
                 S.Persist();
@@ -448,6 +442,21 @@ internal sealed partial class HamletUi
             _regionsOpen = false;
             Event.current.Use();
         }
+    }
+
+    /// <summary>One line of the options: a box to tick, what it is, how it stands and what it does.</summary>
+    private static bool OptionRow(Rect panel, int index, bool on, string name, string state, string about)
+    {
+        var row = new Rect(panel.x + 24, panel.y + 96 + index * 74, panel.width - 48, 66);
+        if (row.Contains(Event.current.mousePosition)) Gui.Fill(row, new Color(1, 1, 1, 0.04f));
+        var box = new Rect(row.x + 4, row.y + 16, 32, 32);
+        Gui.Fill(box, new Color(0.12f, 0.1f, 0.07f));
+        Gui.Fill(new Rect(box.x, box.y, box.width, 2), new Color(0.45f, 0.38f, 0.24f));
+        if (on) Gui.Fill(new Rect(box.x + 7, box.y + 7, 18, 18), Gui.Gold);
+        Gui.Text(new Rect(row.x + 52, row.y + 2, 400, 34), name, 26, on ? Gui.Dd1Name : Gui.Dd1Class, TextAnchor.MiddleLeft, heading: true);
+        Gui.Text(new Rect(row.x + 460, row.y + 2, 300, 34), state, 18, Gui.Dd1Class, TextAnchor.MiddleRight);
+        Gui.Text(new Rect(row.x + 52, row.y + 34, row.width - 60, 28), about, 17, Gui.Dd1Text, TextAnchor.MiddleLeft);
+        return Gui.Hotspot(row);
     }
 
     // ---------------------------------------------------------------- building windows

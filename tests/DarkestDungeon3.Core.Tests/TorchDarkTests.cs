@@ -49,14 +49,28 @@ public class TorchDarkTests
         Assert.Equal(TorchDark.At(0f, 1f).ReachX, TorchDark.At(0f, 7.3f).ReachX);
 
     [Fact]
-    public void A_fight_is_darkened_like_the_road()
+    public void A_fights_scene_is_darkened_like_the_road()
     {
         // The road's page mixes finished colours, the fight's camera light: a grey of .5 must end the same in both.
         var dark = TorchDark.At(25f);
         foreach (float x in new[] { 960f, 500f, 100f })
         {
-            double road = 0.5 * dark.Left(x, Row), fight = Math.Pow(Math.Pow(0.5, 2.2) * (1 - dark.VeilInLight(x, Row)), 1 / 2.2);
+            double road = 0.5 * dark.Left(x, Row), fight = Math.Pow(Math.Pow(0.5, 2.2) * (1 - dark.VeilOnScene(x, Row)) * (1 - dark.VeilOnFigures(x, Row)), 1 / 2.2);
             Assert.Equal(road, fight, 4);
         }
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(44f)]
+    public void The_last_rank_stands_out_from_the_wall(float light)
+    {
+        var dark = TorchDark.At(light);
+        const float last = 1700f;
+        double figure = Math.Pow(1 - dark.VeilOnFigures(last, Row), 1 / 2.2), wall = dark.Left(last, Row);
+        Assert.InRange(figure, TorchDark.FiguresKeep, .8);
+        Assert.True(figure > 1.25 * wall, $"{figure} before {wall}");
+        // by a good torch nothing changes
+        Assert.InRange(TorchDark.At(100f).OnFigures(960f, 430f), .999f, 1f);
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -189,7 +190,34 @@ internal sealed partial class EmbarkUi
         var inner = new Rect(r.center.x - size / 2, r.center.y - size / 2, size, size);
         if (badge != null) GUI.DrawTexture(inner, badge);
         else ExpeditionSkin.QuestIcon(inner, q.Type, q.Difficulty >= 5 ? ExpeditionSkin.Red : q.Difficulty >= 3 ? ExpeditionSkin.Brass : ExpeditionSkin.Ivory);
-        ExpeditionSkin.Tip(r, $"{q.DifficultyName} · {Cap(q.Size)} · {HamletUi.Pretty(q.Type)}" + (q.IsPlot ? "\nPlot quest" : ""));
+        DrawPay(r, q);
+        MarkTip(r, q);
+    }
+
+    /// <summary>What a quest pays beside its gold, small at the foot of its mark: the heirloom on the left, the trinket on the right.
+    /// Quests of one kind, length and level differ in nothing else.</summary>
+    private static void DrawPay(Rect r, QuestOffer q)
+    {
+        float size = r.width * .42f;
+        var heirloom = q.Rewards.Where(pay => pay.Type is not (Currency.Gold or "trinket")).OrderByDescending(pay => pay.Amount).FirstOrDefault();
+        if (heirloom != null && Art.Dd1("shared", "estate", $"currency.{heirloom.Type}.icon.png") is { } icon)
+        {
+            var place = new Rect(r.x - size * .16f, r.yMax - size * .74f, size, size);
+            Gui.Fill(new Rect(place.x + size * .08f, place.y + size * .08f, size * .84f, size * .84f), new Color(.03f, .025f, .02f, .82f));
+            GUI.DrawTexture(place, icon, ScaleMode.ScaleToFit);
+        }
+        if (q.Rewards.FirstOrDefault(pay => pay.Type == "trinket" && pay.Id != null && !LootDrop.IsTrinketRarity(pay.Id)) is { } trinket)
+            HeroSheet.TrinketSlot(new Rect(r.xMax - size * .56f, r.yMax - size * 1.14f, size * .70f, size * 1.40f), trinket.Id);
+    }
+
+    /// <summary>All a mark stands for, without a click: name, size, goal and pay.</summary>
+    private static void MarkTip(Rect r, QuestOffer q)
+    {
+        if (!r.Contains(Event.current.mousePosition)) return;
+        string pays = string.Join(", ", q.Rewards.Select(pay => pay.Type == "trinket"
+            ? pay.Id == null || LootDrop.IsTrinketRarity(pay.Id) ? HamletUi.Pretty(pay.Id ?? "any") + " trinket" : HeroSheet.TrinketName(pay.Id)
+            : $"{Gui.Num(pay.Amount, "#,0")} {HamletUi.Pretty(pay.Type).ToLowerInvariant()}{(pay.Type == Currency.Gold || pay.Amount == 1 ? "" : "s")}"));
+        Gui.Tip(QuestName(q) + $"\n{q.DifficultyName} · {Cap(q.Size)}" + (q.IsPlot ? " · Story" : "") + "\n" + GoalLine(q) + (pays == "" ? "" : "\nPays " + pays));
     }
 
     /// <summary>Choosing a quest on the 3D map also flies to its region; already there, nothing moves.</summary>

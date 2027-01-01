@@ -20,6 +20,8 @@ public sealed class Dd1Campaign
     public Dictionary<string, List<List<(string Type, int Length, float Chance)>>> QuestTables { get; } = new();
     /// <summary>Quests on the board per town visit, by progression index.</summary>
     public List<int> QuestsPerVisit { get; } = new();
+    /// <summary>The most of those in one region.</summary>
+    public int QuestsPerRegion { get; private set; } = 4;
     /// <summary>Zone XP gained per finished quest, by quest length (see Homecoming.ZoneXp).</summary>
     public List<int> ZoneXpPerQuest { get; } = new();
     /// <summary>Zone XP needed for each zone level.</summary>
@@ -62,6 +64,7 @@ public sealed class Dd1Campaign
         c.MapGen = MapGenTable.Load(dd1.MapGenerator);
 
         var gen = (JObject)ReadJson(dd1.PathOf("campaign", "quest", "quest.generation.json"))["generation"];
+        c.QuestsPerRegion = (int?)gen["dungeon"]["generated_quests_max_threshold"] ?? 4;
         foreach (var z in gen["dungeon"]["generated_dungeons"])
             c.ZoneUnlocks[(string)z["id"]] = (int)z["required_number_of_quests_finished"];
 

@@ -43,12 +43,26 @@ public class CampaignTests
     {
         var estate = new Estate { Seed = 42 };
         var board = QuestBoard.Generate(estate, Dd1);
-        Assert.Equal(7, board.Count); // QuestsCompleted starts at 1 (DD1 counts the tutorial) → table index 1: 6 quests
-        Assert.Single(board, q => q.PlotId == "plot_tutorial_crypts");   // + the Ruins tutorial until it's done
+        Assert.Equal(2, board.Count);      // the first visit to the town (the Old Road is quest one): DD1's first row, two quests
+        Assert.Single(board, q => q.PlotId == "plot_tutorial_crypts");   // one of them the Ruins tutorial
+        Assert.Single(board, q => (q.Type, q.Length) == ("cleanse", 1));
         Assert.All(board, q => Assert.Equal("dd2_city", q.Dungeon));
         Assert.All(board, q => Assert.Equal(1, q.Difficulty));
         Assert.All(board, q => Assert.Contains(q.Rewards, r => r.Type == Currency.Gold && r.Amount > 0));
         foreach (var q in board) _out.WriteLine($"{q}: {string.Join(", ", q.Rewards)}");
+    }
+
+    [Theory]
+    [InlineData(2, 4)]       // six by the table, but only the Sprawl is open and takes four
+    [InlineData(3, 8)]       // the Tangle opens
+    [InlineData(4, 9)]
+    [InlineData(20, 13)]
+    public void TheBoardGrowsAsDd1s(int finished, int quests)
+    {
+        var estate = new Estate { Seed = 42, QuestsCompleted = finished };
+        var board = QuestBoard.Generate(estate, Dd1).Where(q => q.PlotId == null).ToList();
+        Assert.Equal(quests, board.Count);
+        Assert.All(board.GroupBy(q => q.Dungeon), region => Assert.InRange(region.Count(), 1, 4));
     }
 
     [Fact]

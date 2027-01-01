@@ -9,7 +9,6 @@ internal sealed partial class HamletUi
 {
     internal static readonly Rect EstateTitleBounds = new(110,30,520,90);
     internal static readonly Rect ResetViewButton = new(1340, 36, 170, 38);
-    internal static readonly Rect CameraMotionButton = new(1100, 36, 230, 38);
     private string _townKeyboardFocus;
 
     private static void DrawTownLoading(HamletStage stage)
@@ -23,16 +22,16 @@ internal sealed partial class HamletUi
         if (!HamletPreview.OwnsSession && ExpeditionSkin.Button(new Rect(80, 996, 360, 60), "Main menu", size: 24)) UiRoot.Turn(() => Driver.Instance?.LeaveHamlet());
     }
 
-    private void DrawTownControls()
+    // The sky over the town stays free: a button stands there only while there is something to put right.
+    private static bool NeedsControls => HamletStage.Instance is { } town && (town.Failure != null || town.Pan.sqrMagnitude > .0001f || Mathf.Abs(town.Zoom - 1f) > .01f);
+
+    private static void DrawTownControls()
     {
-        bool failed=HamletStage.Instance?.Failure!=null;
-        if (TownControl(ResetViewButton, failed?"Retry scenery":"Reset view", 20))
-        { if (failed) HamletStage.Instance?.Retry(); else HamletStage.Instance?.ResetView(); }
-        if (TownControl(CameraMotionButton,HamletStage.MotionEnabled ? "Camera motion: On" : "Camera motion: Off",20))
-            HamletStage.SetMotion(!HamletStage.MotionEnabled);
-        bool hint=failed || ResetViewButton.Contains(Event.current.mousePosition) || CameraMotionButton.Contains(Event.current.mousePosition);
-        if (hint) ExpeditionSkin.Text(new Rect(800, 80, 710, 26), HamletStage.Instance?.Failure ?? "Tab / arrows to select · Enter to open · Wheel / middle-drag", 18,
-            HamletStage.Instance?.Failure != null ? ExpeditionSkin.Red : ExpeditionSkin.Muted, TextAnchor.MiddleRight);
+        if (!NeedsControls) return;
+        string failed = HamletStage.Instance.Failure;
+        if (TownControl(ResetViewButton, failed != null ? "Retry scenery" : "Reset view", 20))
+        { if (failed != null) HamletStage.Instance.Retry(); else HamletStage.Instance.ResetView(); }
+        if (failed != null) ExpeditionSkin.Text(new Rect(800, 80, 710, 26), failed, 18, ExpeditionSkin.Red, TextAnchor.MiddleRight);
     }
 
     private static bool TownControl(Rect rect, string label, int size)
@@ -54,7 +53,7 @@ internal sealed partial class HamletUi
         if (HamletPreview.OwnsSession && HamletPreview.PaintAuditRequested)
             GUI.DrawTexture(new Rect(125,685,260,220),stage.GroundPaintTexture,ScaleMode.ScaleToFit);
         var mouse = Event.current.mousePosition;
-        bool overNav = mouse.x < 120 || EstateTitleBounds.Contains(mouse) || ResetViewButton.Contains(mouse) || CameraMotionButton.Contains(mouse);
+        bool overNav = mouse.x < 120 || EstateTitleBounds.Contains(mouse) || NeedsControls && ResetViewButton.Contains(mouse);
         bool canHit = interactive && GUI.enabled && !_exchangeOpen && !overNav && mouse.x < RosterX && mouse.y < BarY;
         stage.SetFocus(_panel == Panel.Town ? null : _building);
         foreach (var id in stage.Houses) stage.SetAvailable(id, IsOpen(id));

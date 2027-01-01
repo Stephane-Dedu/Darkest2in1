@@ -17,22 +17,28 @@ public static class QuestBoard
     {
         Shrieker.TakeBack(estate, estate.Quests);
         var rng = estate.NextRng();
-        int progress = Math.Max(0, estate.QuestsCompleted);
+        int progress = Progress(estate);
 
         var zones = CampaignRegions.Open(estate, dd1).ToList();
         if (extraZones != null) zones.AddRange(extraZones.Where(z => !zones.Contains(z) && CampaignRegions.Enabled(estate, z) && CampaignRegions.Unlocked(estate, dd1, z)));
         if (zones.Count == 0) return new List<QuestOffer>();
 
-        int count = Math.Max(zones.Count, At(dd1.QuestsPerVisit, progress, 2));
+        // DD1 puts at most four of them in one region. On the first visit its tutorial in the Ruins is one of the two.
+        var plots = PlotOffers(estate, dd1, zones).ToList();
+        int count = At(dd1.QuestsPerVisit, progress, 2) - (progress == 0 ? plots.Count : 0);
+        count = Math.Max(zones.Count, Math.Min(count, zones.Count * dd1.QuestsPerRegion));
         var offers = new List<QuestOffer>();
 
         // Deal zones round-robin from a shuffled order, so every open zone gets work before any gets a second.
         var order = new List<string>(zones);
         rng.Shuffle(order);
         for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, order[i % order.Count], progress, rng, trinket));
-        offers.AddRange(PlotOffers(estate, dd1, zones));
+        offers.AddRange(plots);
         return offers;
     }
+
+    /// <summary>The row of DD1's tables. They count visits to the town, and the first one comes after the Old Road, DD1's quest one.</summary>
+    private static int Progress(Estate estate) => Math.Max(0, estate.QuestsCompleted - 1);
 
     /// <summary>Quests for one zone switched on mid-week (an estate option): a couple of regular ones and its boss.</summary>
     public static List<QuestOffer> OffersFor(Estate estate, Dd1Campaign dd1, string zone, int count = 2,
@@ -40,7 +46,7 @@ public static class QuestBoard
     {
         if (!CampaignRegions.Enabled(estate, zone) || !CampaignRegions.Unlocked(estate, dd1, zone)) return new List<QuestOffer>();
         var rng = estate.NextRng();
-        int progress = Math.Max(0, estate.QuestsCompleted);
+        int progress = Progress(estate);
         var offers = new List<QuestOffer>();
         for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, zone, progress, rng, trinket));
         offers.AddRange(PlotOffers(estate, dd1, new[] { zone }).Where(o => o.Dungeon == zone));

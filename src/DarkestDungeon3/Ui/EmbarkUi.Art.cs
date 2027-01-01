@@ -205,6 +205,7 @@ internal sealed partial class EmbarkUi
         if (ring != null) GUI.DrawTexture(hover ? new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6) : r, ring);
         var danger = q.Difficulty >= 5 ? ExpeditionSkin.Red : q.Difficulty >= 3 ? ExpeditionSkin.Brass : ExpeditionSkin.Ivory;
         ExpeditionSkin.QuestIcon(new Rect(r.x + 17, r.y + 17, 38, 38), q.Type, danger);
-        ExpeditionSkin.Tip(r, $"{q.DifficultyName} · {Cap(q.Size)} · {HamletUi.Pretty(q.Type)}" + (q.IsPlot ? "\nPlot quest" : ""));
+        DrawPay(r, q);
+        MarkTip(r, q);
     }
 }

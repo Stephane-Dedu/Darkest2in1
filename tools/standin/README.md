@@ -75,6 +75,8 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - blows (`Dd2/Blows.cs`): `blow=skill,who strikes,who is struck,hit|crit|kill|miss|block[+burn][+blight][,share[,the striker's clip[,the struck one's clip]]]` on DD2's own
   bodies (who = `hero:0`, `foe:0`); `states=who`, `clips=who[,word]`, `move=who,<state or file.fbx#clip>[,from]` find and hold their movements; `marks`, `skin=who`, `scars`, `wall` tell
   what the mod knows of marks, bodies and walls. `practice` before `fight`: figures of our own instead (`practice.py` in the art kit), `play=fighter|brute,<stance>`, `hit=skill,how,share`, `hit=burn|blight` (from somebody else)
+  After a blow the body is let go of after 1.02 s, as DD2 does (`hit_recovery`). `stiff` right after `blow=` shows the older way in one piece, `supple` the present one, `whole` lets everybody stand at ease again,
+  `bones=who` lists a body's joints as `Stand` reads them, `joints=name,who,seconds,frames a second` writes their places into a table and draws nothing (38 bodies in ten minutes). Bodies with packed bones are opened as in the game (`PackedBones`)
 - a window of another size: `WINDOW=1600x900` before a run (1920x1080 otherwise). `DRAFT` is how fine the places are drawn in it
 - `seed=n` sets the dice anew (they fall the same way in every run)
 - films: `cue=seconds:order` (what the next reel does at that time), `frames=name,count,frames a second[,columns[,left,top,right,bottom]]` (one sheet), `reel=name,seconds,frames a second[,every[,left,top,right,bottom[,w,h]]]` (an mp4)

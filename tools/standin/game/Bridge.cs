@@ -23,7 +23,7 @@ namespace Sim
         }
         static void Dress(ActorBhv a, Figure f, GameObject prefab, int layer)
         {
-            f.art = UObj.Instantiate(prefab, a.transform, false); f.art.name = f.cls; f.art.SetActive(false); foreach (var t in f.art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; var modes = f.art.GetComponentInChildren<ActorModesBhv>(true); if (modes != null && modes.m_bindings != null) foreach (var m in modes.m_bindings) f.modes.Add((m.modeId, m.root, m.root.GetComponentInChildren<Animator>(true), 0)); else f.modes.Add(("", f.art, f.art.GetComponentInChildren<Animator>(true), 0));
+            f.art = UObj.Instantiate(prefab, a.transform, false); f.art.name = f.cls; f.art.SetActive(false); PackedBones.Open(f.art); foreach (var t in f.art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; var modes = f.art.GetComponentInChildren<ActorModesBhv>(true); if (modes != null && modes.m_bindings != null) foreach (var m in modes.m_bindings) f.modes.Add((m.modeId, m.root, m.root.GetComponentInChildren<Animator>(true), 0)); else f.modes.Add(("", f.art, f.art.GetComponentInChildren<Animator>(true), 0));
             for (int i = 0; i < f.modes.Count; i++) { var m = f.modes[i]; if (m.anim == null) continue; var p = Player.Of(m.anim); f.modes[i] = (m.id, m.root, m.anim, p.g != null && p.now >= 0 ? (int)p.g.states[p.now].name : 0); } var own = f.art.GetComponent<MaterialPropertyBhv>(); a.m_MaterialPropertyBlocks = own != null ? new() { own } : f.art.GetComponentsInChildren<MaterialPropertyBhv>(true).Where(m => m.transform.parent.GetComponentInParent<MaterialPropertyBhv>(true) == null).ToList();
         }
         static Dictionary<string, (string Bundle, string Path)> arts;

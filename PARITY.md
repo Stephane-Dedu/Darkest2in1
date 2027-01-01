@@ -314,8 +314,8 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] End of week: idle stress relief, activity returns, missing heroes, new recruits/wagon/quests.
 - [?] 15 Nov: the embarking party no longer receives idle rest or its journal line (Hamlet.EndWeek(away); port HeroStatus.RaidParty). Native check: note party stress in town, embark, compare in the first room.
 - [ ] Halls are half as long as DD1's (31 December): `MapGenerator` lays `spacing - 1` squares and fills all of them; DD1's own maps have about six, and the first and last square of every hall is empty. Two of three squares hold something (Foetor 95 %), a third of the traps goes off in the black behind a door. DD1: `spacing` squares and an empty one at each door.
-- [ ] The Old Road counts as two quests (31 December): `Estate.QuestsCompleted` starts at 1 for DD1's tutorial and `Homecoming` adds one for the same quest. Week 1 offers six quests (DD1: two), regions and houses open one quest early.
-- [ ] The Old Road's fights pay for a random group of the Tangle instead of the brigands who were fought: `Driver.StartFight` takes `OldRoadEnemies` past `Crawl.FightMonsters` (31 December).
+- [?] The Old Road counts once (1 January): it adds no finished quest and no experience of a region, DD1's tutorial in `Estate.QuestsCompleted` stands for it. Week 1 offers two quests, at most four of one region are drawn (`generated_quests_max_threshold`), regions and houses open after DD1's numbers.
+- [?] The Old Road's fights pay for the brigands who were fought (1 January, DD1's rows `tutorial_1`, `tutorial_2`).
 - [ ] A departure that never reaches the dungeon refunds gold only: the week, quest board and one-expedition buffs are already spent, and a failed opening raid is skipped for good. See findingsfable.txt B1/B2. [user]
 
 ## Roster, quirks, diseases
@@ -1540,3 +1540,11 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] The Swine Prince the same way (31 December): idle, cleaver, swipe, struck, his fall, with the DD2 finish. Seen in the stand-in only, the look not yet judged by the owner. Needs his files in `<HeroModelFolder>/swine_prince/figure`. Check in the Foetor's altar fight: how far the cleaver reaches, his height under the page's head, Wilbur beside him.
 - [?] **Every boss of DD1 that has a figure is painted as DD2 paints, and stands in every fight** (31 December, the owner: "the new source of truth everywhere"): the Necromancer, the Swine Prince, the Hag, her pot (empty and full), the Prophet, the Siren, the four shapes of the Flesh. Seen in the stand-in: every skill, struck, the falls, a hero in the pot and the pot tipped over, all four shapes becoming each other at once. Each needs its folder `<HeroModelFolder>/<DD1's family>/figure`, the pot `cauldron/figure`. Check in the game: how large they are beside the heroes, whether a blow reaches whom it strikes while DD2's camera moves, frame times with four shapes of the Flesh, the Siren singing as herself.
 - [ ] Without a figure: the Brigand Pounder and the Drowned Crew (DD2's bodies in an ordinary fight, DD1's drawings by an altar). Whoever an altar's boss calls (skeletons, Wilbur) is still DD1's flat drawing there; beside a painted boss that shows. The owner has been asked.
+
+### 1 January 2027, the owner: "you can fix all this" (the list of 31 December)
+- [?] **Blows run through a struck body** (his first wish: "they look to goofy"): back, head, arms and weapon follow one after the other, the feet stay on the ground and step back when it is hard, the body keeps its balance while DD2 holds the pose, and it goes over into DD2's own recovery. All of DD2's bodies with a back or legs; seen in the stand-in on 38 of them.
+- [?] The Cultist Brawler and Warlord take blows at all: their bones are packed in DD2's file and are unpacked when they come (`PackedBones`). To be seen in the log: `[blows] mdl_fanatics_flayer: .. bones unpacked`.
+- [?] What a curio gave is written once. A tip with the whole text comes only where a text was really cut.
+- [?] A quest's mark shows its heirloom and its trinket; pointing at it tells name, level, size, goal and pay.
+- [?] The Hamlet's sky has no camera buttons; "A living town" under Options takes their place.
+- [?] In little light the place grows dark before the figures do (DD1's `torch_min .4` for monsters): the last rank stays readable.

@@ -70,7 +70,7 @@ public static class Homecoming
     /// </summary>
     public static int ZoneXp(Dd1Campaign dd1, QuestOffer quest)
     {
-        if (dd1 == null || quest == null) return 0;
+        if (dd1 == null || quest == null || quest.MapName == Dungeon.PlotMap.Opening) return 0;      // the road leads past the region, not into it
         if (quest.IsPlot && dd1.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId) is { CompletionDungeonXp: false }) return 0;
         var table = dd1.ZoneXpPerQuest;
         return quest.Length >= 0 && quest.Length < table.Count ? table[quest.Length] : 0;
@@ -152,7 +152,8 @@ public static class Homecoming
                 report.Rewards.Add(given);
                 log.Add($"Quest reward: {given}");
             }
-            estate.QuestsCompleted++;
+            // A new estate already counts the Old Road (Estate.QuestsCompleted starts at 1, as in DD1): it does not open anything twice.
+            if (quest.MapName != Dungeon.PlotMap.Opening) estate.QuestsCompleted++;
             int zoneXp = ZoneXp(dd1, quest);
             if (zoneXp > 0) estate.ZoneXp[quest.Dungeon] = (estate.ZoneXp.TryGetValue(quest.Dungeon, out var z) ? z : 0) + zoneXp;
             if (quest.IsPlot && quest.PlotId != null) estate.CompletedPlotQuests.Add(quest.PlotId);

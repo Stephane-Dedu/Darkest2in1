@@ -767,8 +767,8 @@ public sealed class Crawl
     {
         var spoils = new BattleSpoils { Kind = kind };
         if (_content?.Battles == null || _content.Loot == null) return spoils;
-        // A visitor fights in a battle of his own, so nobody may have asked yet who was here.
-        if (Visitor != null) FightMonsters(kind);
+        // A visitor fights in a battle of his own and the bandits of the Old Road are DD2's, so nobody may have asked yet who was here.
+        if (Visitor != null || (State.InRoom ? CurrentRoom?.MashName : CurrentTile?.MashName) != null) FightMonsters(kind);
         List<LootDrop> drops;
         if (State.FightMonsters is { Count: > 0 } fought && State.FightAt == FightSpot)
         {

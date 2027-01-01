@@ -265,7 +265,7 @@ internal sealed partial class EmbarkUi
             var quest = quests[first + i];
             var centre = new Vector2(left + i * step, y);
             var button = new Rect(centre.x - step / 2f + 2f, centre.y - 36f, step - 4f, 72f);
-            DrawQuestSeal(centre, quest, button.Contains(mouse));
+            DrawQuestSeal(centre, quest, button.Contains(mouse), step);
             if (Gui.Hotspot(button))
             {
                 SelectQuest(quest);
@@ -290,7 +290,7 @@ internal sealed partial class EmbarkUi
         return over;
     }
 
-    private void DrawQuestSeal(Vector2 at, QuestOffer quest, bool hover)
+    private void DrawQuestSeal(Vector2 at, QuestOffer quest, bool hover, float step)
     {
         if (quest == _quest)
         {
@@ -304,8 +304,8 @@ internal sealed partial class EmbarkUi
         int tier = quest.Difficulty >= 6 ? 6 : (quest.Difficulty >= 5 ? 5 : (quest.Difficulty < 3 ? 1 : 3));
         var sign = Qs($"quest_select_{quest.Type}_{tier}.png") ?? Qs($"quest_select_explore_{tier}.png");
         if (sign is not null) GUI.DrawTexture(Around(at, 48f * grow), sign);
-        ExpeditionSkin.Tip(Around(at, 72f), QuestName(quest) + "\n" + quest.DifficultyName + " · " + Cap(quest.Size)
-            + (quest.IsPlot ? " · Plot quest" : ""));
+        DrawPay(Around(at, Mathf.Min(66f, step * .92f)), quest);
+        MarkTip(Around(at, Mathf.Min(72f, step)), quest);
         static Rect Around(Vector2 c, float size) => new Rect(c.x - size / 2f, c.y - size / 2f, size, size);
     }
 

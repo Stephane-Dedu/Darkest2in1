@@ -14391,3 +14391,18 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - A trap of the bench: a trinket's id there is `dd3_dd1_<DD1's id>`. Without the prefix it says "there is no trinket" and the heroes go bare.
 - New in the stand-in: `listen=` (played by hand, order by order), `auto=`, `resume`, `harm=`, `THRIFT`, `LEDGER`, `bench=mission`, `ONLY`, `HEAL`; `bench.sh` keeps `Dd1FoeClasses` whole and works again on .NET 8.
 - Core 2,199 of 2,199, Ui 278 of 279 (`where.exe`).
+
+## 1 January 2027 · Blows that run through a body, and the small points of the list (branch claude/bosses-3d)
+
+- The owner, 02:41, with the list open: "you can fix all this". So all thirteen points, also the two that waited for his word (Guild ranks, low light). This is the first half.
+- **Hits.** Measured first, on 38 of DD2's bodies with a critical club blow, joint by joint (`joints=`): the old way a body stood dead still for 51 % of the time it is held, its feet slid 1.2 to 2 units and its head flew 1.2 units and swung back past its place. `Stand.Push` tipped the root.
+- Now (`Reeling` in Core, tested; `Stand.Reel`): the blow goes through the joints one after the other, hips, back from below to above, neck, head, then arms and what they hold; weapons and growths last. The hips give way and go down a little, the feet step to where DD2's pose wants them one after the other and take a step back if the blow was hard. While DD2 holds its pose the body sways in balance and gathers itself; when DD2 lets go (`FinishHitReaction`) it goes over into DD2's own recovery from the movement it is in. A body met by a second blow starts from where it was seen last.
+- Spiders and dogs bend over their legs and do not step; what has no back and no legs (pews, cauldron, cannon) is pushed as before. Now 0 % still, feet slide .1 to .5.
+- **The Cultist Brawler and the Warlord took no push at all**: `fanatic_flayer` is DD2's only body whose bones are packed into its animator, so there is nothing to turn. `PackedBones` unpacks them (`AnimatorUtility.DeoptimizeTransformHierarchy`) before DD2 sets him going and hangs doubled bones right. Cannot be proven without the real engine; the log says how many.
+- Mistakes on the way: knees pop if a foot is planted farther off than the leg reaches (`Reaches`, hips sink at most a tenth of the body and never at once); a body that rises has to come out of the ongoing movement, or there is a kink; a dog's front knees flip if its feet are planted.
+- **Old Road**: adds no finished quest and no region's experience; a region draws at most four quests; its fights pay for its own brigands. Week 1 offers two quests.
+- **Curio result twice**: the page compared texts by reference to know whether one was cut; every wrapped text seemed cut. A flag now.
+- **Quest marks**: the heirloom at the left foot, the trinket at the right, and a tip with everything. There are three maps in the code; the valley's marks are `DrawQuestSeal`.
+- **Hamlet**: "Reset view" and "Retry scenery" show only when the view was moved or the scenery failed. "Regions" is called "Options" and has a row "A living town" for the camera's motion.
+- **Low light**: DD1 shades its monsters down to .4 and no further. Two veils now, a dark one before the place and a thinner one before the figures (`TorchDark.VeilOnScene`, `VeilOnFigures`). Seen at light 44 with four monsters.
+- Core 2,243 of 2,243, Ui 278 of 279 (`where.exe`), 134 patch classes under Mono (16 it cannot try). Not installed.

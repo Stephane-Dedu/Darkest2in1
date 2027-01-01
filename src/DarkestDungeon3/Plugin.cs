@@ -75,7 +75,7 @@ public class Plugin : BaseUnityPlugin
         LiveFightScenery = base.Config.Bind("Look", "LiveFightScenery", defaultValue: true,
             "Behind a fight, the flames, lamps and fog of the repainted scenery keep moving. Off shows a still picture of the place, as before.");
         HamletCameraMotion = Config.Bind("Look", "HamletCameraMotion", true,
-            "Allow gentle camera focus after selecting a Hamlet service and chimney smoke. Off keeps a still overview; explicit pan/zoom/reset remain available. Change with the town's Camera motion control.");
+            "Allow gentle camera focus after selecting a Hamlet service and chimney smoke. Off keeps a still overview; explicit pan/zoom/reset remain available. Change it in the town's options.");
         HeroModelPath = new GamePathSetting(Config.Bind("Paths", "HeroModelFolder", "PrivateHeroModels",
             "Private locally converted hero models. Build Shieldbreaker with tools/shieldbreaker/build_model.py; never distribute the derived game assets."));
         VilhelmHero = Config.Bind("Experimental", "VilhelmHero", false,

@@ -289,6 +289,46 @@ public class PlotMapTests
         Assert.True(last.CurioTaken);
     }
 
+    [Theory]
+    [InlineData("weald")]
+    [InlineData("dd2_forest")]
+    public void TheOldRoadPaysWhatItsOwnBanditsCarry(string region)
+    {
+        var quest = StartingSave.Load(Install).OpeningQuest(5);
+        quest.Dungeon = region;
+        var heroes = new[] { new HeroRecord { Id = "r", Name = "Reynauld", ClassId = "man_at_arms" }, new HeroRecord { Id = "d", Name = "Dismas", ClassId = "highwayman" } };
+        var state = Campaign.Embark.Create(Dd1, quest, heroes, new Inventory());
+        var crawl = new Crawl(state, CrawlRules.FromDd1(Dd1.Rules), new FakeParty("r", "d"), Content);
+        crawl.Begin();
+        var road = Assert.Single(state.Map.Corridors);
+        (state.CorridorId, state.TileIndex, state.RoomId) = (road.Id, 2, -1);
+        crawl.ResolveBattle();
+        Assert.Equal(new[] { "brigand_cutthroat_A" }, crawl.LastSpoils.Dd1Monsters);
+        crawl.DismissSpoils(crawl.LastSpoils);
+        (state.CorridorId, state.TileIndex, state.RoomId) = (-1, -1, road.RoomB);
+        crawl.ResolveBattle();
+        Assert.Equal(new[] { "brigand_blood_A", "brigand_fusilier_A" }, crawl.LastSpoils.Dd1Monsters);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheOldRoadIsQuestOneAndOpensNothingOnTop(bool won)
+    {
+        var quest = StartingSave.Load(Install).OpeningQuest(5);
+        quest.Dungeon = "dd2_forest";
+        var estate = new Estate { Seed = 2, Roster = { new HeroRecord { Id = "r", Name = "Reynauld", ClassId = "man_at_arms" } } };
+        var state = Campaign.Embark.Create(Dd1, quest, estate.Roster, new Inventory());
+        state.QuestComplete = won;
+        Homecoming.Apply(estate, Dd1, state, new[] { new HeroOutcome { HeroId = "r" } });
+        Assert.Equal(1, estate.QuestsCompleted);
+        Assert.Empty(estate.ZoneXp);
+        // DD1's first week: two quests, both in the Ruins (here the Sprawl).
+        var board = QuestBoard.Generate(estate, Dd1);
+        Assert.Equal(2, board.Count);
+        Assert.All(board, q => Assert.Equal("dd2_city", q.Dungeon));
+    }
+
     [Fact]
     public void TheRuinsTutorialIsOnTheBoardOnItsOwnMap()
     {

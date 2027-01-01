@@ -40,8 +40,17 @@ public readonly struct TorchDark
         return Middle * (1f - (1f - Far) * Shape((float)Math.Sqrt(across * across + down * down)));
     }
 
-    /// <summary>The alpha of black that does the same to a picture still made of light, as a camera's is.</summary>
-    public float VeilInLight(float x, float y) => 1f - (float)Math.Pow(Left(x, y), 2.2);
+    /// <summary>What the torch never takes from who stands in a fight (DD1: raid.lighting.darkest, shade_character, torch_min 0.4).</summary>
+    public const float FiguresKeep = 0.4f;
+
+    /// <summary>What is left of a fighter at a point of the page. The place round them goes dark first, so that the last rank can be told from the wall.</summary>
+    public float OnFigures(float x, float y) => FiguresKeep + (1f - FiguresKeep) * Left(x, y);
+
+    /// <summary>The alpha of black that does this to a picture still made of light, as a camera's is: one veil before the fighters and the scene…</summary>
+    public float VeilOnFigures(float x, float y) => 1f - (float)Math.Pow(OnFigures(x, y), 2.2);
+
+    /// <summary>…and one between them, which takes the rest from the scene.</summary>
+    public float VeilOnScene(float x, float y) => 1f - (float)Math.Pow(Left(x, y) / OnFigures(x, y), 2.2);
 
     /// <summary>How much of the far dark lies at this share of the reach.</summary>
     public static float Shape(float reach)

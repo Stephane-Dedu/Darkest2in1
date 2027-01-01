@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.IO; using System.Linq; using Assets.Code.Actor; using Assets.Code.Combat; using DarkestDungeon3.Core.Dungeon; using DarkestDungeon3.Dd2; using Sim; using UnityEngine;
+using System; using System.Collections.Generic; using System.IO; using System.Linq; using Assets.Code.Actor; using Assets.Code.Combat; using DarkestDungeon3.Core.Dungeon; using DarkestDungeon3.Core.Presentation; using DarkestDungeon3.Dd2; using Sim; using UnityEngine;
 namespace Run
 {
     /// <summary>
@@ -34,7 +34,12 @@ namespace Run
             Blows.Strike(by.GetComponent<CombatActorBhv>(), on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share, how.Contains("burn"), how.Contains("blight"));
             if (a.Length > 6 && a[6] != "") Move(on, a[6]); else { var p = Of(on); foreach (var name in hit ? new[] { "hit_reaction", "hit", "impact" } : new[] { "miss", "dodge" }) { int i = p.g.states.FindIndex(s => s.label != null && s.label.Contains(name)); if (i >= 0) { p.Play((int)p.g.states[i].name, 0); break; } } }
             Of(on).Tick(.1f); if (a.Length > 5 && a[5] != "") Move(by, a[5]);
+            // DD2 lets go of the hurt when the action of its timeline is over, about a second after its first frame.
+            var lets = on.GetComponent<LetsGo>() ?? on.gameObject.AddComponent<LetsGo>(); lets.At = how.Contains("kill") ? float.MaxValue : Time.time + 1.02f; lets.Who = Of(on);
         }
+        sealed class LetsGo : MonoBehaviour { public float At; public Player Who; void Update() { if (Time.time < At) return; At = float.MaxValue; Who.Set((int)Sim.Clips.Hash("hit_recovery"), 1); var stands = (System.Collections.IDictionary)typeof(Blows).GetField("Stands", Any).GetValue(null); if (stands[GetComponent<CombatActorBhv>()] is Stand stand) stand.LetGo = Time.time; } }
+        /// <summary>whole: everybody stands as before the first blow.</summary>
+        public static void Rest() { foreach (var side in new[] { "shown", "against" }) foreach (var a in (List<ActorBhv>)typeof(Battle).GetField(side, Any).GetValue(null)) if (Figures.Of(a) is { Now: not null } f) { if (a.GetComponent<LetsGo>() is { } lets) lets.At = float.MaxValue; Player.Of(f.Now).Play(f.modes[f.mode].idle, 0); } }
         /// <summary>scars: where missed shots have hit the wall, on the page.</summary>
         public static void Scars()
         {
@@ -59,6 +64,31 @@ namespace Run
                 if (pulls != null) for (int k = 0; k < some.Count; k++) { var b = true_.bones[some[k]]; float Real(int bone) => (b.boneIndex0 == bone ? b.weight0 : 0) + (b.boneIndex1 == bone ? b.weight1 : 0) + (b.boneIndex2 == bone ? b.weight2 : 0) + (b.boneIndex3 == bone ? b.weight3 : 0); foreach (var (bone, much) in pulls[k]) bad = Math.Max(bad, Math.Abs(much - Real(bone))); }
                 Console.WriteLine($"      at rest off by {off:0.00000}; {some.Count} points asked in {ms:0.0} ms: {(pulls == null ? "no answer" : $"weights off by at most {bad:0.000}")}");
             }
+        }
+        /// <summary>bones=who: the skeleton a blow has to move, joint by joint: how deep in the tree, its name, how high above the feet and how far to the side it is.</summary>
+        public static void Bones(string who)
+        {
+            var actor = Who(who); foreach (var part in actor.GetComponentsInChildren<Renderer>(true)) Console.WriteLine($"   part {part.GetType().Name} {part.name}, mesh {(part is SkinnedMeshRenderer skin && skin.sharedMesh != null ? skin.sharedMesh.name + " of " + skin.sharedMesh.vertexCount : "-")}, seen {part.enabled && part.gameObject.activeInHierarchy && !part.forceRenderingOff}");
+            var body = SeenBody.BodiesOf(actor.GetComponent<CombatActorBhv>()).OrderByDescending(b => b.sharedMesh.vertexCount).FirstOrDefault(); if (body == null) { Console.WriteLine("   no body"); return; } var used = new HashSet<Transform>(body.bones.Where(b => b != null)); var top = body.bones.First(b => b != null); while (top.parent != null && top.parent != actor.transform && top.parent.GetComponent<Animator>() == null) top = top.parent;
+            void Tell(Transform t, int deep) { var p = t.position - actor.transform.position; Console.WriteLine($"   {new string(' ', deep)}{t.name}{(used.Contains(t) ? "" : " (no skin)")}  high {p.y:0.00} side {p.x:0.00} deep {p.z:0.00}"); foreach (Transform c in t) if (c.name.IndexOf("inger", StringComparison.Ordinal) < 0 && c.GetComponent<ParticleSystem>() == null) Tell(c, deep + 1); }
+            Console.WriteLine($"   {body.sharedMesh.name}: {body.bones.Length} bones, tall {body.bounds.size.y:0.00}, wide {body.bounds.size.x:0.00}"); Tell(top, 0);
+        }
+        /// <summary>stiff (right after blow=): whoever is struck is pushed as one piece, as everybody was before December 31st: to compare.</summary>
+        public static void Stiff() { foreach (Stand stand in ((System.Collections.IDictionary)typeof(Blows).GetField("Stands", Any).GetValue(null)).Values) typeof(Stand).GetField("_root", Any).SetValue(stand, null); }
+        /// <summary>supple: and all of them bend again.</summary>
+        public static void Supple() { foreach (Stand stand in ((System.Collections.IDictionary)typeof(Blows).GetField("Stands", Any).GetValue(null)).Values) { stand.Restore(); typeof(Stand).GetField("_body", Any).SetValue(stand, null); } }
+        /// <summary>joints=name,who,seconds,fps: where the main joints of a figure are, picture by picture, as a table (name.csv); nothing is drawn. Cues work as in a reel.</summary>
+        public static void Trace(string[] a)
+        {
+            var body = SeenBody.BodiesOf(Who(a[1]).GetComponent<CombatActorBhv>()).OrderByDescending(b => b.sharedMesh.vertexCount).First(); var root = body.bones.First(b => b != null); while (root.parent != null && root.parent.GetComponent<CombatActorBhv>() == null) root = root.parent;
+            var main = root.GetComponentsInChildren<Transform>().Select(t => (t, j: Reeling.JointOf(t.name))).Where(x => x.j.Kind is JointKind.Root or JointKind.Spine or JointKind.Head or JointKind.Leg || x.j.Kind == JointKind.Arm && x.j.Along >= 2 || x.j.Kind == JointKind.Loose).Select(x => x.t).ToArray();
+            float fps = F(a[3]); int n = (int)Math.Round(F(a[2]) * fps); using var w = new StreamWriter(Path.Combine(Stage.Out, a[0] + ".csv")); w.WriteLine("t," + string.Join(",", main.Select(t => t.name.Replace("SHJnt", "") + " x," + t.name.Replace("SHJnt", "") + " y," + t.name.Replace("SHJnt", "") + " z")));
+            for (int i = 0; i < n; i++)
+            {
+                foreach (var cue in cues.Where(c => c.At <= i / fps).ToList()) { cues.Remove(cue); Play.Go(new[] { cue.Order }); }
+                Stage.Step(1, 1 / fps); w.WriteLine((i / fps).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture) + "," + string.Join(",", main.SelectMany(t => new[] { t.position.x, t.position.y, t.position.z }).Select(v => v.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture))));
+            }
+            Console.WriteLine($"{Stage.Watch.Elapsed.TotalSeconds,6:0.0} joints {a[0]}: {n} steps of {main.Length} joints");
         }
         /// <summary>marks: what blows have left so far.</summary>
         public static void Marks()
