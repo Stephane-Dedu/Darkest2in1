@@ -217,7 +217,7 @@ public sealed class SpineAnimation
             var a = Vertices[f];
             if (f == Times.Length - 1) { pose.Deform[(Slot, Attachment)] = a; return; }
             var b = Vertices[f + 1];
-            var v = new float[a.Length];
+            var v = pose.Room(this, a.Length);
             for (int i = 0; i < v.Length; i++) v[i] = a[i] + (b[i] - a[i]) * p;
             pose.Deform[(Slot, Attachment)] = v;
         }
@@ -248,21 +248,40 @@ public sealed class SpinePose
     internal readonly float[] RotationIk;
     public int[] DrawOrder;
     public readonly Dictionary<(int slot, string attachment), float[]> Deform = new();
+    private readonly int[] _order;
+    private readonly Dictionary<object, float[]> _rooms = new();
 
     public SpinePose(SpineSkeleton setup)
     {
         Setup = setup;
         Bones = setup.Bones.Select(b => new SpineSkeleton.Bone
         {
-            Name = b.Name, Parent = b.Parent, X = b.X, Y = b.Y, ScaleX = b.ScaleX, ScaleY = b.ScaleY, Rotation = b.Rotation,
-            Length = b.Length, InheritScale = b.InheritScale, InheritRotation = b.InheritRotation,
+            Name = b.Name, Parent = b.Parent, Length = b.Length, InheritScale = b.InheritScale, InheritRotation = b.InheritRotation,
         }).ToArray();
-        Attachments = setup.Slots.Select(s => s.Attachment).ToArray();
-        Colors = setup.Slots.Select(s => s.Color).ToArray();
-        IkMix = setup.IkConstraints.Select(c => c.Mix).ToArray();
-        IkBendPositive = setup.IkConstraints.Select(c => c.BendPositive).ToArray();
+        Attachments = new string[setup.Slots.Count];
+        Colors = new uint[setup.Slots.Count];
+        IkMix = new float[setup.IkConstraints.Count];
+        IkBendPositive = new bool[setup.IkConstraints.Count];
         RotationIk = new float[Bones.Length];
-        DrawOrder = Enumerable.Range(0, setup.Slots.Count).ToArray();
+        _order = Enumerable.Range(0, setup.Slots.Count).ToArray();
+        Reset();
+    }
+
+    /// <summary>As the skeleton was set up, before any animation.</summary>
+    internal void Reset()
+    {
+        for (int i = 0; i < Bones.Length; i++) Bones[i].StandAs(Setup.Bones[i]);
+        for (int i = 0; i < Attachments.Length; i++) (Attachments[i], Colors[i]) = (Setup.Slots[i].Attachment, Setup.Slots[i].Color);
+        for (int i = 0; i < IkMix.Length; i++) (IkMix[i], IkBendPositive[i]) = (Setup.IkConstraints[i].Mix, Setup.IkConstraints[i].BendPositive);
+        DrawOrder = _order;
+        Deform.Clear();
+    }
+
+    /// <summary>The same numbers again for whoever asks a second time.</summary>
+    internal float[] Room(object whose, int length)
+    {
+        if (!_rooms.TryGetValue(whose, out var room) || room.Length != length) _rooms[whose] = room = new float[length];
+        return room;
     }
 
     /// <summary>World transforms the way Spine 2.1 does them: bones in IK groups, each constraint solved in turn.</summary>
@@ -399,7 +418,12 @@ public sealed partial class SpineSkeleton
     /// <summary>How far the reader got: the whole file when everything parsed.</summary>
     public int BytesRead;
 
-    public SpineAnimation Animation(string name) => Animations.FirstOrDefault(a => a.Name == name) ?? (name == null ? Animations.FirstOrDefault() : null);
+    public SpineAnimation Animation(string name)
+    {
+        foreach (var animation in Animations)
+            if (name == null || animation.Name == name) return animation;
+        return null;
+    }
 
     private List<List<int>> _boneCache;
 
@@ -438,9 +462,31 @@ public sealed partial class SpineSkeleton
     /// The animation at <paramref name="time"/> seconds (looped when asked) as textured pieces in draw order, like
     /// <see cref="SetupPose"/>. A missing animation gives the setup pose.
     /// </summary>
-    public List<Piece> Pose(SpineAtlas atlas, string animation, float time, bool loop = true, Func<Slot, bool> include = null, string skin = null)
+    public List<Piece> Pose(SpineAtlas atlas, string animation, float time, bool loop = true, Func<Slot, bool> include = null, string skin = null) =>
+        Pieces(Take(new SpinePose(this), animation, time, loop), atlas, include, skin, new List<Piece>(), null);
+
+    /// <summary>A skeleton that is drawn anew for every picture of the screen: what one pose was made of is used for the next one again.</summary>
+    public sealed class Reel
     {
-        var pose = new SpinePose(this);
+        private readonly SpineSkeleton _skeleton;
+        private readonly SpineAtlas _atlas;
+        private readonly SpinePose _pose;
+        private readonly Dictionary<Attachment, Piece> _made = new();
+        private readonly List<Piece> _pieces = new();
+
+        public Reel(SpineSkeleton skeleton, SpineAtlas atlas) => (_skeleton, _atlas, _pose) = (skeleton, atlas, new SpinePose(skeleton));
+
+        /// <summary>The same as <see cref="SpineSkeleton.Pose"/>, until the next one is asked for.</summary>
+        public List<Piece> Pose(string animation, float time, bool loop)
+        {
+            _pose.Reset();
+            _pieces.Clear();
+            return _skeleton.Pieces(_skeleton.Take(_pose, animation, time, loop), _atlas, null, null, _pieces, _made);
+        }
+    }
+
+    private SpinePose Take(SpinePose pose, string animation, float time, bool loop)
+    {
         var anim = Animation(animation);
         if (anim != null)
         {
@@ -449,12 +495,12 @@ public sealed partial class SpineSkeleton
             foreach (var tl in anim.Timelines) tl.Apply(pose, t);
         }
         pose.UpdateWorld();
-        return Pieces(pose, atlas, include, skin);
+        return pose;
     }
 
-    private List<Piece> Pieces(SpinePose pose, SpineAtlas atlas, Func<Slot, bool> include, string skin)
+    /// <param name="made">What earlier poses were made of: whatever is not new is taken from there. Null to make everything.</param>
+    private List<Piece> Pieces(SpinePose pose, SpineAtlas atlas, Func<Slot, bool> include, string skin, List<Piece> pieces, Dictionary<Attachment, Piece> made)
     {
-        var pieces = new List<Piece>();
         Dictionary<(int, string), Attachment> extra = null;
         if (skin != null) Skins.TryGetValue(skin, out extra);
         foreach (int si in pose.DrawOrder)
@@ -468,15 +514,15 @@ public sealed partial class SpineSkeleton
             if (a == null || a.Type == AttachmentType.BoundingBox) continue;
             if (!atlas.Regions.TryGetValue(a.Path, out var region)) continue;
             var bone = pose.Bones[slot.Bone];
-            var piece = new Piece { Slot = slot.Name, Page = region.Page, Additive = slot.Additive, Color = Multiply(pose.Colors[si], a.Color) };
+            Piece piece = null;
+            if (made != null && !made.TryGetValue(a, out piece)) made.Add(a, piece = new Piece());
+            piece ??= new Piece();
+            (piece.Slot, piece.Page, piece.Additive, piece.Color) = (slot.Name, region.Page, slot.Additive, Multiply(pose.Colors[si], a.Color));
             pose.Deform.TryGetValue((si, name), out var deform);
             switch (a.Type)
             {
                 case AttachmentType.Region: RegionPiece(piece, a, region, bone); break;
-                case AttachmentType.Mesh:
-                    if (deform != null && deform.Length == a.Vertices.Length) MeshPiece(piece, new Attachment { Vertices = deform, RegionUvs = a.RegionUvs, Triangles = a.Triangles }, region, bone);
-                    else MeshPiece(piece, a, region, bone);
-                    break;
+                case AttachmentType.Mesh: MeshPiece(piece, a, region, bone, deform != null && deform.Length == a.Vertices.Length ? deform : a.Vertices); break;
                 case AttachmentType.SkinnedMesh: SkinnedPiece(piece, a, region, pose.Bones, deform); break;
             }
             pieces.Add(piece);
@@ -487,9 +533,9 @@ public sealed partial class SpineSkeleton
     private static void SkinnedPiece(Piece piece, Attachment a, SpineAtlas.Region region, IReadOnlyList<Bone> bones, float[] offsets)
     {
         var w = a.Vertices;
-        var positions = new List<float>();
+        var positions = piece.Positions ??= new float[a.RegionUvs.Length];
         int influence = 0;
-        for (int i = 0; i < w.Length;)
+        for (int i = 0, at = 0; i < w.Length;)
         {
             int boneCount = (int)w[i++];
             float x = 0, y = 0;
@@ -502,12 +548,10 @@ public sealed partial class SpineSkeleton
                 x += bx * w[i + 3];
                 y += by * w[i + 3];
             }
-            positions.Add(x);
-            positions.Add(y);
+            positions[at++] = x;
+            positions[at++] = y;
         }
-        piece.Positions = positions.ToArray();
-        piece.PagePixels = MeshUvs(a, region);
-        piece.Triangles = a.Triangles.Select(t => (int)t).ToArray();
+        Cut(piece, a, region);
     }
 
     private static int Influences(Attachment a)

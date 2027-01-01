@@ -107,7 +107,12 @@ internal sealed class HeroStage : MonoBehaviour
     private readonly Dictionary<ActorBhv, CorridorHeroMotion> _motion = new();
     private readonly HashSet<ActorBhv> _motionUnavailable = new();
     private readonly Dictionary<Renderer, bool> _fallbackVisibility = new();
-    internal bool HasHeroModel(uint guid) => _heroes.Any(h => h.guid == guid && PresentationReady(h.actor));
+    internal bool HasHeroModel(uint guid)
+    {
+        foreach (var hero in _heroes)
+            if (hero.guid == guid && PresentationReady(hero.actor)) return true;
+        return false;
+    }
     /// <summary>QA fixtures: the art mode a hero's stage model shows now, or null.</summary>
     internal string DrawnForm(uint guid)
     {

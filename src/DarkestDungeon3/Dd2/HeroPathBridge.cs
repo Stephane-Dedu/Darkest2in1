@@ -105,15 +105,28 @@ internal static class HeroPathBridge
         return Catalog?.SkillId(hero.ClassId, path, baseId, mastered) ?? (mastered ? baseId + "_u" : baseId);
     }
 
-    public static bool IsMastered(HeroRecord hero, string baseId) => hero.MasteredSkills.Contains(baseId)
-        || HeroSkills.ForClass(hero.ClassId)?.Any(s => s.Id == baseId && s.MasteredByDefault) == true;
+    public static bool IsMastered(HeroRecord hero, string baseId)
+    {
+        if (hero.MasteredSkills.Contains(baseId)) return true;
+        if (HeroSkills.ForClass(hero.ClassId) is not { } skills) return false;
+        foreach (var skill in skills)
+            if (skill.Id == baseId && skill.MasteredByDefault) return true;
+        return false;
+    }
 
     public static Sprite Icon(HeroRecord hero, HeroSkills.Skill skill)
     {
         string id = SkillId(hero, skill.Id);
-        var resource = ActorResources.Get(hero.ClassId);
-        return resource?.m_StartingCombatSkills.Concat(resource.m_AdditionalCombatSkills)
-            .FirstOrDefault(s => s != null && s.GetSkillId() == id)?.m_SkillSprite ?? skill.Icon;
+        if (ActorResources.Get(hero.ClassId) is not { } resource) return skill.Icon;
+        return (Named(resource.m_StartingCombatSkills, id) ?? Named(resource.m_AdditionalCombatSkills, id))?.m_SkillSprite ?? skill.Icon;
+    }
+
+    // Every skill of the row below the party asks for its picture in every frame.
+    private static ResourceSkillBase Named(List<ResourceSkillBase> skills, string id)
+    {
+        foreach (var skill in skills)
+            if (skill != null && skill.GetSkillId() == id) return skill;
+        return null;
     }
 
     /// <summary>What a skill does, from DD2's tables; null while they are read.</summary>

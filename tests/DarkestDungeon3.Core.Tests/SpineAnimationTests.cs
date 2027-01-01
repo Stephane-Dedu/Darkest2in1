@@ -22,6 +22,34 @@ public class SpineAnimationTests
         return (skel, atlas);
     }
 
+    [Theory]
+    [InlineData("crow", "combat")]
+    [InlineData("necromancer", "attack_ranged")]
+    [InlineData("hag", "attack_season")]
+    public void A_reel_shows_every_moment_as_a_new_pose_does(string monster, string anim)
+    {
+        var (skel, atlas) = Anim(monster, anim);
+        var reel = new SpineSkeleton.Reel(skel, atlas);
+        string clip = skel.Animations[0].Name;
+        float length = skel.Animation(clip).Duration;
+        foreach (float at in new[] { 0f, .4f, .41f, .9f, .2f, 1.3f, 0f })          // also backwards, and round
+        {
+            var wanted = skel.Pose(atlas, clip, at * length, loop: true);
+            var shown = reel.Pose(clip, at * length, loop: true);
+            Assert.Equal(wanted.Select(p => (p.Slot, p.Page, p.Additive, p.Color)), shown.Select(p => (p.Slot, p.Page, p.Additive, p.Color)));
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                Assert.Equal(wanted[i].Positions, shown[i].Positions);
+                Assert.Equal(wanted[i].PagePixels, shown[i].PagePixels);
+                Assert.Equal(wanted[i].Triangles, shown[i].Triangles);
+            }
+        }
+        for (float t = 0f; t < length; t += length / 50f) reel.Pose(clip, t, loop: true);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (float t = 0f; t < length; t += length / 50f) reel.Pose(clip, t, loop: true);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 4096, "a reel makes garbage");
+    }
+
     [Fact]
     public void Every_monster_and_hero_animation_reads_to_the_last_byte()
     {

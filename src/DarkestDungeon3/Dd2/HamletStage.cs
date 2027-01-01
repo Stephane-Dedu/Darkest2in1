@@ -519,9 +519,14 @@ internal sealed partial class HamletStage : MonoBehaviour
     public void Hover(string id) { if (_hover == id) return; _hover = id; Feedback(); }
     public void SetAvailable(string id, bool value)
     {
-        var b = _buildings.FirstOrDefault(x => x.Id == id);
-        if (b == null || b.Available == value) return;
-        b.Available = value; Feedback();
+        foreach (var b in _buildings)
+            if (b.Id == id)
+            {
+                if (b.Available == value) return;
+                b.Available = value;
+                Feedback();
+                return;
+            }
     }
     private void Feedback()
     {

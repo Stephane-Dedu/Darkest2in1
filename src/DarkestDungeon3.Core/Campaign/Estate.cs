@@ -107,7 +107,12 @@ public sealed class Estate
 
     public Rng NextRng() => new(NextSeed());
 
-    public HeroRecord Hero(string id) => Roster.FirstOrDefault(h => h.Id == id);
+    public HeroRecord Hero(string id)
+    {
+        foreach (var hero in Roster)
+            if (hero.Id == id) return hero;
+        return null;
+    }
 
     /// <summary>Every trinket of this estate, once for each piece: in store, worn, and in the pack of the party under way.</summary>
     public IEnumerable<string> OwnedTrinkets(Expedition.Inventory pack) =>

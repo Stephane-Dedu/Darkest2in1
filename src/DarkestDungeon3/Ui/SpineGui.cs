@@ -17,7 +17,7 @@ internal static class SpineGui
     private sealed class Figure
     {
         public SpineSkeleton Skeleton;
-        public SpineAtlas Atlas;
+        public SpineSkeleton.Reel Reel;
         public Texture2D Page;
     }
 
@@ -38,7 +38,7 @@ internal static class SpineGui
         var colour = GUI.color;
         try
         {
-            foreach (var piece in figure.Skeleton.Pose(figure.Atlas, animation, seconds, loop: end == SpineEnd.GoRound))
+            foreach (var piece in figure.Reel.Pose(animation, seconds, loop: end == SpineEnd.GoRound))
             {
                 if (piece.Positions.Length < 8) continue;
                 var tint = Tint(piece.Color) * colour;
@@ -95,13 +95,9 @@ internal static class SpineGui
         try
         {
             string stem = dd1.PathOf(group, folder, folder + ".sprite");
-            figure = new Figure
-            {
-                Skeleton = SpineSkeleton.Load(stem + ".skel"),
-                Atlas = SpineAtlas.Parse(File.ReadAllText(stem + ".atlas")),
-                Page = Art.Dd1(group, folder, folder + ".sprite.png"),
-            };
-            if (figure.Page == null) figure = null;
+            var skeleton = SpineSkeleton.Load(stem + ".skel");
+            if (Art.Dd1(group, folder, folder + ".sprite.png") is { } page)
+                figure = new Figure { Skeleton = skeleton, Reel = new SpineSkeleton.Reel(skeleton, SpineAtlas.Parse(File.ReadAllText(stem + ".atlas"))), Page = page };
         }
         catch (Exception e) { Plugin.Log.LogWarning($"[spine] {key}: {e.Message}"); }
         return Figures[key] = figure;

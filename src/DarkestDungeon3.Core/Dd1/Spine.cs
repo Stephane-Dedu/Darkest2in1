@@ -94,6 +94,13 @@ public sealed partial class SpineSkeleton
         public float A, B, C, D, WorldX, WorldY, WorldScaleX, WorldScaleY, WorldRotation;
 
         public (float x, float y) ToWorld(float x, float y) => (x * A + y * B + WorldX, x * C + y * D + WorldY);
+
+        /// <summary>Where the other one stands beside its parent. Where that is in the world has to be worked out again.</summary>
+        internal void StandAs(Bone other)
+        {
+            (X, Y, ScaleX, ScaleY, Rotation) = (other.X, other.Y, other.ScaleX, other.ScaleY, other.Rotation);
+            A = B = C = D = WorldX = WorldY = WorldScaleX = WorldScaleY = WorldRotation = 0f;
+        }
     }
 
     public sealed class Slot
@@ -280,8 +287,8 @@ public sealed partial class SpineSkeleton
             switch (a.Type)
             {
                 case AttachmentType.Region: RegionPiece(piece, a, region, bone); break;
-                case AttachmentType.Mesh: MeshPiece(piece, a, region, bone); break;
-                case AttachmentType.SkinnedMesh: SkinnedPiece(piece, a, region); break;
+                case AttachmentType.Mesh: MeshPiece(piece, a, region, bone, a.Vertices); break;
+                case AttachmentType.SkinnedMesh: SkinnedPiece(piece, a, region, Bones, null); break;
             }
             pieces.Add(piece);
         }
@@ -307,15 +314,14 @@ public sealed partial class SpineSkeleton
         float lx2 = lx + region.Width * regionScaleX, ly2 = ly + region.Height * regionScaleY;
         double rad = a.Rotation * Math.PI / 180.0;
         float cos = (float)Math.Cos(rad), sin = (float)Math.Sin(rad);
-        (float, float) Local(float x, float y) => (x * cos - y * sin + a.X, x * sin + y * cos + a.Y);
-        var corners = new[] { Local(lx, ly), Local(lx, ly2), Local(lx2, ly2), Local(lx2, ly) };   // BL UL UR BR
-        piece.Positions = new float[8];
-        for (int i = 0; i < 4; i++)
-        {
-            var (wx, wy) = bone.ToWorld(corners[i].Item1, corners[i].Item2);
-            piece.Positions[i * 2] = wx;
-            piece.Positions[i * 2 + 1] = wy;
-        }
+        var positions = piece.Positions ??= new float[8];
+        void Corner(int i, float x, float y) =>
+            (positions[i * 2], positions[i * 2 + 1]) = bone.ToWorld(x * cos - y * sin + a.X, x * sin + y * cos + a.Y);
+        Corner(0, lx, ly);          // bottom left, up, over, and down again
+        Corner(1, lx, ly2);
+        Corner(2, lx2, ly2);
+        Corner(3, lx2, ly);
+        if (piece.Triangles != null) return;
         float u = region.X, v = region.Y, u2 = region.X + region.PageWidth, v2 = region.Y + region.PageHeight;
         piece.PagePixels = region.Rotate
             ? new[] { u2, v2, u, v2, u, v, u2, v }      // the page holds the image turned 90 degrees
@@ -343,38 +349,18 @@ public sealed partial class SpineSkeleton
         return uvs;
     }
 
-    private static void MeshPiece(Piece piece, Attachment a, SpineAtlas.Region region, Bone bone)
+    /// <param name="vertices">The attachment's own, or those an animation has bent.</param>
+    private static void MeshPiece(Piece piece, Attachment a, SpineAtlas.Region region, Bone bone, float[] vertices)
     {
-        piece.Positions = new float[a.Vertices.Length];
-        for (int i = 0; i < a.Vertices.Length; i += 2)
-        {
-            var (wx, wy) = bone.ToWorld(a.Vertices[i], a.Vertices[i + 1]);
-            piece.Positions[i] = wx;
-            piece.Positions[i + 1] = wy;
-        }
-        piece.PagePixels = MeshUvs(a, region);
-        piece.Triangles = a.Triangles.Select(t => (int)t).ToArray();
+        var positions = piece.Positions ??= new float[vertices.Length];
+        for (int i = 0; i < vertices.Length; i += 2) (positions[i], positions[i + 1]) = bone.ToWorld(vertices[i], vertices[i + 1]);
+        Cut(piece, a, region);
     }
 
-    private void SkinnedPiece(Piece piece, Attachment a, SpineAtlas.Region region)
+    // What of the page is seen in which corner: the same in every pose.
+    private static void Cut(Piece piece, Attachment a, SpineAtlas.Region region)
     {
-        var w = a.Vertices;
-        var positions = new List<float>();
-        for (int i = 0; i < w.Length;)
-        {
-            int boneCount = (int)w[i++];
-            float x = 0, y = 0;
-            for (int k = 0; k < boneCount; k++, i += 4)
-            {
-                var bone = Bones[(int)w[i]];
-                var (bx, by) = bone.ToWorld(w[i + 1], w[i + 2]);
-                x += bx * w[i + 3];
-                y += by * w[i + 3];
-            }
-            positions.Add(x);
-            positions.Add(y);
-        }
-        piece.Positions = positions.ToArray();
+        if (piece.Triangles != null) return;
         piece.PagePixels = MeshUvs(a, region);
         piece.Triangles = a.Triangles.Select(t => (int)t).ToArray();
     }
