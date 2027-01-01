@@ -183,8 +183,12 @@ def finished(d, thing, stuffs=None, seed=0, dark=.16, strength=.8, keep=.7, lift
     base = rgb * (1 - strength) + base * strength
     was, now = rgb @ LUM, base @ LUM
     base = base * ((was * keep + now * (1 - keep)) / np.maximum(now, .02))[..., None] * lift
+    # DD2's colour tables turn what is brown to rose and grey: warm colours are laid on fuller and a little nearer to yellow, so that wood stays wood
+    warm = np.clip((base[..., :1] - base[..., 2:]) / np.maximum(base.max(-1, keepdims=True), .02) * 2.4, 0, 1)
     grey = (base @ LUM)[..., None]
-    base = np.maximum(grey + (base - grey) * rich, 0)
+    full = (1 - base.min(-1) / np.maximum(base.max(-1), .02))[..., None]                 # a colour that is full already stays as it is
+    base = grey + (base - grey) * (1 + (rich - 1) * warm * np.clip(1.5 - full * 1.5, 0, 1))
+    base = np.maximum(base + warm * grey * np.array([0, .03, -.03], np.float32), 0)
     new = base * (black + (1 - black) * dark)[..., None]
     out = d.picture.copy()
     out[..., :3] = np.clip(new, 0, 1) * 255

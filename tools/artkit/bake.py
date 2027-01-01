@@ -51,7 +51,8 @@ def seen(thing):
                 v = view.project(m.points, x=x, scale=2)
                 v[:, 0] += 750 + x * 200
                 v[:, 1] += 1400 - 900
-                firsts.append(picture.draw(v, np.where(view.shows(m, x)[:, None], m.faces, 0) if m.paint.ink else m.faces))
+                # a face that looks away is not drawn by the game either, so it hides nothing: a lid's outside lies on its inside
+                firsts.append(picture.draw(v, m.faces if m.paint.cut else np.where(view.shows(m, x)[:, None], m.faces, 0)))
             shown = np.unique(picture.face)
             for k, (first, m) in enumerate(zip(firsts, thing.meshes)):
                 if first is not None:
