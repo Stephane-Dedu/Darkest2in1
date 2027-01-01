@@ -14449,3 +14449,10 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - A friend's help (a heal, a buff) no longer makes a figure cry out and double up (`DrawnFoes.OnStruck` did not ask `IsFriendly`).
 - In the stand-in `blow=` told the 3D figures nothing, so they seemed not to react at all. It does now.
 - Core 2,316 of 2,316, Ui 278 of 279 (`where.exe`), 134 patch classes under Mono (16 it cannot try). Not installed.
+
+## 1 January 2027, 14:34 · Installed: `1.0.0+343199c` (branch claude/bosses-3d)
+
+- With the owner's yes ("ok you can install it") and the game closed: the four plugin files, and 132 curio objects with their `props.json`, loose in the pack folder `props`. Every file checked against its checksum. No data file had changed.
+- Way back: `<file>.6e2f222-rollback` beside the plugin files; the 21 loose curio files that lay there before in `painted-scenery-1\rollback-6e2f222\props`.
+- To look at in the game first: hits (the Cultist Brawler's bones were only ever seen in the stand-in), heroes under a monster's blow, whoever is missed, the curios in the halls. In the log: `[blows]`, `[props] 79 objects`, and no "DD1 has no sound called" for the Cultist Witch.
+

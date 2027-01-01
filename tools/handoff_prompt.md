@@ -7,10 +7,11 @@ in `tools/handoff_history.md`.
 Carry on without asking, commit and push often, install only while the game is closed and after his yes.
 1. **Branch `claude/bosses-3d`** is ahead of main: DD3 Studio, the 3D bosses with skeleton and DD2 paint, eight rooms beyond the altars, the Mountain's five confessions, and since 1 January the whole work list below.
    Read the last ten entries of `MODLOG.md`. The cloud cannot push: he has `bosses-3d.bundle` and `Push bosses-3d to GitHub.cmd` on the PC.
-   **Installed since 31 December, 18:10: `1.0.0+6e2f222`**, with ten painted figures (`PrivateHeroModels/<family>/figure`) and the pack `past`. Way back: `<file>.22ee5ff-witch-rollback` beside the four plugin files and
-   `data/zones.json`. Whether anything newer is there, the installed DLL's ProductVersion says. The twenty later rooms are not on the PC.
-2. **His last words, 1 January, 02:41: "you can fix all this"**, with the work list open. All thirteen points are built, tested, seen in the stand-in and committed. To install them: the four plugin files and `data`, and for the curios the loose
-   files of the pack folder `props` (132 `.prop` and `props.json`; they go before the volumes `props.000` to `.002`, which stay).
+   **Installed since 1 January, 14:34: `1.0.0+343199c`** (his yes: "ok you can install it"), with the 132 curio objects and `props.json` loose in the pack folder `props`, the ten painted figures (`PrivateHeroModels/<family>/figure`)
+   and the pack `past`. Way back: `<file>.6e2f222-rollback` beside the four plugin files, and `painted-scenery-1\rollback-6e2f222\props` (it has a READ-ME). Whether anything newer is there, the installed DLL's ProductVersion says.
+   The twenty later rooms are not on the PC.
+2. **The work list of 31 December** (1 January, 02:41: "you can fix all this") is built, tested, seen in the stand-in and installed. He has not seen it in the game yet. His last question, 14:30: "what is left to work on?";
+   the answer is the order under "What comes next".
 3. **He played last** on 31 December, until 18:33, with `6e2f222`: a short quest in the Sprawl, six fights, no exception of ours. What he saw there made him write "they look to goofy when monsters take hits". He met no altar.
 4. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
 5. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
@@ -82,14 +83,20 @@ All built on 1 January, none of it seen by him in the game yet. What to look at,
 8. A curio's result is written once. 10. Quest marks show their reward. 11. No camera buttons in the sky. 12. Low light darkens the place before the figures (`TorchDark`). 13. Blinding Gas stuns (`OpenStuns`).
 
 ## What comes next, in this order
-1. **What the owner reports.** Always first.
-2. **The Mountain's five quests** are there. Check the remaining private Mountain scenery packs on the PC and await the owner's playthrough.
-3. Lairs and more rooms are made (30 December, `tools/artkit/lairs.py`, `rooms.py`), put under DD1's hard light the same evening (`harsh.py`; it needs `DD1_ROOMS`) and shown to the owner; they are installed once he has said yes. A DLL that knows `old_place` (31 December) goes with the older packs too; the new packs need a DLL that knows "lair". One older hall (`halls.py`) was relit as a sample; the others follow if he wants them. Then more halls, and the Sluice's own places.
-4. The brigands' attack on the town. DD1's rules still missing: trinkets for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`), experienced recruits
-   with trained skills and steel, a town that stands still when a quest did not count.
-5. The pilot's blows are there for all of DD2's heroes (30 December, `BlowRules.Skills`). Watch the first fight with a Plague Doctor or Runaway: is the flask seen twice?
-6. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY).
-7. The owner's later ideas: Haunting Memories, Faded Memory, DD2's shop supplies on curios, inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant.
+(So he was told on 1 January, 14:30.)
+1. **What the owner reports.** Always first. Some 500 points of PARITY are built and not confirmed by him in the game.
+2. **The last two of DD1's bosses in 3D**: the Brigand Pounder and the Drowned Crew, still DD1's flat drawings at their altars ("then you can do the other bosses too till all is done"). The way is that of the others
+   (`tools/figure3d`, `tools/dd3studio`), with the DD2 painting (`finish.py`) from the start.
+3. **Freezes in a fight.** His log of 31 December: five of 175 to 292 ms in one short quest, up to 442 ms on the loading page. `[hitch]` names who takes the time.
+4. **The brigands' attack on the town** (`plot_town_invasion_0`; DD1's map is read already, `town` has no zone in the mod, so the event never comes).
+5. **DD1's rules still missing**: experienced recruits with trained skills and steel; trinkets for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`).
+6. **The Mountain's fifth quest** borrows the first one's map, turned round. Its confession bosses were never measured in whole fights.
+7. **The Sluice**: the swine's sewer lost its 3D places on 25 December.
+8. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY). Then more halls.
+
+**His to decide** (told him the same day): DD2's bodies for whom an altar's boss calls (Wilbur, the Necromancer's skeletons; "I'd give them DD2's bodies unless you object"); the twenty rooms of 30 December (`tools/artkit/lairs.py`,
+`rooms.py`, `harsh.py`; shown, not installed; the new packs need a DLL that knows "lair", which the installed one does); double missions; the ending; later ideas: Haunting Memories, Faded Memory, DD2's shop supplies on curios,
+inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant, Vilhelm in DD2's style.
 
 Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrificial Host" show their name instead of a picture; plot quests' "trinket of rarity" rewards show "?"; the lit beacon's flame
 stands still; black shapes in front hide heroes at rest in some halls.
