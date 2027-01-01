@@ -11,7 +11,7 @@ namespace Run
     {
         static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
         static readonly System.Reflection.BindingFlags Any = (System.Reflection.BindingFlags)60;
-        static ActorBhv Who(string s) { var p = s.Split(':'); return ((List<ActorBhv>)typeof(Battle).GetField(p[0] == "foe" ? "against" : "shown", Any).GetValue(null))[p.Length > 1 ? int.Parse(p[1]) : 0]; }
+        static ActorBhv Who(string s) { var p = s.Split(':'); var all = (List<ActorBhv>)typeof(Battle).GetField(p[0] == "foe" ? "against" : "shown", Any).GetValue(null); return all[Math.Min(p.Length > 1 ? int.Parse(p[1]) : 0, all.Count - 1)]; }
         static Player Of(ActorBhv a) => Player.Of(Figures.Of(a).Now);
         static string Bundle(ActorBhv a) { var f = Figures.Of(a); return Figures.Art(f.cls) is { } at ? at.Bundle : Figures.Bundle(f.cls); }
         public static void States(string who) { var p = Of(Who(who)); foreach (var s in p.g.states) Console.WriteLine($"   {s.label}: {s.clip?.name} {s.clip?.length:0.00}s"); }

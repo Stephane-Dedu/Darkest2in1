@@ -82,6 +82,8 @@ namespace Run
                     case "bench": Bench.Go(a); break;   // fights by DD2's own rules, without pictures (bench.sh)
                     case "describe": foreach (var id in a) Rules.Describe(id); break;   // what the game writes about a skill, read by its own rules
                     case "speed": { var report = UnityEngine.Object.FindObjectOfType<SpeedReport>(); report.Save(); Console.WriteLine(File.ReadAllText(SpeedReport.File)); break; }   // the lasting speed report, as the mod writes it
+                    case "meter": if (v == "") Meter.Reset(); else Meter.Tell(a[0], a.Length > 1 ? I(a[1]) : 25); break;   // what the mod itself used since the last one, method by method (meter.sh)
+                    case "census": Census.Tell(v == "" ? 25 : I(v)); break;   // what the mod holds in the computer's memory, by who holds it
                     case "still": foreach (var c in UnityEngine.Object.FindObjectsOfType<Camera>()) c.enabled = false; break;   // pages only: the places keep their last picture
                     case "vilhelm": Sim.Flags.Vilhelm = true; if (ActorResources._locations != null) ActorResources._locations["crusader"] = ActorResources._locations["vestal"]; break;
                     // places=name[,cols]: where the party stands, every place of the region that could be there, both ways round

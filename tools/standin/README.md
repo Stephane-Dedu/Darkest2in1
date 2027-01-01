@@ -72,7 +72,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   `press=w` presses a key of the input system for a picture (walking and DD1's W; `key=` is for the pages). DD1's help cards stay away unless `HELP=1` stands before the run.
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)
 - fights: `fight[=seconds]`, `fightend`; `battles` before `go`: what the mod itself asks DD2 for is fought, by the enemies it asks for;
-  `foedo=index,DD1's skill[,hero]`, `foehurt=index`, `foedies=index`: DD2 tells of a foe's deed, a blow it takes, its end (what `DrawnFoes` shows); heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
+  `foedo=index,DD1's skill or its number[,hero]`, `foehurt=index`, `foedies=index`: DD2 tells of a foe's deed, a blow it takes, its end (what `DrawnFoes` shows); heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
 - blows (`Dd2/Blows.cs`): `blow=skill,who strikes,who is struck,hit|crit|kill|miss|block[+burn][+blight][,share[,the striker's clip[,the struck one's clip]]]` on DD2's own
   bodies (who = `hero:0`, `foe:0`; the 3D figures hear it too, and a monster may strike a hero with the name of one of DD1's skills: `blow=club_smack,foe:0,hero:1,hit,.3`); `states=who`, `clips=who[,word]`, `move=who,<state or file.fbx#clip>[,from]` find and hold their movements; `marks`, `skin=who`, `scars`, `wall` tell
   what the mod knows of marks, bodies and walls. `practice` before `fight`: figures of our own instead (`practice.py` in the art kit), `play=fighter|brute,<stance>`, `hit=skill,how,share`, `hit=burn|blight` (from somebody else)
@@ -122,7 +122,22 @@ hold: here all of them do, also those `patches.sh` cannot try.
   their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another
   (`fight film=1.5 fightend film=.6 fight film=3 shot=name`).
 
+## A change that must not change anything
+`STEADY=1` before a run (`native/Steady.cs`) makes the same orders give the same run: the clock, the dice, new names and the order in which
+background work is done do not depend on the machine any more. Two runs of one build then agree in every dot, every saved estate, every sound
+and the log.
+- `keep.sh <name> <folder with a built plugin>` joins that build to the stand-in and keeps it; `KEPT=<name>` before `go.sh`, `bot.sh` or `meter.sh` runs it.
+- `same.sh <name> <build> <build> <orders…>` runs the orders in both (`now` is the present one) and says what differs.
+- `rounds.sh keep <build>` records 33 tours through the whole mod (town, houses, sheets, quest map, roads, camps, curios, every kind of monster,
+  bosses, an altar, results, the pretend player) in about an hour and a half; `rounds.sh check <build> now [tour…]` runs them again in the present
+  build. Keep a build before a refactoring, check after every step. What is meant to look different is looked at, not waved through.
+- `SHOTS=<n>` lets `monkey` take a picture at every n-th click. `LOOK=<folder>`, `SAVEAS=<folder>`: where pictures and the saved estate go.
+
 ## What a frame costs
+`meter.sh <name> <orders…>` measures every method of the mod (7,000 of them): `meter` starts the count, `meter=<what>[,<lines>]` tells how much
+memory each asked for and how long it took a frame since then, the engine's share apart. `NEW=1` after a build. `census[=<lines>]` lists
+what the mod holds in memory, by the static field it hangs on.
+
 `prof.sh <name> <orders…>` records a run with `dotnet-trace` (its release for Linux goes in `tools/`), then
 `dotnet prof/bin/Release/net8.0/prof.dll /tmp/<name>.nettrace alloc|cpu <from s> <to s> <frames>` lists what the mod's own
 code used in each frame, by entry point, method and type. The engine's share is the stand-in's own and means nothing.

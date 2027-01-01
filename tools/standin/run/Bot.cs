@@ -40,6 +40,8 @@ namespace Run
             Tell("cannot embark: " + why); return false;
         }
         /// <summary>Clicks, drags and keys anywhere on the page: no page may fail, whatever is pressed.</summary>
+        /// <summary>SHOTS=n: a picture of the page after every n of them.</summary>
+        static readonly int Every = int.TryParse(Environment.GetEnvironmentVariable("SHOTS"), out int every) ? every : 0;
         public static void Monkey(int n, int seed)
         {
             dice = new System.Random(seed); Stage.Real = false; Ring.Begin ??= _ => Battle.Begin(); int back = 0, known = World.Failures.Count; var pages = new Dictionary<string, int>();
@@ -50,7 +52,7 @@ namespace Run
                 string page = D.Phase + (D.Phase == Phase.Hamlet ? " " + UiRoot.TownPage : ""); pages.TryGetValue(page, out int c); pages[page] = c + 1; int what = dice.Next(100); string did; float x = X(), y = Y();
                 if (what < 72) { did = $"click {x},{y}"; Play.Click(x, y); } else if (what < 84) { float a = X(), b = Y(); did = $"drag {x},{y} to {a},{b}"; Play.Drag(x, y, a, b); } else if (what < 90) { did = "right click"; Play.Click(x, y, 1); } else if (what < 94) { did = "wheel"; Loop.Inputs.Enqueue(new Loop.Input { type = EventType.ScrollWheel, delta = new Vector2(0, dice.Next(2) == 0 ? 3 : -3) }); Steps(1); }
                 else { var key = new[] { KeyCode.Escape, KeyCode.Return, KeyCode.Space, KeyCode.Tab, KeyCode.M }[dice.Next(5)]; did = "key " + key; Loop.Inputs.Enqueue(new Loop.Input { type = EventType.KeyDown, key = key }); Steps(1); }
-                Steps(dice.Next(6) == 0 ? 25 : 2); if (World.Failures.Count > known) { known = World.Failures.Count; Tell($"FAILED after {did} on {page}: {World.Failures.Last()}"); }
+                Steps(dice.Next(6) == 0 ? 25 : 2); if (Every > 0 && i % Every == 0) Stage.Shot($"monkey-{seed}-{i:000}"); if (World.Failures.Count > known) { known = World.Failures.Count; Tell($"FAILED after {did} on {page}: {World.Failures.Last()}"); }
                 if (D.Phase == Phase.Off) { back++; Troupe.Hosting = Troupe.Driving = false; D.EnterHamlet(2); E.OpeningRaidPending = false; CinematicPlayer.Queue.Clear(); CinematicPlayer._playing = null; if (S.Save.Expedition != null && D.Phase == Phase.Recovery) D.ResumeExpedition(); Steps(30); }
                 if (CinematicPlayer.Active) { CinematicPlayer.Queue.Clear(); CinematicPlayer._playing = null; }
             }
