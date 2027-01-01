@@ -4,13 +4,13 @@ Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten
 in `tools/handoff_history.md`.
 
 ## First: a refactor stands half done (1 January, 19:35)
-Branch **`claude/refactor`**, seven commits on `claude/bosses-3d` (`828df3b`). His order of 14:39: keep every feature, no bugs, no loss of data; faster and better built; then a build in which only the Hamlet can be played.
-He had it stopped for this handoff. It compiles and passes the suites; **it was compared with the old build in one tour of 33 and is not installed.** Go on in this order:
-1. Make `rounds.sh` independent of how long loading takes, record the old build again, run all tours (MODLOG, last entry, "Open"). Explain the `.bak` of `bosses1`.
-2. Measure before and after (`meter.sh`), look at bosses, altar, drawn monsters and results by eye.
-3. Then the rest: `EstateStage` and `HamletStage.Painted` share about 150 lines; large classes only where it pays; fewer allocations on the results page (147 KB a frame) and the map.
-4. The Hamlet-only build, as a switch of the build (`Ui/CampaignMenu.cs` adds "The Hamlet" to DD2's main menu).
-5. MODLOG, PARITY, an ADR; ask him before installing.
+Branch **`claude/refactor`**, commits on `claude/bosses-3d` (`828df3b`). His order of 14:39: keep every feature, no bugs, no loss of data; faster and better built; then a build in which only the Hamlet can be played.
+**Its first half is installed since 1 January, 21:00: `1.0.0+00ce3af`** ("can you push and install evertyhing"); way back `<file>.343199c-rollback`. All 33 tours ran without a failure and the long campaign saves the same byte for byte
+(MODLOG, last entry, also on how to compare builds that load for different times). He has not played it yet. Go on in this order:
+1. His next log: frame times against MODLOG's numbers of 14:40, `[hitch]`, `[patch] .. not applied`.
+2. The rest of the refactor, only where it pays: `EstateStage` and `HamletStage.Painted` share about 150 lines; large classes; fewer allocations on the results page (147 KB a frame) and the map.
+3. The Hamlet-only build, as a switch of the build (`Ui/CampaignMenu.cs` adds "The Hamlet" to DD2's main menu). Not started.
+4. MODLOG, PARITY, an ADR; ask him before installing.
 
 ## Now (1 January)
 Carry on without asking, commit and push often, install only while the game is closed and after his yes.

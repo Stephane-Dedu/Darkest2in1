@@ -14464,3 +14464,13 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - Before the refactor in his game (14:40, `343199c`), to compare with: coast fight 13.5 ms a frame (5.96 of it bosses' shaping), city fight 11.0, road 8.5, Hamlet 8.4; 42 frames over .12 s; about 100 MB more memory after each fight; combat warm-up 4.8 s.
 - Core 2,309 of 2,309, Ui 274 of 275 (`where.exe`). Patches under Mono: 113 applied, 12 it cannot try; 25 fewer than before (134 and 16), all of them of the removed test pages.
 - Open: `rounds.sh check` cannot compare dot by dot yet, because the new build loads for .4 s longer on the stand-in's clock and everything after it is at another moment (the clock has to be set to a round number after the loading, `run/Stage.cs`, `Until`). In the tour `bosses1` the estate at the end is the same, its `.bak` is of an earlier moment; not explained.
+
+## 1 January 2027, 21:00 · Installed: `1.0.0+00ce3af`, the refactor's first half (branch claude/refactor)
+
+- His word, 19:42: "can you push and install evertyhing". Game closed, the four plugin files, checked against their checksums. No data file, pack or setting changed. Way back: `<file>.343199c-rollback` beside them. Not seen in the game yet.
+- All 33 tours ran in the new build: no failure, no new warning or error in any log. Pictures differ where flames, smoke and breathing stand at another moment.
+- **The .4 s are the whole difference in the long campaign.** `robot2` went another way in the new build. The old build, begun .4 s later (`wait=.4` before `bot=`), goes that same way: its saves are byte for byte those of the new one. `bosses1` begun .4 s later: all but a few dots the same (3 % at most, .05 % of them visibly).
+- So two builds that load for different times can be compared already: record the old one with `wait=.4` put before the tour's orders (after `home=town`). A clock set to a round number after loading would do it for good.
+- **The `.bak` is explained**: `SaveWriter` writes on a thread of its own and leaves out a text that a newer one has overtaken, so which save the `.bak` holds depends on the thread. The same in the old build (not touched); in `bosses3` it is the other way round.
+- `UpdateTally` (on in his settings) fits 12 of its 20 methods under Mono; the other eight refuse an empty patch too. In the game look for `[patch] UpdateTally not applied`.
+- Not measured yet: what the refactor gains in the game. His next log tells, against the numbers in the entry before.
