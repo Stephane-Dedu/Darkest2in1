@@ -95,10 +95,6 @@ public sealed class Estate
         return true;
     }
 
-    public bool HasUpgrade(string treeId, string code) => Upgrades.Contains(treeId + ":" + code);
-
-    public bool IsToggled(string toggle) => Toggles.TryGetValue(toggle, out var on) && on;
-
     /// <summary>
     /// A fresh seed for the next random event. The counter lives in the save, so a reloaded estate keeps
     /// producing the same sequence and players can't reroll by reloading.

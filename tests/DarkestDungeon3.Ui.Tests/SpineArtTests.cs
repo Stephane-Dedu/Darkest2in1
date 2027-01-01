@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -9,13 +8,16 @@ namespace DarkestDungeon3.Ui.Tests;
 
 public class SpineArtTests
 {
+    // All of a building but what is only seen under the mouse, and its smoke.
+    private static bool Idle(string slot) => slot != "active" && !slot.StartsWith("smoke", StringComparison.Ordinal);
+
     [Fact]
     public void FirstRequestQueuesTheBakeAndUnityApisStayOnThePumpThread()
     {
         Texture2D.ApiThreads.Clear();
-        var folder = TownLayout.ArtFolder(Dd1TestInstall.Find(), "stage_coach", true, 0);
+        var folder = Dd1TestInstall.Find().PathOf("fx", "town_stage_coach_level01");
         const string variant = "test-idle";
-        var first = SpineArt.Get(folder, variant, s => TownLayout.IdleSlot(s.Name));
+        var first = SpineArt.Get(folder, variant, s => Idle(s.Name));
         Assert.Null(first);
         Assert.Empty(Texture2D.ApiThreads); // no synchronous native decode/raster/upload in OnGUI
         var pump = typeof(SpineArt).GetMethod("Update");
@@ -25,7 +27,7 @@ public class SpineArtTests
         while (picture == null && watch.Elapsed.TotalSeconds < 10)
         {
             pump.Invoke(null, null);
-            picture = SpineArt.Get(folder, variant, s => TownLayout.IdleSlot(s.Name));
+            picture = SpineArt.Get(folder, variant, s => Idle(s.Name));
             if (picture == null) Thread.Sleep(2);
         }
         Assert.NotNull(picture);

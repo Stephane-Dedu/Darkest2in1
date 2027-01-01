@@ -5,7 +5,6 @@ using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
-using DarkestDungeon3.Ui;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -63,8 +62,7 @@ internal sealed partial class ExpeditionViewStage
 
     internal static bool Paints(string region)
     {
-        bool wanted = Plugin.PaintedScenery?.Value == true && Plugin.Expedition3D?.Value == true
-            && !CrawlSceneryCheck.UsesPaintings;
+        bool wanted = Plugin.PaintedScenery?.Value == true && Plugin.Expedition3D?.Value == true;
         if (_paintsWanted != wanted) PaintsKnown.Clear();
         _paintsWanted = wanted;
         if (region == null || !wanted) return false;
@@ -205,11 +203,11 @@ internal sealed partial class ExpeditionViewStage
         {
             string file = material.BaseColor;
             if (file == null || pictures.ContainsKey(file)) continue;
-            if (PackFiles.Length(file) is < 0 or > 32L << 20 || pictures.Count >= 20)
+            if (PackFiles.Length(file) is < 0 or > 32L << 20 || pictures.Count >= MaxPictures)
                 throw new InvalidDataException("Painted picture missing or over budget: " + Path.GetFileName(file));
             var page = pictures[file] = SharedPaints.Hold(file);
             if (page.Read(file)) own += page.Bytes;
-            if ((unpacked += page.Bytes) > 400L << 20)
+            if ((unpacked += page.Bytes) > MaxUnpacked)
                 throw new InvalidDataException("Painted scene exceeds its texture budget");
         }
         var shapes = new List<(Vector3[], Vector2[])>(model.Primitives.Count);

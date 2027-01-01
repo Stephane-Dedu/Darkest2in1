@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
-using DarkestDungeon3.Ui;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.Rendering;
@@ -18,20 +17,16 @@ internal sealed partial class HamletStage : MonoBehaviour
 {
     private bool _painted;
     public static HamletStage Instance { get; private set; }
-    private static bool? _previewMotion;
-    public static bool MotionEnabled => _previewMotion ?? Plugin.HamletCameraMotion.Value;
+    public static bool MotionEnabled => Plugin.HamletCameraMotion.Value;
     public static void SetMotion(bool value)
     {
-        if (HamletPreview.OwnsSession) _previewMotion=value; else Plugin.HamletCameraMotion.Value=value;
+        Plugin.HamletCameraMotion.Value=value;
         Instance?.ApplyMotion();
     }
     public static readonly string[] Services = { "tavern", "stage_coach", "sanitarium", "graveyard", "abbey", "guild", "nomad_wagon", "blacksmith", "camping_trainer", "statue" };
     /// <summary>The buildings that stand in this town. The Academy has a house only in the painted one.</summary>
     public IReadOnlyList<string> Houses { get; private set; } = Services;
-    internal static void EndPreview() => _previewMotion=null;
     internal void Retry() { Clear(); Failure=null; }
-
-    private const string Common = "Assets/Data/Biome/Common/Map/NodeTiles/";
     private const string Models = "Assets/Art/Models/Environments/Common/Models/Nodes/";
     private const string Valley = "Assets/Data/Biome/ValleyCommon/Map/";
     private const string PaintTemplate = Models + "inn_lvl_03_prefab.prefab";
@@ -118,33 +113,11 @@ internal sealed partial class HamletStage : MonoBehaviour
     public string Failure { get; private set; }
     public bool Ready => _rendered && _buildings.Count == Houses.Count && Failure == null;
     public Texture Texture => _texture;
-    internal Texture GroundPaintTexture => BaseTexture(_groundMaterial);
-    internal string SurfaceShaderName => _groundMaterial?.shader.name;
-    internal bool OpaqueHiddenBackings => _root!=null && _root.GetComponentsInChildren<MeshRenderer>()
-        .SelectMany(r=>r.sharedMaterials).Any(m=>m!=null && m.name.Contains("Hidden native road backing") && m.HasProperty("_Color") && m.GetColor("_Color").a>0);
-    internal bool HasResources
-    {
-        get
-        {
-            if (!(_root != null) && _assets.Count == 0 && !_terrainAsset.IsValid() && !_earthAsset.IsValid()
-                && !_rockAsset.IsValid() && !_wallAsset.IsValid() && !_grassAsset.IsValid() && !_grassTuftAsset.IsValid()
-                && _details.Count == 0 && _packTask == null && _pack == null && !_surfaceShaderAsset.IsValid()
-                && !(_texture != null) && !(_groundMesh != null) && !(_groundMaterial != null))
-                return _modelTask != null;
-            return true;
-        }
-    }
-    internal bool Parked => _parked;
-    internal bool Rendering => _camera != null && _camera.isActiveAndEnabled;
 
     internal string ShownPlace =>
         !_painted || !Ready || _parked || _lease.Activity(Time.frameCount) != HamletSceneActivity.Render ? null : "hamlet";
-    internal bool FacetedServices => _buildings.Count==Houses.Count && _buildings.All(b=>b.Renderers.Any(r=>_facetTints.ContainsKey(r)));
-    internal int MistBands => _root==null?0:_root.GetComponentsInChildren<MeshRenderer>().Count(r=>r.name=="Hamlet distant mist band");
     internal Vector2 Pan => _pan;
     internal float Zoom => _zoom;
-    internal Vector3 CameraPosition => _camera!=null?_camera.transform.localPosition:Vector3.zero;
-    internal bool SmokePlaying => _root!=null && _root.GetComponentsInChildren<ParticleSystem>().Any(p=>p.isPlaying);
 
     private void Awake()
     {

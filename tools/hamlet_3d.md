@@ -668,6 +668,8 @@ moves the camera. Navigation, roster/footer and modal overlays block world input
 Quest selection retains the town without rendering. Leaving the town/selector flow releases the stage after
 three unused frames. Returning from actual expedition results prewarms before the town becomes visible.
 
+(The start arguments `-dd3-…` were taken out of the mod on 1 January 2027, with the test pages behind them; `tools/standin` shows and checks the same without the game. They last worked in commit 828df3b.)
+
 For native QA, launch with debug keys enabled and `-dd3-hamlet3d-preview -dd3-hamlet3d-check`.
 The fixture uses an unsaved campaign, selects no estate path, suppresses persistence only for that object
 and blocks real expedition embark. It injects IMGUI events without desktop input: ten service clicks and

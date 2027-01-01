@@ -80,20 +80,6 @@ internal static partial class Gui
         if (tex != null) GUI.DrawTexture(r, tex, mode);
     }
 
-    public static void Title(Rect r, string text) => Text(r, text, 34, Gold, heading: true);
-    public static void Label(Rect r, string text) => Text(r, text, 24, Parchment);
-    public static void Small(Rect r, string text) => Text(r, text, 20, Dim);
-
-    public static bool Button(Rect r, string text, bool enabled = true)
-    {
-        bool old = GUI.enabled;
-        GUI.enabled = enabled;
-        bool clicked = GUI.Button(r, text, _button);
-        ButtonSounds.Note(r, clicked, null, null);
-        GUI.enabled = old;
-        return clicked;
-    }
-
     public static void Bar(Rect r, float fraction, Color fg)
     {
         Fill(r, new Color(0, 0, 0, 0.7f));
@@ -102,8 +88,6 @@ internal static partial class Gui
 
     /// <summary>A number for display, in the invariant culture (the player's locale may use separators DD1's fonts lack).</summary>
     public static string Num(float value, string format = "0.#") => value.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
-
-    public static string Colour(string text, Color c) => $"<color=#{ColorUtility.ToHtmlStringRGB(c)}>{text}</color>";
 
     // ---- DD1 look ----
 

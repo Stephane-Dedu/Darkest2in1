@@ -23,7 +23,6 @@ internal sealed partial class HamletUi
     private readonly ActivityLogUi _activityLog = new();
 
     public bool WantsEmbark;
-    internal string PreviewBuilding => _panel == Panel.Town ? null : _building;
     /// <summary>The house whose page is open, or null in the street.</summary>
     internal string OpenHouse => _panel == Panel.Town ? null : _building ?? "";
     internal bool OptionsOpen => _regionsOpen;

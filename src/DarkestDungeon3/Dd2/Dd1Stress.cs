@@ -52,7 +52,6 @@ internal static partial class Dd1Stress
         return state.Copy();
     }
     internal static string NameOf(uint guid) => Actors.TryGetValue(guid,out var known) ? known.Hero.Name : null;
-    internal static string DeathCause(ActorInstance actor) => Owns(actor) ? Actors[actor.ActorGuid].Death : null;
     internal static string DeathCause(uint guid) => Actors.TryGetValue(guid,out var binding) ? binding.Death : null;
     internal static string Trait(ActorInstance actor) => Owns(actor) ? Actors[actor.ActorGuid].State.TraitId : null;
 

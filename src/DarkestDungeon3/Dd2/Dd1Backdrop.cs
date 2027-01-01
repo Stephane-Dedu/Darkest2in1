@@ -66,7 +66,7 @@ internal static class Dd1Backdrop
         if (!WantsSnapshot) return false;
         var view = ExpeditionViewStage.Instance;
         if (view is null || !view.WaitingForBattleScene(driver)) return true;
-        float patience = view.TextureFor(driver?.Expedition) == null ? 8f : 1.5f;
+        float patience = view.TextureFor(driver?.Expedition) == null ? SceneLoadWait : 1.5f;
         if (_startedAt >= 0f) return Time.unscaledTime - _startedAt >= patience;
         return false;
     }

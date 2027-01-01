@@ -8,7 +8,6 @@ namespace DarkestDungeon3.Core.Dungeon;
 public static class GatePassage
 {
     private const float RoomAhead = 9.7f, RoomBehind = 10.2f, HallAhead = 12.4f, HallBehind = 7f;
-    public const float WallHalf = 2.5f;
     private const float Sprint = 10.5f, Push = 26f, TurnSeconds = 0.14f;
     public const float ArriveSeconds = 1f;
     private const float StandSeconds = 0.95f, HallRunIn = 5f, RoomRunIn = 4.6f;
@@ -64,12 +63,12 @@ public static class GatePassage
     public static float X(ExpeditionViewPack.Scene scene, int squares, bool ahead)
     {
         if (!scene.IsHall) return scene.Start + (ahead ? RoomAhead : -RoomBehind);
-        if (!ahead) return scene.ViewX(0, squares, reverse: false, 360f) - 7f;
+        if (!ahead) return scene.ViewX(0, squares, reverse: false, 360f) - HallBehind;
         return scene.ViewX(squares - 1, squares, reverse: false, -360f) + HallAhead;
     }
 
     public static float Cover(bool hall, bool ahead) => !hall || ahead ? 0.7f : 0.4f;
-    public static float LeaveSeconds(float way) => 0.55f + 0.05f * Math.Abs(way);
+    public static float LeaveSeconds(float way) => 0.55f + HoldSeconds * Math.Abs(way);
 
     public static (float View, float Party) Leave(float seconds, float way, float lead, float pace)
     {
@@ -79,23 +78,23 @@ public static class GatePassage
         float item = lead * (1f - Ease(t / 0.35f)) + way * (float)Math.Pow(part, 2.4);
         float run = way < 0f ? Math.Max(0f, t - TurnSeconds) : t;
         float from = way < 0f ? 0f : Math.Max(0f, Math.Min(Sprint, pace));
-        float gain = Math.Min(run, (Sprint - from) / 26f);
-        float party = from * gain + 26f * gain * gain / 2f + Sprint * (run - gain);
+        float gain = Math.Min(run, (Sprint - from) / Push);
+        float party = from * gain + Push * gain * gain / 2f + Sprint * (run - gain);
         return (View: item, Party: way < 0f ? -party : party);
     }
 
     public static (float View, float Party) Arrive(float seconds, float way, bool hall)
     {
-        float left = 1f - Math.Max(0f, Math.Min(1f, seconds / 1f));
+        float left = 1f - Math.Max(0f, Math.Min(1f, seconds / ArriveSeconds));
         float run = 1f - Math.Max(0f, Math.Min(1f, seconds / StandSeconds));
         return (View: (-(way - Cover(hall, ahead: false))) * left * left * left,
-            Party: (-(hall ? 5f : RoomRunIn)) * run * run);
+            Party: (-(hall ? HallRunIn : RoomRunIn)) * run * run);
     }
 
     public static float ArrivingPace(float seconds, bool hall)
     {
         float run = 1f - Math.Max(0f, Math.Min(1f, seconds / StandSeconds));
-        if (!(seconds < 0f)) return 2f * (hall ? 5f : RoomRunIn) * run / StandSeconds;
+        if (!(seconds < 0f)) return 2f * (hall ? HallRunIn : RoomRunIn) * run / StandSeconds;
         return 0f;
     }
 

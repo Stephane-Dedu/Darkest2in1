@@ -17,7 +17,7 @@ public static class ExpeditionPassage
     {
         float t = Math.Max(0, Math.Min(1, progress));
         if (arriving) t = 1 - t;
-        return (-84 * Ease(t / .70f), Ease((t - .15f) / .85f));
+        return (-84 * Ease(t / ArrivalSeconds), Ease((t - .15f) / .85f));
     }
 
     // The side-on crawl faces forward in both directions. Reflect the scenery about the

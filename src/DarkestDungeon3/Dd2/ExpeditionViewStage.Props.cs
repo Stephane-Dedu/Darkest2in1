@@ -84,14 +84,10 @@ internal sealed partial class ExpeditionViewStage
 
     /// <summary>Whether the painted places show this curio as an object of their own: then nobody needs its painting.</summary>
     internal static bool HasProp(string curio) =>
-        Instance is { _painted: true } && !PaintingsWanted && PropIndex?.Curio(curio, SpriteOf(curio)) != null;
-
-    // The tools that check the curios' paintings go on doing so.
-    private static bool PaintingsWanted =>
-        Ui.CrawlSceneryCheck.UsesPaintings || Ui.CurioPreview.Active || Ui.CurioDesignPreview.Active;
+        Instance is { _painted: true } && PropIndex?.Curio(curio, SpriteOf(curio)) != null;
 
     /// <summary>Whether all that stands in the first place is there to be drawn.</summary>
-    internal bool PropsReady(ExpeditionState exp) => !_painted || PaintingsWanted || _propIndexRead is { IsCompleted: true } && (PropIndex == null
+    internal bool PropsReady(ExpeditionState exp) => !_painted || _propIndexRead is { IsCompleted: true } && (PropIndex == null
         || ReferenceEquals(_standsFor, exp)
         && _standing.All(stand => _props.TryGetValue(stand, out var prop) && (prop.Failed || prop.Picture != null)));
 
@@ -146,7 +142,7 @@ internal sealed partial class ExpeditionViewStage
 
     private void TickProps(ExpeditionState exp, bool hurry)
     {
-        if (!_painted || _catalog == null || exp?.Map == null || PaintingsWanted || PropIndex is not { } index) return;
+        if (!_painted || _catalog == null || exp?.Map == null || PropIndex is not { } index) return;
         int mark = SceneStands.Mark(exp);
         if (!ReferenceEquals(exp, _standsFor) || mark != _standsMark)
         {

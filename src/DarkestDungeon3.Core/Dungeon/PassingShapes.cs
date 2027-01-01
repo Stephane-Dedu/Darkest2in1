@@ -14,7 +14,7 @@ public static class PassingShapes
         if (shapes < 1 || !(to >= from) || float.IsInfinity(to - from)) return along;
         int roll = 0;
         int last = -1;
-        for (float x = from + First + Next() * 5f; x <= to + 5f; x += 8f + Next() * 5f)
+        for (float x = from + First + Next() * Spread; x <= to + Beyond; x += Apart + Next() * Spread)
         {
             if (along.Count >= 32) break;
             int shape = shapes != 1 ? (last < 0 ? ((int)(Next() * (float)shapes))
@@ -25,7 +25,7 @@ public static class PassingShapes
         float Next() => Hash(seed, corridor * 31 + roll++);
     }
 
-    public static float ScreenX(float x, float view) => 600f + (x - view) * 245f;
+    public static float ScreenX(float x, float view) => 600f + (x - view) * PixelsPerUnit;
 
     public static bool InView(float x, float view)
     {

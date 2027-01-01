@@ -118,6 +118,8 @@ layout validation and atlas playback. UI tests link the real effect loader and c
 one upload per frame, main-thread Unity calls, invalid dimensions, stale workers and cleanup/re-entry. The
 test shim checks scheduling, not GPU rendering.
 
+(The start arguments `-dd3-…` were taken out of the mod on 1 January 2027, with the test pages behind them; `tools/standin` shows and checks the same without the game. They last worked in commit 828df3b.)
+
 `-dd3-expedition-check` opens the existing unsaved preview and dispatches real IMGUI events without desktop
 input. It requires the private map and all six effect IDs, then checks fixed actual quest rectangles, mid-flight
 retarget/reversal, both paired-area directions, painted rollback/resource release/reload, provisioning cleanup

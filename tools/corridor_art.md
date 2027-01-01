@@ -270,6 +270,8 @@ precision, native both-entrance visits or the separate battle-return fixture.
 
 ## Native depth layers, round244, October 14, 2026
 
+(Nothing has shown them since the corridors went 3D; `CorridorDepthArt` and `PrivateCorridorLayers` were taken out on 1 January 2027.)
+
 The v05 corridor pass keeps the extracted DD2 meshes, painted textures, native UVs and
 round240 stage camera. DD1's separate backdrop/middle/wall composition is the reference
 for movement and hero readability. The 24 canonical 4096x768 PNGs remain complete fallback
@@ -355,6 +357,8 @@ and applies the room manifest's environment scale. Assets and QA evidence stay i
 python -m unittest discover -s tests -p scenery_camera_test.py
 blender -b --python-exit-code 1 --python tools/verify_scenery_camera.py -- <private-kit>
 ```
+
+(The start arguments `-dd3-…` were taken out of the mod on 1 January 2027, with the test pages behind them; `tools/standin` shows and checks the same without the game. They last worked in commit 828df3b.)
 
 `-dd3-crawl-motion-check` is a separate unsaved native fixture. It walks ordinary map routes through
 six empty squares, stops and reverses in each region, with real hero models. Every frame checks the

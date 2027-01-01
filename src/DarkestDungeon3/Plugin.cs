@@ -22,7 +22,6 @@ public class Plugin : BaseUnityPlugin
     internal static GamePathSetting Dd1Path;
     internal static GamePathSetting NativeRoomSceneryPath;
     internal static GamePathSetting ExpeditionArtPath;
-    internal static GamePathSetting HamletArtPath;
     internal static GamePathSetting PaintedSceneryPath;
     internal static ConfigEntry<bool> HamletCameraMotion;
     internal static ConfigEntry<bool> Expedition3D;
@@ -60,8 +59,6 @@ public class Plugin : BaseUnityPlugin
             "Optional private DD2 scenery pack: dd2_city-arena-01.png for rooms, dd2_city-corridor-01.png for halls; up to 12 of each per region. Empty disables it. Missing/invalid art retains existing scenery."));
         ExpeditionArtPath = new GamePathSetting(Config.Bind("Paths", "ExpeditionArtFolder", "PrivateExpeditionArt",
             "Private expedition selector artwork. The standard3D view uses map3d.png, map3d.json and optional vfx/. Missing or invalid3D inputs use the painted recovery map."));
-        HamletArtPath = new GamePathSetting(Config.Bind("Paths", "HamletArtFolder", "PrivateHamletArt",
-            "Optional painted recovery scene and building masks, prepared with tools/prepare_hamlet_art.py. The standard Hamlet uses installed DD2 scenery and NativeRoomSceneryFolder/HamletModels."));
         PaintedSceneryPath = new GamePathSetting(base.Config.Bind("Paths", "PaintedSceneryFolder", "",
             "Private painted 3D scenery packs, one folder per region (dd2_city, dd2_forest, dd2_farm, dd2_coast), made with tools/painted_scenery. Empty: data/expedition-painted beside the plugin. A region without a pack keeps its earlier scenery."));
         Expedition3D = Config.Bind("Look", "Expedition3D", true,
@@ -145,7 +142,7 @@ public class Plugin : BaseUnityPlugin
             host.AddComponent<Dd2.ExportedBoss>();   // F1: the exported-model test fight
         }
 
-        Session.BeginLoad(Dd1Path.Value, Path.GetDirectoryName(Info.Location), Application.streamingAssetsPath, HamletArtPath.Value);
+        Session.BeginLoad(Dd1Path.Value, Path.GetDirectoryName(Info.Location), Application.streamingAssetsPath);
         Log.LogInfo($"{Name} {Version} loaded");
     }
 }

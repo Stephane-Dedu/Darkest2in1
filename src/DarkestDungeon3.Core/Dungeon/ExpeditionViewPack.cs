@@ -16,7 +16,6 @@ public sealed class ExpeditionViewPack
     private static readonly string[] Roles = { "any", "battle", "boss", "entrance", "lair", "quiet", "treasure" };
     private readonly Scene[] _halls;
     private readonly Dictionary<string, Scene[]> _rooms;
-    public const float RoadFrom = -6f, RoadTo = 12f;
 
     public bool Painted { get; }
 

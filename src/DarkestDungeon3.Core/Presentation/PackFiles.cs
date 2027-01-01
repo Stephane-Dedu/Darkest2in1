@@ -85,17 +85,17 @@ public static class PackFiles
     private static Volumes ReadIndex(string folder, FileInfo first)
     {
         using var file = first.OpenRead();
-        var head = new byte[16];
+        var head = new byte[HeaderBytes];
         Fill(file, head);
         int indexBytes = BitConverter.ToInt32(head, 8);
         int volumeBytes = BitConverter.ToInt32(head, 12);
         if (head[0] != 68 || head[1] != 68 || head[2] != 51 || head[3] != 86 || BitConverter.ToInt32(head, 4) != 1
-            || indexBytes < 2 || indexBytes > MaxIndexBytes || volumeBytes < 16 + indexBytes)
+            || indexBytes < 2 || indexBytes > MaxIndexBytes || volumeBytes < HeaderBytes + indexBytes)
             throw new InvalidDataException("Not a scenery pack volume: " + first.Name);
         var index = new byte[indexBytes];
         Fill(file, index);
         var volumes = new Volumes { Base = folder, Written = first.LastWriteTimeUtc, FirstLength = first.Length,
-            VolumeBytes = volumeBytes, DataStart = 16 + indexBytes };
+            VolumeBytes = volumeBytes, DataStart = HeaderBytes + indexBytes };
         foreach (var item in JArray.Parse(Encoding.UTF8.GetString(index)))
         {
             string name = (string)item[0];

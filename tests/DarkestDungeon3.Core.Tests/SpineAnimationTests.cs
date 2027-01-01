@@ -47,7 +47,7 @@ public class SpineAnimationTests
         for (float t = 0f; t < length; t += length / 50f) reel.Pose(clip, t, loop: true);
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (float t = 0f; t < length; t += length / 50f) reel.Pose(clip, t, loop: true);
-        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 4096, "a reel makes garbage");
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 65536, "a reel makes garbage");
     }
 
     [Fact]

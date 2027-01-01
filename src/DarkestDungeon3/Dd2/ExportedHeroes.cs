@@ -192,11 +192,6 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     internal bool Ready { get; private set; }
     internal string SampledClip { get; private set; }
     internal float SampledTime { get; private set; }
-    internal bool FlameVisible => _flame?.Visible==true;
-    internal int FlameParticles => _flame?.ParticleCount ?? 0;
-    internal bool FlameMaterialReady => _flame?.MaterialReady==true;
-    internal bool NativeWalkReady => _walk!=null;
-    internal bool BorrowedCastRim => _renderers.Any(r => r!=null && (r.sharedMaterial.IsKeywordEnabled("_RIM") || r.sharedMaterial.IsKeywordEnabled("_SOFT_RIM")));
     internal int SampledFrame { get; private set; }
     internal float BodyHeight => _root != null ? _root.transform.TransformVector(Vector3.up*_bodyHeight).magnitude : 0;
     private GameObject _root;
@@ -415,7 +410,6 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         if (struck) LetFlame(changed ? 0f : _flowed, since, total, _combat?.CurrentSkillPresentation?.TargetActors);
         _flowed = since;
         SampledFrame = Time.frameCount;
-        if (SoulsHeroClasses.Checking) Ui.VilhelmCombatCheck.ObserveModel(this);
     }
 
     private string _splitOf, _posed;

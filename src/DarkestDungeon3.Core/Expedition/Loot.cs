@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dd1;
 using Newtonsoft.Json.Linq;
 
@@ -167,15 +166,4 @@ public sealed class LootTables
                 break;
         }
     }
-}
-
-/// <summary>Gem sale values in gold (DD1 gems are sold on return; inventory files give their value).</summary>
-public static class LootValue
-{
-    public static int GoldValue(LootDrop drop, ItemCatalog items) =>
-        drop.Type == "gold" ? drop.Amount
-        : drop.Type == "gem" ? (items.Get(drop.Id)?.SellPrice ?? 0) * drop.Amount
-        : 0;
-
-    public static bool IsHeirloom(LootDrop d) => d.Type == "heirloom" && Currency.Heirlooms.Contains(d.Id);
 }

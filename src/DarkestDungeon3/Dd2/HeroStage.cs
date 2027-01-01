@@ -113,27 +113,6 @@ internal sealed class HeroStage : MonoBehaviour
             if (hero.guid == guid && PresentationReady(hero.actor)) return true;
         return false;
     }
-    /// <summary>QA fixtures: the art mode a hero's stage model shows now, or null.</summary>
-    internal string DrawnForm(uint guid)
-    {
-        var actor = _heroes.FirstOrDefault(h => h.guid == guid).actor;
-        if (actor == null || actor.IsLoading) return null;
-        int index = ArtModeIndex(actor);
-        return index >= 0 && index < actor.GetNumModes() ? actor.GetIdForMode(index) : null;
-    }
-    // Sample the two ankles relative to the slot so that camera and actor translation cancel out.
-    internal bool TryMeasureStride(uint guid, out Vector3 ankles)
-    {
-        ankles = Vector3.zero;
-        var hero = _heroes.Find(h => h.guid == guid);
-        if (!PresentationReady(hero.actor) || !_motion.ContainsKey(hero.actor)) return false;
-        var bones = HeroBones.Find(hero.actor.GetComponentsInChildren<Transform>());
-        if (!bones.HasValue) return false;
-        var rig = bones.Value;
-        ankles = hero.slot.InverseTransformPoint(rig.LeftAnkle.position)
-            - hero.slot.InverseTransformPoint(rig.RightAnkle.position);
-        return true;
-    }
 
     private bool PresentationReady(ActorBhv actor) => actor != null && !actor.IsLoading && _shown.Contains(actor)
         && (!SoulsHeroClasses.IsVilhelm(actor) || actor.GetComponent<ExportedHeroModel>() is { Ready: true })
@@ -891,7 +870,6 @@ internal sealed class HeroStage : MonoBehaviour
         _checked = true;
         _checkedFrame = Time.frameCount;
         RendersBlack = visible < Seen;
-        if (RendersBlack) ReportUnseen();
         if (RendersBlack && !_combatPoseFailed && Plugin.HeroModelPose.Value != "neutral")
         {
             // The combat pose drew nothing: spawn the party again in the road pose before giving up on the models.
@@ -930,19 +908,5 @@ internal sealed class HeroStage : MonoBehaviour
         int visible = 0;
         foreach (var point in _glance.GetPixels32()) if (point.a > 20) visible++;
         return visible;
-    }
-
-    /// <summary>QA fixtures: say what each model that did not show up looks like to Unity.</summary>
-    private void ReportUnseen()
-    {
-        if (!Ui.CrawlSceneryCheck.OwnsSession) return;
-        foreach (var (_, slot, actor) in _heroes)
-        {
-            if (actor == null || slot == null) continue;
-            var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
-            if (body == null) continue;
-            Plugin.Log.LogInfo($"[stage check] {actor.GetActorGuid()} layer={body.gameObject.layer}, active={body.gameObject.activeInHierarchy}, enabled={body.enabled}, hidden={body.forceRenderingOff}, body={body.bounds}, viewport={_camera.WorldToViewportPoint(body.bounds.center)}, shader={body.sharedMaterial?.shader?.name}, camera mask={_camera.cullingMask}");
-        }
     }
 }

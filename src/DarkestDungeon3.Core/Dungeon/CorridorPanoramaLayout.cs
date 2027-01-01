@@ -42,14 +42,6 @@ public static class CorridorPanoramaLayout
         return new PanoramaCrop((w - 1920) * Clamp(progress) / w, (h - top - 720) / h, 1920 / w, 720 / h);
     }
 
-    // Native passes are registered at the centre of the hall. Distant silhouettes
-    // travel less, while ground/walls and their fire emitters retain the original pan.
-    public static float LayerProgress(float progress, int layer)
-    {
-        float travel = layer == 0 ? .18f : layer == 1 ? .48f : 1f;
-        return .5f + (Clamp(progress) - .5f) * travel;
-    }
-
     private static float Clamp(float value) => Math.Max(0, Math.Min(1, value));
 }
 

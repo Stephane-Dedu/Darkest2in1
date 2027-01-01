@@ -6,7 +6,6 @@ namespace DarkestDungeon3.Core.Dungeon;
 public sealed class ExpeditionViewFrames
 {
     private (ExpeditionState Expedition, bool Room, int Id, float X, float Focus, int SurfaceFrame)? _request, _finished;
-    private const int CampId = -2;
 
     public bool AtCamp { get; set; }
 

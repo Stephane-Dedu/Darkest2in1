@@ -26,11 +26,6 @@ internal sealed class VilhelmBlackflame : IDisposable
     private static IResourceLocation _templateLocation;
     private float _weight, _size, _rises;
     private Vector3 _centre;
-    internal bool Visible => _weight>.01f;
-    internal int ParticleCount => (_particles!=null ? _particles.particleCount : 0)+(_coreParticles!=null ? _coreParticles.particleCount : 0);
-    internal bool MaterialReady => _body!=null;
-    private float _diagnoseAt;
-    private int _diagnosed;
 
     /// <summary>The flame along the blade.</summary>
     internal static VilhelmBlackflame Create(Transform weapon,GltfModel model,Matrix4x4 bind)
@@ -200,12 +195,6 @@ internal sealed class VilhelmBlackflame : IDisposable
         _weight=Mathf.MoveTowards(_weight,Mathf.Clamp01(strength),Mathf.Max(0,delta)*8);
         var emission=_particles.emission; emission.rateOverTime=_weight*(ignition ? 35 : 20);
         var coreEmission=_coreParticles.emission; coreEmission.rateOverTime=_weight*(ignition ? 85 : 50);
-        if (_weight>.5f && _diagnosed<3 && Time.unscaledTime>_diagnoseAt && SoulsHeroClasses.Checking)
-        {
-            _diagnoseAt=Time.unscaledTime+1; _diagnosed++;
-            var renderer=_particles.GetComponent<ParticleSystemRenderer>();
-            Plugin.Log.LogInfo($"[vilhelm flame sample] count={ParticleCount}; playing={_particles.isPlaying}; visible={renderer.isVisible}; enabled={renderer.enabled}; hidden={renderer.forceRenderingOff}; bounds={renderer.bounds}; scale={_root.transform.lossyScale}");
-        }
     }
     public void Dispose()
     {

@@ -152,21 +152,6 @@ internal static class Dd2Heroes
         Plugin.Log.LogInfo($"[party] {hero.Name}: weapon rank {hero.WeaponRank + 1}, armour rank {hero.ArmorRank + 1} → hp {actor.HpRaw}/{actor.CurrentHpMax}");
     }
 
-    /// <summary>Read an actor's condition back into a homecoming outcome.</summary>
-    public static HeroOutcome ReadBack(HeroRecord hero, uint guid)
-    {
-        var actor = Dd2Api.Actor(guid);
-        bool dead = actor == null || Dd2Api.IsDead(guid);
-        var outcome = new HeroOutcome { HeroId = hero.Id, Died = dead, CauseOfDeath = dead ? Dd1Stress.DeathCause(guid) ?? "fell in the dungeon" : null };
-        if (dead) return outcome;
-
-        outcome.Stress = actor.Stress;
-        outcome.Resolve = Dd1Stress.Capture(actor);
-        outcome.Quirks = actor.QuirkContainer?.GetInstances().Select(i => i.Definition.Id).ToList();
-        outcome.Trinkets = actor.GetTrinketInventory()?.GetItemIds()?.ToList();
-        return outcome;
-    }
-
     /// <summary>Read live condition without damage/heal/stress events. Actor teardown is not evidence of death.</summary>
     public static bool TryCapture(HeroRecord hero, uint guid, ExpeditionHeroState previous, out ExpeditionHeroState snapshot)
     {

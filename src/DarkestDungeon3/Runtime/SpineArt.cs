@@ -252,7 +252,4 @@ internal static class SpineArt
         Pages[path] = page;
         return page;
     }
-
-    /// <summary>Atlas pages are only needed while baking; free them once a screen has everything it needs.</summary>
-    public static void ReleasePages() => Pages.Clear();
 }

@@ -16,9 +16,6 @@ internal static class DungeonAtmosphereUi
     public static void Freeze(bool uses3D) { _frozen = Current(uses3D, out var view) ? view : null; }
     public static void Unfreeze() { _frozen = null; }
 
-    public static void Draw(string region, int seed, float seconds, float light, PanoramaCrop crop, float alpha = 1, bool graphics = false, string file = null)
-        => Draw(new DungeonAtmosphere.Scene(region, seed, light, crop, alpha, file), seconds, graphics);
-
     private static void Draw(DungeonAtmosphere.Scene view, float seconds, bool graphics = false, float yOffset = 0)
     {
         if (!graphics && Event.current.type != EventType.Repaint) return;

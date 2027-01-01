@@ -39,8 +39,8 @@ public sealed class SceneLight
         var result = new Dictionary<string, SceneLight>(StringComparer.Ordinal);
         foreach (var scene in scenes.Properties())
         {
-            if (!(scene.Value is JArray { Count: >= 32 } row) || (row.Count - 2) % 15 != 0
-                || (row.Count - 2) / 15 > MaxSamples)
+            if (!(scene.Value is JArray { Count: >= 32 } row) || (row.Count - 2) % Numbers != 0
+                || (row.Count - 2) / Numbers > MaxSamples)
                 throw new InvalidDataException("Scene light of " + scene.Name + " is not a whole number of steps");
             var n = new float[row.Count];
             for (int i = 0; i < n.Length; i++)
@@ -52,10 +52,10 @@ public sealed class SceneLight
                     throw new InvalidDataException("Scene light is out of range");
             }
             if (n[1] < 0.05f) throw new InvalidDataException("Scene light needs a step");
-            var samples = new HeroLight[(n.Length - 2) / 15];
+            var samples = new HeroLight[(n.Length - 2) / Numbers];
             for (int s = 0; s < samples.Length; s++)
             {
-                int o = 2 + s * 15;
+                int o = 2 + s * Numbers;
                 if (n[o] < 0.1f || n[o + 1] < 0.1f || n[o + 2] < 0.1f || n[o] > 8f || n[o + 1] > 8f || n[o + 2] > 8f)
                     throw new InvalidDataException("Scene tint is out of range");
                 samples[s] = new HeroLight(n[o], n[o + 1], n[o + 2], Lamp(o + 3), Lamp(o + 9));

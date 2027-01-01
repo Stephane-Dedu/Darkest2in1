@@ -18,11 +18,6 @@ public class SpineAdditiveTests
         var skel = SpineSkeleton.Load(Path.Combine(dir, "town_nomad_wagon_level01.sprite.skel"));
         var names = skel.Slots.Select(s => s.Name).ToList();
         Assert.True(names.IndexOf("active") < names.IndexOf("idle"));                // drawn behind the building
-        Assert.True(Campaign.Town.TownLayout.HoverSlot("idle"));                       // the hover keeps the building
-        Assert.True(Campaign.Town.TownLayout.HoverSlot("active"));
-        Assert.False(Campaign.Town.TownLayout.HoverSlot("smoke_1"));
-        Assert.False(Campaign.Town.TownLayout.IdleSlot("active"));
-        Assert.True(Campaign.Town.TownLayout.IdleSlot("light"));
     }
 
     [Fact]

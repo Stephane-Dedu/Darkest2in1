@@ -50,7 +50,6 @@ internal static class Dd1MonsterView
         public float Since;
         public bool Loop = true, Dead, Gone;
         public float LostAt = -1f;  // when its DD2 actor object went away (DD2 rebuilds it for a corpse)
-        public readonly Dictionary<string, string> AttackFor = new();   // DD2 skill -> DD1 attack file
         public List<string> Attacks;
         public float NextRendererScan;
         public readonly HashSet<string> Logged = new();
@@ -63,7 +62,7 @@ internal static class Dd1MonsterView
         public Vector3 Offset;      // body foot point relative to the actor's root, measured once
         public float WorldRatio;    // DD2 body height (world units) per DD1 unit, measured once
         public string DeathFx;
-        public float Scale = 1f, Ratio;
+        public float Scale = 1f;
         public Vector3 Feet;   // last screen position of its feet (GL pixels)
     }
 

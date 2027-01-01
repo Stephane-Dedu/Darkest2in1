@@ -30,7 +30,7 @@ internal sealed partial class ExpeditionViewStage
                 || _choice == null || exp == null || !Dd1Backdrop.ShowsPartyScene || Dd2Combat.Returning || ClosesInFight(driver)
                 || Time.unscaledTime < _fightNext)
                 return;
-            _fightNext = Time.unscaledTime + 1f / 30f;
+            _fightNext = Time.unscaledTime + 1f / PicturesPerSecond;
             try
             {
                 if (_fightCamera == null)

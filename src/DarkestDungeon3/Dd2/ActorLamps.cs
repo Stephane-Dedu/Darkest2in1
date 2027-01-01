@@ -38,13 +38,13 @@ internal sealed class ActorLamps
         public void Set(in HeroLight.Lamp light, float size, bool flipped)
         {
             float power = light.Strength;
-            Power.Float = power / 0.8f;
+            Power.Float = power / AtTheChest;
             if (!(power <= 0f))
             {
                 Colour.Color = new Color(light.R / power, light.G / power, light.B / power, 1f).gamma;
-                var way = new Vector3(light.X, light.Y, light.Z).normalized * 7f;
+                var way = new Vector3(light.X, light.Y, light.Z).normalized * Distance;
                 From.Vector = new Vector3(flipped ? -way.x : way.x, Chest + way.y, way.z) * size;
-                Far.Float = 169f * size * size;
+                Far.Float = Reach * Reach * size * size;
             }
         }
     }
@@ -101,7 +101,7 @@ internal sealed class ActorLamps
                     bool taken = Taken(block);
                     _yielded |= taken;
                     var all = _all;
-                    foreach (var value in all) block.AddOverride(value, 1u, taken ? 0f : 1f, _source);
+                    foreach (var value in all) block.AddOverride(value, Under, taken ? 0f : 1f, _source);
                 }
             }
         }
@@ -110,8 +110,8 @@ internal sealed class ActorLamps
             _shown = light;
             _height = height;
             bool flipped = actor.transform.lossyScale.x < 0f;
-            _right.Set(in light.Right, height / 4f, flipped);
-            _left.Set(in light.Left, height / 4f, flipped);
+            _right.Set(in light.Right, height / FigureHeight, flipped);
+            _left.Set(in light.Left, height / FigureHeight, flipped);
         }
     }
 

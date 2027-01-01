@@ -32,6 +32,8 @@ The hybrid exterior dims locked buildings; unlocked buildings share the approved
 upgrade-level exterior paintings and plot/event sky paintings are not present in this pack. No campaign
 progress or town-event rules are changed. The footer moves Embark below the buildings.
 
+(The start arguments `-dd3-…` were taken out of the mod on 1 January 2027, with the test pages behind them; `tools/standin` shows and checks the same without the game. They last worked in commit 828df3b.)
+
 For native visual checks, explicitly launch `-dd3-hamlet-preview` with debug keys enabled. It creates a
 transient estate without selecting a save path and suppresses persistence only for that object. It can open
 building windows and the existing unsaved expedition preview; that selector blocks real embark. Close

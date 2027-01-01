@@ -1101,8 +1101,6 @@ internal sealed partial class Driver : MonoBehaviour
         if (Crawl?.DismissCurio(report) == true) S.Persist();
     }
 
-    public void SkipCurio() => Crawl.SkipCurio();
-
     /// <summary>Uses a supply on a hero. What it did, or null if it did nothing and is still in the pack.</summary>
     public string UseSupply(string hero, string item)
     {

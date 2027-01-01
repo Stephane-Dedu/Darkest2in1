@@ -7,7 +7,6 @@ using Assets.Code.Actor;
 using Assets.Code.Library;
 using Assets.Code.Resource;
 using Assets.Code.Skill;
-using Assets.Code.Unlock;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Presentation;
@@ -26,8 +25,7 @@ internal static class SoulsHeroClasses
     internal static string Folder => Path.Combine(Plugin.HeroModelPath?.Value ?? "",ExperimentalHeroes.Vilhelm);
     /// <summary>His lighter edition (<c>tools/artkit/lighten.py</c>) where there is one, else the export itself.</summary>
     internal static string ModelPath => Path.Combine(Folder,"sir_vilhelm_light.gltf") is var light && File.Exists(light) ? light : Path.Combine(Folder,"sir_vilhelm.gltf");
-    internal static readonly bool Checking = Environment.GetCommandLineArgs().Contains("-dd3-vilhelm-check");
-    internal static bool Available => (Plugin.VilhelmHero?.Value == true || Checking) && File.Exists(ModelPath);
+    internal static bool Available => Plugin.VilhelmHero?.Value == true && File.Exists(ModelPath);
     internal static bool IsVilhelm(ActorBhv actor) => actor != null
         && Dd2Api.Actor(actor.GetActorGuid())?.ActorDataId == ExperimentalHeroes.Vilhelm;
     internal static ResourceActor Resource(string id) => id == ExperimentalHeroes.Vilhelm ? _resource : null;

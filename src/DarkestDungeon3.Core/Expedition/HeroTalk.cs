@@ -76,7 +76,7 @@ public static class HeroTalk
         foreach (var who in party)
         {
             if (who.Affliction != null && rng.Chance(DarkWords)) Say(who, "bark_stress_camp", who.Affliction, "BarkStress");
-            if (who.Life < .25f && Once("bark_hp_selflow")) Say(who, "bark_hp_selflow", effect: "Stress 1");
+            if (who.Life < Remark && Once("bark_hp_selflow")) Say(who, "bark_hp_selflow", effect: "Stress 1");
             if (who.Life > .85f && Once("bark_hp_selfhigh")) Say(who, "bark_hp_selfhigh");
             if (who.Stress > 80f && who.Affliction == null && Once("bark_stress_selfhigh")) Say(who, "bark_stress_selfhigh", effect: "BarkStress");
             if (who.Stress < 20f && Once("bark_stress_selflow")) Say(who, "bark_stress_selflow");

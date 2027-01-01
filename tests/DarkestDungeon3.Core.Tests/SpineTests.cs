@@ -107,27 +107,3 @@ public class SpineRasterTests
         Assert.Equal(Blue, At(r.Image, 28, 8));
     }
 }
-
-public class TownLayoutTests
-{
-    private static readonly Dd1Install Install = Dd1TestInstall.Find();
-
-    [Fact]
-    public void Buildings_stand_where_dd1_puts_them_back_to_front()
-    {
-        var layout = DarkestDungeon3.Core.Campaign.Town.TownLayout.Load(Install);
-        var tavern = layout["tavern"];
-        Assert.Equal(550, tavern.X);
-        Assert.Equal(852, tavern.Y);
-        Assert.Equal(1082, layout.Ground.Y);
-        Assert.Equal("ground", layout.Spots[0].Id);           // farthest, drawn first
-        Assert.True(layout.Spots.IndexOf(layout["abbey"]) < layout.Spots.IndexOf(tavern));
-        Assert.Equal(-75, layout["blacksmith"].NameOffsetY);
-        foreach (var id in new[] { "stage_coach", "abbey", "tavern", "sanitarium", "guild", "blacksmith", "nomad_wagon", "camping_trainer", "graveyard", "statue" })
-        {
-            Assert.NotNull(layout[id]);
-            string folder = DarkestDungeon3.Core.Campaign.Town.TownLayout.ArtFolder(Install, id, open: true, 0.5f);
-            Assert.True(Dd1Install.SpineIn(folder) != null, id + " art missing: " + folder);
-        }
-    }
-}

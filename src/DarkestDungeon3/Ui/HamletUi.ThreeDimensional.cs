@@ -19,7 +19,7 @@ internal sealed partial class HamletUi
         Gui.Fill(new Rect(460, 500, 1000, 90), new Color(0, 0, 0, .8f));
         ExpeditionSkin.Text(new Rect(480, 500, 960, 90), error, 26, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
         if (stage != null && ExpeditionSkin.Button(new Rect(710, 604, 500, 65), "Retry scenery", size: 26)) stage.Retry();
-        if (!HamletPreview.OwnsSession && ExpeditionSkin.Button(new Rect(80, 996, 360, 60), "Main menu", size: 24)) UiRoot.Turn(() => Driver.Instance?.LeaveHamlet());
+        if (ExpeditionSkin.Button(new Rect(80, 996, 360, 60), "Main menu", size: 24)) UiRoot.Turn(() => Driver.Instance?.LeaveHamlet());
     }
 
     // The sky over the town stays free: a button stands there only while there is something to put right.
@@ -50,8 +50,6 @@ internal sealed partial class HamletUi
         stage?.Request();
         if (stage?.Ready != true) { DrawTownLoading(stage); return; }
         GUI.DrawTexture(new Rect(0, 0, Gui.W, Gui.H), stage.Texture);
-        if (HamletPreview.OwnsSession && HamletPreview.PaintAuditRequested)
-            GUI.DrawTexture(new Rect(125,685,260,220),stage.GroundPaintTexture,ScaleMode.ScaleToFit);
         var mouse = Event.current.mousePosition;
         bool overNav = mouse.x < 120 || EstateTitleBounds.Contains(mouse) || NeedsControls && ResetViewButton.Contains(mouse);
         bool canHit = interactive && GUI.enabled && !_exchangeOpen && !overNav && mouse.x < RosterX && mouse.y < BarY;

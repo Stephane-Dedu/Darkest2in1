@@ -48,11 +48,8 @@ internal sealed partial class CampaignMenu : MonoBehaviour
     private int _pendingSlot, _enterFrame, _lastBackFrame = -1;
     private string _newName;
     private float _nextFind;
-    private bool _reportedReady, _smokeOpened, _smokeDismissed, _smokeReopened;
+    private bool _reportedReady;
     private static readonly Color Ivory = new(.83f, .81f, .75f), Muted = new(.57f, .57f, .54f), Brass = new(.69f, .57f, .36f), Red = new(.66f, .22f, .16f);
-    private bool ReadOnlyCheck => Plugin.DebugKeysEnabled.Value && Environment.GetCommandLineArgs()
-        .Any(arg => arg == "-dd3-menu-check" || arg == "-dd3-menu-preview" || arg == "-dd3-menu-input-check");
-    private bool TorchCheck => ReadOnlyCheck && Environment.GetCommandLineArgs().Contains("-dd3-menu-check");
 
     private sealed class Row
     {
@@ -78,14 +75,6 @@ internal sealed partial class CampaignMenu : MonoBehaviour
             _nextFind = Time.unscaledTime + 1f;
             try { Attach(); } catch (Exception e) { Plugin.Log.LogError("[campaign menu] " + e); }
         }
-        // Debug checks use synthetic summaries and never access real estate files.
-        if (ReadOnlyCheck && !_smokeDismissed && _screen != null) { _smokeDismissed = true; _screen.OnMainMenuPress(); }
-        if (ReadOnlyCheck && !_smokeOpened && _entry != null && _entry.isActiveAndEnabled && MainMenuControllerBhv.Instance?.HasDisclaimerShown == true)
-        {
-            _smokeOpened = true;
-            _entry.onClick.Invoke();
-        }
-        CheckMenuInput();
         if (!IsOpen) return;
         if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) { Back(); return; }
         if (_view != View.Loading) return;
@@ -102,19 +91,6 @@ internal sealed partial class CampaignMenu : MonoBehaviour
             _reportedReady = true;
             Plugin.Log.LogInfo("[campaign menu] asset gate ready; torch screen painted before campaign handoff");
             if (scenery!=null) Plugin.Log.LogInfo("[campaign menu] standard3D Hamlet ready before torch handoff");
-        }
-        if (ReadOnlyCheck)
-        {
-            if (TorchCheck && !_smokeReopened)
-            {
-                _smokeReopened = true;
-                Close(); _entry.onClick.Invoke();
-                Plugin.Log.LogInfo("[campaign menu] read-only smoke: cancelled and reopened; no estate files accessed");
-            }
-            _loadTitle.text = "Asset check complete";
-            _loadMessage.text = "Read-only preview. Return to the main menu to play.";
-            SetButtonText(_back, "Main menu");
-            return;
         }
         int slot = _pendingSlot;
         string name = _newName;
@@ -251,7 +227,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         _nameInput.textViewport = field.rectTransform; _nameInput.textComponent = (TextMeshProUGUI)text;
         _nameInput.placeholder = placeholder; _nameInput.targetGraphic = field; _nameInput.characterLimit = 40;
         _nameInput.lineType = TMP_InputField.LineType.SingleLine;
-        _nameInput.onValueChanged.AddListener(value => _create.interactable = !ReadOnlyCheck && !string.IsNullOrWhiteSpace(value));
+        _nameInput.onValueChanged.AddListener(value => _create.interactable = !string.IsNullOrWhiteSpace(value));
         _nameInput.onSubmit.AddListener(_ => CreateEstate());
         _create = PanelButton(_namingPage.transform, new Rect(625, 658, 670, 90), "Begin the campaign", CreateEstate, Brass);
         CenterLabel(_namingPage.transform, new Rect(510, 570, 900, 60), "Your journey begins on the Old Road.", 27, Muted);
@@ -260,8 +236,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         _deleteName = CenterLabel(_deletePage.transform, new Rect(360, 400, 1200, 110), "", 64, Ivory, true);
         CenterLabel(_deletePage.transform, new Rect(480, 535, 960, 90), "This will permanently erase this estate and its recovery save.", 30, Muted);
         PanelButton(_deletePage.transform, new Rect(395, 705, 530, 85), "Keep estate", ShowEstates);
-        var erase = PanelButton(_deletePage.transform, new Rect(995, 705, 530, 85), "Delete estate", DeleteSelected, Red);
-        if (ReadOnlyCheck) erase.interactable = false;
+        PanelButton(_deletePage.transform, new Rect(995, 705, 530, 85), "Delete estate", DeleteSelected, Red);
 
         _loadingPage = Page("Torch loading screen");
         ImageAt(_loadingPage.transform, new Rect(0, 0, 1920, 1080), new Color(.025f, .022f, .020f, 1));
@@ -332,10 +307,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         _nativeInteractable.Clear();
         foreach (var selectable in _screen.GetComponentsInChildren<Selectable>(true)) { _nativeInteractable[selectable] = selectable.interactable; selectable.interactable = false; }
         EventSystem.current?.SetSelectedGameObject(null); _canvasRoot.SetActive(true);
-        if (TorchCheck) { BeginLoading(0, null, null); return; }
         ReadSlots(); ShowEstates();
-        if (ReadOnlyCheck && Environment.GetCommandLineArgs().Contains("-dd3-menu-show-name")) ShowNaming();
-        if (ReadOnlyCheck && Environment.GetCommandLineArgs().Contains("-dd3-menu-show-delete")) ConfirmDelete();
     }
     private void SetView(View view)
     {
@@ -351,12 +323,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         Session.Settle();       // the estate just left may still be on its way to the disk
         try
         {
-            if (ReadOnlyCheck)
-            {
-                foreach (var name in new[] { "The Hamlet", "The Wolves at the Door", "The Old Road" })
-                    _estates.Add(new Row { Slot = _estates.Count + 1, Save = new SaveFile { Estate = new Estate { Name = name, Week = _estates.Count * 4 } } });
-            }
-            else foreach (int slot in EstateSlots.List(Session.SaveDir))
+            foreach (int slot in EstateSlots.List(Session.SaveDir))
             {
                 var summary = EstatePickerSlot.Read(Session.SlotPath(slot));
                 _estates.Add(new Row { Slot = slot, Save = summary.Save, Error = summary.Error ?? (summary.Save == null ? new FileNotFoundException("The estate was removed.") : null) });
@@ -410,7 +377,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
     }
     private void CreateEstate()
     {
-        if (_view != View.Naming || ReadOnlyCheck || string.IsNullOrWhiteSpace(_nameInput.text)) return;
+        if (_view != View.Naming || string.IsNullOrWhiteSpace(_nameInput.text)) return;
         try { BeginLoading(EstateSlots.Next(Session.SaveDir), _nameInput.text.Trim(), null); }
         catch (Exception e) { ShowEstates(); _message.text = "The estate could not be created. " + e.Message; }
     }
@@ -422,7 +389,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
     }
     private void DeleteSelected()
     {
-        if (_selected == null || _view != View.Delete || ReadOnlyCheck) return;
+        if (_selected == null || _view != View.Delete) return;
         try { Session.DeleteEstate(_selected.Slot); ReadSlots(); ShowEstates(); }
         catch (Exception e) { ShowEstates(); _message.text = "The estate could not be deleted. " + e.Message; }
     }
@@ -459,7 +426,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
     {
         if (_lastBackFrame == Time.frameCount) return;
         _lastBackFrame = Time.frameCount;
-        if (_view == View.Estates || (ReadOnlyCheck && _view == View.Loading)) Close(); else ShowEstates();
+        if (_view == View.Estates) Close(); else ShowEstates();
     }
     public void Close(bool restoreSelection = true)
     {

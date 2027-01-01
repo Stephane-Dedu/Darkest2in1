@@ -429,14 +429,6 @@ internal sealed partial class CrawlUi
     /// <summary>Debug (F6): show this curio in front of the party instead of what's really there.</summary>
     public static string PreviewCurio;
 
-    // The opt-in unsaved preview exercises these same draw/input paths without
-    // starting a native run or selecting an estate.
-    internal void DrawCurioPreview(Crawl crawl, ExpeditionState expedition)
-    {
-        DrawProps(crawl, expedition, 0);
-        DrawPrompt(crawl, expedition);
-    }
-
     /// <summary>The props along the hallway, scrolling with it; in a room, the room's curio.</summary>
     private static void DrawProps(Crawl crawl, ExpeditionState exp, float slide, ExpeditionViewPack.FloorFrame? floor = null,
         ExpeditionViewStage partyView = null)
@@ -890,7 +882,7 @@ internal sealed partial class CrawlUi
             Gui.Announce("Nothing to treat now. Keep it for curios.");
     }
 
-    private const float CampX = 732f, RespiteY = -14f, MealY = -6f, CampNoticeY = 268f, RespiteHeight = 124f;
+    private const float CampX = 732f, CampWidth = 456f, RespiteY = -14f, MealY = -6f, CampNoticeY = 268f, RespiteHeight = 124f;
     private const float UnrollSeconds = 0.22f;
 
     private static void DrawSecretControls(Crawl crawl, ExpeditionState exp)
@@ -916,7 +908,7 @@ internal sealed partial class CrawlUi
             return;
         }
         bool ready = crawl.CanContinueCamp;
-        var band = new Rect(732f, -14f + down, 456f, 124f);
+        var band = new Rect(CampX, RespiteY + down, CampWidth, RespiteHeight);
         var scroll = Scroll("event_scroll_campingrespite.png");
         if (scroll != null) GUI.DrawTextureWithTexCoords(band, scroll, new Rect(0f, 0.47679323f, 1f, 0.5232068f));
         else Gui.Fill(new Rect(band.x + 20f, band.y + 30f, 416f, 82f), new Color(0.03f, 0.04f, 0.07f, 0.94f));

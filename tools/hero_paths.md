@@ -83,6 +83,8 @@ ordinary/mastered replacement IDs, DLC stats, ownership policy, training refusal
 two-form loadouts and Oath checkpoint rollback. RecruitClassesTests exercises normal weekly offers and permanent
 recruitment for Abomination, Duelist, Crusader and Bounty Hunter. Final suites pass 1,133 Core and 188 UI cases.
 
+(The start arguments `-dd3-…` were taken out of the mod on 1 January 2027, with the test pages behind them; `tools/standin` shows and checks the same without the game. They last worked in commit 828df3b.)
+
 With debug keys enabled, `-dd3-paths-check` creates its own transient campaign at the main menu. It opens a Guild
 preview, verifies no mutation before confirmation, then waits for a real **Follow Alchemist** click. It embarks a
 party preferring Abomination, Duelist, Crusader and Bounty Hunter, and checks every native Path with ordinary and

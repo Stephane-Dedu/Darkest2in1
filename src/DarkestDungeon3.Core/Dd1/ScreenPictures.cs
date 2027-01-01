@@ -83,7 +83,7 @@ public static class ScreenPictures
             string fileName = Path.GetFileName(file);
             return fileName.IndexOf(".dd.", StringComparison.Ordinal) < 0
                 && !fileName.StartsWith("dueling_grounds", StringComparison.Ordinal)
-                && new FileInfo(file).Length <= 1228800;
+                && new FileInfo(file).Length <= MaxBytes;
         }).OrderBy(file => file.IndexOf(".character", StringComparison.Ordinal) < 0).ThenBy(file => file, StringComparer.Ordinal);
     }
 }

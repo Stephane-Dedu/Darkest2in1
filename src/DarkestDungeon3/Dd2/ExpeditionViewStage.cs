@@ -133,7 +133,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             return false;
         }
         if (_comingSince < 0f) _comingSince = Time.unscaledTime;
-        return Time.unscaledTime - _comingSince < 10f;
+        return Time.unscaledTime - _comingSince < ComingPatience;
     }
 
     private bool ScenePending(Driver driver)
@@ -217,18 +217,6 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         return name;
     }
 
-    /// <summary>QA fixtures: the finished hall frame's camera, and where the camera rests once the current step ends.</summary>
-    internal bool HallCamera(Driver driver, out float drawn, out float focus, out float settled)
-    {
-        drawn = focus = settled = 0;
-        var exp = driver?.Expedition;
-        var corridor = exp == null || exp.InRoom ? null : driver.Crawl?.CurrentCorridor;
-        if (corridor == null || _choice is not { IsHall: true } || !_frames.TryGetCompletedCamera(exp, out drawn, out focus))
-            return false;
-        settled = _choice.ViewX(exp.TileIndex, corridor.Tiles.Count, exp.HeadingRoomId != corridor.RoomB, driver.SettledSlide);
-        return true;
-    }
-
     private void OnCameraEnded(ScriptableRenderContext _, Camera camera)
     {
         if (camera == _roadCamera)
@@ -272,7 +260,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         DrawFight(driver, exp);
         Shade = driver?.Phase is not (Phase.Crawling or Phase.Fighting) ? 0f : SceneComing(driver) ? 1f
             : Mathf.MoveTowards(Shade, _nightfall ? 1f : 0f,
-                Mathf.Min(0.1f, Time.unscaledDeltaTime) / (_nightfall ? NightfallSeconds : 0.4f));
+                Mathf.Min(0.1f, Time.unscaledDeltaTime) / (_nightfall ? NightfallSeconds : ShadeSeconds));
         string folder = Plugin.NativeRoomSceneryPath?.Value;
         string region = Scenery(exp?.Quest);
         if (Plugin.Expedition3D?.Value != true || string.IsNullOrWhiteSpace(folder) || RegionalScenery.For(region) == null ||

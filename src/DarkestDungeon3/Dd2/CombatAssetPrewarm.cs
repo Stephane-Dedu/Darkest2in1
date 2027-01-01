@@ -203,7 +203,7 @@ internal static class CombatAssetPrewarm
             try { Work.Dequeue()(); }
             catch (Exception ex2) { Plugin.Log.LogWarning("[combat warmup] asset skipped: " + ex2.Message); }
             _maximumJobMs = Math.Max(_maximumJobMs, watch.Elapsed.TotalMilliseconds);
-            if (frame.Elapsed.TotalMilliseconds >= (_hurried ? 8.0 : 2.0)) break;
+            if (frame.Elapsed.TotalMilliseconds >= (_hurried ? HurriedMilliseconds : FrameBudgetMilliseconds)) break;
         }
         if (!_reported && _battles == null && Work.Count == 0 && Actors.Count == 0
             && Handles.All(h => !h.IsValid() || h.IsDone))

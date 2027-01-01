@@ -32,7 +32,7 @@ public sealed class DeadEnemyWatch
         }
         if (_reported.TryGetValue(enemy, out var told))
         {
-            if (!leaving || !awaitingOrder || clock - told < 1f) return Step.None;
+            if (!leaving || !awaitingOrder || clock - told < Settle) return Step.None;
             _reported[enemy] = clock;
             return Step.ClearTeams;
         }

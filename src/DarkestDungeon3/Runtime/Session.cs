@@ -22,11 +22,12 @@ internal sealed class Session
 {
     private static Session _current;
     private static string _loadError, _loadStage;
+    private const int Stages = 9;
     private static int _loadStep;
     public static Session Current => Volatile.Read(ref _current);
     public static string LoadError => Volatile.Read(ref _loadError);
     public static string LoadStage => Volatile.Read(ref _loadStage) ?? "Finding Darkest Dungeon 1";
-    public static float LoadProgress => Volatile.Read(ref _loadStep) / 10f;
+    public static float LoadProgress => Volatile.Read(ref _loadStep) / (float)Stages;
     public static bool IsLoading => _loading != null && !_loading.IsCompleted;
 
     private static Task _loading;
@@ -51,8 +52,6 @@ internal sealed class Session
     public Dd1Trinkets MemoryTrinkets;
     public Core.Dd2Data.Dd2Tables Dd2Data;
     public Core.Dd2Data.HeroPathCatalog HeroPaths;
-    public TownLayout TownLayout;
-    public TownArtPack TownArt;
 
     private readonly CampaignSaveSlot _slot = new();
     public SaveFile Save { get => _slot.Save; set => _slot.Save = value; }
@@ -62,7 +61,7 @@ internal sealed class Session
     private static System.Exception _told;
 
     /// <summary>Start loading DD1 content in the background. Safe to call more than once.</summary>
-    public static void BeginLoad(string configuredDd1Path, string pluginDir, string streamingAssetsPath, string hamletArtPath = null)
+    public static void BeginLoad(string configuredDd1Path, string pluginDir, string streamingAssetsPath)
     {
         if (IsLoading || Current != null) return;
         Volatile.Write(ref _loadError, null);
@@ -107,15 +106,8 @@ internal sealed class Session
                     QuirkCompatibility.AllowCampaignEffects(session.Dd2Data,
                         session.Buildings.Activities.SelectMany(a => a.ForbiddenQuirks));
                     session.HeroPaths = HeroPathCatalog.Load(Path.Combine(streamingAssetsPath, "Excel"));
-                    Stage(9, "Reading the town layout");
-                    session.TownLayout = TownLayout.Load(dd1Install);
-                    try { session.TownArt = TownArtPack.Load(hamletArtPath); }
-                    catch (Exception ex)
-                    {
-                        Plugin.Log.LogWarning("[hamlet art] Private pack rejected; using DD1 town: " + ex.Message);
-                    }
                     Volatile.Write(ref _current, session);
-                    Stage(10, "Campaign data ready");
+                    Stage(Stages, "Campaign data ready");
                     Plugin.Log.LogInfo($"[session] DD1 content loaded from {dd1Install.Root}: {session.Campaign.MapGen.All.Count} map configs, "
                         + $"{session.Buildings.Activities.Count} activities, {session.Content.Camping.Skills.Count} camp skills, {session.Lore.HeroNames.Count} names");
                 }

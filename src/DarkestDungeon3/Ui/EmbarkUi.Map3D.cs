@@ -114,7 +114,6 @@ internal sealed partial class EmbarkUi
             var next = new Rect(x, plate.y + 8, 24, 30);
             ExpeditionSkin.Sprite(next, "ui_arrow", next.Contains(Event.current.mousePosition) ? ExpeditionSkin.Brass : ExpeditionSkin.Ivory, fit: true, flip: true);
             ExpeditionSkin.Tip(next, "Switch to " + AreaName(nextZone));
-            ExpeditionMapCheck.RecordSwitch(zone, next);
             if (Gui.Hotspot(next)) FocusArea(nextZone);
             x += 30;
         }
@@ -151,7 +150,6 @@ internal sealed partial class EmbarkUi
             var q = quests[first + i];
             var r = new Rect(left + i * (marker + gap), anchor.y - marker, marker, marker);
             DrawMap3DQuestMarker(r, q, r.Contains(Event.current.mousePosition));
-            ExpeditionMapCheck.RecordQuest(q, r);
             if (Gui.Hotspot(r)) { SelectQuest(q); ZoomToQuest(q); }
         }
         if (rows > 1)

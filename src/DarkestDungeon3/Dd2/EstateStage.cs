@@ -201,7 +201,7 @@ internal sealed class EstateStage : MonoBehaviour
             throw new InvalidDataException("The painted estate exceeds its mesh budget");
         pack.Pages = model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct(StringComparer.Ordinal)
             .ToList();
-        if (pack.Pages.Count > 16 || pack.Pages.Any(p => 
+        if (pack.Pages.Count > MaxPages || pack.Pages.Any(p => 
         {
             long num = PackFiles.Length(p);
             return num < 0 || num > 33554432;
@@ -336,7 +336,7 @@ internal sealed class EstateStage : MonoBehaviour
     private void Upload((string Path, Task<PaintedPicture> Read) page)
     {
         var picture = page.Read.GetAwaiter().GetResult();
-        if ((_bytes += picture.Blocks.Length) > 314572800)
+        if ((_bytes += picture.Blocks.Length) > MaxBytes)
             throw new InvalidDataException("the pages exceed their budget");
         var texture = Pictures.Show(picture, "Estate " + Path.GetFileName(page.Path));
         _owned.Add(texture);

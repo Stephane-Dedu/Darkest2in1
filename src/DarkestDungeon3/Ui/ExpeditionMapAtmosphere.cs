@@ -7,7 +7,6 @@ namespace DarkestDungeon3.Ui;
 /// <summary>Native masks and simulation sheets, animated locally beneath the quest controls without gameplay RNG.</summary>
 internal static class ExpeditionMapAtmosphere
 {
-    internal const int OverviewDrawCount = 32;
     internal static int LastDrawCount { get; private set; }
     public static void Draw(ExpeditionMap3D layout, ExpeditionMap3D.MapRect camera, float seconds)
     {

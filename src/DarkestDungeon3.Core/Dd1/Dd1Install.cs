@@ -78,9 +78,6 @@ public sealed class Dd1Install
         }
         return null;
     }
-
-    /// <summary>A curio's animation folder (props/shared/curios/&lt;id&gt;), or null.</summary>
-    public string CurioArt(string curioId) => PathOf("props", "shared", "curios", curioId);
     public string ZoneDir(string zone) => PathOf("dungeons", zone);
     public string ZoneProps(string zone) => PathOf("dungeons", zone, zone + ".props.darkest");
     public string Rules => PathOf("shared", "rules.json");

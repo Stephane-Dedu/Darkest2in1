@@ -5,7 +5,6 @@
     <IsTestProject>true</IsTestProject>
     <SpineArtSource Condition="'$(SpineArtSource)' == ''">../../src/DarkestDungeon3/Runtime/SpineArt.cs</SpineArtSource>
     <ItemTextSource Condition="'$(ItemTextSource)' == ''">../../src/DarkestDungeon3/Dd2/ItemText.cs</ItemTextSource>
-    <Dd1FontSource Condition="'$(Dd1FontSource)' == ''">../../src/DarkestDungeon3/Runtime/Dd1Font.cs</Dd1FontSource>
     <Dd1TextSource Condition="'$(Dd1TextSource)' == ''">../../src/DarkestDungeon3/Runtime/Dd1Text.cs</Dd1TextSource>
   </PropertyGroup>
   <ItemGroup>
@@ -41,11 +40,9 @@
     <Compile Include="../../src/DarkestDungeon3/Dd2/Dd2Run.cs" Link="Dd2Run.cs" />
     <Compile Include="../../src/DarkestDungeon3/Runtime/SpriteArt.cs" Link="SpriteArt.cs" />
     <Compile Include="../../src/DarkestDungeon3/Runtime/RegionSceneryArt.cs" Link="RegionSceneryArt.cs" />
-    <Compile Include="../../src/DarkestDungeon3/Runtime/CorridorDepthArt.cs" Link="CorridorDepthArt.cs" />
     <Compile Include="../../src/DarkestDungeon3/Runtime/ExpeditionMapEffects.cs" Link="ExpeditionMapEffects.cs" />
     <Compile Include="$(SpineArtSource)" Link="SpineArt.cs" />
     <Compile Include="$(ItemTextSource)" Link="ItemText.cs" />
-    <Compile Include="$(Dd1FontSource)" Link="Dd1Font.cs" />
     <Compile Include="$(Dd1TextSource)" Link="Dd1Text.cs" />
     <Compile Include="../../src/DarkestDungeon3/Runtime/FrameTally.cs" Link="FrameTally.cs" />
     <Compile Include="../../src/DarkestDungeon3/Runtime/PictureReader.cs" Link="PictureReader.cs" />

@@ -51,8 +51,6 @@ internal sealed partial class HamletStage
         public readonly TownPicker Picker = new();
     }
 
-    internal bool ShowsPainted => _painted;
-
     private bool BeginPainted()
     {
         _painted = false;
@@ -98,7 +96,7 @@ internal sealed partial class HamletStage
         AcademyHouse.Build(pack.Town, model);
         pack.Pages = model.Materials.Select(m => m.BaseColor).Where(p => p != null).Distinct(StringComparer.Ordinal)
             .ToList();
-        if (pack.Pages.Count > 24 || pack.Pages.Any(p => 
+        if (pack.Pages.Count > MaxTownPages || pack.Pages.Any(p => 
         {
             long num = PackFiles.Length(p);
             return num < 0 || num > 33554432;
@@ -153,7 +151,7 @@ internal sealed partial class HamletStage
     private void UploadPage((string Path, Task<PaintedPicture> Read) page)
     {
         var picture = page.Read.GetAwaiter().GetResult();
-        if ((_townBytes += picture.Blocks.Length) > 482344960)
+        if ((_townBytes += picture.Blocks.Length) > MaxTownBytes)
             throw new InvalidDataException("the pages exceed their budget");
         var texture = Pictures.Show(picture, "Hamlet " + Path.GetFileName(page.Path));
         _details.Add(texture);

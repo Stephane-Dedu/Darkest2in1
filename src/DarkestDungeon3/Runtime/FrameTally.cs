@@ -11,13 +11,13 @@ internal static class FrameTally
 {
     internal const int Kept = 3;
 
-    private static readonly Dictionary<string, (int Count, double Milliseconds)>[] Frames = Enumerable.Range(0, 4)
+    private static readonly Dictionary<string, (int Count, double Milliseconds)>[] Frames = Enumerable.Range(0, Kept + 1)
         .Select(_ => new Dictionary<string, (int, double)>()).ToArray();
 
     public static void Next()
     {
-        var oldest = Frames[3];
-        Array.Copy(Frames, 0, Frames, 1, 3);
+        var oldest = Frames[Kept];
+        Array.Copy(Frames, 0, Frames, 1, Kept);
         Frames[0] = oldest;
         oldest.Clear();
     }

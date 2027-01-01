@@ -33,10 +33,10 @@ public static class PaintedScenery
             get
             {
                 int columns = Columns;
-                if (columns > 0 && columns <= 64)
+                if (columns > 0 && columns <= MaxSparks)
                 {
                     columns = Rows;
-                    if (columns > 0 && columns <= 64 && Drawings > 0)
+                    if (columns > 0 && columns <= MaxSparks && Drawings > 0)
                     {
                         columns = Pace;
                         if (columns > 0 && columns <= 60) return Columns * Rows % Drawings == 0;
@@ -101,7 +101,7 @@ public static class PaintedScenery
             case "Sparks":
             {
                 if (words.Length == 2 && int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture,
-                    out var count) && count > 0 && count <= 64)
+                    out var count) && count > 0 && count <= MaxSparks)
                     return new Part(Kind.Sparks, count);
                 break;
             }

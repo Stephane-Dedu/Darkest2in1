@@ -100,8 +100,6 @@ public sealed class CurioResolver
         if (source != null && _contentLoot.TryGetValue(source, out var scoped)) return scoped;
         throw new InvalidOperationException($"Curio {curioId} has no validated loot content");
     }
-
-    public CurioDef Def(string curioId) => _curios.Get(curioId);
     public string SpriteOf(string curioId) => _curios.SpriteOf(curioId);
     public string WordsOf(string curioId) => _curios.WordsOf(curioId);
     public string SoundOf(string curioId) => _curios.SoundOf(curioId);

@@ -20,7 +20,7 @@ internal sealed partial class EmbarkUi
     private float _dawn, _letter;
     private int _lastDrawn = -10;
     private string _pointedAt;
-    private static EstateStage Valley => ExpeditionMapCheck.Enabled ? null : EstateStage.Instance;
+    private static EstateStage Valley => EstateStage.Instance;
 
     private static string LocationOf(QuestOffer quest) =>
         quest == null ? null : quest.Dungeon == QuestBoard.DarkestDungeon ? quest.Dungeon : ZoneBase.Of(quest.Dungeon);

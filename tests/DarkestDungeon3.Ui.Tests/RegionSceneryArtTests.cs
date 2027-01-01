@@ -80,7 +80,7 @@ public class RegionSceneryArtTests
             Assert.Equal(0, Texture2D.RoomDecodeCount); // Only worker file IO was queued.
             Assert.Null(RegionSceneryArt.CorridorChoice(plan, 2719, 0));
             var watch = Stopwatch.StartNew();
-            while (!RegionSceneryArt.PrivateRoom(RegionSceneryArt.RoomChoice(plan, 2719, 0)?.FileName) && watch.Elapsed.TotalSeconds < 10)
+            while (!RegionSceneryArt.PrivateRoom(RegionSceneryArt.RoomChoice(plan, 2719, new Room { Id = 0 })?.FileName) && watch.Elapsed.TotalSeconds < 10)
             {
                 int before = Texture2D.RoomDecodeCount;
                 RegionSceneryArt.Prepare(plan.Region);
@@ -95,7 +95,7 @@ public class RegionSceneryArtTests
             Assert.All(corridors, c => Assert.NotNull(RegionSceneryArt.RoomTextureFor(c.FileName)));
             Assert.Equal(0, RegionSceneryArt.RoomAlpha(corridors[0].FileName));
             Assert.Null(RegionSceneryArt.CorridorChoice(RegionalScenery.For("dd2_farm"), 2719, 0));
-            var choices = Enumerable.Range(0, 6).Select(room => RegionSceneryArt.RoomChoice(plan, 2719, room)).ToArray();
+            var choices = Enumerable.Range(0, 6).Select(room => RegionSceneryArt.RoomChoice(plan, 2719, new Room { Id = room })).ToArray();
             Assert.Equal(6, choices.Select(c => c.FileName).Distinct().Count());
             Assert.DoesNotContain(choices, c => c.FileName == "dd2_city-arena-04.png");
             Assert.All(choices, c => Assert.NotNull(RegionSceneryArt.RoomTextureFor(c.FileName)));
@@ -109,10 +109,10 @@ public class RegionSceneryArtTests
             Assert.All(choices, c => Assert.Null(RegionSceneryArt.RoomTextureFor(c.FileName)));
             Assert.All(corridors, c => Assert.Null(RegionSceneryArt.RoomTextureFor(c.FileName)));
             Assert.Null(RegionSceneryArt.CorridorChoice(plan, 2719, 0));
-            Assert.Contains(RegionSceneryArt.RoomChoice(plan, 2719, 0).FileName, plan.RoomBackgrounds);
+            Assert.Contains(RegionSceneryArt.RoomChoice(plan, 2719, new Room { Id = 0 }).FileName, plan.RoomBackgrounds);
             Plugin.NativeRoomSceneryPath.Value = pack + "-missing";
             RegionSceneryArt.Prepare(plan.Region);
-            Assert.Contains(RegionSceneryArt.RoomChoice(plan, 2719, 0).FileName, plan.RoomBackgrounds);
+            Assert.Contains(RegionSceneryArt.RoomChoice(plan, 2719, new Room { Id = 0 }).FileName, plan.RoomBackgrounds);
             Assert.Null(RegionSceneryArt.CorridorChoice(plan, 2719, 0));
             RegionSceneryArt.Prepare("crypts");
             Assert.Equal(0, Addressables.LiveHandles);

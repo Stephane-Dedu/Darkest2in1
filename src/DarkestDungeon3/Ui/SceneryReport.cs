@@ -127,9 +127,9 @@ internal sealed class SceneryReport : MonoBehaviour
         if (sceneryReport == null || !sceneryReport.Value) return;
         var phase = Driver.Instance?.Phase ?? Phase.Off;
         bool returning = Dd2Combat.Returning;
-        if (phase == Phase.Fighting && _phase == Phase.Crawling && _starts < 4)
+        if (phase == Phase.Fighting && _phase == Phase.Crawling && _starts < MostStrips)
             StartCoroutine(Strip("fight-start", FightStarts, ++_starts));
-        if (returning && !_returning && _ends < 4) StartCoroutine(Strip("fight-end", FightEnds, ++_ends));
+        if (returning && !_returning && _ends < MostStrips) StartCoroutine(Strip("fight-end", FightEnds, ++_ends));
         bool atGate = ExpeditionViewStage.Instance?.AtGate ?? false;
         if (atGate && !_atGate && ++_gates is 5 or 6) StartCoroutine(Strip("gate", Gates, _gates - 4));
         _atGate = atGate;
@@ -150,14 +150,14 @@ internal sealed class SceneryReport : MonoBehaviour
         else if (place != null)
         {
             float shown = now - _since;
-            if (shown > 0.5f && shown < 12f)
+            if (shown > 0.5f && shown < Watched)
             {
                 _spent += Time.unscaledDeltaTime;
                 _worst = Mathf.Max(_worst, Time.unscaledDeltaTime);
                 _frames++;
             }
-            else if (shown >= 12f) Tell();
-            if (!(shown < (place.EndsWith("-road", StringComparison.Ordinal) ? 0.45f : 2.5f)) && _pictures.Count < 60
+            else if (shown >= Watched) Tell();
+            if (!(shown < (place.EndsWith("-road", StringComparison.Ordinal) ? 0.45f : 2.5f)) && _pictures.Count < MostPictures
                 && _pictures.Add(place))
                 StartCoroutine(Picture(place));
         }

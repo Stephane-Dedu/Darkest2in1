@@ -111,11 +111,6 @@ public sealed class Buildings
         (WagonStore?["rarity_generation_table"] as JArray ?? new JArray())
             .Select(t => ((string)t["rarity"], (float?)t["chance"] ?? 0f)).Where(t => t.Item1 != null && t.Item2 > 0).ToList();
 
-    // ---- Discounts (Guild, Blacksmith, Survivalist) ----
-    public float GuildDiscount(Estate e) => Tiers.TotalDiscount(Data(Guild)["combat_skill_cost_discount_upgrades"], e);
-    public float BlacksmithDiscount(Estate e) => Tiers.TotalDiscount(Data(Blacksmith)["equipment_cost_discount_upgrades"], e);
-    public float SurvivalistDiscount(Estate e) => Tiers.TotalDiscount(Data(Survivalist)["camping_skill_cost_discount_upgrades"], e);
-
     // ---- Sanitarium ----
     private JObject SanitariumActivity(string id) =>
         (JObject)(Data(Sanitarium)["activities"] as JArray ?? new JArray()).FirstOrDefault(a => (string)a["id"] == id)?["data"];

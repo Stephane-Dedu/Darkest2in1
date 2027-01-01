@@ -11,7 +11,7 @@ namespace DarkestDungeon3.Ui;
 internal sealed partial class CrawlUi
 {
     private static readonly Dictionary<string,Texture2D> DoorImages=new();
-    private const float NumberSeconds = 1.9f, NumberRow = 36f, TrayIcon = 28f;
+    private const float NumberSeconds = 1.9f, NumberRow = 36f;
     private static Texture2D DoorImage(string zone)
     {
         string file=Art.ZoneArtOf(zone)?.Door;

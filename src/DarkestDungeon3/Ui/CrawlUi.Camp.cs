@@ -45,7 +45,7 @@ internal sealed partial class CrawlUi
 
     private static void DrawMeal(Crawl crawl, ExpeditionState exp, float down)
     {
-        var page = new Rect(732f, -6f + down, 456f, 333f);
+        var page = new Rect(CampX, MealY + down, CampWidth, 333f);
         var scroll = Scroll("meal_scroll.png");
         if (scroll != null) GUI.DrawTexture(page, scroll);
         else Gui.Fill(new Rect(page.x + 20f, page.y + 36f, 416f, 280f), new Color(0.03f, 0.025f, 0.02f, 0.94f));

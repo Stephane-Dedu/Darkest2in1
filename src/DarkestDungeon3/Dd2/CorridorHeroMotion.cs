@@ -201,7 +201,7 @@ internal sealed partial class CorridorHeroMotion
         bool moving = Mathf.Abs(distancePixels) > .000001f;
         if (moving && !_walking) _gait.Begin(distancePixels, deltaTime);
         _walking = moving;
-        _weight = Mathf.Lerp(moving ? 1 : 0, _weight, Mathf.Exp((-Mathf.Max(0f, deltaTime)) / 0.1f));
+        _weight = Mathf.Lerp(moving ? 1 : 0, _weight, Mathf.Exp((-Mathf.Max(0f, deltaTime)) / BlendSeconds));
         if (_weight < 0.001f)
         {
             _weight = 0f;

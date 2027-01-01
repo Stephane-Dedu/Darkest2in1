@@ -16,8 +16,6 @@ internal sealed partial class ExpeditionViewStage
     private const string CrossingFolder = "expedition-crossings";
     private const string ApproachFolder = "expedition-approaches";
     private bool _twoWay, _reverseRoad;
-    internal bool TwoWayRoad => OnRoad && _twoWay;
-    internal float RoadForward => _roadCamera != null && _roadRendered ? _roadCamera.transform.forward.z : 0;
     private static Vector3 RoadOrigin => Origin + Vector3.right * 400;
     private readonly List<SceneMesh> _roadParts = new();
     private readonly NativeCameraTarget _roadScreen = new();

@@ -101,7 +101,7 @@ internal sealed partial class CrawlUi
             float up = 1f - (1f - t) * (1f - t);
             var colour = number.Colour;
             colour.a = Mathf.Clamp01(t * 12f) * Mathf.Clamp01((1f - t) * 3f) * GUI.color.a;
-            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f * larger - up * 56f - number.Row * 36f, 260f, 44f),
+            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f * larger - up * 56f - number.Row * NumberRow, 260f, 44f),
                 number.Text, 36f, colour, TextAnchor.MiddleCenter);
         }
     }

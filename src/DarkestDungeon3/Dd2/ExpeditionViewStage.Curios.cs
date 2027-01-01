@@ -178,35 +178,6 @@ internal sealed partial class ExpeditionViewStage
         return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
     }
 
-    /// <summary>QA: the last frame whose input hit this tile's relief, or -1.</summary>
-    internal int LastHitFrame(int tile) => _hoveredTile == tile ? _hoveredFrame : -1;
-
-    /// <summary>QA: a painted point near the middle of the drawn relief and a transparent point inside its projected
-    /// bounds, both in GUI space, using the same ray and alpha mask as player input.</summary>
-    internal bool ProbeCurio(int tile, string id, bool used, out Vector2 opaque, out Vector2 padding)
-    {
-        opaque = padding = default;
-        if (!_drawnCurios.TryGetValue(tile, out var prop) || prop.Id != id || prop.Used != used) return false;
-        var area = ProjectedArea(prop.Shape.Mesh.bounds, prop.Clip);
-        var hits = new List<Vector2>();
-        bool gap = false;
-        for (int y = 1; y < 40; y++)
-        for (int x = 1; x < 40; x++)
-        {
-            var point = new Vector2(Mathf.Lerp(area.xMin, area.xMax, x / 40f), Mathf.Lerp(area.yMin, area.yMax, y / 40f));
-            if (prop.Shape.Hits(prop.Clip, prop.Art, point)) hits.Add(point);
-            else if (!gap) { padding = point; gap = true; }
-        }
-        if (hits.Count == 0 || !gap) return false;
-        var mean = Vector2.zero;
-        foreach (var point in hits) mean += point;
-        mean /= hits.Count;
-        opaque = hits[0];
-        foreach (var point in hits)
-            if ((point - mean).sqrMagnitude < (opaque - mean).sqrMagnitude) opaque = point;
-        return true;
-    }
-
     private void ClearCurios()
     {
         foreach (var shape in _curioMeshes.Values) Destroy(shape.Mesh);
