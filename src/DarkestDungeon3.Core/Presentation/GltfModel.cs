@@ -74,6 +74,39 @@ public sealed class GltfModel
             return With(Twice(Positions), normals, Twice(Uv), TwiceInts(Joints), Twice(Weights), triangles, Twice(ContactShade));
         }
 
+        /// <summary>Several pieces on the same bones as one, and which of its triangles are of which material: a figure's bones and bounds
+        /// are reckoned anew in every picture for each piece it has.</summary>
+        /// <returns>The shares in the order in which their materials first come, as ranges in the whole's <see cref="Triangles"/>.</returns>
+        public static (Primitive Whole, (int Material, int From, int Count)[] Shares) Join(IReadOnlyList<Primitive> pieces)
+        {
+            int all = pieces.Sum(p => p.VertexCount), at = 0;
+            var whole = new Primitive
+            {
+                Positions = new float[all * 3], Normals = pieces.All(p => p.Normals != null) ? new float[all * 3] : null,
+                Uv = new float[all * 2], Joints = new int[all * 4], Weights = new float[all * 4], Triangles = new int[pieces.Sum(p => p.Triangles.Length)],
+            };
+            var first = new int[pieces.Count];
+            for (int i = 0; i < pieces.Count; at += pieces[i++].VertexCount)
+            {
+                var p = pieces[i];
+                first[i] = at;
+                p.Positions.CopyTo(whole.Positions, at * 3);
+                if (whole.Normals != null) p.Normals.CopyTo(whole.Normals, at * 3);
+                p.Uv?.CopyTo(whole.Uv, at * 2);
+                if (p.Joints == null || p.Weights == null) for (int v = at; v < at + p.VertexCount; v++) whole.Weights[v * 4] = 1f;
+                else { p.Joints.CopyTo(whole.Joints, at * 4); p.Weights.CopyTo(whole.Weights, at * 4); }
+            }
+            var shares = new List<(int, int, int)>();
+            int to = 0;
+            foreach (var share in Enumerable.Range(0, pieces.Count).GroupBy(i => pieces[i].Material))
+            {
+                int from = to;
+                foreach (int i in share) foreach (int corner in pieces[i].Triangles) whole.Triangles[to++] = first[i] + corner;
+                shares.Add((share.Key, from, to - from));
+            }
+            return (whole, shares.ToArray());
+        }
+
         private Primitive With(float[] positions, float[] normals, float[] uv, int[] joints, float[] weights, int[] triangles, float[] contactShade) => new()
         {
             Mesh = Mesh, Material = Material, Node = Node,

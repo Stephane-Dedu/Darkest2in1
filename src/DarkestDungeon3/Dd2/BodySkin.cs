@@ -107,14 +107,13 @@ internal sealed class BodySkin
     {
         var weights = mesh.boneWeights;
         if (weights.Length != mesh.vertexCount) return;
-        (_bone, _much, _found) = (new short[weights.Length * Pulls], new float[weights.Length * Pulls], new float[weights.Length]);
-        for (int i = 0; i < weights.Length; i++)
+        (_bone, _much) = (new short[weights.Length * Pulls], new float[weights.Length * Pulls]);
+        for (int i = 0, k = 0; i < weights.Length; i++, k += Pulls)
         {
-            var own = weights[i];
-            Follow(i, own.boneIndex0, own.weight0);
-            Follow(i, own.boneIndex1, own.weight1);
-            Follow(i, own.boneIndex2, own.weight2);
-            Follow(i, own.boneIndex3, own.weight3);
+            (_bone[k], _much[k]) = ((short)weights[i].boneIndex0, weights[i].weight0);
+            (_bone[k + 1], _much[k + 1]) = ((short)weights[i].boneIndex1, weights[i].weight1);
+            (_bone[k + 2], _much[k + 2]) = ((short)weights[i].boneIndex2, weights[i].weight2);
+            (_bone[k + 3], _much[k + 3]) = ((short)weights[i].boneIndex3, weights[i].weight3);
         }
         Rest = mesh.vertices;
         Faces = mesh.triangles;

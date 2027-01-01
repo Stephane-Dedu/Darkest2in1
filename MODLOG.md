@@ -14486,3 +14486,9 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - Ten tours compared with the yardstick (town, houses, map, supplies, sheets, opening, results, curios, robot, foes1): 126 pictures dot for dot, all saves, 6,370 sounds, the log but for the lines named above.
 - **The dark round the party in a fight** (`TorchDark.Veils`, `FightDark`): two veils of 651 corners, worked out twice a corner for every picture of the game. Now once, and not at all where
   the dark is the same everywhere. Under Mono .132 to .021 ms a picture; to the last digit the same (tested), three fight tours dot for dot.
+- **Sir Vilhelm is one body** (`GltfModel.Primitive.Join`, `ExportedHeroes.Body`). His log says what he cost: in every session with him `UpdateAllRenderers` and `UpdateAllSkinnedMeshes` took .55 and .47 ms on
+  the road and 1.1 and 1.0 in a fight, without him next to nothing, though DD2 asks Unity for the same (`updateWhenOffscreen`) for every body of its own. The difference: he came in 21 bodies, each on all
+  176 bones, and a fight has two of him, one of them unseen on the road's stage. Now one mesh with a share of its faces for each of 19 materials. What he gains has to be read in his next log.
+- What DD2 lays on its bodies (17 values for light and effects, for 19 materials) was laid on him in every picture, .12 to .25 ms in the stand-in. Now when DD2 has something new, when he has turned or comes back
+  into the picture (`ExportedHeroModel.LayOn`).
+- Road, walk and fight with three of his skills: 11 pictures dot for dot. Blows at him: a burn no longer leaves out his belt, which was a body of its own too small for marks.

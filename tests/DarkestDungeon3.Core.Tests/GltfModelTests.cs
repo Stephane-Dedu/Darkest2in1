@@ -76,6 +76,31 @@ public class GltfModelTests
     }
 
     [Fact]
+    public void PiecesOnTheSameBonesAreJoinedByMaterial()
+    {
+        GltfModel.Primitive Of(int material, int joint) { var quad = Quad(); quad.Material = material; quad.Joints = Enumerable.Repeat(joint, 24).ToArray(); return quad; }
+        var stiff = Quad();
+        (stiff.Material, stiff.Joints, stiff.Weights, stiff.Uv) = (7, null, null, null);
+        var (whole, shares) = GltfModel.Primitive.Join(new[] { Of(7, 1), Of(3, 2), stiff });
+        Assert.Equal(new[] { (7, 0, 12), (3, 12, 6) }, shares);
+        Assert.Equal(new[] { 0, 1, 2, 4, 5, 1, 12, 13, 14, 16, 17, 13, 6, 7, 8, 10, 11, 7 }, whole.Triangles);
+        Assert.Equal(18, whole.VertexCount);
+        for (int piece = 0; piece < 3; piece++)
+        {
+            Assert.Equal(Quad().Positions, whole.Positions.Skip(piece * 18).Take(18));
+            Assert.Equal(Quad().Normals, whole.Normals.Skip(piece * 18).Take(18));
+            Assert.Equal(piece == 2 ? new float[12] : Quad().Uv, whole.Uv.Skip(piece * 12).Take(12));
+        }
+        Assert.All(whole.Joints.Take(24), joint => Assert.Equal(1, joint));
+        Assert.All(whole.Joints.Skip(24).Take(24), joint => Assert.Equal(2, joint));
+        // A piece without bones goes with the first one.
+        Assert.Equal(new float[] { 1, 0, 0, 0 }, whole.Weights.Skip(48).Take(4));
+        // Where one piece does not know which way it looks, the game has to work it out for all.
+        var blind = Quad(); blind.Normals = null;
+        Assert.Null(GltfModel.Primitive.Join(new[] { Quad(), blind }).Whole.Normals);
+    }
+
+    [Fact]
     public void MirroringKeepsAMatrixInTheSameSpace()
     {
         // A translation of 2 along X becomes -2; a rotation about Y flips its sign, about X keeps it.

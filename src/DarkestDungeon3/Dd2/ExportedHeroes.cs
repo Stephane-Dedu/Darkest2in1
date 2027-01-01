@@ -10,6 +10,7 @@ using Assets.Code.Rendering.MaterialPropertyBlocks;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
+using HarmonyLib;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -26,42 +27,53 @@ internal sealed class ExportedHeroes : MonoBehaviour
         internal Dictionary<string, (PaintedPicture Base, PaintedPicture Ink)> Painted;
         internal string PaintedIn;
         internal WalkMotion Walk;
-        internal Piece[] Pieces;
+        internal Body Body;              // null as long as a cut-out waits for its picture
         internal readonly Dictionary<string, Texture2D> Textures = new();
     }
 
-    internal sealed class Piece
+    /// <summary>
+    /// All of him in one mesh, a share of it for each material. The export has 21 pieces on 176 bones, and Unity reckons all bones and the bounds
+    /// anew in every picture for every body there is: as 21 bodies he took a millisecond on the road and two in a fight, where he stands twice.
+    /// </summary>
+    internal sealed class Body
     {
-        internal string Name;
-        internal int Material;
-        internal Vector3[] Points, Normals;
-        internal Vector2[] Uv;
-        internal Color[] Colors;
-        internal BoneWeight[] Weights;
-        internal int[] Triangles;
-        internal Mesh Mesh;
+        internal int[] Materials { get; private set; }      // by share
+        private (int Material, int From, int Count)[] _shares;
+        private Vector3[] _points, _normals;
+        private Vector2[] _uv;
+        private Color[] _colors;
+        private BoneWeight[] _weights;
+        private int[] _triangles;
+        private Mesh _mesh;
 
-        internal static Piece From(GltfModel.Primitive p)
+        /// <param name="cut">Leaves out what the picture of a cut-out material does not show; DD2's shader has no cut-outs.</param>
+        internal static Body Of(GltfModel model, Func<GltfModel.Primitive, GltfModel.MaterialInfo, GltfModel.Primitive> cut = null)
         {
-            int count = p.VertexCount;
-            var piece = new Piece { Name = p.Mesh, Material = p.Material, Triangles = p.Triangles,
-                Points = new Vector3[count], Normals = p.Normals == null ? null : new Vector3[count], Uv = p.Uv == null
-                ? null : new Vector2[count], Colors = new Color[count], Weights = new BoneWeight[count] };
+            var (whole, shares) = GltfModel.Primitive.Join(model.Primitives.Select(piece =>
+            {
+                if (piece.Material < 0 || piece.Material >= model.Materials.Count) return piece;
+                var info = model.Materials[piece.Material];
+                if (info.Mask && cut != null) piece = cut(piece, info);
+                return info.DoubleSided ? piece.WithBackFaces() : piece;
+            }).ToList());
+            int count = whole.VertexCount;
+            var body = new Body { Materials = shares.Select(share => share.Material).ToArray(), _shares = shares, _triangles = whole.Triangles,
+                _points = new Vector3[count], _normals = whole.Normals == null ? null : new Vector3[count], _uv = new Vector2[count],
+                _colors = new Color[count], _weights = new BoneWeight[count] };
             for (int i = 0; i < count; i++)
             {
-                piece.Points[i] = new Vector3(p.Positions[i * 3], p.Positions[i * 3 + 1], p.Positions[i * 3 + 2]);
-                if (p.Normals != null)
-                    piece.Normals[i] = new Vector3(p.Normals[i * 3], p.Normals[i * 3 + 1], p.Normals[i * 3 + 2]);
-                if (p.Uv != null) piece.Uv[i] = new Vector2(p.Uv[i * 2], p.Uv[i * 2 + 1]);
-                piece.Colors[i] = new Color(1f, 0f, 0f, 1f);
-                piece.Weights[i] = Weight(p, i);
+                body._points[i] = new Vector3(whole.Positions[i * 3], whole.Positions[i * 3 + 1], whole.Positions[i * 3 + 2]);
+                if (whole.Normals != null)
+                    body._normals[i] = new Vector3(whole.Normals[i * 3], whole.Normals[i * 3 + 1], whole.Normals[i * 3 + 2]);
+                body._uv[i] = new Vector2(whole.Uv[i * 2], whole.Uv[i * 2 + 1]);
+                body._colors[i] = new Color(1f, 0f, 0f, 1f);
+                body._weights[i] = Weight(whole, i);
             }
-            return piece;
+            return body;
         }
 
         private static BoneWeight Weight(GltfModel.Primitive p, int i)
         {
-            if (p.Joints == null || p.Weights == null) return new BoneWeight { boneIndex0 = 0, weight0 = 1f };
             float sum = p.Weights[i * 4] + p.Weights[i * 4 + 1] + p.Weights[i * 4 + 2] + p.Weights[i * 4 + 3];
             if (sum <= 0f) return new BoneWeight { boneIndex0 = 0, weight0 = 1f };
             return new BoneWeight { boneIndex0 = p.Joints[i * 4], boneIndex1 = p.Joints[i * 4 + 1],
@@ -72,23 +84,24 @@ internal sealed class ExportedHeroes : MonoBehaviour
 
         internal Mesh Shared(Matrix4x4[] binds)
         {
-            if (Mesh != null) return Mesh;
-            var mesh = new Mesh { name = "Vilhelm " + Name, hideFlags = HideFlags.DontUnloadUnusedAsset,
-                indexFormat = IndexFormat.UInt32, vertices = Points };
-            if (Normals != null) mesh.normals = Normals;
-            if (Uv != null) mesh.uv = Uv;
-            mesh.colors = Colors;
-            mesh.boneWeights = Weights;
+            if (_mesh != null) return _mesh;
+            var mesh = new Mesh { name = "Vilhelm", hideFlags = HideFlags.DontUnloadUnusedAsset,
+                indexFormat = IndexFormat.UInt32, vertices = _points };
+            if (_normals != null) mesh.normals = _normals;
+            mesh.uv = _uv;
+            mesh.colors = _colors;
+            mesh.boneWeights = _weights;
             mesh.bindposes = binds;
-            mesh.triangles = Triangles;
+            mesh.subMeshCount = _shares.Length;
+            for (int i = 0; i < _shares.Length; i++) mesh.SetTriangles(_triangles, _shares[i].From, _shares[i].Count, i, calculateBounds: false);
             mesh.RecalculateBounds();
-            if (Normals == null) mesh.RecalculateNormals();
-            Points = (Normals = null);
-            Uv = null;
-            Colors = null;
-            Weights = null;
-            Triangles = null;
-            return Mesh = mesh;
+            if (_normals == null) mesh.RecalculateNormals();
+            _points = _normals = null;
+            _uv = null;
+            _colors = null;
+            _weights = null;
+            _triangles = null;
+            return _mesh = mesh;
         }
     }
 
@@ -156,13 +169,8 @@ internal sealed class ExportedHeroes : MonoBehaviour
             }
             if (walk == null && model.Animations.Any(a => a.Name == "a002_020000"))
                 throw new FormatException("Native walk calibration is missing");
-            var pieces = model.Primitives.Select(p => 
-            {
-                if (p.Material < 0 || p.Material >= model.Materials.Count) return Piece.From(p);
-                var materialInfo = model.Materials[p.Material];
-                return !materialInfo.Mask ? Piece.From(materialInfo.DoubleSided ? p.WithBackFaces() : p) : null;
-            }).ToArray();
-            return new Pack { Model = model, Images = own, Painted = painted, PaintedIn = paint, Walk = walk, Pieces = pieces };
+            var body = model.Materials.Any(info => info.Mask) ? null : Body.Of(model);
+            return new Pack { Model = model, Images = own, Painted = painted, PaintedIn = paint, Walk = walk, Body = body };
         });
     }
 
@@ -204,7 +212,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
     private Animator _animator;
     private CombatActorBhv _combat;
     private string _skill;
-    private readonly List<SkinnedMeshRenderer> _renderers = new();
+    private SkinnedMeshRenderer _body;
     private readonly ExportedHeroClock _clock = new();
     private readonly HashSet<MaterialPropertyBhv> _castBlocks=new();
     private readonly MaterialPropertyOverride[] _castPalette={ new("_RIM",false,true),new("_UseRim",0f),new("_RimLight",0f),
@@ -256,50 +264,16 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             t.localPosition = V(n.Translation); t.localRotation = Q(n.Rotation); t.localScale = V(n.Scale);
             t.gameObject.layer = body.gameObject.layer;
         }
-        var bones = _model.Joints.Select(i => _nodes[i]).ToArray();
-        var binds = _model.InverseBind.Select(Matrix).ToArray();
-        var materials = new Dictionary<int,Material>();
-        for (int part = 0; part < _model.Primitives.Count; part++)
-        {
-            var p = _model.Primitives[part];
-            var info = p.Material >= 0 && p.Material < _model.Materials.Count ? _model.Materials[p.Material] : null;
-            var texture = Texture(info?.BaseColor, pack);
-            if (pack.Pieces[part] == null)
-            {
-                if (info != null && info.Mask && texture != null && texture.isReadable)
-                {
-                    var pixels = texture.GetPixels32();
-                    int width = texture.width;
-                    int height = texture.height;
-                    p = p.CutOut((u, v) => (float)(int)pixels[Mathf.Clamp((int)((v - Mathf.Floor(v)) * (float)height), 0,
-                        height - 1) * width + Mathf.Clamp((int)((u - Mathf.Floor(u)) * (float)width), 0,
-                        width - 1)].a / 255f, info.Cutoff);
-                }
-                pack.Pieces[part] = ExportedHeroes.Piece.From(info != null && info.DoubleSided ? p.WithBackFaces() : p);
-            }
-            var mesh = pack.Pieces[part].Shared(binds);
-            if (!materials.TryGetValue(p.Material, out var material))
-            {
-                material = new Material(body.sharedMaterial) { name = "Vilhelm " + info?.Name };
-                if (material.HasProperty("_Base")) material.SetTexture("_Base", texture ?? Texture2D.whiteTexture);
-                if (material.HasProperty("_Ink")) material.SetTexture("_Ink", Ink(info?.BaseColor, texture, pack));
-                if (material.HasProperty("_MainTex"))
-                    material.SetTexture("_MainTex", texture ?? Texture2D.whiteTexture);
-                materials[p.Material] = material;
-                _made.Add(material);
-            }
-            var obj2 = new GameObject(p.Mesh);
-            obj2.layer = body.gameObject.layer;
-            obj2.transform.SetParent(_root.transform, worldPositionStays: false);
-            var renderer = obj2.AddComponent<SkinnedMeshRenderer>();
-            renderer.sharedMesh = mesh;
-            renderer.sharedMaterial = material;
-            renderer.bones = bones;
-            renderer.rootBone = bones.FirstOrDefault() ?? _root.transform;
-            renderer.updateWhenOffscreen = true;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            _renderers.Add(renderer);
-        }
+        pack.Body ??= ExportedHeroes.Body.Of(_model, (piece, info) => CutOut(piece, info, pack));
+        var figure = new GameObject("Vilhelm") { layer = body.gameObject.layer };
+        figure.transform.SetParent(_root.transform, worldPositionStays: false);
+        _body = figure.AddComponent<SkinnedMeshRenderer>();
+        _body.sharedMesh = pack.Body.Shared(_model.InverseBind.Select(Matrix).ToArray());
+        _body.sharedMaterials = pack.Body.Materials.Select(i => Paint(i, body.sharedMaterial, pack)).ToArray();
+        _body.bones = _model.Joints.Select(i => _nodes[i]).ToArray();
+        _body.rootBone = _body.bones.FirstOrDefault() ?? _root.transform;
+        _body.updateWhenOffscreen = true;
+        _body.shadowCastingMode = ShadowCastingMode.Off;
         var extent = _model.Extent(p => !p.Mesh.Contains("Onyx"));
         _bodyHeight = extent.Height;
         _root.transform.localScale = Vector3.one*(body.bounds.size.y/Mathf.Max(.01f,_bodyHeight));
@@ -335,7 +309,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
             _looseFlame=VilhelmBlackflame.Loose(_root.transform);
         }
         HideDonor();
-        Plugin.Log.LogInfo($"[vilhelm] native model ready for actor {Actor.GetActorGuid()} in {watch.ElapsedMilliseconds} ms, {pack.Painted.Count} painted pictures: {_model.Primitives.Count} meshes, {_model.TriangleCount} triangles, {_nodes.Length} nodes, {_clips.Count} original clips; body {_bodyHeight:0.00}m");
+        Plugin.Log.LogInfo($"[vilhelm] native model ready for actor {Actor.GetActorGuid()} in {watch.ElapsedMilliseconds} ms, {pack.Painted.Count} painted pictures: {_model.Primitives.Count} pieces in one body of {pack.Body.Materials.Length} materials, {_model.TriangleCount} triangles, {_nodes.Length} nodes, {_clips.Count} original clips; body {_bodyHeight:0.00}m");
     }
 
     private void LateUpdate()
@@ -344,10 +318,7 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         bool stage = HeroStage.Owns(Actor);
         if (stage && !HeroStage.Presenting) return;
         HideDonor();
-        // Native controllers only discover their prefab renderers. Apply their picture
-        // overrides to the added meshes too, preserving the export's textures.
-        foreach (var block in Actor.MaterialPropertyBlocks)
-            if (block != null && block.isActiveAndEnabled) foreach (var renderer in _renderers) block.Apply(renderer,false,false);
+        LayOn();
         float now = stage ? Time.unscaledTime : Time.time;
         var moment = stage ? ExportedHeroClock.Standing : _clock.Read(Actor, _animator);
         if (moment.Name != _splitOf) (_splitOf, _split) = (moment.Name, ExportedMoveset.Split(moment.Name, "crusader"));
@@ -410,6 +381,31 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         if (struck) LetFlame(changed ? 0f : _flowed, since, total, _combat?.CurrentSkillPresentation?.TargetActors);
         _flowed = since;
         SampledFrame = Time.frameCount;
+    }
+
+    private static readonly AccessTools.FieldRef<MaterialPropertyBhv, int> LastChange = AccessTools.FieldRefAccess<MaterialPropertyBhv, int>("m_LastFrameModifiedRenderer");
+    private (int Changes, Quaternion Turned, Vector3 Large) _laidOn;
+    private int _shownIn = -1;
+
+    /// <summary>DD2's controllers know the bodies of their own prefab: what they lay on those, light and the effects of a fight, is laid on him too. It
+    /// takes a share of a millisecond, so only when they have something new, when he has turned (some of it is told in his own directions) and when he
+    /// comes back into the picture.</summary>
+    private void LayOn()
+    {
+        bool anew = _shownIn != Time.frameCount - 1;
+        _shownIn = Time.frameCount;
+        int changes = 0;
+        foreach (var block in Actor.MaterialPropertyBlocks)
+        {
+            if (block == null || !block.isActiveAndEnabled) continue;
+            anew |= block.ModifiedThisFrame;
+            changes = unchecked((changes * 31 + block.GetInstanceID()) * 31 + LastChange(block));
+        }
+        var now = (changes, _body.transform.rotation, _body.transform.lossyScale);
+        if (!anew && now.Equals(_laidOn)) return;
+        _laidOn = now;
+        foreach (var block in Actor.MaterialPropertyBlocks)
+            if (block != null && block.isActiveAndEnabled) block.Apply(_body, clearMPB: true, firstVisibleFrame: false);
     }
 
     private string _splitOf, _posed;
@@ -610,6 +606,29 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         foreach (var renderer in _hidden.Keys) if (renderer != null) renderer.enabled=false;
     }
 
+    private static GltfModel.Primitive CutOut(GltfModel.Primitive piece, GltfModel.MaterialInfo info, ExportedHeroes.Pack pack)
+    {
+        var texture = Texture(info.BaseColor, pack);
+        if (texture == null || !texture.isReadable) return piece;
+        var pixels = texture.GetPixels32();
+        int width = texture.width, height = texture.height;
+        return piece.CutOut((u, v) => pixels[Mathf.Clamp((int)((v - Mathf.Floor(v)) * height), 0, height - 1) * width
+            + Mathf.Clamp((int)((u - Mathf.Floor(u)) * width), 0, width - 1)].a / 255f, info.Cutoff);
+    }
+
+    // DD2's own paint of the hero whose place he takes, with his pictures.
+    private Material Paint(int index, Material donor, ExportedHeroes.Pack pack)
+    {
+        var info = index >= 0 && index < _model.Materials.Count ? _model.Materials[index] : null;
+        var texture = Texture(info?.BaseColor, pack);
+        var material = new Material(donor) { name = "Vilhelm " + info?.Name };
+        if (material.HasProperty("_Base")) material.SetTexture("_Base", texture ?? Texture2D.whiteTexture);
+        if (material.HasProperty("_Ink")) material.SetTexture("_Ink", Ink(info?.BaseColor, texture, pack));
+        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture ?? Texture2D.whiteTexture);
+        _made.Add(material);
+        return material;
+    }
+
     private static Texture2D Texture(string path, ExportedHeroes.Pack pack)
     {
         if (path == null) return null;
@@ -670,11 +689,12 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         foreach (var renderer in _hidden) if (renderer.Key != null) renderer.Key.enabled=renderer.Value;
         if (_animator != null) _animator.cullingMode=_culling;
         _flame?.Dispose(); _handFlame?.Dispose(); _looseFlame?.Dispose(); _flame=_handFlame=_looseFlame=null;
-        foreach (var material in _renderers.Where(r => r!=null).SelectMany(r => r.sharedMaterials).Distinct())
-            if (material!=null && !_made.Contains(material)) Destroy(material);
+        if (_body != null)
+            foreach (var material in _body.sharedMaterials.Distinct())
+                if (material!=null && !_made.Contains(material)) Destroy(material);
         if (_root != null) Destroy(_root);
         foreach (var item in _made) if (item != null) Destroy(item);
-        _made.Clear(); _hidden.Clear(); _renderers.Clear();
+        _made.Clear(); _hidden.Clear();
     }
     private void OnDestroy() => Release();
 
