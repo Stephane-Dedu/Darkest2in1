@@ -327,7 +327,7 @@ internal static class CombatAssetPrewarm
         {
             // Loading dependencies opens the local bundles, without scene activation/Awake or blocking Unity's
             // async queue with an unactivated scene. Hold the operation until this expedition ends.
-            if (!Addressables.ResourceLocators.Any(locator => locator.Locate(key, null, out var locations) && locations.Count > 0)) return;
+            if (!NativeAssets.Knows(key)) return;
             var handle = Addressables.DownloadDependenciesAsync(key, autoReleaseHandle: false);
             Dependencies.Add(handle);
             Handles.Add(handle);

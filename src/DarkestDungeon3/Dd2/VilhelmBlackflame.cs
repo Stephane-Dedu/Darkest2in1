@@ -2,11 +2,11 @@ using System;
 using System.IO;
 using System.Linq;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.Rendering;
 using UnityEngine.ResourceManagement.AsyncOperations;
-using UnityEngine.ResourceManagement.ResourceLocations;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -23,7 +23,6 @@ internal sealed class VilhelmBlackflame : IDisposable
     private static Texture2D _texture;
     private ParticleSystemRenderer _renderer;
     private AsyncOperationHandle<Material> _template;
-    private static IResourceLocation _templateLocation;
     private float _weight, _size, _rises;
     private Vector3 _centre;
 
@@ -75,26 +74,9 @@ internal sealed class VilhelmBlackflame : IDisposable
     private void Build(Transform parent, Vector3 centre, Quaternion turned, Vector3 box, bool loose, string path)
     {
         Atlas(path);
-        if (_templateLocation == null)
-        {
-            foreach (var locator in Addressables.ResourceLocators)
-            {
-                foreach (var key in locator.Keys)
-                {
-                    if (!locator.Locate(key, typeof(Material), out var locations)) continue;
-                    foreach (var location in locations)
-                    {
-                        if (string.Equals(location.InternalId,
-                            "Assets/Data/Biome/City/VFX/material/vfx_burningcity_torch_fire_soft_sim_03.mat",
-                            StringComparison.OrdinalIgnoreCase))
-                            _templateLocation = location;
-                    }
-                }
-            }
-        }
-        if (_templateLocation == null)
-            throw new InvalidOperationException("Native combat flame material is unavailable");
-        _template = Addressables.LoadAssetAsync<Material>(_templateLocation);
+        var template = NativeAssets.Find<Material>("Assets/Data/Biome/City/VFX/material/vfx_burningcity_torch_fire_soft_sim_03.mat")
+            ?? throw new InvalidOperationException("Native combat flame material is unavailable");
+        _template = Addressables.LoadAssetAsync<Material>(template);
         _root = new GameObject("Onyx Blade black flame") { layer = 0 };
         _root.transform.SetParent(parent, worldPositionStays: false);
         _root.transform.localPosition = centre;

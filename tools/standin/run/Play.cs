@@ -85,7 +85,7 @@ namespace Run
                     case "meter": if (v == "") Meter.Reset(); else Meter.Tell(a[0], a.Length > 1 ? I(a[1]) : 25); break;   // what the mod itself used since the last one, method by method (meter.sh)
                     case "census": Census.Tell(v == "" ? 25 : I(v)); break;   // what the mod holds in the computer's memory, by who holds it
                     case "still": foreach (var c in UnityEngine.Object.FindObjectsOfType<Camera>()) c.enabled = false; break;   // pages only: the places keep their last picture
-                    case "vilhelm": Sim.Flags.Vilhelm = true; if (ActorResources._locations != null) ActorResources._locations["crusader"] = ActorResources._locations["vestal"]; break;
+                    case "vilhelm": Sim.Flags.Vilhelm = true; if (NativeAssets.Owned<Assets.Code.Actor.ResourceActor>() is { } models) models["crusader"] = models["vestal"]; break;
                     // places=name[,cols]: where the party stands, every place of the region that could be there, both ways round
                     case "places": {
                         const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public;

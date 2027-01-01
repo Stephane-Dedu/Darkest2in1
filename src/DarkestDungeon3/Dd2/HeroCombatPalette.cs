@@ -3,10 +3,10 @@ using Assets.Code.Actor;
 using Assets.Code.Rendering;
 using Assets.Code.Rendering.MaterialPropertyBlocks;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
-using UnityEngine.ResourceManagement.ResourceLocations;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -18,7 +18,6 @@ internal sealed class HeroCombatPalette
     private const string Asset = "Assets/Data/Affinity/MaterialPropertySettings/combat_arenas/MaterialPropertySettings_Combat_Arena_Farm.asset";
     private readonly Object _source;
     private AsyncOperationHandle<MaterialPropertySettings> _load;
-    private static IResourceLocation _presetLocation;
     private bool _started, _reported;
     private readonly Dictionary<ActorBhv, int> _applied = new();
     // The arena preset assumes DD2's final scene grading: its 1.6 grey tint intensity and 1.5 brightness wash out the
@@ -94,26 +93,12 @@ internal sealed class HeroCombatPalette
             1f).gamma;
     }
 
-    private static IResourceLocation FindPreset()
-    {
-        if (_presetLocation != null) return _presetLocation;
-        // The shipping catalog exposes GUID keys; the asset path is an InternalId, not a loadable key.
-        foreach (var locator in Addressables.ResourceLocators)
-            foreach (var key in locator.Keys)
-                if (locator.Locate(key, typeof(MaterialPropertySettings), out var locations))
-                    foreach (var location in locations)
-                        if (string.Equals(location.InternalId, Asset, System.StringComparison.OrdinalIgnoreCase))
-                            return _presetLocation = location;
-        return null;
-    }
-
     internal void Apply(ActorBhv actor)
     {
         if (!_started)
         {
             _started = true;
-            var location = FindPreset();
-            if (location != null) _load = Addressables.LoadAssetAsync<MaterialPropertySettings>(location);
+            if (NativeAssets.Find<MaterialPropertySettings>(Asset) is { } location) _load = Addressables.LoadAssetAsync<MaterialPropertySettings>(location);
             else Plugin.Log.LogWarning("[hero-palette] Foetor combat material preset was not found in the installed catalog");
         }
         if (!_load.IsValid() || !_load.IsDone || actor == null || actor.IsLoading || !actor.IsInitialized) return;

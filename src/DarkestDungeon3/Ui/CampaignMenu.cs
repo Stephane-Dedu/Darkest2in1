@@ -104,6 +104,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         if (_screen == null) return;
         _template = AccessTools.Field(typeof(MainMenuUiScreenBhv), "m_kingdomsMainMenuButton")?.GetValue(_screen) as Button;
         if (_template == null) return;
+        NativeAssets.Prepare();
         _headingFont = _template.GetComponentsInChildren<TMP_Text>(true).First().font;
         _banner = _template.GetComponentsInChildren<Image>(true).First(i => i.sprite?.name == "ui_button_banner").sprite;
         _bodyFont = Resources.FindObjectsOfTypeAll<TMP_FontAsset>().FirstOrDefault(f => f.name.IndexOf("AlegreyaSans", StringComparison.OrdinalIgnoreCase) >= 0) ?? _headingFont;

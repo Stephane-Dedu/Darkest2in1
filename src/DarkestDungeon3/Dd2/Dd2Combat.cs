@@ -11,6 +11,7 @@ using Assets.Code.Library;
 using Assets.Code.UI.Screens;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -112,26 +113,8 @@ internal static class Dd2Combat
 
     public static string LastBattleId { get; private set; }
 
-    private static HashSet<string> _knownScenes;
-
     /// <summary>Is there an addressable scene with this name? Unknown arenas would fail to load mid-transition.</summary>
-    public static bool ArenaExists(string scene)
-    {
-        if (string.IsNullOrEmpty(scene)) return false;
-        if (_knownScenes == null)
-        {
-            _knownScenes = new HashSet<string>();
-            try
-            {
-                foreach (var locator in Addressables.ResourceLocators)
-                    foreach (var key in locator.Keys)
-                        if (key is string s && s.StartsWith("combat_arena_", StringComparison.Ordinal)) _knownScenes.Add(s);
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("Could not list addressable arenas: " + e.Message); }
-            Plugin.Log.LogInfo($"[combat] {_knownScenes.Count} combat arenas available");
-        }
-        return _knownScenes.Count == 0 || _knownScenes.Contains(scene);
-    }
+    public static bool ArenaExists(string scene) => !string.IsNullOrEmpty(scene) && (NativeAssets.Knows(scene) || !NativeAssets.Open);
 
     private const string LineUpBattleId = "dd3_dd1_encounter";
 

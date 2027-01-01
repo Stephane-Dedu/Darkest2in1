@@ -34,7 +34,7 @@ internal static class CampaignAssets
         new CampaignLoadStatus(Session.Current != null && _queued ? 1f
             : Math.Min(Session.LoadProgress, 0.99f), Art.PreparedImages, Art.RequestedImages, Art.ScreensRead,
             Art.ScreensAsked, Heroes.Count(ActorResources.IsFinished), Heroes.Count, Session.LoadStage,
-            Session.LoadError ?? ActorResources.LoadError ?? _error);
+            Session.LoadError ?? _error);
 
     public static void Update()
     {
@@ -55,12 +55,11 @@ internal static class CampaignAssets
             }
             if (_expedition != null) Art.PrepareExpeditionScreens(_selected, _expedition);
             else Art.PrepareHamletScreens(_selected);
-            // The owned-DLC location result must arrive before choosing recruitable classes.
-            ActorResources.Has(RecruitClasses.Crusader);
-            if (ActorResources.LocationsReady)
+            // Who can be hired depends on the DLC the player owns: nobody knows that yet while this is null.
+            if (ActorResources.Has(RecruitClasses.Crusader) is { } ownsCrusader)
             {
                 if (Heroes.Count == 0)
-                    Heroes.AddRange(RecruitClasses.For(ActorResources.Has(RecruitClasses.Crusader) == true,
+                    Heroes.AddRange(RecruitClasses.For(ownsCrusader,
                         ownsDuelist: ActorResources.Has(RecruitClasses.Duelist) == true,
                         ownsAbomination: ActorResources.Has(RecruitClasses.Abomination) == true)
                         .Where(id => !RecruitClasses.IsDd1Only(id)));

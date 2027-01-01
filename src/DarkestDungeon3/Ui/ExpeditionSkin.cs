@@ -5,7 +5,6 @@ using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
-using UnityEngine.ResourceManagement.ResourceLocations;
 
 namespace DarkestDungeon3.Ui;
 
@@ -19,23 +18,16 @@ internal static class ExpeditionSkin
     private static readonly Dictionary<string, AsyncOperationHandle<ResourceNodeType>> Nodes = new();
     private static readonly Dictionary<(int, TextAnchor, bool), GUIStyle> Styles = new();
     private static readonly Dictionary<(int, TextAnchor, bool, bool), GUIStyle> PanelStyles = new();
-    private static readonly Dictionary<Type, Dictionary<string, IResourceLocation>> Locations = new();
     private static readonly Vector2[] OutlineOffsets = { new(-1.4f, 0), new(1.4f, 0), new(0, -1.4f), new(0, 1.4f),
         new(-1, -1), new(1, -1), new(-1, 1), new(1, 1) };
     private static AsyncOperationHandle<Font> _heading, _body;
     private static bool _started, _fontsStarted;
 
-    private static bool HasCatalog()
-    {
-        foreach (var _ in Addressables.ResourceLocators) return true;
-        return false;
-    }
-
     private static void PrepareFonts()
     {
         // Gui.Begin also runs during DD2's initial loading. Wait for its catalog
         // rather than caching failed GUID-only font lookups from that first frame.
-        if (_fontsStarted || !HasCatalog()) return;
+        if (_fontsStarted || !NativeAssets.Open) return;
         _fontsStarted = true;
         _heading = Load<Font>("Assets/Data/Font/AddressableResources/Font/NDDunkelD-Bold.otf");
         _body = Load<Font>("Assets/Data/Font/AlegreyaSans-Regular.ttf");
@@ -44,7 +36,7 @@ internal static class ExpeditionSkin
     public static void Prepare()
     {
         if (Lettering.Of(heading: true) == null) PrepareFonts();
-        if (_started || !HasCatalog()) return;
+        if (_started || !NativeAssets.Open) return;
         _started = true;
         foreach (string name in new[] { "ui_button_banner", "ui_labelbg", "ui_divider_long", "ui_arrow",
                      "ui_frame_ability", "ui_frame_ability_selected", "ui_selection_indicator", "ui_routetype_bg", "ui_trinket_slot", "ui_tooltip",
@@ -58,25 +50,7 @@ internal static class ExpeditionSkin
 
     private static AsyncOperationHandle<T> Load<T>(string path) where T : UnityEngine.Object
     {
-        // Some DD2 groups expose GUID addresses only. Internal IDs still identify the installed asset.
-        IResourceLocation found = null;
-        foreach (var locator in Addressables.ResourceLocators)
-        {
-            if (locator.Locate(path, typeof(T), out var direct) && direct.Count > 0) { found = direct[0]; break; }
-        }
-        if (found == null)
-        {
-            if (!Locations.TryGetValue(typeof(T), out var index))
-            {
-                Locations[typeof(T)] = index = new Dictionary<string, IResourceLocation>(StringComparer.OrdinalIgnoreCase);
-                foreach (var locator in Addressables.ResourceLocators)
-                    foreach (var key in locator.Keys)
-                        if (locator.Locate(key, typeof(T), out var locations))
-                            foreach (var location in locations) index[location.InternalId] = location;
-            }
-            index.TryGetValue(path, out found);
-        }
-        var handle = found != null ? Addressables.LoadAssetAsync<T>(found) : Addressables.LoadAssetAsync<T>(path);
+        var handle = NativeAssets.Load<T>(path);
         handle.Completed += h =>
         {
             if (h.Status != AsyncOperationStatus.Succeeded)
