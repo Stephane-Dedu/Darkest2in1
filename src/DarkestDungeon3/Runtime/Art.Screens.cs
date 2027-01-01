@@ -54,7 +54,7 @@ internal static partial class Art
             return ScreenPictures.Expedition(session.Dd1,
                 source.Select(hero => (session.Campaign.HeroUpgrades.Dd1Class(hero.ClassId), WeaponRank: hero.WeaponRank,
                 ArmorRank: hero.ArmorRank)), source.SelectMany(hero => hero.CampingSkills))
-                .Concat(Dd1MonsterArt.Pictures(session.Dd1, figures.Contains, drawn));
+                .Concat(Dd1MonsterArt.Pictures(session.Dd1, figures.Contains, drawn)).Concat(BodyMarks.Files);
         });
     }
 

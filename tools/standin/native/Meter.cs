@@ -9,10 +9,14 @@ namespace Sim
         private static readonly List<Sums> All = new(); [ThreadStatic] private static Call[] _stack; [ThreadStatic] private static int _depth; [ThreadStatic] private static Sums _sums;
         private static readonly string[] Names = Environment.GetEnvironmentVariable("METER") is { } file && File.Exists(file) ? File.ReadAllLines(file) : null; private static readonly int Main = Environment.CurrentManagedThreadId; private static int _since;
 
+        // METERFIRST=<file>: which method ran first in which frame. The real game translates each one then.
+        private static readonly StreamWriter First = Environment.GetEnvironmentVariable("METERFIRST") is { } first ? new StreamWriter(first) : null; private static readonly byte[] Seen = new byte[Names?.Length ?? 0];
+
         public static void Enter(int id)
         {
             if (Names == null) return;
             if (_stack == null) { _stack = new Call[4096]; _sums = new Sums { Thread = Environment.CurrentManagedThreadId, Count = new long[Names.Length], Bytes = new long[Names.Length], Ticks = new long[Names.Length], BytesAll = new long[Names.Length], TicksAll = new long[Names.Length], Open = new int[Names.Length] }; lock (All) All.Add(_sums); }
+            if (First != null && Seen[id] == 0) { Seen[id] = 1; lock (First) { First.WriteLine($"{Clock.Frame}\t{(_sums.Thread == Main ? "main" : "other")}\t{Names[id]}"); First.Flush(); } }
             ref var c = ref _stack[_depth++]; c.Id = id; c.BytesInside = c.TicksInside = 0; _sums.Open[id]++; c.Bytes = GC.GetAllocatedBytesForCurrentThread(); c.Ticks = Stopwatch.GetTimestamp();
         }
 

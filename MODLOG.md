@@ -14492,3 +14492,8 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - What DD2 lays on its bodies (17 values for light and effects, for 19 materials) was laid on him in every picture, .12 to .25 ms in the stand-in. Now when DD2 has something new, when he has turned or comes back
   into the picture (`ExportedHeroModel.LayOn`).
 - Road, walk and fight with three of his skills: 11 pictures dot for dot. Blows at him: a burn no longer leaves out his belt, which was a body of its own too small for marks.
+- **Pictures no longer read on the spot** (`Core/Dd1/ScreenPictures.cs`, `BodyMarks.Files`). A build that named every picture read in the middle of a frame found 37 in one robot's tour. The worst was the crest of a
+  finished quest, 3780 by 1979 dots: in his log a stop of 142 ms, 74 of them for this. Then the 15 wounds at the first fight (30 ms in his log), the moving torches, the seal, the glows of the results page, the rarity
+  frames and the loading page's plates. All are in the two lists now, tested against DD1's own files. A film reads DD1's title art only when it shows it (32 ms at each first film).
+- What else holds a page up when it opens, measured: the translation of its code (20 to 39 ms the first time), DD2 making the party (45 to 200 ms, behind the loading page), glyphs. Translating it all beforehand was
+  measured too (1.3 s of work for 30 ms at each of a dozen first pages, all of them behind a fade or a loading page) and left out.

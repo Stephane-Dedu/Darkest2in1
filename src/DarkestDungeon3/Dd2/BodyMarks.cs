@@ -57,6 +57,9 @@ internal static class BodyMarks
         return Paints[key] = new Material(shader) { name = "DD3 " + name, mainTexture = picture, renderQueue = queue, hideFlags = HideFlags.HideAndDontSave };
     }
 
+    /// <summary>All of the blows' pictures, to be read ahead on the way to the first fight: read there, they held it up for 30 ms.</summary>
+    internal static IEnumerable<string> Files => Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.png") : Array.Empty<string>();
+
     /// <summary>The pictures are on the graphics card before the first blow.</summary>
     internal static void Expect()
     {

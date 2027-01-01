@@ -25,7 +25,6 @@ internal static class CinematicPlayer
     private static List<(int StartMs, int EndMs, string Text)> _subtitles = new();
     private static string _playing;
     private static float _startedAt;
-    private static Texture2D _titleArt;
     private static string _pendingVoiceSource;
 
     public static bool Active => _playing != null || Queue.Count > 0;
@@ -46,7 +45,8 @@ internal static class CinematicPlayer
         if (skip) { e.Use(); Plugin.Log.LogInfo($"[cinematic] {_playing}: skipped"); Next(); return true; }
         if (_pendingVoiceSource != null) TryStartPlayback(_playing, _pendingVoiceSource, Session.Current.Dd1);
         Gui.Fill(new Rect(0, 0, Gui.W, Gui.H), Color.black);
-        if (_video == null && _titleArt != null) GUI.DrawTexture(new Rect(0, 0, Gui.W, Gui.H), _titleArt, ScaleMode.ScaleAndCrop);
+        // DD1's title art stands in for a picture that is not there (yet); a film with its own is not held up by reading it.
+        if (_video == null && Art.Dd1("fe_flow", "title_bg.png") is { } titleArt) GUI.DrawTexture(new Rect(0, 0, Gui.W, Gui.H), titleArt, ScaleMode.ScaleAndCrop);
         if (_picture != null && _video != null && _video.isPlaying && Event.current.type == EventType.Repaint)
         {
             // Letterboxed at the video's own aspect.
@@ -82,7 +82,6 @@ internal static class CinematicPlayer
         _playing = name;
         Dd1Audio.Hush = true;   // the Hamlet's music and ambience wait
         _pendingVoiceSource = path;
-        _titleArt ??= Art.Dd1("fe_flow", "title_bg.png");
         TryStartPlayback(name, path, dd1);
     }
 
@@ -96,7 +95,6 @@ internal static class CinematicPlayer
         if (webm == null)
         {
             // No playable picture (yet): DD1's narration and subtitles over its title art.
-            _titleArt ??= Art.Dd1("fe_flow", "title_bg.png");
             _voice = Dd1Audio.PlayStream(voice);
             _startedAt = Time.unscaledTime;
             Plugin.Log.LogInfo($"[cinematic] {name}: no picture yet, narration over the title art (voice {(_voice != null ? "on" : "off")})");
