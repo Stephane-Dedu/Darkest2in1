@@ -19,7 +19,7 @@ internal static class UpdateTally
     private static readonly long Worth = Stopwatch.Frequency / 1000;
     private static readonly Dictionary<Type, string> Names = new();
 
-    private static MethodBase Assets => AccessTools.Method("UnityEngine.ResourceManagement.Util.MonoBehaviourCallbackHooks:Update");
+    private static MethodBase Assets => AccessTools.Method("MonoBehaviourCallbackHooks:Update");    // Unity keeps it in no namespace
 
     private static bool Prepare() => Plugin.SceneryReport?.Value == true;
 

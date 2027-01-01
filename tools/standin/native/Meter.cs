@@ -24,7 +24,22 @@ namespace Sim
             if (_depth > 0) { ref var outer = ref _stack[_depth - 1]; outer.BytesInside += bytes; outer.TicksInside += ticks; }
         }
 
-        public static void Reset() { lock (All) foreach (var s in All) foreach (var a in new[] { s.Count, s.Bytes, s.Ticks, s.BytesAll, s.TicksAll }) Array.Clear(a, 0, a.Length); _since = Clock.Frame; }
+        public static void Reset() { lock (All) foreach (var s in All) foreach (var a in new[] { s.Count, s.Bytes, s.Ticks, s.BytesAll, s.TicksAll }) Array.Clear(a, 0, a.Length); _since = Clock.Frame; _before = null; Longest.Clear(); }
+
+        private const int Kept = 6; private static long[] _before; private static readonly List<(int Frame, long Ticks, string Most)> Longest = new();
+
+        /// <summary>The end of a frame, on the game's own thread. The frames in which the mod itself was busy longest are kept, with what took them.</summary>
+        public static void Frame()
+        {
+            if (Names == null || _sums == null) return; var now = _sums.Ticks; _before ??= new long[now.Length]; long all = 0; for (int i = 1; i < now.Length; i++) all += now[i] - _before[i];
+            if (all > Stopwatch.Frequency / 250 && (Longest.Count < Kept || all > Longest[^1].Ticks))
+            {
+                string Ms(long ticks) => (ticks * 1000.0 / Stopwatch.Frequency).ToString("0.0", CultureInfo.InvariantCulture);
+                Longest.Add((Clock.Frame, all, $"{Ms(all)} ms: " + string.Join(", ", Enumerable.Range(1, now.Length - 1).OrderByDescending(i => now[i] - _before[i]).Take(7).Where(i => now[i] - _before[i] > all / 50).Select(i => $"{Names[i]} {Ms(now[i] - _before[i])}"))));
+                Longest.Sort((a, b) => b.Ticks.CompareTo(a.Ticks)); if (Longest.Count > Kept) Longest.RemoveAt(Kept);
+            }
+            Array.Copy(now, _before, now.Length);
+        }
 
         /// <summary>What was used since the last time, a frame: the main thread's, then the others' in all.</summary>
         public static void Tell(string what, int lines)
@@ -43,6 +58,7 @@ namespace Sim
                             Console.WriteLine($"  {title,-6} {N(bytes[i] / 1024.0 / per, "0.000"),10} KB {N(ticks[i] * ms / per, "0.0000"),9} ms  (with what it calls {N(bytesAll[i] / 1024.0 / per, "0.0"),8} KB {N(ticksAll[i] * ms / per, "0.000"),8} ms)  {N(count[i] / per, "0.0"),8}x  {Names[i]}");
                 }
             }
+            foreach (var frame in Longest) Console.WriteLine($"  long frame {frame.Frame - _since} of {frames}: {frame.Most}");
             Reset();
         }
     }

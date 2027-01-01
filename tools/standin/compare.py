@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """compare.py <folder> <folder>: what differs between two runs that same.sh made. Exit code 1 if anything does."""
-import json, os, re, sys
+import difflib, json, os, re, sys
 import numpy as np
 from PIL import Image
 
@@ -66,20 +66,28 @@ def lines(path, clean):
     return [clean(l.rstrip("\n")) for l in open(path, errors="replace") if clean(l)]
 
 
+known = re.compile(os.environ["KNOWN"]) if os.environ.get("KNOWN") else None     # lines of the log that were changed on purpose
+
+
 def told(l):
     l = re.sub(r"^\s*\d+\.\d+s? ", "", l)                         # the real time
     l = re.sub(r"\(.*?\d+ms.*?\)", "", l)
     l = re.sub(r"\b\d+([.,]\d+)? ?(ms|MB|KB|s)\b", "#", l)
     l = re.sub(r"/tmp/simsave\.\w+", "", l)
-    return None if re.match(r"(\[sim\]|no match|speed|meter|\d+ kinds)", l) else l
+    return None if re.match(r"(\[sim\]|no match|speed|meter|\d+ kinds)", l) or known and known.search(l) else l
 
 
-for name, clean in (("sounds.txt", lambda l: re.sub(r"^\S+ ", "", l) if False else l), ("log.txt", told)):
+def heard(l):
+    # which take of a step or a blow is played is chance, and no take is as long as the other
+    return re.sub(r"^(\S+\tplay\t\d+\t.*?)(_\d+)?\t(\w+)\t\S+$", r"\1\t\3", l)
+
+
+for name, clean in (("sounds.txt", heard), ("log.txt", told)):
     x, y = lines(os.path.join(a, name), clean), lines(os.path.join(b, name), clean)
     if x == y:
         print(f"{name}: the same, {len(x)} lines"); continue
-    i = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), min(len(x), len(y)))
-    print(f"{name}: {len(x)} and {len(y)} lines, other from line {i + 1} on:"); bad += 1
-    for s, l in (("<", x), (">", y)):
-        for t in l[i:i + 3]: print("   ", s, t[:200])
+    print(f"{name}: {len(x)} and {len(y)} lines, other are:"); bad += 1
+    found = [l for l in difflib.unified_diff(x, y, lineterm="", n=0) if l[:3] not in ("---", "+++") and l[:2] != "@@"]
+    for l in found[:24]: print("    " + l[:200])
+    if len(found) > 24: print(f"    … and {len(found) - 24} more")
 sys.exit(1 if bad else 0)

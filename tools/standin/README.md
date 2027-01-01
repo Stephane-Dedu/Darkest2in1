@@ -131,12 +131,16 @@ and the log.
 - `rounds.sh keep <build>` records 33 tours through the whole mod (town, houses, sheets, quest map, roads, camps, curios, every kind of monster,
   bosses, an altar, results, the pretend player) in about an hour and a half; `rounds.sh check <build> now [tour…]` runs them again in the present
   build. Keep a build before a refactoring, check after every step. What is meant to look different is looked at, not waved through.
+- `KNOWN="<pattern>"` leaves out the log's lines that were changed on purpose. Which take of a step or a blow sounds is chance in the mod, so
+  only the kind of sound is compared. A fight takes up to 4.5 GB: `WIDE=3` for the town, 2 for fights on 16 GB. `estate_2.json.bak` can hold
+  an earlier save in one of two runs: `SaveWriter` leaves out what a newer save has overtaken.
 - `SHOTS=<n>` lets `monkey` take a picture at every n-th click. `LOOK=<folder>`, `SAVEAS=<folder>`: where pictures and the saved estate go.
 
 ## What a frame costs
 `meter.sh <name> <orders…>` measures every method of the mod (7,000 of them): `meter` starts the count, `meter=<what>[,<lines>]` tells how much
-memory each asked for and how long it took a frame since then, the engine's share apart. `NEW=1` after a build. `census[=<lines>]` lists
-what the mod holds in memory, by the static field it hangs on.
+memory each asked for and how long it took a frame since then, the engine's share apart, and then the six frames that kept the mod busy
+longest, with what took them. `NEW=1` after a build. Counting costs time itself: what is called thousands of times looks far worse than
+it is (time such a method alone, under Mono). `census[=<lines>]` lists what the mod holds in memory, by the static field it hangs on.
 
 `prof.sh <name> <orders…>` records a run with `dotnet-trace` (its release for Linux goes in `tools/`), then
 `dotnet prof/bin/Release/net8.0/prof.dll /tmp/<name>.nettrace alloc|cpu <from s> <to s> <frames>` lists what the mod's own

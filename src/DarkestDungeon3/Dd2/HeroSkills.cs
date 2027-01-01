@@ -50,7 +50,7 @@ internal static class HeroSkills
         var library = SingletonMonoBehaviour<Library<string, ActorDataSkill>>.Instance;
         bool complete = library != null && library.IsInitializationFinished();
         if (complete) HeroStuns.Apply();
-        if (Lists.TryGetValue(classId, out (object, object, bool, List<Skill>) made) && made.Item1 == res
+        if (Lists.TryGetValue(classId, out (object, object, bool, List<Skill>) made) && ReferenceEquals(made.Item1, res)
             && made.Item2 == HeroPathBridge.Catalog && made.Item3 == complete)
             return made.Item4;
         var list = new List<Skill>();
@@ -166,7 +166,7 @@ internal static class HeroSkills
                 }
             }
         }
-        _damage = high <= 0f ? default((float, float)) : (Low: low, High: high);
+        _damage = high <= 0f ? default : (low, high);
         _damageOf = actor.ActorGuid;
         _damageUntil = Time.unscaledTime + 0.5f;
         return _damage;

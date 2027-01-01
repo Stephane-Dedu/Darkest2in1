@@ -12,7 +12,7 @@ namespace Sim
             watch.Start(); Clock.Frame++; Clock.UnscaledDelta = dt; Clock.Unscaled += dt; Clock.Delta = dt * Clock.Scale; Clock.Scaled += Clock.Delta; Before?.Invoke();
             Timed("Update", () => World.Each("Update")); Timed("coroutines", () => World.Coroutines(false)); Timed("animation", () => Animate?.Invoke(Clock.Delta)); Timed("LateUpdate", () => World.Each("LateUpdate"));
             Timed("particles", () => { foreach (var p in Reg.Snapshot().OfType<SPart>()) if (p.go.Live) p.Tick(p.unscaled ? Clock.UnscaledDelta : Clock.Delta); });
-            if (Picture) Timed("cameras", Painter.Frame); else Painter.Queue.Clear(); if (Interface) Timed("interface", Pages); World.Coroutines(true); World.Sweep(); After?.Invoke();
+            if (Picture) Timed("cameras", Painter.Frame); else Painter.Queue.Clear(); if (Interface) Timed("interface", Pages); World.Coroutines(true); World.Sweep(); After?.Invoke(); Meter.Frame();
         }
         static void Pages()
         {

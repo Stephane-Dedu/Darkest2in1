@@ -14474,3 +14474,13 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - **The `.bak` is explained**: `SaveWriter` writes on a thread of its own and leaves out a text that a newer one has overtaken, so which save the `.bak` holds depends on the thread. The same in the old build (not touched); in `bosses3` it is the other way round.
 - `UpdateTally` (on in his settings) fits 12 of its 20 methods under Mono; the other eight refuse an empty patch too. In the game look for `[patch] UpdateTally not applied`.
 - Not measured yet: what the refactor gains in the game. His next log tells, against the numbers in the entry before.
+
+## 1 January 2027 · Refactor, second half (branch claude/refactor)
+
+- Asked at 21:09: "once its done you can continue the work of the refactor". Done on a new machine with a stand-in of its own; the yardstick is `f088129`, recorded on all 33 tours before anything was touched.
+- **The estate map and the Hamlet are painted by one class** (`Dd2/PaintedScene.cs`; before, `EstateStage` and `HamletStage.Painted` had 150 equal lines). Corners, page shares and veils are laid out on the thread that reads the pack; the game's own thread only makes the meshes, 6 ms a frame at most. Both manifests answer the same questions (`Core/Presentation/IPaintedPlace.cs`).
+- DD2's plain renderer for our cameras was looked for in two places, by reflection in one: `Dd2/PaintRenderer.cs`.
+- **DD2's catalogue is read once, beside the game** (`Runtime/NativeAssets.cs`). 63,866 keys; every kind of asset we look for (`GameObject`, `Material`, `Texture2D`, `Sprite`, `Shader`, items, actors) walked all of it on the game's own thread when it was first asked for: nine walks of 38 to 117 ms under Mono, most of them on a loading page, one on the results page. Now one walk of 145 ms in the background, begun when the main menu stands (`CampaignMenu.Attach`).
+  The log says `[assets] N of DD2's <kind> are there for the player` instead of the three lines of old.
+- `UpdateTally`: Unity's `MonoBehaviourCallbackHooks` lies in no namespace. The warning "Could not find type named" at the start of his log of 21:16 was this.
+- Ten tours compared with the yardstick (town, houses, map, supplies, sheets, opening, results, curios, robot, foes1): 126 pictures dot for dot, all saves, 6,370 sounds, the log but for the lines named above.
