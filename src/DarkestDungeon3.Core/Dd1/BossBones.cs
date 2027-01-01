@@ -33,30 +33,33 @@ public sealed class BossBones : IBossLife
     private readonly Bone[] _bones;
     private readonly int[] _order, _joints;                 // parents before their children
     private readonly float[][] _bind;
-    private readonly float[] _weights, _out;                // _out: which way a corner goes for the contour, the same for all that lie in one place
+    // For each corner up to four joints that hold it (where their matrices begin) and how much each does, the first ones first; how many
+    // there are; which way it goes for the contour, the same for all that lie in one place; and whether that is the way of its normal.
+    private readonly int[] _holds;
+    private readonly float[] _weights, _out;
+    private readonly byte[] _many, _straight;
     private readonly BossBend _bend;
     private readonly float _own;
     // For every bone 3 numbers for its place, 4 for its turn, 3 for its size.
     private const int Wide = 10;
     private readonly float[] _now, _from, _other, _sample = new float[4];
-    private readonly float[] _world, _matrix;               // 3 rows of 4 for each bone, for each joint
-    private readonly float _rx, _rz, _dx, _dz;              // the figure turned to the fight's camera and mirrored
+    private readonly float[] _world, _matrix;               // 3 rows of 4 for each bone, for each joint: turned to the fight's camera and mirrored
+    private readonly float[] _slices = BossBend.Table();
+    private readonly float _rx, _rz, _dx, _dz;
 
     private string _action, _pose;
     private float _since, _letAt, _last, _blendAt, _blend, _held;
-    private bool _let, _waits, _seen;
+    private bool _let, _waits, _seen, _twisted;
 
     public int Corners { get; }
     /// <summary>Wound for the way the corners come out.</summary>
     public int[] Triangles { get; }
     public float[] Uv => _skin.Uv;
-    /// <summary>The normals of the last <see cref="Shape"/>.</summary>
-    public float[] Normals { get; }
-    /// <summary>The corners of its contour after the last <see cref="Shape"/>: the same ones, moved outwards by <see cref="Line"/>.</summary>
-    public float[] Contour { get; }
     /// <summary>How thick the line round its forms is, in the arena's units.</summary>
     public const float Line = .0085f;
     public BossScore Score => _score;
+    /// <summary>All its corners come out moved by this.</summary>
+    public (float X, float Y, float Z) Moved { get; set; }
     /// <summary>How long it takes to come out of what it was before, and to go into what it will be.</summary>
     public float ComesFor => _comes?.Duration ?? 0f;
     public float LeavesFor => _leaves?.Duration ?? 0f;
@@ -85,16 +88,12 @@ public sealed class BossBones : IBossLife
         (_joints, _bind) = (model.Joints, model.InverseBind);
         (_now, _from, _other) = (new float[_bones.Length * Wide], new float[_bones.Length * Wide], new float[_bones.Length * Wide]);
         (_world, _matrix) = (new float[_bones.Length * 12], new float[_joints.Length * 12]);
-        Normals = new float[Corners * 3];
-        Contour = new float[Corners * 3];
         _out = Outwards(_skin.Positions, _skin.Normals);
-
-        _weights = new float[Corners * 4];
+        (_holds, _weights, _many, _straight) = (new int[Corners * 4], new float[Corners * 4], new byte[Corners], new byte[Corners]);
         for (int v = 0; v < Corners; v++)
         {
-            float sum = 0f;
-            for (int k = 0; k < 4; k++) sum += Math.Max(0f, _skin.Weights[v * 4 + k]);
-            for (int k = 0; k < 4; k++) _weights[v * 4 + k] = sum > 0f ? Math.Max(0f, _skin.Weights[v * 4 + k]) / sum : k == 0 ? 1f : 0f;
+            Hold(v);
+            _straight[v] = GoesWithNormal(v) ? (byte)1 : (byte)0;
         }
         // GltfModel turned the figure over for Unity (x mirrored). DD1's monsters look the other way than they are drawn: mirrored once more it
         // is as it was made, seen from the side its paint was laid on. Its triangles go round the other way again for that.
@@ -103,6 +102,25 @@ public sealed class BossBones : IBossLife
         Triangles = (int[])_skin.Triangles.Clone();
         for (int i = 0; i + 2 < Triangles.Length; i += 3) (Triangles[i + 1], Triangles[i + 2]) = (Triangles[i + 2], Triangles[i + 1]);
         Reset();
+    }
+
+    private void Hold(int corner)
+    {
+        float sum = 0f;
+        for (int k = corner * 4; k < corner * 4 + 4; k++) sum += Math.Max(0f, _skin.Weights[k]);
+        int at = corner * 4, many = 0;
+        for (int k = corner * 4; k < corner * 4 + 4; k++)
+            if (_skin.Weights[k] > 0f) (_holds[at + many], _weights[at + many++]) = (_skin.Joints[k] * 12, _skin.Weights[k] / sum);
+        if (many == 0) (_holds[at], _weights[at], many) = (_skin.Joints[at] * 12, 1f, 1);
+        _many[corner] = (byte)many;
+    }
+
+    private bool GoesWithNormal(int corner)
+    {
+        float[] n = _skin.Normals;
+        int at = corner * 3;
+        float length = (float)Math.Sqrt(n[at] * n[at] + n[at + 1] * n[at + 1] + n[at + 2] * n[at + 2]);
+        return Math.Abs(n[at] - _out[at] * length) + Math.Abs(n[at + 1] - _out[at + 1] * length) + Math.Abs(n[at + 2] - _out[at + 2] * length) < 2e-3f * length;
     }
 
     // At a hard edge several corners lie in one place, each with a normal of its own. The contour would come apart there.
@@ -202,6 +220,7 @@ public sealed class BossBones : IBossLife
         Pose(now);
         (_seen, _last) = (true, now);
         _bend.Step(now, passed, _action, _since, _let);
+        _twisted = _bend.Tabulate(_slices, _score.Tall);
         Turn();
     }
 
@@ -310,51 +329,127 @@ public sealed class BossBones : IBossLife
             for (int r = 0; r < 12; r += 4)
                 for (int c = 0; c < 4; c++)
                     _matrix[m + r + c] = _world[w + r] * bind[c * 4] + _world[w + r + 1] * bind[c * 4 + 1] + _world[w + r + 2] * bind[c * 4 + 2] + (c == 3 ? _world[w + r + 3] : 0f);
+            for (int c = m; c < m + 4; c++)
+            {
+                float x = _matrix[c], z = _matrix[c + 8];
+                (_matrix[c], _matrix[c + 8]) = (x * _rx - z * _rz, x * _dx - z * _dz);
+            }
         }
     }
 
-    public void Shape(int from, int to, float[] places)
+    /// <summary>Everything a picture needs of these corners. Plain numbers, without a method or a small struct for each step: Unity's Mono takes ten times as
+    /// long for those, and there are up to eighty thousand corners in every picture of a fight.</summary>
+    public unsafe void Shape(int from, int to, float* places, float* normals, float* contour)
     {
-        float[] p = _skin.Positions, n = _skin.Normals;
-        float tall = _score.Tall, line = Line / _score.Size;
-        for (int v = from; v < to; v++)
-        {
-            int at = v * 3;
-            float ox = _out[at], oy = _out[at + 1], oz = _out[at + 2], hx = 0f, hy = 0f, hz = 0f;
-            float x = 0f, y = 0f, z = 0f, nx = 0f, ny = 0f, nz = 0f, px = p[at], py = p[at + 1], pz = p[at + 2], qx = n[at], qy = n[at + 1], qz = n[at + 2];
-            for (int k = v * 4; k < v * 4 + 4; k++)
+        float tall = _score.Tall, wide = _bend.Wide, high = _bend.High, line = Line / _score.Size, toRow = BossBend.LastRow / (tall * BossBend.Tall), top = BossBend.Tall * tall;
+        float near = BossBend.Lever * tall;
+        var (right, above, behind) = Moved;
+        bool twisted = _twisted;
+        float* mixed = stackalloc float[12];
+        fixed (float* matrices = _matrix, slices = _slices, allPlaces = _skin.Positions, allNormals = _skin.Normals, allWays = _out, allWeights = _weights)
+        fixed (int* allHolds = _holds)
+        fixed (byte* many = _many, straight = _straight)
+            for (int v = from; v < to; v++)
             {
-                float weight = _weights[k];
-                if (weight <= 0f) continue;
-                int m = _skin.Joints[k] * 12;
-                x += weight * (_matrix[m] * px + _matrix[m + 1] * py + _matrix[m + 2] * pz + _matrix[m + 3]);
-                y += weight * (_matrix[m + 4] * px + _matrix[m + 5] * py + _matrix[m + 6] * pz + _matrix[m + 7]);
-                z += weight * (_matrix[m + 8] * px + _matrix[m + 9] * py + _matrix[m + 10] * pz + _matrix[m + 11]);
-                nx += weight * (_matrix[m] * qx + _matrix[m + 1] * qy + _matrix[m + 2] * qz);
-                ny += weight * (_matrix[m + 4] * qx + _matrix[m + 5] * qy + _matrix[m + 6] * qz);
-                nz += weight * (_matrix[m + 8] * qx + _matrix[m + 9] * qy + _matrix[m + 10] * qz);
-                hx += weight * (_matrix[m] * ox + _matrix[m + 1] * oy + _matrix[m + 2] * oz);
-                hy += weight * (_matrix[m + 4] * ox + _matrix[m + 5] * oy + _matrix[m + 6] * oz);
-                hz += weight * (_matrix[m + 8] * ox + _matrix[m + 9] * oy + _matrix[m + 10] * oz);
+                // The matrices of the joints that hold it, mixed.
+                int* holds = allHolds + v * 4;
+                float* m = matrices + holds[0];
+                int count = many[v];
+                if (count > 1)
+                {
+                    float* weights = allWeights + v * 4, n = matrices + holds[1];
+                    float a = weights[0], b = weights[1];
+                    for (int i = 0; i < 12; i += 4)
+                    {
+                        mixed[i] = a * m[i] + b * n[i];
+                        mixed[i + 1] = a * m[i + 1] + b * n[i + 1];
+                        mixed[i + 2] = a * m[i + 2] + b * n[i + 2];
+                        mixed[i + 3] = a * m[i + 3] + b * n[i + 3];
+                    }
+                    for (int k = 2; k < count; k++)
+                    {
+                        a = weights[k];
+                        n = matrices + holds[k];
+                        for (int i = 0; i < 12; i += 4)
+                        {
+                            mixed[i] += a * n[i];
+                            mixed[i + 1] += a * n[i + 1];
+                            mixed[i + 2] += a * n[i + 2];
+                            mixed[i + 3] += a * n[i + 3];
+                        }
+                    }
+                    m = mixed;
+                }
+                float* from3 = allPlaces + v * 3;
+                float px = from3[0], py = from3[1], pz = from3[2];
+                float across = (m[0] * px + m[1] * py + m[2] * pz + m[3]) * wide, y = m[4] * px + m[5] * py + m[6] * pz + m[7], deep = (m[8] * px + m[9] * py + m[10] * pz + m[11]) * wide;
+                from3 = allNormals + v * 3;
+                (px, py, pz) = (from3[0], from3[1], from3[2]);
+                float nx = m[0] * px + m[1] * py + m[2] * pz, ny = m[4] * px + m[5] * py + m[6] * pz, nz = m[8] * px + m[9] * py + m[10] * pz;
+
+                // The slice of its height (BossBend.Slice): turned round the upright, tipped, and moved with the back.
+                float row = y * toRow, up = 0f;
+                if (row < 0f) (row, up) = (0f, y);
+                else if (row > BossBend.LastRow) (row, up) = (BossBend.LastRow, y - top);
+                int low = (int)row;
+                float* slice = slices + low * BossBend.Numbers;
+                row -= low;
+                float level = slice[3] + (slice[11] - slice[3]) * row, tips = slice[4] + (slice[12] - slice[4]) * row, stays = 1f, goes = 0f;
+                if (twisted)
+                {
+                    stays = slice[5] + (slice[13] - slice[5]) * row;
+                    goes = slice[6] + (slice[14] - slice[6]) * row;
+                    float was = across;
+                    across = was * stays + deep * goes;
+                    deep = deep * stays - was * goes;
+                    was = nx;
+                    nx = was * stays + nz * goes;
+                    nz = nz * stays - was * goes;
+                }
+                float lever = across;
+                if (across > near) lever = near + (across - near) * BossBend.BeyondLever;
+                else if (across < -near) lever = (across + near) * BossBend.BeyondLever - near;
+                float x = slice[0] + (slice[8] - slice[0]) * row + across * level + up * tips + right;
+                y = (slice[1] + (slice[9] - slice[1]) * row + up * level - lever * tips) * high + above;
+                deep += slice[2] + (slice[10] - slice[2]) * row + behind;
+                float* into = places + v * 3;
+                into[0] = x;
+                into[1] = y;
+                into[2] = deep;
+                float ox = nx * level + ny * tips, oy = ny * level - nx * tips, length = ox * ox + oy * oy + nz * nz;
+                length = length > 1e-18f ? 1f / (float)Math.Sqrt(length) : 0f;
+                into = normals + v * 3;
+                into[0] = ox *= length;
+                into[1] = oy *= length;
+                into[2] = nz *= length;
+
+                // The line round it goes the way of the normal, but not at a hard edge.
+                if (straight[v] == 0)
+                {
+                    from3 = allWays + v * 3;
+                    (px, py, pz) = (from3[0], from3[1], from3[2]);
+                    nx = m[0] * px + m[1] * py + m[2] * pz;
+                    ny = m[4] * px + m[5] * py + m[6] * pz;
+                    nz = m[8] * px + m[9] * py + m[10] * pz;
+                    if (twisted)
+                    {
+                        float was = nx;
+                        nx = was * stays + nz * goes;
+                        nz = nz * stays - was * goes;
+                    }
+                    ox = nx * level + ny * tips;
+                    oy = ny * level - nx * tips;
+                    length = ox * ox + oy * oy + nz * nz;
+                    length = length > 1e-18f ? 1f / (float)Math.Sqrt(length) : 0f;
+                    ox *= length;
+                    oy *= length;
+                    nz *= length;
+                }
+                into = contour + v * 3;
+                into[0] = x + ox * line;
+                into[1] = y + oy * line;
+                into[2] = deep + nz * line;
             }
-            float row = BossBend.Row(y / tall), across = (x * _rx - z * _rz) * _bend.Wide, up = y - BossBend.HeightOf(row) * tall, deep = (x * _dx - z * _dz) * _bend.Wide;
-            float sideways = nx * _rx - nz * _rz, inwards = nx * _dx - nz * _dz, beside = hx * _rx - hz * _rz, behind = hx * _dx - hz * _dz;
-            var slice = _bend.At(row);
-            slice.Place(ref across, ref up, ref deep, tall);
-            slice.Turn(ref sideways, ref ny, ref inwards);
-            slice.Turn(ref beside, ref hy, ref behind);
-            (places[at], places[at + 1], places[at + 2]) = (across, up * _bend.High, deep);
-            float length = (float)Math.Sqrt(sideways * sideways + ny * ny + inwards * inwards);
-            length = length > 1e-9f ? 1f / length : 0f;
-            Normals[at] = sideways * length;
-            Normals[at + 1] = ny * length;
-            Normals[at + 2] = inwards * length;
-            length = (float)Math.Sqrt(beside * beside + hy * hy + behind * behind);
-            length = length > 1e-9f ? line / length : 0f;
-            Contour[at] = places[at] + beside * length;
-            Contour[at + 1] = places[at + 1] + hy * length;
-            Contour[at + 2] = places[at + 2] + behind * length;
-        }
     }
 
     private static float Smooth(float t) => t * t * (3f - 2f * t);

@@ -78,7 +78,7 @@ public class BossBonesTests
         var film = new Film().Play(.1f);
         Assert.InRange(film.At[5], -1.02f, -.98f);                // the arm points out of the picture: Unity's camera looks along +z
         Assert.InRange(film.At[6] - film.At[3], .099f, .101f);    // turned round without a mirror it would be -.1
-        Assert.InRange(film.Life.Normals[5], -1.001f, -.99f);
+        Assert.InRange(film.Life.All().Normals[5], -1.001f, -.99f);
         Assert.Equal(new[] { 0, 2, 1 }, film.Life.Triangles);
     }
 
@@ -93,13 +93,56 @@ public class BossBonesTests
         (skin.Uv, skin.Joints, skin.Triangles) = (new float[12], new int[24], new[] { 0, 1, 2, 3, 4, 5 });
         skin.Weights = Enumerable.Range(0, 24).Select(i => i % 4 == 0 ? 1f : 0f).ToArray();
         var life = new BossBones(model, BossScore.Parse(Moves));
-        var at = new float[18];
         life.Step(0f);
-        life.Shape(0, 6, at);
+        var (at, normals, contour) = life.All();
         for (int v = 0; v < 6; v++)
-            Assert.InRange(MathF.Sqrt(Enumerable.Range(v * 3, 3).Sum(i => (life.Contour[i] - at[i]) * (life.Contour[i] - at[i]))), BossBones.Line * .99f, BossBones.Line * 1.01f);
-        for (int i = 0; i < 6; i++) Assert.Equal(life.Contour[i], life.Contour[i + 9], 5);
-        Assert.NotEqual(life.Normals[2], life.Normals[11], 2);
+            Assert.InRange(MathF.Sqrt(Enumerable.Range(v * 3, 3).Sum(i => (contour[i] - at[i]) * (contour[i] - at[i]))), BossBones.Line * .99f, BossBones.Line * 1.01f);
+        for (int i = 0; i < 6; i++) Assert.Equal(contour[i], contour[i + 9], 5);
+        Assert.NotEqual(normals[2], normals[11], 2);
+    }
+
+    [Fact]
+    public void A_corner_that_several_joints_hold_lies_between_where_each_would_have_it()
+    {
+        static GltfModel Held(params float[] weights)
+        {
+            var model = Figure();
+            var skin = model.Primitives[0];
+            (skin.Joints, skin.Weights) = (new[] { 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0 }, new[] { 1f, 0, 0, 0 }.Concat(weights).Concat(new[] { 1f, 0, 0, 0 }).ToArray());
+            return model;
+        }
+        float[] At(params float[] weights)
+        {
+            var life = new BossBones(Held(weights), BossScore.Parse(Moves));
+            life.Act("melee", "attack_melee", 0f);
+            for (float t = 0f; t < .3f; t += Frame) life.Step(t);
+            return life.All().Places;
+        }
+        float[] foot = At(1f, 0f, 0f, 0f), arm = At(0f, 1f, 0f, 0f), both = At(.25f, .75f, 0f, 0f), parts = At(1f, 3f, 0f, 0f), split = At(.1f, .75f, .15f, 0f);
+        for (int i = 3; i < 6; i++)
+        {
+            Assert.InRange(both[i] - (foot[i] * .25f + arm[i] * .75f), -5e-3f, 5e-3f);       // the back is nearly straight: what bends it is not a mix
+            Assert.Equal(both[i], parts[i], 5);                                              // weights need not add up to 1
+            Assert.Equal(both[i], split[i], 5);                                              // nor be told in one piece
+        }
+        Assert.True(Math.Abs(arm[4] - foot[4]) + Math.Abs(arm[5] - foot[5]) > .5f);          // and it was worth asking
+    }
+
+    [Fact]
+    public void It_can_stand_anywhere_in_its_own_measure()
+    {
+        BossBones here = new(Figure(), BossScore.Parse(Moves)), there = new(Figure(), BossScore.Parse(Moves)) { Moved = (2f, -3f, 5f) };
+        here.Step(.1f);
+        there.Step(.1f);
+        var (at, normals, contour) = here.All();
+        var (moved, same, line) = there.All();
+        for (int i = 0; i < 9; i++)
+        {
+            float by = i % 3 == 0 ? 2f : i % 3 == 1 ? -3f : 5f;
+            Assert.Equal(at[i] + by, moved[i], 5);
+            Assert.Equal(contour[i] + by, line[i], 5);
+            Assert.Equal(normals[i], same[i], 6);
+        }
     }
 
     [Fact]

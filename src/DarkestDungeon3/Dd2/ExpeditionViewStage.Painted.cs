@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -14,7 +13,6 @@ namespace DarkestDungeon3.Dd2;
 
 internal sealed partial class ExpeditionViewStage
 {
-    private static readonly ConcurrentDictionary<int, ConcurrentBag<byte[]>> Pages = new();
     private MaterialPropertyBlock _partTint;
     private static readonly Dictionary<string, bool> PaintsKnown = new();
     private static bool _paintsWanted;
@@ -210,12 +208,7 @@ internal sealed partial class ExpeditionViewStage
             if (PackFiles.Length(file) is < 0 or > 32L << 20 || pictures.Count >= 20)
                 throw new InvalidDataException("Painted picture missing or over budget: " + Path.GetFileName(file));
             var page = pictures[file] = SharedPaints.Hold(file);
-            bool first = page.Read(() =>
-            {
-                using var stream = new BufferedStream(PackFiles.OpenRead(file), 1 << 20);
-                return PaintedPicture.Read(stream, Lend);
-            });
-            if (first) own += page.Bytes;
+            if (page.Read(file)) own += page.Bytes;
             if ((unpacked += page.Bytes) > 400L << 20)
                 throw new InvalidDataException("Painted scene exceeds its texture budget");
         }
@@ -262,14 +255,6 @@ internal sealed partial class ExpeditionViewStage
         {
             Plugin.Log.LogWarning("[expedition3d] " + name + " floor: " + ex.Message + "; the place keeps its old one");
         }
-    }
-
-    internal static byte[] Lend(int length) =>
-        Pages.TryGetValue(length, out var bag) && bag.TryTake(out var page) ? page : new byte[length];
-
-    internal static void TakeBack(byte[] page)
-    {
-        if (page.Length >= 1048576) Pages.GetOrAdd(page.Length, _ => new ConcurrentBag<byte[]>()).Add(page);
     }
 
     /// <summary>One page more on the graphics card; those that are there already come with it. True when the place has them all.</summary>

@@ -80,11 +80,8 @@ internal static class DrawnFoes
     }
 
     private static readonly Dictionary<uint, One> Standing = new();
-    // Keep at most one spare per form between mutations. Active ranks need distinct pose buffers.
-    private static readonly Dictionary<string, BossFigure> SpareForms = new();
     private static readonly List<Burst> Bursts = new();
     private static readonly Dictionary<uint, Hold> Holding = new();     // what holds a hero, by the hero
-    private static readonly Queue<(string Folder, string Stem)> Ahead = new();
     private static bool _listens, _failed, _stumbled, _asTheyWere;
     private static bool? _witchInstalled;
 
@@ -93,8 +90,10 @@ internal static class DrawnFoes
 
     /// <summary>Whether DD1's own drawing stands in the fight for this foe.</summary>
     /// <remarks>A boss whose figure is finished stands in every fight: DD2's painting is how they look everywhere (the owner, 31 December 2026).</remarks>
-    internal static bool Stands(Dd1Foe foe) => foe != null && !_failed && (foe.Body.Drawn || _asTheyWere || BossFigure.Stands(foe.Family) ||
-        foe.Family == WitchModel.Family && (_witchInstalled ??= WitchModel.Installed(Plugin.HeroModelPath?.Value)));
+    internal static bool Stands(Dd1Foe foe) => foe != null && Stands(foe.Family, foe.Body, _asTheyWere);
+
+    private static bool Stands(string family, Dd1FoeBody body, bool asItWas) => !_failed && (body.Drawn || asItWas || BossFigure.Stands(family) ||
+        family == WitchModel.Family && (_witchInstalled ??= WitchModel.Installed(Plugin.HeroModelPath?.Value)));
 
     internal static bool Has(uint guid) => Standing.ContainsKey(guid);
 
@@ -134,11 +133,10 @@ internal static class DrawnFoes
                 if (Dd1MonsterArt.Read(Session.Current?.Dd1, foe.Family, tier) is not { } art || Pose(foe.Family, "combat") is not { } film) continue;
                 Standing[guid] = new One { Foe = foe, Art = art, Actor = fighter, Class = its, Film = film, Came = Time.unscaledTime, Since = Time.unscaledTime,
                     Size = SpineFigure.Unit * BossMotion.Share(foe.Family) * (foe.Body.Drawn ? foe.Body.Scale : Mathf.Min(1f, Tallest / Mathf.Max(1f, film.High * SpineFigure.Unit))) };
-                if (SpareForms.TryGetValue(foe.Family, out var spare)) SpareForms.Remove(foe.Family);
-                Standing[guid].Boss = spare ?? BossFigure.Begin(foe.Family);
+                Standing[guid].Boss = Wardrobe.Take(foe.Family);
                 Plugin.Log.LogInfo($"[drawn] {foe.Monster} prepared with DD1's poses");
                 Listen();
-                Expect(foe, art);
+                Arrives(foe, art);
                 if (was != null) Mutate(Standing[guid], known, was, old);
                 else if (filled && Standing[guid].Boss is { Arrives: true } full && full.Warm()) Arrive(Standing[guid], known);
                 else if (known != null && known.Foe.Next == foe.Monster) Become(Standing[guid], known);
@@ -146,8 +144,13 @@ internal static class DrawnFoes
             foreach (var one in Standing.Values)
                 if (one.Actor != null && fighters.Contains(one.Actor)) Undress(one);
                 else if (one.Rests) Crumble(one);
-            if (Ahead.Count > 0 && Ahead.Dequeue() is var next) SpineFigure.Of(next.Folder, next.Stem);
-            foreach (var form in SpareForms.Values) form.Warm();
+            Wardrobe.Tick();
+            foreach (var one in Standing.Values)
+                if (one.Boss != null && one.Seen > .004f && one.Old == null && Shows(one, one.Pose) && (!one.Falls || one.Rests || one.Age <= Falls(one)))
+                {
+                    var (action, pose, since) = Does(one);
+                    one.Boss.BeginPose(action, pose, since);
+                }
         }
         catch (Exception e) { Fail(e); }
     }
@@ -163,7 +166,7 @@ internal static class DrawnFoes
         }
         else
         {
-            if (old != null) Spare(was, old);
+            if (old != null) Wardrobe.Give(was, old);
             if (!Turn(one, before, Mutation(), was + "_to_" + one.Foe.Family)) return;
         }
         Dd1Audio.Play(Dd1Cries.Event("_shared/formless_shared", "mutate"));
@@ -178,13 +181,6 @@ internal static class DrawnFoes
     {
         (one.There, one.Seen, one.Feet, one.Light) = (true, 1f, before.Feet, before.Light);
         (one.Pose, one.Clip, one.Loop, one.Since, one.Turns) = ("arrives", "combat", false, Time.unscaledTime, one.Boss.ComesFor);
-    }
-
-    private static void Spare(string family, BossFigure form)
-    {
-        if (SpareForms.ContainsKey(family)) { form.Release(); return; }
-        form.Rest();
-        SpareForms.Add(family, form);
     }
 
     // Somebody's life was out, and it is not over: he grows into his next form, as DD1 drew it for the one he was.
@@ -214,8 +210,7 @@ internal static class DrawnFoes
     {
         foreach (var part in one.Hidden) if (part.Key != null) part.Key.forceRenderingOff = part.Value;
         one.Old?.Release();
-        if (one.Boss != null && (one.Foe.Shapes.Count > 0 || one.Foe.Full != null || one.Foe.Empty != null)) Spare(one.Foe.Family, one.Boss);
-        else one.Boss?.Release();
+        if (one.Boss != null) Wardrobe.Give(one.Foe.Family, one.Boss);
         one.Sheet.Release();
         Standing.Remove(guid);
     }
@@ -223,13 +218,10 @@ internal static class DrawnFoes
     internal static void End()
     {
         foreach (var one in Standing.ToList()) Leave(one.Key, one.Value);
-        foreach (var form in SpareForms.Values) form.Release();
-        SpareForms.Clear();
-        BossFigure.Forget();
+        Wardrobe.FightOver();
         foreach (var sheet in Bursts.Select(b => b.Sheet).Concat(Holding.Values.Select(h => h.Sheet))) sheet.Release();
         Bursts.Clear();
         Holding.Clear();
-        Ahead.Clear();
         _failed = _asTheyWere = false;
         _witchInstalled = null;
         if (!_listens) return;
@@ -297,29 +289,54 @@ internal static class DrawnFoes
         }
     }
 
-    // One pose or burst a frame, and its voice in the background: the first peck comes as quickly as the last.
-    private static void Expect(Dd1Foe foe, Dd1MonsterArt art)
+    /// <summary>One of these may stand in a fight of the quest: its 3D figure, if it has one, is made while the party is on its way.</summary>
+    /// <param name="asItWas">An altar of the past would call it, as DD1 drew it.</param>
+    internal static void Expect(string monster, Dd1FoeBody body, bool asItWas)
     {
+        string family = Core.Expedition.Dd1Bestiary.Split(monster).Family;
+        if (Stands(family, body, asItWas)) Wardrobe.Expect(family);
+    }
+
+    /// <summary>The same once DD2 knows its deeds: everything that is drawn of it is read in the background.</summary>
+    internal static void Expect(Dd1Foe foe, bool asItWas)
+    {
+        if (!Stands(foe.Family, foe.Body, asItWas) || Session.Current?.Dd1 is not { } dd1) return;
+        if (Dd1MonsterArt.Read(dd1, foe.Family, Core.Expedition.Dd1Bestiary.Split(foe.Monster).Tier) is { } art) Ask(dd1, foe, art);
+        if (foe.Full != null) Wardrobe.Expect(Core.Expedition.Dd1Bestiary.Split(foe.Full).Family);
+    }
+
+    // All its poses and bursts. Of a pose in which the 3D figure is seen, only how long it lasts is wanted, not the drawing.
+    private static void Ask(Dd1Install dd1, Dd1Foe foe, Dd1MonsterArt art)
+    {
+        static bool Drawn(string family, string pose) => !BossFigure.Stands(family) || !BossMotion.UsesMesh(pose);
         var deeds = foe.Skills.Select(skill => art.Of(skill.Dd1.Id)).Where(deed => deed != null).ToList();
-        foreach (string pose in deeds.Select(deed => deed.Pose).Append("defend").Append(foe.CorpseId == null ? null : "dead").Distinct())
-            if (pose != null) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, foe.Family, pose));
+        foreach (string pose in deeds.Select(deed => deed.Pose).Append("combat").Append("defend").Append(foe.CorpseId == null ? null : "dead").Distinct())
+            if (pose != null) SpineFigure.Ask(Dd1MonsterArt.Pose(dd1, foe.Family, pose), Drawn(foe.Family, pose));
         foreach (string burst in deeds.SelectMany(deed => new[] { deed.Burst, deed.Strike }).Append(art.Death).Distinct())
-            if (Dd1MonsterArt.Burst(Session.Current.Dd1, foe.Family, burst) is { } file) Ahead.Enqueue(file);
-        Dd1Audio.Expect(foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }).Select(sound => Dd1Cries.Event(foe.Family, sound)));
-        if (foe.Shapes.Count > 0 && Dd1MonsterArt.Burst(Session.Current.Dd1, "formless", "formless_mutate") is { } mutation) Ahead.Enqueue(mutation);
+            if (Dd1MonsterArt.Burst(dd1, foe.Family, burst) is { } file) SpineFigure.Ask(file);
+        if (foe.Shapes.Count > 0 && Dd1MonsterArt.Burst(dd1, "formless", "formless_mutate") is { } mutation) SpineFigure.Ask(mutation);
         // Whoever may come into the fight later is there at once then.
-        foreach (string later in foe.Calls.Select(monster => Core.Expedition.Dd1Bestiary.Split(monster).Family).Distinct()) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, later, "combat"));
-        if (foe.Next != null)
-        {
-            Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, foe.Family, Grows));
-            Dd1Audio.Expect(new[] { "kill_self", "damage" }.Select(sound => Dd1Cries.Event(foe.Family, sound)));
-        }
+        foreach (string later in foe.Calls.Select(monster => Core.Expedition.Dd1Bestiary.Split(monster).Family).Distinct())
+            SpineFigure.Ask(Dd1MonsterArt.Pose(dd1, later, "combat"), Drawn(later, "combat"));
+        if (foe.Next != null) SpineFigure.Ask(Dd1MonsterArt.Pose(dd1, foe.Family, Grows));
         if (foe.Full == null) return;
         string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
-        if (!SpareForms.ContainsKey(full) && BossFigure.Stands(full) && BossFigure.Begin(full) is { } filled) SpareForms.Add(full, filled);
-        foreach (string pose in new[] { "combat", "defend", "release" }) Ahead.Enqueue(Dd1MonsterArt.Pose(Session.Current.Dd1, full, pose));
-        if (Dd1MonsterArt.Burst(Session.Current.Dd1, full, Taken) is { } holds) Ahead.Enqueue(holds);
-        Dd1Audio.Expect(new[] { "vo_hurt", "vo_death", "vo_aggro", "vo_release", "capture_fade_in", "capture_fade_out", Inside }.Select(sound => Dd1Cries.Event(full, sound)));
+        foreach (string pose in new[] { "combat", "defend", "release" }) SpineFigure.Ask(Dd1MonsterArt.Pose(dd1, full, pose), Drawn(full, pose));
+        if (Dd1MonsterArt.Burst(dd1, full, Taken) is { } holds) SpineFigure.Ask(holds);
+    }
+
+    // It stands in this fight: what was not read before is read now, and its voice as well. The first peck comes as quickly as the last.
+    private static void Arrives(Dd1Foe foe, Dd1MonsterArt art)
+    {
+        Ask(Session.Current.Dd1, foe, art);
+        Voice(foe.Family, foe.Skills.Select(skill => skill.Dd1.Id).Concat(new[] { "vo_hurt", "vo_death", "vo_aggro" }));
+        if (foe.Next != null) Voice(foe.Family, new[] { "kill_self", "damage" });
+        if (foe.Full == null) return;
+        string full = Core.Expedition.Dd1Bestiary.Split(foe.Full).Family;
+        if (BossFigure.Stands(full)) Wardrobe.Lay(full);
+        Voice(full, new[] { "vo_hurt", "vo_death", "vo_aggro", "vo_release", "capture_fade_in", "capture_fade_out", Inside });
+
+        static void Voice(string family, IEnumerable<string> sounds) => Dd1Audio.Expect(sounds.Select(sound => Dd1Cries.Event(family, sound)));
     }
 
     private static void Fail(Exception e)
@@ -544,25 +561,29 @@ internal static class DrawnFoes
         {
             if (one.Pose == "mutate" && (age < one.Old.LeavesFor || !one.Boss.Warm())
                 && one.Old.Draw("leaves", one.Pose, one.Since, feet, one.Light, lit, one.Seen, camera, layer)) return;
-            Spare(one.Was, one.Old);
+            Wardrobe.Give(one.Was, one.Old);
             one.Old = null;
             if (one.Pose == "mutate") (one.Pose, one.Clip, one.Since, one.Turns) = ("arrives", "combat", Time.unscaledTime, one.Boss.ComesFor);
         }
         if (one.Boss != null && Shows(one, one.Pose))
         {
-            string action = BossMotion.ActionFor(one.Pose, one.Falls), pose = one.Pose;
-            float since = one.Since;
-            if (action == "hurt" && one.Missed) action = "dodge";
-            else if (action == "idle" && one.Winds != null)
-            {
-                if (Time.unscaledTime < one.WindsUntil) (action, pose, since) = (one.Winds, one.WindsPose, one.WindsSince);
-                else one.Winds = null;
-            }
+            var (action, pose, since) = Does(one);
             float seen = one.Falls ? one.Seen * Mathf.Clamp01((Falls(one) - one.Age) / (one.Boss.HasBones ? .5f : .2f)) : one.Seen;
             if (one.Boss.Draw(action, pose, since, feet, one.Light, lit, seen, camera, layer)) return;
         }
         one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, layer,
             nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
+    }
+
+    // What a figure does now: the pose DD1 has for it, or what it winds up for.
+    private static (string Action, string Pose, float Since) Does(One one)
+    {
+        string action = BossMotion.ActionFor(one.Pose, one.Falls);
+        if (action == "hurt" && one.Missed) return ("dodge", one.Pose, one.Since);
+        if (action != "idle" || one.Winds == null) return (action, one.Pose, one.Since);
+        if (Time.unscaledTime < one.WindsUntil) return (one.Winds, one.WindsPose, one.WindsSince);
+        one.Winds = null;
+        return (action, one.Pose, one.Since);
     }
 
     private static float Falls(One one) => one.Boss is { Lives: true, Falls: { } seconds } ? seconds : FallSeconds;

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
 using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
@@ -40,12 +41,12 @@ internal static class SharedPaints
         internal int Bytes { get; private set; }
 
         /// <summary>On a reader's thread: the first who needs it reads it, and whoever comes meanwhile waits for that. True for the first.</summary>
-        internal bool Read(Func<PaintedPicture> read)
+        internal bool Read(string file)
         {
             lock (this)
             {
                 if (_picture != null || _shown) return false;
-                _picture = read();
+                _picture = PaintedPicture.Load(file);
                 Bytes = _picture.Blocks.Length;
                 return true;
             }
@@ -59,14 +60,9 @@ internal static class SharedPaints
             {
                 brought = !_shown;
                 if (_shown) return _texture;
-                _texture = new Texture2D(_picture.Width, _picture.Height, TextureFormat.BC7, _picture.Mips, linear: false)
-                    { name = _name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+                _texture = Pictures.Show(_picture, _name);
                 Shown[_texture.GetInstanceID()] = this;
-                _texture.LoadRawTextureData(_picture.Blocks);
-                _texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-                _shown = true;
-                ExpeditionViewStage.TakeBack(_picture.Blocks);
-                _picture = null;
+                (_shown, _picture) = (true, null);
                 return _texture;
             }
         }
@@ -82,7 +78,7 @@ internal static class SharedPaints
             }
             lock (this)
             {
-                if (_picture != null) ExpeditionViewStage.TakeBack(_picture.Blocks);
+                _picture?.Dispose();
                 _picture = null;
                 if (_texture is null) return;
                 Shown.Remove(_texture.GetInstanceID());

@@ -304,7 +304,7 @@ internal sealed class EstateStage : MonoBehaviour
         while (_reading.Count < 2 && _nextPage < _pack.Pages.Count)
         {
             string path = _pack.Pages[_nextPage++];
-            _reading.Enqueue((path, Task.Run(() => ReadPage(path))));
+            _reading.Enqueue((path, Task.Run(() => PaintedPicture.Load(path))));
         }
         if (_reading.Count > 0)
         {
@@ -333,25 +333,14 @@ internal sealed class EstateStage : MonoBehaviour
         return true;
     }
 
-    private static PaintedPicture ReadPage(string path)
-    {
-        using var stream = new BufferedStream(PackFiles.OpenRead(path), 1048576);
-        return PaintedPicture.Read(stream, ExpeditionViewStage.Lend);
-    }
-
     private void Upload((string Path, Task<PaintedPicture> Read) page)
     {
         var picture = page.Read.GetAwaiter().GetResult();
         if ((_bytes += picture.Blocks.Length) > 314572800)
             throw new InvalidDataException("the pages exceed their budget");
-        var texture = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips,
-            linear: false) { name = "Estate " + Path.GetFileName(page.Path), wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+        var texture = Pictures.Show(picture, "Estate " + Path.GetFileName(page.Path));
         _owned.Add(texture);
-        texture.LoadRawTextureData(picture.Blocks);
-        texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
         _textures.Add(page.Path, texture);
-        ExpeditionViewStage.TakeBack(picture.Blocks);
     }
 
     private void BuildPart(GltfModel.Primitive part, Shader surface, Shader veil)
@@ -610,13 +599,7 @@ internal sealed class EstateStage : MonoBehaviour
     {
         if (_camera != null) _camera.enabled = false;
         _packTask?.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
-        foreach (var item in _reading)
-        {
-            item.Read.ContinueWith(t => 
-            {
-                if (t.Exception == null) ExpeditionViewStage.TakeBack(t.Result.Blocks);
-            }, TaskScheduler.Default);
-        }
+        foreach (var page in _reading) Pictures.Drop(page.Read);
         if (_root != null)
         {
             _root.gameObject.SetActive(false);

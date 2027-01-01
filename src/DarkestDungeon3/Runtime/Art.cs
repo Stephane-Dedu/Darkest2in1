@@ -13,9 +13,8 @@ namespace DarkestDungeon3.Runtime;
 /// </summary>
 internal static partial class Art
 {
-    private const long Handful = 131072L;
     private static readonly Dictionary<string, Texture2D> Cache = new();
-    private static readonly PngPreloader TownImages = new();
+    private static readonly PictureReader Reader = new(Mathf.Min(4, System.Environment.ProcessorCount - 1), Pictures.Show, Arrived);
     private static readonly HashSet<string> PreparedPaths = new(System.StringComparer.OrdinalIgnoreCase);
 
     public static Texture2D Dd1(params string[] parts) => Session.Current is { } s ? Png(s.Dd1.PathOf(parts)) : null;
@@ -29,28 +28,26 @@ internal static partial class Art
 
     public static void PrepareTown(Dd1Install dd1)
     {
-        foreach (string relative in PngPreloader.InitialTownImages)
-        {
-            string path = dd1.PathOf(relative.Split('/'));
-            PrepareImage(path);
-        }
+        foreach (string path in ScreenPictures.FirstPage(dd1)) PrepareImage(path);
     }
 
-    public static void Update()
-    {
-        TownImages.Update();
-        ReadScreens();
-    }
+    /// <summary>Read it ahead. Whoever draws it has something else to show until it is there: <see cref="Png(string)"/> has nothing for him before.</summary>
     public static void PrepareImage(string path)
     {
         if (string.IsNullOrEmpty(path)) return;
         PreparedPaths.Add(path);
-        if (!Cache.ContainsKey(path)) TownImages.Request(path);
+        Ask(path);
     }
+
+    /// <summary>It will be wanted soon: it is read and unpacked in the background, before everything that is only read in case.</summary>
+    public static void Ask(string path)
+    {
+        if (!Cache.ContainsKey(path)) Reader.AskFirst(path);
+    }
+
     public static int PreparedImages => PreparedPaths.Count(ImageFinished);
     public static int RequestedImages => PreparedPaths.Count;
-    internal static bool ImageFinished(string path) => Cache.ContainsKey(path)
-        || (TownImages.TryGet(path, out _, out bool finished) && finished);
+    internal static bool ImageFinished(string path) => Cache.ContainsKey(path);
 
     // ---- town ----
     public static Texture2D TownBackdrop => Dd1("campaign", "town", "town_bg.png");
@@ -96,31 +93,31 @@ internal static partial class Art
         if (string.IsNullOrEmpty(path)) return null;
         string key = flameMask ? path + "|flame-mask" : path;
         if (Cache.TryGetValue(key, out var tex)) return tex;
-        if (!flameMask && TownImages.TryGet(path, out tex, out bool finished))
+        if (!flameMask && Reader.Waits(path))
         {
-            if (finished) Cache[path] = tex;
-            return tex;
+            if (PreparedPaths.Contains(path)) return null;
+            Reader.Want(path);
+            if (Cache.TryGetValue(path, out tex)) return tex;
         }
-        if (!flameMask && TakeEarly(path, out tex)) return tex;
-        tex = null;
-        if (System.IO.File.Exists(path))
+        return Cache[key] = OnTheSpot(path, flameMask);
+    }
+
+    private static Texture2D OnTheSpot(string path, bool flameMask)
+    {
+        if (!File.Exists(path)) return null;
+        var reading = System.Diagnostics.Stopwatch.StartNew();
+        var tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        using (FrameTally.Time("pictures read on the spot"))
         {
-            var reading = System.Diagnostics.Stopwatch.StartNew();
-            using (FrameTally.Time("pictures read on the spot"))
+            if (!tex.LoadImage(File.ReadAllBytes(path), !flameMask))
             {
-                tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp };
-                if (!tex.LoadImage(File.ReadAllBytes(path), !flameMask))
-                {
-                    UnityEngine.Object.Destroy(tex);
-                    tex = null;
-                }
-                else if (flameMask) tex = FlameMask(tex);
+                UnityEngine.Object.Destroy(tex);
+                tex = null;
             }
-            if (reading.ElapsedMilliseconds >= 12)
-                Plugin.Log.LogInfo($"[art] {Path.GetFileName(path)} was read on the spot: {reading.ElapsedMilliseconds} ms");
+            else if (flameMask) tex = FlameMask(tex);
         }
-        Cache[key] = tex;
+        if (reading.ElapsedMilliseconds >= 12)
+            Plugin.Log.LogInfo($"[art] {Path.GetFileName(path)} was read on the spot: {reading.ElapsedMilliseconds} ms");
         return tex;
     }
 

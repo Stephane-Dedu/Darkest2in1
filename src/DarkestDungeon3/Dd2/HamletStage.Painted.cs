@@ -116,12 +116,6 @@ internal sealed partial class HamletStage
         return pack;
     }
 
-    private static PaintedPicture ReadPage(string path)
-    {
-        using var stream = new BufferedStream(PackFiles.OpenRead(path), 1048576);
-        return PaintedPicture.Read(stream, ExpeditionViewStage.Lend);
-    }
-
     private bool AdvancePainted()
     {
         if (Time.unscaledTime - _started > 90f) throw new TimeoutException("it did not finish loading");
@@ -134,7 +128,7 @@ internal sealed partial class HamletStage
         while (_pages.Count < 2 && _nextPage < _pack.Pages.Count)
         {
             string path = _pack.Pages[_nextPage++];
-            _pages.Enqueue((path, Task.Run(() => ReadPage(path))));
+            _pages.Enqueue((path, Task.Run(() => PaintedPicture.Load(path))));
         }
         if (_pages.Count > 0)
         {
@@ -161,14 +155,9 @@ internal sealed partial class HamletStage
         var picture = page.Read.GetAwaiter().GetResult();
         if ((_townBytes += picture.Blocks.Length) > 482344960)
             throw new InvalidDataException("the pages exceed their budget");
-        var texture = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips,
-            linear: false) { name = "Hamlet " + Path.GetFileName(page.Path), wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+        var texture = Pictures.Show(picture, "Hamlet " + Path.GetFileName(page.Path));
         _details.Add(texture);
-        texture.LoadRawTextureData(picture.Blocks);
-        texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
         _townPages.Add(page.Path, texture);
-        ExpeditionViewStage.TakeBack(picture.Blocks);
     }
 
     private void BuildPart(GltfModel.Primitive part, Shader surface, Shader veil)
@@ -350,13 +339,7 @@ internal sealed partial class HamletStage
     private void ClearPainted()
     {
         _packTask?.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
-        foreach (var page in _pages)
-        {
-            page.Read.ContinueWith(t => 
-            {
-                if (t.Exception == null) ExpeditionViewStage.TakeBack(t.Result.Blocks);
-            }, TaskScheduler.Default);
-        }
+        foreach (var page in _pages) Pictures.Drop(page.Read);
         _pages.Clear();
         _townPages.Clear();
         _live.Clear();

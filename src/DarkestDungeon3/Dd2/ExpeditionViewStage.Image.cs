@@ -91,11 +91,11 @@ internal sealed partial class ExpeditionViewStage
         float now = Time.unscaledTime, seen = Nearest(out var next);
         if (seen <= 0f && _imageLeft == null) return;
         var it = session.Content.Obstacles.Get(ImageId);
-        if (it?.Folder == null || SpineFigure.Of(session.Dd1.PathOf(it.Folder.Split('/')), it.Stem) is not { } film) return;
-        if (_imagePaint == null || _imagePaint.mainTexture != film.Paint.mainTexture)
+        if (it?.Folder == null || SpineFigure.Of(session.Dd1.PathOf(it.Folder.Split('/')), it.Stem) is not { Paint: { } own } film) return;
+        if (_imagePaint == null || _imagePaint.mainTexture != own.mainTexture)
         {
             if (_imagePaint != null) Destroy(_imagePaint);
-            _imagePaint = new Material(film.Paint) { name = "DD3 the Ancestor's image", renderQueue = SeeThrough + ExitsAfter + 1 };   // over the light behind him
+            _imagePaint = new Material(own) { name = "DD3 the Ancestor's image", renderQueue = SeeThrough + ExitsAfter + 1 };   // over the light behind him
         }
         float breath = .80f + .12f * Mathf.Sin(now * 1.9f) + .08f * Mathf.Sin(now * 5.1f + 1f);
         if (seen > 0f)

@@ -62,12 +62,13 @@ public sealed class Dd1MonsterArt
     }
 
     /// <summary>Every picture these monsters are drawn from, to be read before they are met.</summary>
-    public static IEnumerable<string> Pictures(Dd1Install dd1, params string[] monsters)
+    /// <param name="figure">Whether a family is shown as something else than its drawing: then only what bursts out of it is drawn.</param>
+    public static IEnumerable<string> Pictures(Dd1Install dd1, Func<string, bool> figure, params string[] monsters)
     {
         foreach (string monster in monsters)
         {
             var (family, tier) = Expedition.Dd1Bestiary.Split(monster);
-            foreach (string part in new[] { "anim", "fx" })
+            foreach (string part in figure(family) ? new[] { "fx" } : new[] { "anim", "fx" })
                 if (dd1.PathOf("monsters", family, part) is var folder && Directory.Exists(folder))
                     foreach (string picture in Directory.GetFiles(folder, "*.png").OrderBy(f => f, StringComparer.Ordinal)) yield return picture;
             if (Read(dd1, family, tier) is not { } art) continue;

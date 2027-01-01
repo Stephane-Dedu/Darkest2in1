@@ -25,12 +25,70 @@ internal sealed class BossFigure
 
     private BossFigure(string name, float height) => (_name, _height) = (name, height);
 
-    // What several of them share in one fight: the model as it was read, and the paint on the card.
+    // What all figures of one folder share: the model as it was read, its two pages on the card, and the paint.
     private sealed class Stock
     {
-        public Task<(GltfModel Model, PaintedPicture Colour, PaintedPicture Ink)> Read;
-        public BossPaint Paint;
+        private readonly string _folder;
+        private Task<PaintedPicture> _colourRead, _inkRead;
+        private Texture2D _colour, _ink;
+        private int _users;
+
+        public readonly Task<GltfModel> Model;
+        public BossPaint Paint { get; private set; }
+
+        public Stock(string folder, string model)
+        {
+            _folder = folder;
+            Model = Task.Run(() => GltfModel.Load(model));
+            (_colourRead, _inkRead) = (Task.Run(() => PaintedPicture.Load(Path.Combine(folder, Colour))), Task.Run(() => PaintedPicture.Load(Path.Combine(folder, Ink))));
+        }
+
+        public Stock Hold() { _users++; return this; }
+
+        /// <summary>One step a call: a page, the other page, and the paint, for which one of DD2's fighters has to be there. True once all of it is.</summary>
+        public bool Bring(string name)
+        {
+            if (Paint != null) return true;
+            if (_colour == null) { _colour = Page(ref _colourRead, name + " paint", linear: false); return false; }
+            if (_ink == null) { _ink = Page(ref _inkRead, name + " ink", linear: true); return false; }
+            if (!BossPaint.Ready) return false;
+            Paint = new BossPaint(name, _colour, _ink);
+            return true;
+        }
+
+        /// <summary>So many of its steps are done.</summary>
+        public int Steps => (_colour != null ? 1 : 0) + (_ink != null ? 1 : 0) + (Paint != null ? 1 : 0);
+
+        private static Texture2D Page(ref Task<PaintedPicture> read, string name, bool linear)
+        {
+            if (read is not { IsCompleted: true }) return null;
+            using var _ = FrameTally.Time("a boss's pictures");
+            var picture = read.GetAwaiter().GetResult();
+            read = null;
+            return Pictures.Show(picture, name, linear, aniso: 4, flags: HideFlags.HideAndDontSave);
+        }
+
+        /// <summary>The paint is DD2's, and one of this fight's fighters lent it: the next fight brings its own.</summary>
+        public void Undress()
+        {
+            Paint?.Release();
+            Paint = null;
+        }
+
+        /// <summary>With the last figure that wears it, it goes from the card.</summary>
+        public void LetGo()
+        {
+            if (--_users > 0) return;
+            if (Stocks.TryGetValue(_folder, out var known) && known == this) Stocks.Remove(_folder);
+            Undress();
+            foreach (var page in new[] { _colour, _ink }) if (page != null) Object.Destroy(page);
+            Pictures.Drop(_colourRead);
+            Pictures.Drop(_inkRead);
+            (_colour, _ink, _colourRead, _inkRead) = (null, null, null, null);
+        }
     }
+
+    private const string Colour = "colour.dd3t", Ink = "ink.dd3t";
 
     private static readonly Dictionary<string, Stock> Stocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, bool> Finished = new(StringComparer.Ordinal);
@@ -47,34 +105,40 @@ internal sealed class BossFigure
         if (!string.IsNullOrEmpty(root) && Known(family).Name != null)
         {
             var (folder, moves) = Place(root, family);
-            there = File.Exists(Path.Combine(folder, moves)) && File.Exists(Path.Combine(folder, "colour.dd3t")) && File.Exists(Path.Combine(folder, "ink.dd3t"))
+            there = File.Exists(Path.Combine(folder, moves)) && File.Exists(Path.Combine(folder, Colour)) && File.Exists(Path.Combine(folder, Ink))
                 && SystemInfo.SupportsTextureFormat(TextureFormat.BC7);
         }
         return Finished[family] = there;
     }
 
-    /// <summary>The fight is over: nothing of theirs stays on the card.</summary>
-    internal static void Forget()
-    {
-        foreach (var stock in Stocks.Values) stock.Paint?.Release();
-        Stocks.Clear();
-        Finished.Clear();
-    }
+    /// <summary>Which figures are finished is looked up anew.</summary>
+    internal static void Forget() => Finished.Clear();
 
-    private const int Shares = 6;
+    // Its corners are shared out among the processor's threads. Unity and DD2 have work for two of them in the meantime.
+    private const int Shares = 12;
+    private static readonly int Helpers = Mathf.Clamp(SystemInfo.processorCount - 2, 1, 10);
     private static int _made;
 
+    // A figure with a skeleton as it is made in the background: all that Unity only has to be handed.
+    private sealed class Made
+    {
+        public BossBones Bones;
+        public Vector3[] Points, Normals, Around;
+        public Vector2[] Uv;
+        public Color32[] Red;
+        public int[] Inside;
+    }
+
     private Task<(BossMotion Motion, BossLife Life, byte[] Picture)> _reading;
-    private Task<BossBones> _waking;
-    private BossBones _awake, _bones;
+    private Task<Made> _waking;
+    private BossBones _bones;
     private BossScore _score;
     private Stock _stock;
     private bool _broken;
     private Vector3[] _normals, _around;
     private Mesh _contour;
     private IBossLife _life;
-    private float[] _places;
-    private Action<int> _share;
+    private SharedWork _shaping;
     private int _frame = -1;
     private Mesh _mesh;
     private Texture2D _picture;
@@ -136,85 +200,88 @@ internal sealed class BossFigure
     // The figure with a skeleton. Where a file of it is missing or the card cannot read its pictures, the other kind stands there.
     private static BossFigure Boned(string folder, string file, string name, float own)
     {
-        string moves = Path.Combine(folder, file), colour = Path.Combine(folder, "colour.dd3t"), ink = Path.Combine(folder, "ink.dd3t");
-        if (!File.Exists(moves) || !File.Exists(colour) || !File.Exists(ink) || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7)) return null;
+        string moves = Path.Combine(folder, file);
+        if (!File.Exists(moves) || !File.Exists(Path.Combine(folder, Colour)) || !File.Exists(Path.Combine(folder, Ink)) || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7)) return null;
         BossScore score;
         try { score = BossScore.Parse(File.ReadAllText(moves)); }
         catch (Exception e) { Plugin.Log.LogWarning($"[drawn] {name}: {e.Message}; his older figure stands there"); return null; }
         string model = Path.Combine(folder, score.Model);
         if (!File.Exists(model)) return null;
-        if (!Stocks.TryGetValue(folder, out var stock))
-            Stocks[folder] = stock = new Stock { Read = Task.Run(() => (GltfModel.Load(model), BossPaint.Read(colour), BossPaint.Read(ink))) };
-        var read = stock.Read;
-        return new BossFigure(name, score.Tall * score.Size)
-        {
-            _score = score, _stock = stock, _waking = Task.Run(async () => new BossBones((await read).Model, score, own)),
-        };
+        if (!Stocks.TryGetValue(folder, out var stock)) Stocks[folder] = stock = new Stock(folder, model);
+        float now = Time.unscaledTime;
+        return new BossFigure(name, score.Tall * score.Size) { _score = score, _stock = stock.Hold(), _waking = Task.Run(async () => Make(new BossBones(await stock.Model, score, own), now)) };
     }
 
-    // One thing a frame: its pictures alone are forty megabytes.
+    private static unsafe Made Make(BossBones bones, float now)
+    {
+        bones.Moved = (BossPaint.Middle.x, BossPaint.Middle.y, BossPaint.Middle.z);
+        var made = new Made
+        {
+            Bones = bones, Points = new Vector3[bones.Corners], Normals = new Vector3[bones.Corners], Around = new Vector3[bones.Corners],
+            Uv = new Vector2[bones.Corners], Red = new Color32[bones.Corners], Inside = (int[])bones.Triangles.Clone(),
+        };
+        for (int i = 0; i < made.Uv.Length; i++) (made.Uv[i], made.Red[i]) = (new Vector2(bones.Uv[i * 2], bones.Uv[i * 2 + 1]), new Color32(255, 0, 0, 255));       // as DD2's own figures have it: red is their shading
+        // What is seen of the line round it is its inside, wherever it stands out behind the figure.
+        for (int i = 0; i + 2 < made.Inside.Length; i += 3) (made.Inside[i + 1], made.Inside[i + 2]) = (made.Inside[i + 2], made.Inside[i + 1]);
+        bones.Step(now);
+        fixed (Vector3* points = made.Points, normals = made.Normals, around = made.Around) bones.Shape(0, bones.Corners, (float*)points, (float*)normals, (float*)around);
+        return made;
+    }
+
+    // One thing a frame: its pictures alone are forty megabytes. Only the paint has to wait for a fight.
     private bool Wake()
     {
-        if (_bones != null) return true;
-        if (_awake == null)
+        if (_bones == null && _waking.IsCompleted)
         {
-            if (!_waking.IsCompleted) return false;
-            _awake = _waking.GetAwaiter().GetResult();
-        }
-        if (_stock.Paint == null)
-        {
-            if (!BossPaint.Ready) return false;
-            var (model, colour, ink) = _stock.Read.GetAwaiter().GetResult();
-            using (FrameTally.Time("a boss's pictures")) _stock.Paint = new BossPaint(_name, colour, ink);
-            _stock.Read = Task.FromResult((model, (PaintedPicture)null, (PaintedPicture)null));       // forty megabytes that nobody needs twice
+            Hand(_waking.GetAwaiter().GetResult());
+            _waking = null;
             return false;
         }
-        using (FrameTally.Time("a boss's mesh"))
-        {
-            var bones = _awake;
-            bones.Step(Time.unscaledTime);
-            _points = new Vector3[bones.Corners];
-            _normals = new Vector3[bones.Corners];
-            _around = new Vector3[bones.Corners];
-            _places = new float[bones.Corners * 3];
-            var uv = new Vector2[bones.Corners];
-            var red = new Color32[bones.Corners];                                   // as DD2's own figures have it: red is their shading
-            for (int i = 0; i < uv.Length; i++) (uv[i], red[i]) = (new Vector2(bones.Uv[i * 2], bones.Uv[i * 2 + 1]), new Color32(255, 0, 0, 255));
-            _life = bones;
-            _bones = bones;
-            for (int part = 0; part < Shares; part++) Shape(part);
-            _mesh = new Mesh { name = _name, hideFlags = HideFlags.HideAndDontSave, indexFormat = IndexFormat.UInt32 };
-            _mesh.MarkDynamic();
-            _mesh.vertices = _points;
-            _mesh.normals = _normals;
-            _mesh.uv = uv;
-            _mesh.colors32 = red;
-            _mesh.triangles = bones.Triangles;
-            _mesh.bounds = new Bounds(BossPaint.Middle + new Vector3(0f, bones.Score.Tall * .5f, 0f), Vector3.one * bones.Score.Tall * 4f);   // no clip leaves it
-            // What is seen of it is its inside, wherever it stands out behind the figure.
-            var inside = (int[])bones.Triangles.Clone();
-            for (int i = 0; i + 2 < inside.Length; i += 3) (inside[i + 1], inside[i + 2]) = (inside[i + 2], inside[i + 1]);
-            _contour = new Mesh { name = _name + " line", hideFlags = HideFlags.HideAndDontSave, indexFormat = IndexFormat.UInt32 };
-            _contour.MarkDynamic();
-            _contour.vertices = _around;
-            _contour.normals = _normals;
-            _contour.uv = new Vector2[bones.Corners];
-            _contour.triangles = inside;
-            _contour.bounds = _mesh.bounds;
-            Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
-        }
-        (_awake, _waking) = (null, null);
-        return true;
+        return _stock.Bring(_name) && _bones != null;
+    }
+
+    private void Hand(Made made)
+    {
+        using var _ = FrameTally.Time("a boss's mesh");
+        var bones = made.Bones;
+        (_points, _normals, _around) = (made.Points, made.Normals, made.Around);
+        _mesh = new Mesh { name = _name, hideFlags = HideFlags.HideAndDontSave, indexFormat = IndexFormat.UInt32 };
+        _mesh.MarkDynamic();
+        _mesh.vertices = _points;
+        _mesh.normals = _normals;
+        _mesh.uv = made.Uv;
+        _mesh.colors32 = made.Red;
+        _mesh.triangles = bones.Triangles;
+        _mesh.bounds = new Bounds(BossPaint.Middle + new Vector3(0f, bones.Score.Tall * .5f, 0f), Vector3.one * bones.Score.Tall * 4f);   // no clip leaves it
+        _contour = new Mesh { name = _name + " line", hideFlags = HideFlags.HideAndDontSave, indexFormat = IndexFormat.UInt32 };
+        _contour.MarkDynamic();
+        _contour.vertices = _around;
+        _contour.normals = _normals;
+        _contour.uv = new Vector2[bones.Corners];
+        _contour.triangles = made.Inside;
+        _contour.bounds = _mesh.bounds;
+        _shaping = new SharedWork(Shares, Shape, Helpers);
+        _life = _bones = bones;
+        Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
     }
 
     /// <summary>One more step towards being ready, before anybody sees it. True once it is.</summary>
     internal bool Warm()
     {
-        if (_bones != null) return true;
-        if (_waking == null || _broken) return false;
-        try { return Wake(); }
+        if (_broken) return false;
+        try { return _stock != null ? Wake() : Built(); }
         catch (Exception e) { _broken = true; Warn(e); return false; }
     }
+
+    /// <summary>The same, and whether there was anything to do: enough for one frame.</summary>
+    internal bool Steps()
+    {
+        int before = Done;
+        Warm();
+        return Done != before;
+    }
+
+    private int Done => (_mesh != null ? 1 : 0) + (_stock?.Steps ?? 0);
 
     /// <summary>Whether it has a clip of its own for this pose, also where DD1's drawing shows somebody else in it.</summary>
     internal bool Has(string pose) => pose != null && _score != null && _score.Deeds.ContainsKey(pose);
@@ -274,9 +341,7 @@ internal sealed class BossFigure
         _fade.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
         _tint = new MaterialPropertyBlock();
 
-        _life = life;
         _points = new Vector3[motion.UV.Length / 2];
-        _places = new float[motion.UV.Length / 2 * 3];
         var uv = new Vector2[_points.Length];
         for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(motion.UV[i * 2], motion.UV[i * 2 + 1]);
         _mesh = new Mesh { name = _name, hideFlags = HideFlags.HideAndDontSave };
@@ -286,6 +351,8 @@ internal sealed class BossFigure
         _mesh.uv = uv;
         _mesh.triangles = motion.Indices;
         _mesh.bounds = new Bounds(new Vector3(0f, .6f, 0f), Vector3.one * 5f);      // no pose leaves it
+        _shaping = new SharedWork(Shares, Shape, Helpers);
+        _life = life;
         Plugin.Log.LogInfo($"[drawn] {_name} in 3D, {_points.Length} vertices and {motion.Indices.Length / 3} triangles");
     }
 
@@ -317,38 +384,55 @@ internal sealed class BossFigure
     private int _round = 1;
 
     /// <summary>It waits for another turn in this fight, and comes back as if it had never moved.</summary>
-    internal void Rest() => _life?.Reset();
-
-    // Once a frame, whichever camera asks first. Sixty thousand corners are shared out among the processor's threads.
-    private void Pose(string action, string pose, float since)
+    internal void Rest()
     {
-        _life.Act(action, pose, since);
-        if (_frame == Time.frameCount) return;
-        _frame = Time.frameCount;
-        _life.Step(Time.unscaledTime);
-        Parallel.For(0, Shares, _share ??= Shape);
-        _mesh.SetVertices(_points, 0, _points.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
-        if (_bones == null) return;
-        _mesh.SetNormals(_normals, 0, _normals.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
-        _contour.SetVertices(_around, 0, _around.Length, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+        _shaping?.Finish();
+        _life?.Reset();
     }
 
-    private void Shape(int part)
+    /// <summary>The fight is over, and it is kept for the next one.</summary>
+    internal void Undress() => _stock?.Undress();
+
+    /// <summary>
+    /// As soon as it is known what it does in this frame, the processor's other threads begin with its eighty thousand corners. By the time
+    /// a camera asks for them (<see cref="Draw"/>) they are there.
+    /// </summary>
+    internal void BeginPose(string action, string pose, float since)
+    {
+        try { if (Lives && !_broken) Foresee(action, pose, since); }
+        catch (Exception e) { Release(); Warn(e); }
+    }
+
+    private void Foresee(string action, string pose, float since)
+    {
+        if (_frame == Time.frameCount) return;
+        _shaping.Finish();                       // the last picture of it was not wanted after all
+        _frame = Time.frameCount;
+        _life.Act(action, pose, since);
+        _life.Step(Time.unscaledTime);
+        _shaping.Begin();
+    }
+
+    // Once a frame, whichever camera asks first.
+    private void Pose(string action, string pose, float since)
+    {
+        Foresee(action, pose, since);
+        if (!_shaping.Open) return;
+        _shaping.Finish();
+        const MeshUpdateFlags AsItIs = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
+        _mesh.SetVertices(_points, 0, _points.Length, AsItIs);
+        if (_bones != null)
+        {
+            _mesh.SetNormals(_normals, 0, _normals.Length, AsItIs);
+            _contour.SetVertices(_around, 0, _around.Length, AsItIs);
+        }
+        _life.Act(action, pose, since);          // what has come up since the frame began is seen from the next one on
+    }
+
+    private unsafe void Shape(int part)
     {
         int from = (int)((long)_points.Length * part / Shares), to = (int)((long)_points.Length * (part + 1) / Shares);
-        _life.Shape(from, to, _places);
-        if (_bones == null)
-        {
-            for (int i = from, j = from * 3; i < to; i++, j += 3) _points[i] = new Vector3(_places[j], _places[j + 1], _places[j + 2]);
-            return;
-        }
-        var (middle, normals, around) = (BossPaint.Middle, _bones.Normals, _bones.Contour);
-        for (int i = from, j = from * 3; i < to; i++, j += 3)
-        {
-            _points[i] = new Vector3(_places[j] + middle.x, _places[j + 1] + middle.y, _places[j + 2] + middle.z);
-            _normals[i] = new Vector3(normals[j], normals[j + 1], normals[j + 2]);
-            _around[i] = new Vector3(around[j] + middle.x, around[j + 1] + middle.y, around[j + 2] + middle.z);
-        }
+        fixed (Vector3* points = _points, normals = _normals, around = _around) _life.Shape(from, to, (float*)points, (float*)normals, (float*)around);
     }
 
     /// <summary>False keeps DD1's drawing visible while loading or if this one figure fails.</summary>
@@ -358,23 +442,16 @@ internal sealed class BossFigure
     {
         try
         {
-            if (_waking != null || _bones != null)
+            if (_stock != null)
             {
-                if (!Wake()) return false;
+                if (_broken || !Wake()) return false;
                 if (seen <= .004f) return true;
                 Pose(action, pose, since);
                 _stock.Paint.Draw(_mesh, _contour, feet, _bones.Score.Size, _height, light, lit, seen, camera, layer);
                 return true;
             }
             light = light.Dimmed(lit);
-            if (_reading != null)
-            {
-                if (!_reading.IsCompleted || !PaintReady()) return false;
-                var data = _reading.GetAwaiter().GetResult();
-                _reading = null;
-                Build(data.Motion, data.Life, data.Picture);
-            }
-            if (_life == null) return false;
+            if (_broken || !Built()) return false;
             if (seen <= .004f) return true;
             var paint = seen < 1f ? _fade : _solid;
             if (_mesh == null || _picture == null || paint == null || paint.shader == null || !paint.shader.isSupported)
@@ -391,19 +468,31 @@ internal sealed class BossFigure
         catch (Exception e) { Release(); Warn(e); return false; }
     }
 
+    // The older kind: all but its picture was done in the background.
+    private bool Built()
+    {
+        if (_reading == null) return _life != null;
+        if (!_reading.IsCompleted || !PaintReady()) return false;
+        var (motion, life, picture) = _reading.GetAwaiter().GetResult();
+        _reading = null;
+        Build(motion, life, picture);
+        return true;
+    }
+
     private static void Warn(Exception e) => Plugin.Log.LogWarning("[drawn] Using DD1's boss drawing: " + e.Message);
 
     internal void Release()
     {
+        try { _shaping?.Finish(); }
+        catch (Exception e) { Warn(e); }
         if (_mesh != null) Object.Destroy(_mesh);
         if (_contour != null) Object.Destroy(_contour);
         if (_fade != null) Object.Destroy(_fade);
         if (_solid != null) Object.Destroy(_solid);
         if (_picture != null) Object.Destroy(_picture);
+        _stock?.LetGo();
         _reading = null;
-        (_waking, _awake, _bones, _normals, _around) = (null, null, null, null, null);
-        _life = null;
-        _points = null;
-        _places = null;
+        (_stock, _waking, _bones, _shaping, _life) = (null, null, null, null, null);
+        (_points, _normals, _around) = (null, null, null);
     }
 }

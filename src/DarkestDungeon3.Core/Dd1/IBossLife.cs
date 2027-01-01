@@ -16,6 +16,8 @@ public interface IBossLife
     void Reset();
     /// <summary>The next picture.</summary>
     void Step(float now);
-    /// <summary>Where these corners are now. Several parts may be asked for at the same time.</summary>
-    void Shape(int from, int to, float[] places);
+    /// <summary>Where these corners are now, three numbers for each. Several parts may be asked for at the same time.</summary>
+    /// <param name="normals">The normals, where the figure has any. The thirteen poses have none and leave this as it is.</param>
+    /// <param name="contour">The corners of the line round it, where it has one.</param>
+    unsafe void Shape(int from, int to, float* places, float* normals, float* contour);
 }

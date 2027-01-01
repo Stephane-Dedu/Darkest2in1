@@ -7,6 +7,8 @@
     <RootNamespace>DarkestDungeon3.Core</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
+    <!-- The bosses are shaped in plain numbers through pointers: Unity's Mono checks every index and is slow with small structs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- Same version the game ships (13.0.2); the game's copy is used at runtime. -->

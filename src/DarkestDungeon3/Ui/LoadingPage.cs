@@ -111,11 +111,8 @@ internal static class LoadingPage
         if (_seen != null) UnityEngine.Object.Destroy(_seen);
         _seen = null;
         _file = file;
-        _read = file == null ? null : Task.Run(() =>
-        {
-            using var stream = new BufferedStream(PackFiles.OpenRead(file), 1 << 20);
-            return PaintedPicture.Read(stream);
-        });
+        Pictures.Drop(_read);
+        _read = file == null ? null : Task.Run(() => PaintedPicture.Load(file));
     }
 
     /// <summary>The place comes out of the dark as soon as its picture is there, and slowly nearer.</summary>
@@ -127,13 +124,7 @@ internal static class LoadingPage
             _read = null;
             try
             {
-                var picture = read.GetAwaiter().GetResult();
-                _seen = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips, linear: false)
-                {
-                    name = "Loading page " + Path.GetFileName(_file), wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear,
-                };
-                _seen.LoadRawTextureData(picture.Blocks);
-                _seen.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+                _seen = Pictures.Show(read.GetAwaiter().GetResult(), "Loading page " + Path.GetFileName(_file), aniso: 1);
                 _seenAt = now;
             }
             catch (Exception ex)

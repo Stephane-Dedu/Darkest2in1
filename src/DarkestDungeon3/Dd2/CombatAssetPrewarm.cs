@@ -46,7 +46,7 @@ internal static class CombatAssetPrewarm
 
     private static readonly HashSet<string> SkillKeys = new(StringComparer.Ordinal);
     private static readonly List<AsyncOperationHandle<ResourceActor>> Actors = new();
-    private static readonly Queue<string> Foes = new();   // DD1's monsters that may wait in this quest, to be taught to DD2
+    private static readonly Queue<(string Monster, bool AsItWas)> Foes = new();   // DD1's monsters that may wait in this quest, to be taught to DD2; whether an altar calls them
     private static List<string> _battles, _enemies, _classes;
     private static readonly List<AsyncOperationHandle> Heroes = new();
     private static AsyncOperationHandle<IList<CombatBeatGroup>> _beats;
@@ -119,12 +119,12 @@ internal static class CombatAssetPrewarm
             }
             if (!oldRoad && Core.Dungeon.ZoneBase.IsExtra(quest.Dungeon) && Session.Current?.Content?.Battles is { } groups)
             {
-                foreach (string monster in groups.Everyone(quest.Dungeon, quest.Difficulty)) Foes.Enqueue(monster);
+                foreach (string monster in groups.Everyone(quest.Dungeon, quest.Difficulty)) Foes.Enqueue((monster, false));
                 if (old != null && expedition.Map is { } its)
-                    foreach (string monster in groups.OnMap(its, quest.Dungeon, quest.Difficulty, old.Monster)) Foes.Enqueue(monster);
+                    foreach (string monster in groups.OnMap(its, quest.Dungeon, quest.Difficulty, old.Monster)) Foes.Enqueue((monster, true));
             }
             else if (quest.Dungeon == Core.Campaign.QuestBoard.DarkestDungeon && expedition.Map is { } map && Session.Current?.Content?.Battles is { } set)
-                foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, confession != null ? null : quest.BossId)) Foes.Enqueue(monster);
+                foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, confession != null ? null : quest.BossId)) Foes.Enqueue((monster, false));
             Plugin.Log.LogInfo($"[combat warmup] preparing {quest.Dungeon} tier {quest.Difficulty}; no encounter rolled");
         }
 
@@ -157,7 +157,7 @@ internal static class CombatAssetPrewarm
                     _classes = null;
                     foreach (var enemy in _enemies) QueueActor(enemy);
                     foreach (var battle in _battles) QueueBattle(battle);
-                    foreach (var monster in Foes) QueueBody(monster);
+                    foreach (var (monster, asItWas) in Foes) QueueFoe(monster, asItWas);
                     _battles = (_enemies = null);
                 }
             }
@@ -184,6 +184,7 @@ internal static class CombatAssetPrewarm
 
         // Never add work to the already critical battle start, or compete with a mode switch after embark.
         if (driver.Phase == Phase.Crawling && Dd2Api.Modes?.IsChangingState() == true) return;
+        if (driver.Phase == Phase.Embarking || driver.PartyStands) Wardrobe.Tick();      // some steps take a picture's time: none of them while it walks
         SetPriority(_reported || driver.Phase == Phase.Embarking ? ((ThreadPriority?)null)
             : new ThreadPriority? (_hurried ? ThreadPriority.Normal : ThreadPriority.Low));
         for (int i = Actors.Count - 1; i >= 0; i--)
@@ -210,7 +211,8 @@ internal static class CombatAssetPrewarm
             // The bodies are here: now DD1's monsters step into them, one in a picture while the party walks.
             while (Foes.Count > 0)
             {
-                Teach(Foes.Dequeue());
+                var (monster, asItWas) = Foes.Dequeue();
+                Teach(monster, asItWas);
                 if (!_hurried || frame.Elapsed.TotalMilliseconds >= HurriedMilliseconds) return;
             }
             if (Work.Count > 0) return;
@@ -381,6 +383,13 @@ internal static class CombatAssetPrewarm
         });
     }
 
+    private static void QueueFoe(string monster, bool asItWas)
+    {
+        if (Dd1FoeClasses.Body(monster) is not { } body) return;
+        QueueBody(monster);
+        DrawnFoes.Expect(monster, body, asItWas);
+    }
+
     /// <summary>The body one of DD1's monsters has in DD2, and the one its corpse has.</summary>
     private static void QueueBody(string monster)
     {
@@ -389,11 +398,12 @@ internal static class CombatAssetPrewarm
         QueueActor(body.Corpse);
     }
 
-    private static void Teach(string monster)
+    private static void Teach(string monster, bool asItWas)
     {
         string id = Dd1FoeClasses.Body(monster) == null ? null : Dd1FoeClasses.ClassOf(monster);
         if (id == null || !Dd1FoeClasses.Ensure(id) || Dd1FoeClasses.Of(id) is not { } foe) return;
         foreach (string called in foe.Calls) QueueBody(called);
+        DrawnFoes.Expect(foe, asItWas);
     }
 
     private static void QueueArt(IResourceActorArt art)
@@ -449,6 +459,7 @@ internal static class CombatAssetPrewarm
 
     internal static void Clear()
     {
+        if (!_quitting) Wardrobe.Clear();
         if (_expedition == null && Holds.Count == 0 && Handles.Count == 0) return;
         // At application exit DD2 has torn Addressables down before Driver.OnDestroy, so every release would only
         // throw (one warning per asset whose last hold this was). The process frees the memory: forget the holds.

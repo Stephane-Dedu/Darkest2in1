@@ -12,6 +12,23 @@ public static class ScreenPictures
     private static readonly string[] Services = { "stage_coach", "tavern", "abbey", "sanitarium", "blacksmith", "guild",
         "camping_trainer", "nomad_wagon", "graveyard", "statue" };
 
+    /// <summary>What the town's first page is drawn from: read while DD2's main menu is still up.</summary>
+    public static IEnumerable<string> FirstPage(Dd1Install dd1) => new[]
+    {
+        "campaign/town/town_bg.png",
+        "campaign/town/estate_title/estate_nameplate.png",
+        "shared/estate/currency.gold.large_icon.png",
+        "shared/estate/currency.bust.icon.png",
+        "shared/estate/currency.portrait.icon.png",
+        "shared/estate/currency.deed.icon.png",
+        "shared/estate/currency.crest.icon.png",
+        "campaign/town/heirloom_exchange/he_icon_idle.png",
+        "campaign/town/realm_inventory/realm_inventory.icon.png",
+        "campaign/town/activity_log/activity_log.icon.png",
+        "campaign/town/embark_party/embark_party.background.png",
+        "campaign/town/town_event/town_event.icon.png",
+    }.Select(relative => dd1.PathOf(relative.Split('/')));
+
     public static IEnumerable<string> Hamlet(Dd1Install dd1, string townEvent = null, IEnumerable<string> trinkets = null,
         IEnumerable<string> classes = null)
     {

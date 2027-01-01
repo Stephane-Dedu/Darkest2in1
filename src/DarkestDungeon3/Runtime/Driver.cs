@@ -1242,7 +1242,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     public bool FightComing => _comingFight.HasValue;
 
-    private bool PartyStands
+    internal bool PartyStands
     {
         get
         {

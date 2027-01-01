@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -22,11 +24,37 @@ internal sealed class SpineFigure
     /// thirty over and over.</summary>
     internal sealed class Film
     {
-        public SpineSkeleton Skeleton;
-        public SpineAtlas Atlas;
-        public Material Paint;
+        public readonly SpineSkeleton Skeleton;
+        private readonly SpineAtlas _atlas;
+        private readonly string _picture;
+        private readonly (int Width, int Height) _page;
+        private Material _paint;
         private readonly Dictionary<(string Clip, int Pose, bool WitchCast), Posed> _posed = new();
         private float _high;
+
+        private Film(string path)
+        {
+            _picture = path + ".png";
+            _page = PngImage.Size(_picture);
+            Skeleton = SpineSkeleton.Load(path + ".skel");
+            _atlas = SpineAtlas.Parse(File.ReadAllText(path + ".atlas"));
+        }
+
+        /// <summary>On any thread: no more than the files say. Null where one of them is missing.</summary>
+        public static Film Read(string path) =>
+            File.Exists(path + ".skel") && File.Exists(path + ".atlas") && File.Exists(path + ".png") ? new Film(path) : null;
+
+        /// <summary>What it is drawn with. Its picture goes to the card when it is first drawn: where a 3D figure stands for it, never.</summary>
+        public Material Paint
+        {
+            get
+            {
+                if (_paint == null && Art.Png(_picture) is { } picture && Shader.Find("Sprites/Default") is { } shader)
+                    _paint = new Material(shader) { name = "DD3 " + Path.GetFileNameWithoutExtension(_picture), mainTexture = picture,
+                        renderQueue = FightDark.MonstersQueue, hideFlags = HideFlags.HideAndDontSave };
+                return _paint;
+            }
+        }
 
         /// <summary>How high it reaches in its first pose, in DD1's units.</summary>
         public float High => _high > 0f ? _high
@@ -39,9 +67,9 @@ internal sealed class SpineFigure
             pose = loop ? pose % (last + 1) : Mathf.Min(pose, last);
             if (!_posed.TryGetValue((clip, pose, witchCast), out var posed))
             {
-                var pieces = Skeleton.Pose(Atlas, clip, pose / PosesASecond, loop);
+                var pieces = Skeleton.Pose(_atlas, clip, pose / PosesASecond, loop);
                 if (witchCast) WitchModel.RemoveBody(pieces);
-                _posed[(clip, pose, witchCast)] = posed = new Posed(pieces, Paint.mainTexture);
+                _posed[(clip, pose, witchCast)] = posed = new Posed(pieces, _page);
             }
             return posed;
         }
@@ -57,7 +85,8 @@ internal sealed class SpineFigure
         public readonly int[] Faces;
         public readonly float Middle, Wide, High;
 
-        public Posed(List<SpineSkeleton.Piece> pieces, Texture picture)
+        /// <param name="picture">How large its picture is, where the atlas does not say.</param>
+        public Posed(List<SpineSkeleton.Piece> pieces, (int Width, int Height) picture)
         {
             static Color Of(uint c) => new((c >> 24) / 255f, (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
             pieces.RemoveAll(piece => (piece.Color & 255) <= 1);
@@ -66,7 +95,7 @@ internal sealed class SpineFigure
             float left = float.MaxValue, right = float.MinValue;
             foreach (var piece in pieces)
             {
-                float pw = piece.Page.Width > 0 ? piece.Page.Width : picture.width, ph = piece.Page.Height > 0 ? piece.Page.Height : picture.height;
+                float pw = piece.Page.Width > 0 ? piece.Page.Width : picture.Width, ph = piece.Page.Height > 0 ? piece.Page.Height : picture.Height;
                 var paint = Of(piece.Color);
                 foreach (int corner in piece.Triangles) Faces[face++] = at + corner;
                 for (int i = 0; i < piece.Positions.Length; i += 2, at++)
@@ -87,6 +116,7 @@ internal sealed class SpineFigure
     }
 
     private static readonly Dictionary<string, Film> Films = new();
+    private static readonly Dictionary<string, Task<Film>> Asked = new();
 
     private readonly MaterialPropertyBlock _shine = new();
     private Color[] _colours = Array.Empty<Color>();
@@ -98,21 +128,28 @@ internal sealed class SpineFigure
     internal static Film Of(string folder, string stem)
     {
         string path = Path.Combine(folder, stem);
-        if (Films.TryGetValue(path, out var film) && (film == null || film.Paint != null)) return film;
-        film = null;
+        if (Films.TryGetValue(path, out var film)) return film;
         try
         {
-            if (File.Exists(path + ".skel") && File.Exists(path + ".atlas") && Art.Png(path + ".png") is { } picture && Shader.Find("Sprites/Default") is { } shader)
-                film = new Film
-                {
-                    Skeleton = SpineSkeleton.Load(path + ".skel"),
-                    Atlas = SpineAtlas.Parse(File.ReadAllText(path + ".atlas")),
-                    Paint = new Material(shader) { name = "DD3 " + stem, mainTexture = picture, renderQueue = FightDark.MonstersQueue,
-                        hideFlags = HideFlags.HideAndDontSave },
-                };
+            if (Asked.TryGetValue(path, out var asked))
+            {
+                Asked.Remove(path);
+                using var _ = FrameTally.Time("a drawing's bones waited for");
+                film = asked.GetAwaiter().GetResult();
+            }
+            else using (FrameTally.Time("a drawing's bones read on the spot")) film = Film.Read(path);
         }
         catch (Exception e) { Plugin.Log.LogWarning($"[drawn] {stem}: {e.Message}"); }
         return Films[path] = film;
+    }
+
+    /// <summary>Somebody will want this film soon: it is read in the background.</summary>
+    /// <param name="drawn">It will be seen, so its picture is wanted too. Otherwise only how long its clips are.</param>
+    internal static void Ask((string Folder, string Stem) file, bool drawn = true)
+    {
+        string path = Path.Combine(file.Folder, file.Stem);
+        if (!Films.ContainsKey(path) && !Asked.ContainsKey(path)) Asked.Add(path, Task.Run(() => Film.Read(path)));
+        if (drawn) Art.Ask(path + ".png");
     }
 
     /// <summary>How long one of its animations runs: 0 for a pose that is only held.</summary>

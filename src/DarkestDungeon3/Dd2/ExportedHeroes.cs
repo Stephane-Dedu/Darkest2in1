@@ -9,6 +9,7 @@ using Assets.Code.Combat;
 using Assets.Code.Rendering.MaterialPropertyBlocks;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Presentation;
+using DarkestDungeon3.Runtime;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -23,6 +24,7 @@ internal sealed class ExportedHeroes : MonoBehaviour
         internal GltfModel Model;
         internal Dictionary<string, byte[]> Images;
         internal Dictionary<string, (PaintedPicture Base, PaintedPicture Ink)> Painted;
+        internal string PaintedIn;
         internal WalkMotion Walk;
         internal Piece[] Pieces;
         internal readonly Dictionary<string, Texture2D> Textures = new();
@@ -90,18 +92,13 @@ internal sealed class ExportedHeroes : MonoBehaviour
         }
     }
 
-    private static (PaintedPicture Base, PaintedPicture Ink)? ReadPainted(string folder, string image)
+    internal static (PaintedPicture Base, PaintedPicture Ink)? ReadPainted(string folder, string image)
     {
         string text = Path.Combine(folder, Path.GetFileNameWithoutExtension(image));
         string paint = text + ".base.dd3t";
         string ink = text + ".ink.dd3t";
         if (!PackFiles.Exists(paint) || !PackFiles.Exists(ink)) return null;
-        return (Read(paint), Read(ink));
-        static PaintedPicture Read(string file)
-        {
-            using var stream = new BufferedStream(PackFiles.OpenRead(file), 1048576);
-            return PaintedPicture.Read(stream);
-        }
+        return (PaintedPicture.Load(paint), PaintedPicture.Load(ink));
     }
     internal sealed class WalkMotion
     {
@@ -165,7 +162,7 @@ internal sealed class ExportedHeroes : MonoBehaviour
                 var materialInfo = model.Materials[p.Material];
                 return !materialInfo.Mask ? Piece.From(materialInfo.DoubleSided ? p.WithBackFaces() : p) : null;
             }).ToArray();
-            return new Pack { Model = model, Images = own, Painted = painted, Walk = walk, Pieces = pieces };
+            return new Pack { Model = model, Images = own, Painted = painted, PaintedIn = paint, Walk = walk, Pieces = pieces };
         });
     }
 
@@ -619,27 +616,17 @@ internal sealed class ExportedHeroModel : MonoBehaviour
         foreach (var renderer in _hidden.Keys) if (renderer != null) renderer.enabled=false;
     }
 
-    private static Texture2D Upload(PaintedPicture picture, string name, bool linear)
-    {
-        var texture2D = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips, linear);
-        texture2D.name = name;
-        texture2D.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        texture2D.wrapMode = TextureWrapMode.Repeat;
-        texture2D.filterMode = FilterMode.Trilinear;
-        texture2D.anisoLevel = 4;
-        texture2D.LoadRawTextureData(picture.Blocks);
-        texture2D.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        return texture2D;
-    }
-
     private static Texture2D Texture(string path, ExportedHeroes.Pack pack)
     {
         if (path == null) return null;
         if (pack.Textures.TryGetValue(path, out var cached) && cached != null) return cached;
-        if (pack.Painted.TryGetValue(path, out (PaintedPicture, PaintedPicture) painted))
+        if (pack.Painted.TryGetValue(path, out var painted))
         {
-            pack.Textures["ink|" + path] = Upload(painted.Item2, "Vilhelm ink", linear: true);
-            return pack.Textures[path] = Upload(painted.Item1, "Vilhelm paint", linear: false);
+            if (painted.Base.Blocks == null) painted = ExportedHeroes.ReadPainted(pack.PaintedIn, path).Value;      // the card has lost them
+            pack.Textures["ink|" + path] = Page(painted.Ink, "Vilhelm ink", linear: true);
+            return pack.Textures[path] = Page(painted.Base, "Vilhelm paint", linear: false);
+            static Texture2D Page(PaintedPicture picture, string name, bool linear) =>
+                Pictures.Show(picture, name, linear, aniso: 4, TextureWrapMode.Repeat, HideFlags.DontUnloadUnusedAsset);
         }
         if (!pack.Images.TryGetValue(path, out var bytes)) return null;
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32,

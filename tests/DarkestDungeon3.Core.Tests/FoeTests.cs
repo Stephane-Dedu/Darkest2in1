@@ -345,7 +345,7 @@ public class FoeTests
             {
                 var (folder, stem) = Dd1MonsterArt.Pose(Install, foe.Family, pose);
                 Assert.True(File.Exists(Path.Combine(folder, stem + ".skel")), stem);
-                Assert.Contains(Path.Combine(folder, stem + ".png"), Dd1MonsterArt.Pictures(Install, monster));
+                Assert.Contains(Path.Combine(folder, stem + ".png"), Dd1MonsterArt.Pictures(Install, _ => false, monster));
             }
             foreach (var deed in foe.Skills.Select(s => art.Of(s.Dd1.Id)))
                 Assert.NotNull(Dd1MonsterArt.Burst(Install, foe.Family, deed.Burst));
@@ -355,7 +355,11 @@ public class FoeTests
         Assert.Equal(("blood_splatter", .6f), Struck("crow", "peck"));
         Assert.Equal(("drum_fear_target", .92f), Struck("swine_drummer", "drum_fear"));
         Assert.Equal(("web_target", 0f), Struck("spider_webber", "spider_web"));
-        Assert.Contains(Dd1MonsterArt.Pictures(Install, "crow_A"), p => p.EndsWith("stress_cloud.sprite.png"));
+        Assert.Contains(Dd1MonsterArt.Pictures(Install, _ => false, "crow_A"), p => p.EndsWith("stress_cloud.sprite.png"));
+        // Where a 3D figure stands for it, only what bursts out of it is still drawn.
+        var bursts = Dd1MonsterArt.Pictures(Install, family => family == "crow", "crow_A").ToList();
+        Assert.Contains(bursts, p => p.EndsWith("stress_cloud.sprite.png"));
+        Assert.DoesNotContain(bursts, p => Path.GetFileName(Path.GetDirectoryName(p)) == "anim");
 
         (string Strike, float Height) Struck(string family, string skill) =>
             Dd1MonsterArt.Read(Install, family, 'A').Of(skill) is { } deed ? (deed.Strike, deed.Height) : default;

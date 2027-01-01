@@ -14,6 +14,8 @@ public sealed class BossBend
     /// <summary>So many heights are told apart, up to <see cref="Tall"/>.</summary>
     public const int Heights = 12;
     public const float Tall = 1.3f;
+    /// <summary>What stands out farther than this to either side goes up and down with the back by only a part of the rest.</summary>
+    internal const float Lever = .3f, BeyondLever = .2f;
     private const int MostHits = 4;
 
     private struct Hit { public float At, Units, Lean, Stands; public BlowKind Kind; public int Round; }
@@ -40,9 +42,6 @@ public sealed class BossBend
         _bent = 0f;
     }
 
-    /// <summary>The row of the tables a height belongs to, and how far on the way to the next one (after the point).</summary>
-    public static float Row(float height) => Math.Max(0f, Math.Min(1f, height / Tall)) * (Heights - 1.001f);
-
     /// <param name="kind">What struck it. With None it is thrown as one piece.</param>
     /// <param name="round">Which way round the blow takes its shoulders along: 1 or -1.</param>
     public void Struck(float at, float units, float degrees, float stands, BlowKind kind = BlowKind.None, int round = 1)
@@ -53,7 +52,7 @@ public sealed class BossBend
 
     // ---- What runs through it ----
 
-    private const float MostTurn = .5f, Breast = .58f, Sway = 1.15f, MostWave = .22f, Apart = Tall / (Heights - 1), Steepest = .75f, Lever = .3f;
+    private const float MostTurn = .5f, Breast = .58f, Sway = 1.15f, MostWave = .22f, Apart = Tall / (Heights - 1), Steepest = .75f;
 
     // However hard the blow, a body gives only so much: what is a figure must not be drawn out.
     private static float Wave(float lean) => MostWave * (float)Math.Tanh(lean / MostWave);
@@ -100,6 +99,8 @@ public sealed class BossBend
             (_stays, _goes) = (1f - twice * (.5f - twice / 24f), turn * (1f - twice / 6f));      // cosine and sine, near enough below MostTurn
         }
 
+        internal void Tell(out float level, out float tips, out float stays, out float goes) => (level, tips, stays, goes) = (_level, _tips, _stays, _goes);
+
         /// <summary>A direction: a normal, or a way outwards.</summary>
         public void Turn(ref float across, ref float up, ref float deep)
         {
@@ -112,23 +113,50 @@ public sealed class BossBend
         public void Place(ref float across, ref float up, ref float deep, float tall = 1f)
         {
             (across, deep) = (across * _stays + deep * _goes, deep * _stays - across * _goes);
-            float near = Lever * tall, lever = across > near ? near + (across - near) * .2f : across < -near ? (across + near) * .2f - near : across;
+            float near = Lever * tall, lever = across > near ? near + (across - near) * BeyondLever : across < -near ? (across + near) * BeyondLever - near : across;
             (across, up) = (Across * tall + across * _level + up * _tips, Rise * tall + up * _level - lever * _tips);
             deep += Deep * tall;
         }
     }
 
-    /// <param name="row">As <see cref="Row"/> tells it.</param>
+    /// <param name="row">From 0 to <see cref="Heights"/> - 1.</param>
     public Slice At(float row)
     {
-        int low = (int)row;
+        int low = Math.Min((int)row, Heights - 2);
         float part = row - low;
         float Between(float[] table) => table[low] + (table[low + 1] - table[low]) * part;
         return new Slice(Between(Across), Between(_rise), Between(Deep), Between(Turn), Between(_tips));
     }
 
-    /// <summary>The height a row lies at while it stands straight.</summary>
-    public static float HeightOf(float row) => row * Tall / (Heights - 1.001f);
+    private const int Between = 93;                     // rows of the table from one of the Heights to the next: where the back bends there is a row
+
+    /// <summary>The highest place in a table of <see cref="Tabulate"/>, just below its last row, and how many numbers each row has.</summary>
+    public const float LastRow = (Heights - 1.001f) * Between;
+    public const int Numbers = 8;
+
+    /// <summary>A table for <see cref="Tabulate"/>: one row more than there are, so that the last has a next one as well.</summary>
+    public static float[] Table() => new float[((Heights - 1) * Between + 1) * Numbers];
+
+    /// <summary>A height's row in such a table, with its part of the way to the next one.</summary>
+    public static float FineRow(float height) => Math.Max(0f, Math.Min(1f, height / Tall)) * LastRow;
+
+    /// <summary>
+    /// Every slice in plain numbers, for whoever has tens of thousands of corners to place: across, rise and deep in the figure's own
+    /// measure, then the cosine and sine of its tip, and those of its turn. <see cref="Slice"/> says what is done with them.
+    /// </summary>
+    /// <returns>Whether any height is turned at all.</returns>
+    public bool Tabulate(float[] table, float tall = 1f)
+    {
+        bool turned = false;
+        foreach (float turn in Turn) turned |= turn != 0f;
+        for (int row = 0, at = 0; at < table.Length; row++, at += Numbers)
+        {
+            var slice = At(row / (float)Between);
+            (table[at], table[at + 1], table[at + 2]) = (slice.Across * tall, slice.Rise * tall, slice.Deep * tall);
+            slice.Tell(out table[at + 3], out table[at + 4], out table[at + 5], out table[at + 6]);
+        }
+        return turned;
+    }
 
     /// <param name="action">What it does, and since when.</param>
     /// <param name="let">DD2's camera has left it.</param>

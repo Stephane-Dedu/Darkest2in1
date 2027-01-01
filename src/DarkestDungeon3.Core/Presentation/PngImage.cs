@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace DarkestDungeon3.Core.Presentation;
 
+/// <summary>A plain PNG, unpacked without Unity: on any thread, while the game goes on.</summary>
 public sealed class PngImage
 {
     public const int MaxPixels = 16777216;
@@ -13,9 +16,40 @@ public sealed class PngImage
     public int Height { get; private set; }
     public byte[] Rgba { get; private set; }
 
-    public static PngImage Decode(byte[] png, bool topDown = false, byte[] spare = null)
+    /// <summary>How large a picture is, without unpacking it. Throws where the file is none.</summary>
+    public static (int Width, int Height) Size(string file)
     {
-        if (png == null || png.Length < 45) throw new InvalidDataException("Not a PNG");
+        var head = new byte[24];
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 256);
+        Fill(stream, head, head.Length);
+        for (int i = 0; i < Signature.Length; i++)
+            if (head[i] != Signature[i]) throw new InvalidDataException("Not a PNG");
+        return (Number(head, 16), Number(head, 20));
+    }
+
+    public static PngImage Decode(byte[] png, bool topDown = false)
+    {
+        byte[] pixels = null;
+        var pinned = default(GCHandle);
+        try
+        {
+            var (width, height) = Unpack(png, png?.Length ?? 0, topDown, bytes =>
+            {
+                pinned = GCHandle.Alloc(pixels = new byte[bytes], GCHandleType.Pinned);
+                return pinned.AddrOfPinnedObject();
+            });
+            return new PngImage { Width = width, Height = height, Rgba = pixels };
+        }
+        finally { if (pinned.IsAllocated) pinned.Free(); }
+    }
+
+    /// <summary>Unpacks a file into memory of the caller's, four bytes a point.</summary>
+    /// <param name="length">So much of the array is the file.</param>
+    /// <param name="topDown">The uppermost line comes first. Unity wants the lowest.</param>
+    /// <param name="room">Is asked for this many bytes once the size is known.</param>
+    public static unsafe (int Width, int Height) Unpack(byte[] png, int length, bool topDown, Func<int, IntPtr> room)
+    {
+        if (png == null || length < 45) throw new InvalidDataException("Not a PNG");
         for (int i = 0; i < Signature.Length; i++)
             if (png[i] != Signature[i]) throw new InvalidDataException("Not a PNG");
         int width = 0;
@@ -23,19 +57,19 @@ public sealed class PngImage
         int kind = -1;
         byte[] palette = null;
         byte[] clear = null;
-        using var packed = new MemoryStream(png.Length);
-        int length;
+        var packed = new Parts(png);
+        int size;
         int body;
-        for (int at = 8; at + 12 <= png.Length; at = body + length + 4)
+        for (int at = 8; at + 12 <= length; at = body + size + 4)
         {
-            length = Number(png, at);
-            if (length < 0 || length > png.Length - at - 12)
+            size = Number(png, at);
+            if (size < 0 || size > length - at - 12)
                 throw new InvalidDataException("A PNG chunk runs past the end of the file");
             body = at + 8;
             switch (Encoding.ASCII.GetString(png, at + 4, 4))
             {
                 case "IHDR":
-                    if (length != 13) throw new InvalidDataException("Bad PNG header");
+                    if (size != 13) throw new InvalidDataException("Bad PNG header");
                     width = Number(png, body);
                     height = Number(png, body + 4);
                     kind = png[body + 9];
@@ -44,9 +78,9 @@ public sealed class PngImage
                     if (png[body + 8] == 8 && png[body + 10] == 0 && png[body + 11] == 0 && png[body + 12] == 0)
                         continue;
                     throw new NotSupportedException("Only plain PNGs with 8 bits a channel");
-                case "PLTE": palette = Slice(png, body, length); continue;
-                case "tRNS": clear = Slice(png, body, length); continue;
-                case "IDAT": packed.Write(png, body, length); continue;
+                case "PLTE": palette = Slice(png, body, size); continue;
+                case "tRNS": clear = Slice(png, body, size); continue;
+                case "IDAT": packed.Add(body, size); continue;
                 default: continue;
                 case "IEND": break;
             }
@@ -57,24 +91,55 @@ public sealed class PngImage
         if (kind == 3 && (palette == null || palette.Length % 3 != 0))
             throw new InvalidDataException("A PNG lost its palette");
         if (packed.Length < 3) throw new InvalidDataException("A PNG without a picture");
-        packed.Position = 2L;
+        packed.Skip(2);
         using var stream = new DeflateStream(packed, CompressionMode.Decompress);
         int stride = width * channels;
         var above = new byte[stride];
         var line = new byte[stride];
         var filter = new byte[1];
-        var pixels = spare != null && spare.Length >= width * height * 4 ? spare : new byte[width * height * 4];
+        var pixels = (byte*)room(width * height * 4);
         for (int y = 0; y < height; y++)
         {
             Fill(stream, filter, 1);
             Fill(stream, line, stride);
             Restore(filter[0], line, above, channels);
-            Spread(kind, line, pixels, (topDown ? y : (height - 1 - y)) * width * 4, width, palette, clear);
-            var array = line;
-            line = above;
-            above = array;
+            Spread(kind, line, pixels + (topDown ? y : height - 1 - y) * width * 4, width, palette, clear);
+            (line, above) = (above, line);
         }
-        return new PngImage { Width = width, Height = height, Rgba = pixels };
+        return (width, height);
+    }
+
+    /// <summary>The pieces of the packed picture one after the other, where they lie in the file.</summary>
+    private sealed class Parts : Stream
+    {
+        private readonly byte[] _file;
+        private readonly List<(int At, int Length)> _parts = new();
+        private int _part, _read;
+        private long _all;
+
+        public Parts(byte[] file) => _file = file;
+        public void Add(int at, int length) { _parts.Add((at, length)); _all += length; }
+        public void Skip(int bytes) { while (bytes-- > 0) ReadByte(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            while (_part < _parts.Count && _read == _parts[_part].Length) (_part, _read) = (_part + 1, 0);
+            if (_part == _parts.Count) return 0;
+            int n = Math.Min(count, _parts[_part].Length - _read);
+            Buffer.BlockCopy(_file, _parts[_part].At + _read, buffer, offset, n);
+            _read += n;
+            return n;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => _all;
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private static void Fill(Stream from, byte[] into, int count)
@@ -127,22 +192,22 @@ public sealed class PngImage
         }
     }
 
-    private static void Spread(int kind, byte[] line, byte[] pixels, int to, int width, byte[] palette, byte[] clear)
+    private static unsafe void Spread(int kind, byte[] line, byte* to, int width, byte[] palette, byte[] clear)
     {
         int num;
         switch (kind)
         {
-            case 6: Buffer.BlockCopy(line, 0, pixels, to, width * 4); return;
+            case 6: Marshal.Copy(line, 0, (IntPtr)to, width * 4); return;
             case 2:
             {
                 int x2 = 0;
                 int i2 = 0;
                 while (x2 < width)
                 {
-                    pixels[to] = line[i2];
-                    pixels[to + 1] = line[i2 + 1];
-                    pixels[to + 2] = line[i2 + 2];
-                    pixels[to + 3] = (byte)(clear == null || clear.Length != 6 || clear[1] != line[i2]
+                    to[0] = line[i2];
+                    to[1] = line[i2 + 1];
+                    to[2] = line[i2 + 2];
+                    to[3] = (byte)(clear == null || clear.Length != 6 || clear[1] != line[i2]
                         || clear[3] != line[i2 + 1] || clear[5] != line[i2 + 2] ? byte.MaxValue : 0);
                     x2++;
                     i2 += 3;
@@ -157,10 +222,10 @@ public sealed class PngImage
                 {
                     int i = line[x];
                     if (i * 3 + 2 >= palette.Length) throw new InvalidDataException("A PNG points past its palette");
-                    pixels[to] = palette[i * 3];
-                    pixels[to + 1] = palette[i * 3 + 1];
-                    pixels[to + 2] = palette[i * 3 + 2];
-                    pixels[to + 3] = clear != null && i < clear.Length ? clear[i] : byte.MaxValue;
+                    to[0] = palette[i * 3];
+                    to[1] = palette[i * 3 + 1];
+                    to[2] = palette[i * 3 + 2];
+                    to[3] = clear != null && i < clear.Length ? clear[i] : byte.MaxValue;
                     x++;
                     to += 4;
                 }
@@ -174,8 +239,8 @@ public sealed class PngImage
         int i3 = 0;
         while (x3 < width)
         {
-            pixels[to] = (pixels[to + 1] = (pixels[to + 2] = line[i3]));
-            pixels[to + 3] = (byte)(kind == 4 ? line[i3 + 1]
+            to[0] = (to[1] = (to[2] = line[i3]));
+            to[3] = (byte)(kind == 4 ? line[i3 + 1]
                 : (clear == null || clear.Length != 2 || clear[1] != line[i3] ? byte.MaxValue : 0));
             x3++;
             i3 += step;

@@ -31,7 +31,7 @@ internal sealed class BossPaint
 
     private static Material _donor;
     private readonly Material _solid, _fade, _line, _lineFade;
-    private readonly Texture2D _colour, _ink, _black;
+    private readonly Texture2D _colour, _ink, _black;      // the first two are not its own
     private readonly MaterialPropertyBlock _tint = new();
 
     /// <summary>Where the corners have to stand in the mesh for the light to come from <see cref="Light"/>: all of them, moved by this.</summary>
@@ -52,9 +52,10 @@ internal sealed class BossPaint
         }
     }
 
-    internal BossPaint(string name, PaintedPicture colour, PaintedPicture ink)
+    /// <param name="colour">The two pages stay with whoever gives them.</param>
+    internal BossPaint(string name, Texture2D colour, Texture2D ink)
     {
-        (_colour, _ink) = (Upload(colour, name + " paint", linear: false), Upload(ink, name + " ink", linear: true));
+        (_colour, _ink) = (colour, ink);
         _solid = new Material(_donor.shader) { name = name, hideFlags = HideFlags.HideAndDontSave };
         _solid.SetTexture("_Base", _colour);
         _solid.SetTexture("_Ink", _ink);
@@ -142,26 +143,9 @@ internal sealed class BossPaint
         return new Vector3(x, -z, up) * Away;
     }
 
-    private static Texture2D Upload(PaintedPicture picture, string name, bool linear)
-    {
-        var texture = new Texture2D(picture.Width, picture.Height, TextureFormat.BC7, picture.Mips, linear)
-        {
-            name = name, hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4,
-        };
-        texture.LoadRawTextureData(picture.Blocks);
-        texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        return texture;
-    }
-
-    internal static PaintedPicture Read(string file)
-    {
-        using var stream = new BufferedStream(File.OpenRead(file), 1 << 20);
-        return PaintedPicture.Read(stream);
-    }
-
     internal void Release()
     {
-        foreach (var thing in new Object[] { _solid, _fade, _line, _lineFade, _colour, _ink, _black })
+        foreach (var thing in new Object[] { _solid, _fade, _line, _lineFade, _black })
             if (thing != null) Object.Destroy(thing);
     }
 }

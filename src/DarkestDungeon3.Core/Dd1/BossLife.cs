@@ -73,12 +73,13 @@ public sealed class BossLife : IBossLife
     };
 
     private readonly BossMotion _motion;
-    private readonly float[] _loose, _height;       // for every corner: its row in the table of lags, and in the table of heights
+    private readonly float[] _loose, _height, _above;       // for every corner: its row in the table of lags, in the table of slices, and how high that one lies
     private readonly float _floor, _own;            // _own: no two of them breathe together
     private readonly float[] _from = new float[Poses], _now = new float[Poses], _start = new float[Poses];
     private readonly float[] _past = new float[Past * Poses], _times = new float[Past];
     private readonly float[] _rows = new float[Lags * Poses], _active = new float[Lags * Poses];
     private readonly BossBend _bend;
+    private readonly float[] _slices = BossBend.Table();
     private readonly int[] _used = new int[Poses];
     private int _count, _last = -1, _many;
     private float _lag = .16f;
@@ -94,7 +95,7 @@ public sealed class BossLife : IBossLife
         _own = Math.Max(0f, Math.Min(1f, own));
         _bend = new BossBend(_own);
         int corners = motion.UV.Length / 2;
-        (_loose, _height) = (new float[corners], new float[corners]);
+        (_loose, _height, _above) = (new float[corners], new float[corners], new float[corners]);
         var rest = motion.Poses[0];
         var sample = new List<float>();
         for (int i = 0; i < corners; i++)
@@ -115,7 +116,8 @@ public sealed class BossLife : IBossLife
         for (int i = 0; i < corners; i++)
         {
             _loose[i] = Math.Min(1f, _loose[i] / most) * (Lags - 1.001f);
-            _height[i] = BossBend.Row(rest[i * 3 + 1]);
+            _height[i] = BossBend.FineRow(rest[i * 3 + 1]);
+            _above[i] = _height[i] * (BossBend.Tall / BossBend.LastRow);
         }
         float floor = 0f;
         foreach (var pose in motion.Poses)
@@ -192,6 +194,7 @@ public sealed class BossLife : IBossLife
         for (int row = 0; row < Lags; row++)
             for (int k = 0; k < _many; k++) _active[row * _many + k] = _rows[row * Poses + _used[k]];
         _bend.Step(now, passed, _action, _since, _let);
+        _bend.Tabulate(_slices);
     }
 
     // The mix of poses as it was at an earlier moment.
@@ -254,26 +257,45 @@ public sealed class BossLife : IBossLife
         _now[0] = 1f - _now[1] - _now[with];
     }
 
-    /// <summary>Where these corners are now. Several parts may be asked for at the same time.</summary>
-    public void Shape(int from, int to, float[] places)
+    /// <summary>Where these corners are now, in plain numbers (<see cref="BossBones.Shape"/> says why).</summary>
+    public unsafe void Shape(int from, int to, float* places, float* normals, float* contour)
     {
-        for (int i = from; i < to; i++)
-        {
-            int at = i * 3, row = (int)_loose[i];
-            float part = _loose[i] - row, x = 0f, y = 0f, z = 0f;
-            int a = row * _many, b = a + _many;
-            for (int k = 0; k < _many; k++)
+        const float near = BossBend.Lever;
+        float wide = _bend.Wide, high = _bend.High;
+        int many = _many;
+        fixed (float* slices = _slices, active = _active)
+            for (int i = from; i < to; i++)
             {
-                float weight = _active[a + k] + (_active[b + k] - _active[a + k]) * part;
-                var pose = _motion.Poses[_used[k]];
-                x += pose[at] * weight;
-                y += pose[at + 1] * weight;
-                z += pose[at + 2] * weight;
+                int at = i * 3, row = (int)_loose[i];
+                float part = _loose[i] - row, x = 0f, y = 0f, z = 0f;
+                float* a = active + row * many, b = a + many;
+                for (int k = 0; k < many; k++)
+                {
+                    float weight = a[k] + (b[k] - a[k]) * part;
+                    var pose = _motion.Poses[_used[k]];
+                    x += pose[at] * weight;
+                    y += pose[at + 1] * weight;
+                    z += pose[at + 2] * weight;
+                }
+                // The slice of its height (BossBend.Slice): turned round the upright, tipped, and moved with the back.
+                x *= wide;
+                y -= _above[i];
+                z *= wide;
+                row = (int)_height[i];
+                part = _height[i] - row;
+                float* slice = slices + row * BossBend.Numbers;
+                float level = slice[3] + (slice[11] - slice[3]) * part, tips = slice[4] + (slice[12] - slice[4]) * part;
+                float stays = slice[5] + (slice[13] - slice[5]) * part, goes = slice[6] + (slice[14] - slice[6]) * part, was = x;
+                x = was * stays + z * goes;
+                z = z * stays - was * goes;
+                float lever = x;
+                if (x > near) lever = near + (x - near) * BossBend.BeyondLever;
+                else if (x < -near) lever = (x + near) * BossBend.BeyondLever - near;
+                places[at] = slice[0] + (slice[8] - slice[0]) * part + x * level + y * tips;
+                y = (slice[1] + (slice[9] - slice[1]) * part + y * level - lever * tips) * high;
+                places[at + 1] = y > _floor ? y : _floor;
+                places[at + 2] = z + slice[2] + (slice[10] - slice[2]) * part;
             }
-            (x, y, z) = (x * _bend.Wide, y - BossBend.HeightOf(_height[i]), z * _bend.Wide);
-            _bend.At(_height[i]).Place(ref x, ref y, ref z);
-            (places[at], places[at + 1], places[at + 2]) = (x, Math.Max(_floor, y * _bend.High), z);
-        }
     }
 
     /// <summary>How far it steps into its own blow (0 to 1): there with the weapon, until DD2 lets go.</summary>
