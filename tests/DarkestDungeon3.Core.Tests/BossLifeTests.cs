@@ -185,15 +185,43 @@ public class BossLifeTests
     public void An_edge_takes_the_shoulders_along_and_leaves_the_feet()
     {
         var (there, other) = (Blow(BlowKind.Cut, .16f), Blow(BlowKind.Cut, .16f, round: -1));
-        Assert.True(there.Turns);
         Assert.InRange(there.Turn[Head], .15f, .5f);
         Assert.Equal(-there.Turn[Head], other.Turn[Head], 4);
         Assert.Equal(0f, there.Turn[Floor]);
         Assert.True(Blow(BlowKind.Blunt, .16f).Turn[Head] < there.Turn[Head] * .5f);
-        Assert.False(Blow(BlowKind.None, .16f).Turns);
+        Assert.All(Blow(BlowKind.None, .16f).Turn, turn => Assert.Equal(0f, turn));
         foreach (var turn in Blow(BlowKind.Cut, .16f, degrees: 90f).Turn) Assert.InRange(turn, -.5f, .5f);      // however hard it is
-        var (stays, goes) = there.Turned(Head, 0f);
-        Assert.Equal(1f, stays * stays + goes * goes, 3);
+        float across = 1f, up = 0f, deep = 0f;
+        there.At(Head).Turn(ref across, ref up, ref deep);
+        Assert.Equal(1f, across * across + up * up + deep * deep, 3);           // turned, and no longer for it
+        Assert.InRange(-deep, .15f, .5f);
+    }
+
+    [Theory]
+    [InlineData(BlowKind.Cut)]
+    [InlineData(BlowKind.Blunt)]
+    [InlineData(BlowKind.Stab)]
+    public void Not_even_the_hardest_blow_draws_it_out(BlowKind kind)
+    {
+        // A critical blow that takes half of a man's life, as BossFigure hands it on.
+        var (units, degrees) = BlowRules.Throw(kind, .5f, crit: true, blocked: false);
+        var bend = new BossBend(0f);
+        bend.Struck(0f, units * .72f / 1.9f, degrees * .6f, .07f, kind);
+        float most = 0f;
+        for (float t = 0f; t <= 1.5f; t += 1f / 120f)
+        {
+            bend.Step(t, 1f / 120f, "hurt", 0f, false);
+            most = Math.Max(most, Math.Abs(bend.At(Head).Across));
+            // The breast, the neck and the head lie as far apart as ever, and what sits on them is as wide.
+            for (int row = Breast; row < 10; row++)
+            {
+                var (low, high) = (bend.At(row), bend.At(row + 1));
+                float apart = (float)Math.Sqrt(Math.Pow(high.Across - low.Across, 2) + Math.Pow(high.Rise - low.Rise, 2));
+                Assert.InRange(apart / (BossBend.Tall / (BossBend.Heights - 1)), .97f, 1.03f);
+            }
+            Assert.InRange(bend.At(Floor).Rise, -1e-4f, 1e-4f);
+        }
+        Assert.InRange(most, .1f, .6f);           // of its own height
     }
 
     [Fact]

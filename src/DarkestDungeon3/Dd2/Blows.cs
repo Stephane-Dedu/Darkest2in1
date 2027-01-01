@@ -186,8 +186,7 @@ internal static class Blows
     private static void Suffer(CombatActorBhv by, CombatActorBhv on, string skill, float share, bool crit, bool blocked)
     {
         var struck = Of(on);
-        if (struck.Frame != Time.frameCount) struck.Remember();
-        if (!struck.Bends) return;
+        if (struck.Frame != Time.frameCount || !struck.Bends) return;       // DD2 has no hurt for this one (Braces)
         var kind = BlowRules.OfMonster(Dd1FoeClasses.Of(by.ActorInstance.ActorDataId)?.Skills.FirstOrDefault(one => one.Ways.Any(way => way.Id == skill))?.Dd1.Id ?? skill);
         // DD2 shows the monster's weapon in its first frame already: half the time of a hero's swing is enough.
         var hurt = new Lone { On = struck, From = by.transform.position, Begins = BlowRules.Reaches(kind) * .5f, Stands = BlowRules.Stands(kind, crit, false) * .7f, Move = new Reeling(kind, share, crit, blocked, struck.Walks) };
@@ -648,16 +647,19 @@ internal static class Blows
             yield return AccessTools.Method(typeof(CombatActorBhv), nameof(CombatActorBhv.StartKill));
         }
 
-        private static void Prefix(CombatActorBhv __instance)
+        private static void Prefix(CombatActorBhv __instance) => Braces(__instance);
+    }
+
+    /// <summary>In this frame DD2 is about to put somebody into a pose of the hurt, of the dodge or of death.</summary>
+    internal static void Braces(CombatActorBhv actor)
+    {
+        if (!_listens || _failed || actor == null) return;
+        try
         {
-            if (!_listens || _failed || __instance == null) return;
-            try
-            {
-                var stand = Of(__instance);
-                if (stand.Frame != Time.frameCount) stand.Remember();
-            }
-            catch (Exception e) { Fail(e); }
+            var stand = Of(actor);
+            if (stand.Frame != Time.frameCount) stand.Remember();
         }
+        catch (Exception e) { Fail(e); }
     }
 
     // Whoever is hurt gathers himself until DD2 lets him stand up.

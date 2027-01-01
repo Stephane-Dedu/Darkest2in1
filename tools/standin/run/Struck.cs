@@ -31,6 +31,7 @@ namespace Run
         public static void Blow(string[] a)
         {
             var by = Who(a[1]); var on = Who(a[2]); var how = a[3].Split('+'); float share = a.Length > 4 && a[4] != "" ? F(a[4]) : .25f; bool hit = !how.Contains("miss");
+            Blows.Braces(on.GetComponent<CombatActorBhv>());
             Blows.Strike(by.GetComponent<CombatActorBhv>(), on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share, how.Contains("burn"), how.Contains("blight"));
             DrawnFoes.Strike(on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share);   // DD2 tells both of them
             if (a.Length > 6 && a[6] != "") Move(on, a[6]); else { var p = Of(on); foreach (var name in hit ? new[] { "hit_reaction", "hit", "impact" } : new[] { "miss", "dodge" }) { int i = p.g.states.FindIndex(s => s.label != null && s.label.Contains(name)); if (i >= 0) { p.Play((int)p.g.states[i].name, 0); break; } } }

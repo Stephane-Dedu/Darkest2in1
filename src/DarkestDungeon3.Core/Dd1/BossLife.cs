@@ -270,16 +270,9 @@ public sealed class BossLife : IBossLife
                 y += pose[at + 1] * weight;
                 z += pose[at + 2] * weight;
             }
-            int high = (int)_height[i];
-            part = _height[i] - high;
-            if (_bend.Turns)
-            {
-                var (stays, goes) = _bend.Turned(high, part);
-                (x, z) = (x * stays + z * goes, z * stays - x * goes);
-            }
-            places[at] = x * _bend.Wide + _bend.Across[high] + (_bend.Across[high + 1] - _bend.Across[high]) * part;
-            places[at + 1] = Math.Max(_floor, y * _bend.High);
-            places[at + 2] = z * _bend.Wide + _bend.Deep[high] + (_bend.Deep[high + 1] - _bend.Deep[high]) * part;
+            (x, y, z) = (x * _bend.Wide, y - BossBend.HeightOf(_height[i]), z * _bend.Wide);
+            _bend.At(_height[i]).Place(ref x, ref y, ref z);
+            (places[at], places[at + 1], places[at + 2]) = (x, Math.Max(_floor, y * _bend.High), z);
         }
     }
 

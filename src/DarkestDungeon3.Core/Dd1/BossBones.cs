@@ -337,25 +337,19 @@ public sealed class BossBones : IBossLife
                 hy += weight * (_matrix[m + 4] * ox + _matrix[m + 5] * oy + _matrix[m + 6] * oz);
                 hz += weight * (_matrix[m + 8] * ox + _matrix[m + 9] * oy + _matrix[m + 10] * oz);
             }
-            float across = x * _rx - z * _rz, deep = x * _dx - z * _dz, row = BossBend.Row(y / tall);
-            int high = (int)row;
-            float part = row - high, sideways = nx * _rx - nz * _rz, inwards = nx * _dx - nz * _dz, beside = hx * _rx - hz * _rz, behind = hx * _dx - hz * _dz;
-            if (_bend.Turns)
-            {
-                var (stays, goes) = _bend.Turned(high, part);
-                (across, deep) = (across * stays + deep * goes, deep * stays - across * goes);
-                (sideways, inwards) = (sideways * stays + inwards * goes, inwards * stays - sideways * goes);
-                (beside, behind) = (beside * stays + behind * goes, behind * stays - beside * goes);
-            }
-            places[at] = across * _bend.Wide + (_bend.Across[high] + (_bend.Across[high + 1] - _bend.Across[high]) * part) * tall;
-            places[at + 1] = y * _bend.High;
-            places[at + 2] = deep * _bend.Wide + (_bend.Deep[high] + (_bend.Deep[high + 1] - _bend.Deep[high]) * part) * tall;
-            float length = (float)Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            float row = BossBend.Row(y / tall), across = (x * _rx - z * _rz) * _bend.Wide, up = y - BossBend.HeightOf(row) * tall, deep = (x * _dx - z * _dz) * _bend.Wide;
+            float sideways = nx * _rx - nz * _rz, inwards = nx * _dx - nz * _dz, beside = hx * _rx - hz * _rz, behind = hx * _dx - hz * _dz;
+            var slice = _bend.At(row);
+            slice.Place(ref across, ref up, ref deep, tall);
+            slice.Turn(ref sideways, ref ny, ref inwards);
+            slice.Turn(ref beside, ref hy, ref behind);
+            (places[at], places[at + 1], places[at + 2]) = (across, up * _bend.High, deep);
+            float length = (float)Math.Sqrt(sideways * sideways + ny * ny + inwards * inwards);
             length = length > 1e-9f ? 1f / length : 0f;
             Normals[at] = sideways * length;
             Normals[at + 1] = ny * length;
             Normals[at + 2] = inwards * length;
-            length = (float)Math.Sqrt(hx * hx + hy * hy + hz * hz);
+            length = (float)Math.Sqrt(beside * beside + hy * hy + behind * behind);
             length = length > 1e-9f ? line / length : 0f;
             Contour[at] = places[at] + beside * length;
             Contour[at + 1] = places[at + 1] + hy * length;

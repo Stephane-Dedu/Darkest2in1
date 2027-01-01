@@ -303,14 +303,14 @@ internal sealed class BossFigure
 
     internal void LetGo(float at) => _life?.LetGo(at);
 
-    /// <summary>A blow meets it. Large ones are moved less than a man, though one of a man's size is moved as he is.</summary>
+    /// <summary>A blow meets it. What runs through its body comes on top of the throw, and large ones are moved less than a man.</summary>
     /// <param name="at">When the weapon is there.</param>
     internal void Struck(float at, BlowKind kind, float share, bool crit, bool blocked, bool kill)
     {
         var (units, degrees) = BlowRules.Throw(kind, share, crit, blocked);
         float large = Mathf.InverseLerp(Man, Man * 1.35f, _height);
         _round = -_round;
-        _life?.Struck(at, units * Mathf.Lerp(1f, .7f, large) / _height, degrees * Mathf.Lerp(1f, .6f, large), BlowRules.Stands(kind, crit, kill), kind, _round);
+        _life?.Struck(at, units * .72f / _height, degrees * Mathf.Lerp(.6f, .45f, large), BlowRules.Stands(kind, crit, kill), kind, _round);
     }
 
     private const float Man = 1.9f;
