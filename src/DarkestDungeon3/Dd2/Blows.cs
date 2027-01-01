@@ -57,16 +57,21 @@ internal static class Blows
             .Select(hit => hit.Kill ? hit.At + hit.Stands + hit.Reeling.Ends : Mathf.Min(hit.Let, Reeling.Longest) + Reeling.Takes).DefaultIfEmpty(0f).Max();
     }
 
-    // Somebody a blow has missed: DD2 lets them draw back, here they step out of the line as well.
-    private sealed class Miss
+    // Somebody who moves without a hero's swing: a blow has missed them, and they step out of its line; or a monster strikes them, which DD2 leads.
+    private sealed class Lone
     {
         public Stand On;
-        public float Clock = -1f, Begins, Wide;
+        public Vector3? From;                // where the monster stands that has struck them
+        public float Clock = -1f, Begins, Wide, Stands, Let = float.MaxValue;
+        public IBodyMove Move;               // none: it is pushed aside as one piece
+        /// <summary>When they are home, and DD2 may have them as soon as it lets go.</summary>
+        public float Home => From == null ? Begins + BlowRules.SidestepEnds : Begins;
+        public float Ends => Move == null ? Home : Mathf.Max(Let, Home) + Reeling.Takes;
     }
 
     private static readonly Dictionary<CombatActorBhv, Stand> Stands = new();
     private static readonly List<Swing> Swings = new();
-    private static readonly List<Miss> Misses = new();
+    private static readonly List<Lone> Loners = new();
     private static readonly List<(CombatActorBhv On, MarkKind Mark, float Since)> Stains = new();
     private static readonly Flecks Air = new();
     private static readonly List<Vector3> Points = new();
@@ -90,7 +95,7 @@ internal static class Blows
         foreach (var stand in Stands.Values) stand.Restore();
         Stands.Clear();
         Swings.Clear();
-        Misses.Clear();
+        Loners.Clear();
         Stains.Clear();
         Air.Clear();
         Bodies.Clear();
@@ -146,8 +151,9 @@ internal static class Blows
         {
             var gone = Of(on);
             if (gone.Frame != Time.frameCount) gone.Remember();
-            var miss = new Miss { On = gone, Begins = BlowRules.Flies(kind) ? BlowRules.Levels * .6f : 0f, Wide = BlowRules.Sidestep(Tall(on)) };
-            Misses.Add(miss);
+            var miss = new Lone { On = gone, Begins = BlowRules.Flies(kind) ? BlowRules.Levels * .6f : 0f, Wide = BlowRules.Sidestep(Tall(on)) };
+            if (gone.Bends) miss.Move = new Sidestepping(miss.Wide / gone.Size, gone.Walks);
+            Loners.Add(miss);
             gone.Owner = miss;
         }
         if (kind == BlowKind.None)
@@ -155,6 +161,7 @@ internal static class Blows
             // Whoever sets a body on fire or poisons it, it shows.
             if (hit && burns) Stains.Add((on, MarkKind.Burn, Time.time));
             if (hit && blights) Stains.Add((on, MarkKind.Blight, Time.time));
+            if (hit && !kill && by != null && IsMonster(by) && !IsMonster(on)) Suffer(by, on, skill, share, crit, blocked);
             return;
         }
         var swing = Swings.LastOrDefault(s => s.By.Actor == by && s.Frame == Time.frameCount && s.Skill == skill);
@@ -173,6 +180,21 @@ internal static class Blows
         if (hit) struck.Owner = one;
     }
 
+    private static bool IsMonster(CombatActorBhv fighter) => fighter.ActorInstance != null && fighter.ActorInstance.TeamIndex != BattleTeams.HERO_TEAM_INDEX;
+
+    // A monster has struck one of the party. Its blow is DD2's; whoever takes it reels as the monsters do.
+    private static void Suffer(CombatActorBhv by, CombatActorBhv on, string skill, float share, bool crit, bool blocked)
+    {
+        var struck = Of(on);
+        if (struck.Frame != Time.frameCount) struck.Remember();
+        if (!struck.Bends) return;
+        var kind = BlowRules.OfMonster(Dd1FoeClasses.Of(by.ActorInstance.ActorDataId)?.Skills.FirstOrDefault(one => one.Ways.Any(way => way.Id == skill))?.Dd1.Id ?? skill);
+        // DD2 shows the monster's weapon in its first frame already: half the time of a hero's swing is enough.
+        var hurt = new Lone { On = struck, From = by.transform.position, Begins = BlowRules.Reaches(kind) * .5f, Stands = BlowRules.Stands(kind, crit, false) * .7f, Move = new Reeling(kind, share, crit, blocked, struck.Walks) };
+        Loners.Add(hurt);
+        struck.Owner = hurt;
+    }
+
     // ---- The blow ----
 
     /// <summary>After DD2 has moved everybody, before anything is drawn.</summary>
@@ -182,17 +204,18 @@ internal static class Blows
         try
         {
             if (!_expected && _listens) { _expected = true; BodyMarks.Expect(); }
-            if (Swings.Count == 0 && Misses.Count == 0 && Stains.Count == 0 && !Air.Any) { Study(); return; }
+            if (Swings.Count == 0 && Loners.Count == 0 && Stains.Count == 0 && !Air.Any) { Study(); return; }
             var camera = Camera.main;
             if (camera == null) return;
             float step = Mathf.Min(Time.deltaTime, Step);
             Air.Tick(step);
-            for (int i = Misses.Count - 1; i >= 0; i--)
+            for (int i = Loners.Count - 1; i >= 0; i--)
             {
-                var miss = Misses[i];
-                miss.Clock = miss.Clock < 0f ? 0f : miss.Clock + step;
-                if (!miss.On.There || miss.Clock - miss.Begins > BlowRules.SidestepEnds) Misses.RemoveAt(i);
-                else if (miss.On.Owner == miss) StepAside(miss, camera);
+                var one = Loners[i];
+                one.Clock = one.Clock < 0f ? 0f : one.Clock + step;
+                if (one.Let == float.MaxValue && (one.On.LetGo >= 0f || one.Clock > Reeling.Longest)) one.Let = one.Clock;
+                if (!one.On.There || one.Clock > one.Ends) Loners.RemoveAt(i);
+                else if (one.On.Owner == one) Move(one, camera);
             }
             for (int i = 0; i < Swings.Count; i++)
             {
@@ -274,19 +297,33 @@ internal static class Blows
         }
     }
 
-    // Towards the player, turned to them, while the blow goes by behind.
-    private static void StepAside(Miss miss, Camera camera)
+    private static void Move(Lone one, Camera camera)
     {
-        float since = miss.Clock - miss.Begins, aside = BlowRules.Sidesteps(since);
+        float since = one.Clock - one.Begins, aside = BlowRules.Sidesteps(since);
         var ahead = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
         var right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-        var stands = miss.On.Actor.transform.position;
-        float faces = Vector3.Dot(stands - camera.transform.position, right) < 0f ? 1f : -1f;       // the heroes stand on the left and look to the right
-        miss.On.Meet();
-        miss.On.Show(since < BlowRules.SidestepEnds / 2f ? aside : 1f);
-        miss.On.Push(Vector3.zero, faces * 24f * aside, Vector3.up);
-        miss.On.Push(ahead * (-miss.Wide * aside), -7f * aside, right);
+        var stands = one.On.Actor.transform.position;
+        one.On.Meet();
+        if (one.Move != null)
+        {
+            // Nobody is given back to DD2 while he is still on his way home.
+            float let = one.Let == float.MaxValue ? -1f : one.Clock - Mathf.Max(one.Let, one.Home);
+            if (one.From is { } from)
+            {
+                float side = Vector3.Dot(stands - from, right) < 0f ? -1f : 1f;
+                one.On.Reel(one.Move, since, one.Stands, let, right * side, side);
+            }
+            else one.On.Reel(one.Move, since, 0f, let, -ahead, Faces(stands, camera, right));
+            return;
+        }
+        // Towards the player, turned to them, while the blow goes by behind.
+        one.On.Show(since < BlowRules.SidestepEnds / 2f ? aside : 1f);
+        one.On.Push(Vector3.zero, Faces(stands, camera, right) * Sidestepping.Faces * aside, Vector3.up);
+        one.On.Push(ahead * (-one.Wide * aside), -7f * aside, right);
     }
+
+    // The heroes stand on the left and look to the right.
+    private static float Faces(Vector3 stands, Camera camera, Vector3 right) => Vector3.Dot(stands - camera.transform.position, right) < 0f ? 1f : -1f;
 
     private static float Tall(CombatActorBhv actor) => SeenBody.BodiesOf(actor).Select(body => body.bounds.size.y).DefaultIfEmpty(1.9f).Max();
 

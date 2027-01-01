@@ -7,9 +7,16 @@ namespace Sim
     {
         public static readonly Dictionary<uint, Hero> All = new(); public static readonly List<uint> Party = new(); static readonly ConditionalWeakTable<ActorInstance, Hero> of = new(); static uint next = 100; public static float Torch = 100; public static bool Driving, Hosting; public static readonly Dictionary<string, int> Health = new() { ["highwayman"] = 32, ["man_at_arms"] = 44, ["plague_doctor"] = 28, ["vestal"] = 31, ["hellion"] = 38, ["leper"] = 48, ["grave_robber"] = 28, ["occultist"] = 27, ["jester"] = 28, ["runaway"] = 30, ["flagellant"] = 34, ["bounty_hunter"] = 38, ["crusader"] = 42, ["duelist"] = 30, ["abomination"] = 33, ["shieldbreaker"] = 32 };
         public static Hero Of(ActorInstance a) => a != null && of.TryGetValue(a, out var h) ? h : null; public static Hero Get(uint g) => All.TryGetValue(g, out var h) ? h : null;
-        public static Hero Make(string cls, string name) { var a = (ActorInstance)RuntimeHelpers.GetUninitializedObject(typeof(ActorInstance)); var h = new Hero { guid = next++, cls = cls, name = name, actor = a, hpMax = Health.TryGetValue(cls, out var n) ? n : 32 }; h.hp = h.hpMax; All[h.guid] = h; of.Add(a, h); return h; }
+        static readonly System.Reflection.FieldInfo Team = typeof(ActorInstance).GetField("m_Team", (System.Reflection.BindingFlags)60); static readonly object[] Sides = new object[2];
+        // DD2's own word for who stands on which side: 0 is the party.
+        static ActorInstance Actor(int side)
+        {
+            if (Sides[side] == null) { Sides[side] = RuntimeHelpers.GetUninitializedObject(Team.FieldType); Team.FieldType.GetField("m_TeamIndex", (System.Reflection.BindingFlags)60).SetValue(Sides[side], side); }
+            var a = (ActorInstance)RuntimeHelpers.GetUninitializedObject(typeof(ActorInstance)); Team.SetValue(a, Sides[side]); return a;
+        }
+        public static Hero Make(string cls, string name) { var a = Actor(0); var h = new Hero { guid = next++, cls = cls, name = name, actor = a, hpMax = Health.TryGetValue(cls, out var n) ? n : 32 }; h.hp = h.hpMax; All[h.guid] = h; of.Add(a, h); return h; }
         /// <summary>One of those who stand against the party: what the mod asks of it is its class.</summary>
-        public static Hero Foe(uint guid, string cls) { All.Remove(guid); var a = (ActorInstance)RuntimeHelpers.GetUninitializedObject(typeof(ActorInstance)); var h = new Hero { guid = guid, cls = cls, name = cls, actor = a }; h.hp = h.hpMax; All[guid] = h; of.Add(a, h); return h; }
+        public static Hero Foe(uint guid, string cls) { All.Remove(guid); var a = Actor(1); var h = new Hero { guid = guid, cls = cls, name = cls, actor = a }; h.hp = h.hpMax; All[guid] = h; of.Add(a, h); return h; }
     }
     /// <summary>A hero's model: the game's own art, shown once the mod asks for it.</summary>
     public class Figure { public uint guid; public string cls; public GameObject art; public readonly List<(string id, GameObject root, Animator anim, int idle)> modes = new(); public int mode; public bool shown; public float readyAt; public bool Loading => Time.unscaledTime < readyAt; public Animator Now => modes.Count == 0 ? null : modes[mode].anim; }

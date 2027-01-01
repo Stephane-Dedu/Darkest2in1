@@ -15,7 +15,7 @@ public enum JointKind { Still, Root, Spine, Neck, Head, Arm, Leg, Loose, Soft }
 /// gather themselves and look for their balance until DD2 lets them stand up. Times are in seconds from the moment the weapon lets go
 /// of the body; angles in degrees, positive away from the striker; lengths in units, for a man of 1.9.
 /// </summary>
-public sealed class Reeling
+public sealed class Reeling : IBodyMove
 {
     /// <summary>A man of DD2's.</summary>
     public const float Man = 1.9f;
@@ -57,10 +57,21 @@ public sealed class Reeling
         "moustache", "mustache", "facialhair", "beard", "jelly", "belly", "rope", "collar", "ribbon", "leaf" };
     private static readonly Dictionary<string, int> OnAnArm = new(StringComparer.OrdinalIgnoreCase) { ["Clavicle"] = 0, ["Shoulder"] = 1, ["Elbow"] = 2, ["Wrist"] = 3 };
 
+    /// <summary>What stands before every bone's name in this body: some of DD2's heroes have their own ("MAA_ROOTSHJnt"), most bodies nothing.</summary>
+    public static string PrefixOf(IEnumerable<string> bones)
+    {
+        const string root = "ROOTSHJnt";
+        foreach (string bone in bones)
+            if (bone != null && bone.EndsWith(root, StringComparison.Ordinal)) return bone.Substring(0, bone.Length - root.Length);
+        return "";
+    }
+
     /// <summary>What a bone is by its name in DD2 ("l_Arm_ElbowSHJnt", "cloak_b_01_02SHJnt"), and how far out it is on its limb or
     /// its chain, from 0. Soft ones are numbered so that they do not shake as one.</summary>
-    public static (JointKind Kind, int Along) JointOf(string bone)
+    /// <param name="prefix">What stands before all the names in this body (<see cref="PrefixOf"/>).</param>
+    public static (JointKind Kind, int Along) JointOf(string bone, string prefix = "")
     {
+        if (!string.IsNullOrEmpty(prefix) && bone?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true) bone = bone.Substring(prefix.Length);
         if (string.IsNullOrEmpty(bone)) return (JointKind.Still, 0);
         string name = bone.EndsWith("SHJnt", StringComparison.Ordinal) ? bone.Substring(0, bone.Length - 5) : bone;
         if (name.Equals("ROOT", StringComparison.OrdinalIgnoreCase)) return (JointKind.Root, 0);

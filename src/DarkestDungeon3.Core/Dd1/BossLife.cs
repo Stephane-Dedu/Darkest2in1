@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DarkestDungeon3.Core.Presentation;
 
 namespace DarkestDungeon3.Core.Dd1;
 
@@ -163,7 +164,7 @@ public sealed class BossLife : IBossLife
     /// <param name="units">How far it is thrown, in its own heights.</param>
     /// <param name="degrees">How far its top leans away.</param>
     /// <param name="stands">How long everything stands still at the touch.</param>
-    public void Struck(float at, float units, float degrees, float stands) => _bend.Struck(at, units, degrees, stands);
+    public void Struck(float at, float units, float degrees, float stands, BlowKind kind = BlowKind.None, int round = 1) => _bend.Struck(at, units, degrees, stands, kind, round);
 
     void IBossLife.Act(string action, string pose, float since) => Act(action, since);
 
@@ -271,6 +272,11 @@ public sealed class BossLife : IBossLife
             }
             int high = (int)_height[i];
             part = _height[i] - high;
+            if (_bend.Turns)
+            {
+                var (stays, goes) = _bend.Turned(high, part);
+                (x, z) = (x * stays + z * goes, z * stays - x * goes);
+            }
             places[at] = x * _bend.Wide + _bend.Across[high] + (_bend.Across[high + 1] - _bend.Across[high]) * part;
             places[at + 1] = Math.Max(_floor, y * _bend.High);
             places[at + 2] = z * _bend.Wide + _bend.Deep[high] + (_bend.Deep[high + 1] - _bend.Deep[high]) * part;

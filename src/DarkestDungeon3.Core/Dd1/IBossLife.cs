@@ -1,3 +1,5 @@
+using DarkestDungeon3.Core.Presentation;
+
 namespace DarkestDungeon3.Core.Dd1;
 
 /// <summary>What moves a boss figure: thirteen poses (<see cref="BossLife"/>) or a skeleton with clips of its own (<see cref="BossBones"/>).</summary>
@@ -7,8 +9,9 @@ public interface IBossLife
     void Act(string action, string pose, float since);
     /// <summary>DD2's camera leaves it.</summary>
     void LetGo(float at);
-    /// <summary>A blow has met it: how far it is thrown (in its own heights), how far it leans, how long everything stands still.</summary>
-    void Struck(float at, float units, float degrees, float stands);
+    /// <summary>A blow has met it: how far it is thrown (in its own heights), how far it leans, how long everything stands still, what it
+    /// was and which way round it takes the shoulders along.</summary>
+    void Struck(float at, float units, float degrees, float stands, BlowKind kind = BlowKind.None, int round = 1);
     /// <summary>It stands at rest, as if it had never moved.</summary>
     void Reset();
     /// <summary>The next picture.</summary>

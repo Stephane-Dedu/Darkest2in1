@@ -10,6 +10,17 @@ public class ReelingTests
 
     private static IEnumerable<Reeling> Blows() => from kind in Kinds from share in new[] { 0f, .2f, .5f, 1f } from crit in new[] { false, true } select new Reeling(kind, share, crit, blocked: false);
 
+    [Fact]
+    public void SomeHeroesHaveANameBeforeEveryBone()
+    {
+        Assert.Equal("MAA_", Reeling.PrefixOf(new[] { "MAA_SHJntGrp", "MAA_TrajectorySHJnt", "MAA_ROOTSHJnt", "MAA_l_Arm_ElbowSHJnt" }));
+        Assert.Equal("", Reeling.PrefixOf(new[] { "TrajectorySHJnt", "ROOTSHJnt" }));
+        Assert.Equal("", Reeling.PrefixOf(new[] { "Pelvis" }));
+        Assert.Equal(JointKind.Still, Reeling.JointOf("MAA_l_Arm_ElbowSHJnt").Kind);
+        foreach (string bone in new[] { "ROOTSHJnt", "l_Arm_ElbowSHJnt", "Spine_01SHJnt", "Head_TopSHJnt", "r_Leg_KneeSHJnt" })
+            Assert.Equal(Reeling.JointOf(bone), Reeling.JointOf("pd_" + bone, "pd_"));
+    }
+
     [Theory]
     [InlineData("ROOTSHJnt", JointKind.Root, 0)]
     [InlineData("Spine_01SHJnt", JointKind.Spine, 0)]

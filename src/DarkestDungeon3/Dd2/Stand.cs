@@ -28,6 +28,7 @@ internal sealed class Stand
     private JointKind[] _kinds;
     private int[] _along;
     private Transform _root;
+    private string _prefix = "";                          // before the name of every bone of this body
     private int _spines;
     private float _size = 1f;                             // against a man of DD2's
     private readonly List<Transform[]> _legs = new();     // from the hip down to the ankle
@@ -97,21 +98,24 @@ internal sealed class Stand
         (_places, _placesNow, _placesHurt, _placesSeen) = (new Vector3[_bones.Length], new Vector3[_bones.Length], new Vector3[_bones.Length], new Vector3[_bones.Length]);
         (_turns, _turnsNow, _turnsHurt, _turnsSeen) = (new Quaternion[_bones.Length], new Quaternion[_bones.Length], new Quaternion[_bones.Length], new Quaternion[_bones.Length]);
         (_kinds, _along) = (new JointKind[_bones.Length], new int[_bones.Length]);
-        for (int i = 0; i < _bones.Length; i++) (_kinds[i], _along[i]) = Reeling.JointOf(_bones[i].name);
+        _prefix = Reeling.PrefixOf(_bones.Select(bone => bone.name));
+        for (int i = 0; i < _bones.Length; i++) (_kinds[i], _along[i]) = Reeling.JointOf(_bones[i].name, _prefix);
         int root = Array.IndexOf(_kinds, JointKind.Root);
         _root = root < 0 ? null : _bones[root];
         _spines = _kinds.Count(kind => kind == JointKind.Spine);
         _legs.Clear();
         for (int i = 0; i < _bones.Length; i++)
-            if (_kinds[i] == JointKind.Leg && Reeling.JointOf(_bones[i].parent.name).Kind != JointKind.Leg && Leg(_bones[i]) is { Length: > 2 } leg) _legs.Add(leg);
+            if (_kinds[i] == JointKind.Leg && !IsLeg(_bones[i].parent) && Leg(_bones[i]) is { Length: > 2 } leg) _legs.Add(leg);
     }
 
-    private static Transform[] Leg(Transform hip)
+    private bool IsLeg(Transform bone) => Reeling.JointOf(bone.name, _prefix).Kind == JointKind.Leg;
+
+    private Transform[] Leg(Transform hip)
     {
         var leg = new List<Transform> { hip };
         while (!Named(leg[leg.Count - 1], "Ankle") && !Named(leg[leg.Count - 1], "Wrist"))
         {
-            var next = leg[leg.Count - 1].Cast<Transform>().FirstOrDefault(child => Reeling.JointOf(child.name).Kind == JointKind.Leg && !Named(child, "Toe") && !Named(child, "Ball"));
+            var next = leg[leg.Count - 1].Cast<Transform>().FirstOrDefault(child => IsLeg(child) && !Named(child, "Toe") && !Named(child, "Ball"));
             if (next == null) break;
             leg.Add(next);
         }
@@ -144,14 +148,18 @@ internal sealed class Stand
     /// <summary>It stands on two feet.</summary>
     internal bool Walks => _legs.Count == 2;
 
-    /// <summary>Shows them reeling from a blow (Core's <see cref="Reeling"/>): from how they stood to DD2's pose of the hurt, joint after
-    /// joint, and the blow going through the body; and once DD2 lets them stand up, out of that into its own movement.</summary>
+    /// <summary>How large it is against a man of DD2's.</summary>
+    internal float Size => _size;
+
+    /// <summary>Shows them reeling from a blow (Core's <see cref="Reeling"/>) or stepping out of its line (<see cref="Sidestepping"/>):
+    /// from how they stood to DD2's pose, joint after joint, and what goes through the body meanwhile; and once DD2 has done with them,
+    /// out of that into its own movement.</summary>
     /// <param name="since">Since the touch.</param>
     /// <param name="stands">How long the weapon stays in the body.</param>
-    /// <param name="let">Since DD2 let go of the hurt; negative while it holds them.</param>
-    /// <param name="way">Across the picture, away from the striker.</param>
+    /// <param name="let">Since DD2 let go of them; negative while it holds them.</param>
+    /// <param name="way">Where it takes them: across the picture, away from the striker, or towards the player.</param>
     /// <param name="spin">Which way round an edge turns them: 1 or -1.</param>
-    internal void Reel(Reeling reeling, float since, float stands, float let, Vector3 way, float spin)
+    internal void Reel(IBodyMove reeling, float since, float stands, float let, Vector3 way, float spin)
     {
         float t = since - stands;
         Transform by = Actor.transform;

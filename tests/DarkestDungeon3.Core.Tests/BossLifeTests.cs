@@ -1,4 +1,5 @@
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Presentation;
 
 namespace DarkestDungeon3.Core.Tests;
 
@@ -144,5 +145,68 @@ public class BossLifeTests
         long before = GC.GetAllocatedBytesForCurrentThread();
         foreach (var action in actions) film.Do(action).Play(.5f);
         Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 512);
+    }
+
+    // The rows of BossBend's tables: the floor, the breast and the head.
+    private const int Floor = 0, Breast = 5, Head = 8;
+
+    private static BossBend Blow(BlowKind kind, float until, int round = 1, bool let = false, float degrees = 10f)
+    {
+        var bend = new BossBend(0f);
+        bend.Struck(0f, .05f, degrees, .07f, kind, round);
+        for (float t = 0f; t <= until; t += 1f / 120f) bend.Step(t, 1f / 120f, let && t > 1f ? "idle" : "hurt", 0f, let && t > 1f);
+        return bend;
+    }
+
+    // What a place does beside the throw that takes the whole of it.
+    private static float Own(BlowKind kind, int row, float until) => Blow(kind, until).Across[row] - Blow(BlowKind.None, until).Across[row];
+
+    [Theory]
+    [InlineData(BlowKind.Cut)]
+    [InlineData(BlowKind.Blunt)]
+    [InlineData(BlowKind.Shot)]
+    public void A_blow_takes_the_breast_first_and_the_head_whips_after_it(BlowKind kind)
+    {
+        Assert.InRange(Own(kind, Head, .06f), -.001f, .001f);                 // the weapon is still in the body
+        Assert.True(Own(kind, Breast, .10f) > .04f);
+        Assert.True(Own(kind, Head, .10f) < 0f);                              // it stays behind
+        Assert.True(Own(kind, Head, .18f) > Own(kind, Breast, .18f) + .03f);  // and then goes past
+        foreach (float t in new[] { .1f, .18f, .5f }) Assert.InRange(Own(kind, Floor, t), -.002f, .002f);
+    }
+
+    [Fact]
+    public void Over_a_blade_in_the_belly_they_double_up()
+    {
+        Assert.True(Own(BlowKind.Stab, 4, .14f) > .05f);
+        Assert.True(Own(BlowKind.Stab, Head, .18f) < -.05f);
+    }
+
+    [Fact]
+    public void An_edge_takes_the_shoulders_along_and_leaves_the_feet()
+    {
+        var (there, other) = (Blow(BlowKind.Cut, .16f), Blow(BlowKind.Cut, .16f, round: -1));
+        Assert.True(there.Turns);
+        Assert.InRange(there.Turn[Head], .15f, .5f);
+        Assert.Equal(-there.Turn[Head], other.Turn[Head], 4);
+        Assert.Equal(0f, there.Turn[Floor]);
+        Assert.True(Blow(BlowKind.Blunt, .16f).Turn[Head] < there.Turn[Head] * .5f);
+        Assert.False(Blow(BlowKind.None, .16f).Turns);
+        foreach (var turn in Blow(BlowKind.Cut, .16f, degrees: 90f).Turn) Assert.InRange(turn, -.5f, .5f);      // however hard it is
+        var (stays, goes) = there.Turned(Head, 0f);
+        Assert.Equal(1f, stays * stays + goes * goes, 3);
+    }
+
+    [Fact]
+    public void A_blow_ends_where_it_began()
+    {
+        foreach (BlowKind kind in Enum.GetValues(typeof(BlowKind)))
+        {
+            var bend = Blow(kind, 3.6f, let: true);
+            for (int row = 0; row < BossBend.Heights; row++)
+            {
+                Assert.InRange(bend.Across[row], -.02f, .02f);
+                Assert.InRange(bend.Turn[row], -.002f, .002f);
+            }
+        }
     }
 }

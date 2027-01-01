@@ -154,6 +154,27 @@ public static class BlowRules
     public static float Flies(float distance, BlowKind kind = BlowKind.Shot) =>
         Math.Max(.05f, Math.Min(kind == BlowKind.Thrown ? .14f : .12f, distance / (kind == BlowKind.Thrown ? ThrownSpeed : BallSpeed)));
 
+    private static readonly (BlowKind Kind, string[] Words)[] Monsters =
+    {
+        (BlowKind.Shot, new[] { "shot", "crossbow", "cannon", "blunderbuss", "bolt", "arrow", "volley" }),
+        (BlowKind.Blunt, new[] { "club", "cudgel", "smack", "bash", "crush", "pound", "slam", "slap", "backhand", "tenderize", "ball_and_chain", "bull_rush", "shamble", "anchor", "fist", "toss", "head_butt", "stomp" }),
+        (BlowKind.Stab, new[] { "stab", "jab", "spear", "impale", "thrust", "bite", "peck", "harpoon", "pincer", "sting", "goring", "the_pinch", "pierce", "skewer" }),
+        (BlowKind.Cut, new[] { "claw", "axe", "slice", "swipe", "rend", "cutlass", "sword", "whip", "cut", "chomp", "munch", "nibble", "obliterate", "devour", "slash", "cleave", "melee", "rabid_rush", "weaken_prey" }),
+    };
+
+    /// <summary>How a monster's skill strikes, by what DD1 calls it. Spores, curses and screams have no edge: they only shove.</summary>
+    public static BlowKind OfMonster(string skill)
+    {
+        if (!string.IsNullOrEmpty(skill))
+            foreach (var (kind, words) in Monsters)
+                foreach (string word in words)
+                    if (skill.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0) return kind;
+        return BlowKind.Force;
+    }
+
+    /// <summary>When a blow is there, where nobody looks how far it has to go.</summary>
+    public static float Reaches(BlowKind kind) => kind == BlowKind.Shot ? Levels + .08f : kind == BlowKind.Thrown ? Levels + .11f : Swing;
+
     /// <summary>How long both stand still at the touch.</summary>
     public static float Stands(BlowKind kind, bool crit, bool kill) =>
         (kind switch { BlowKind.Shot => .035f, BlowKind.Thrown => .045f, BlowKind.Force => .05f, _ => .07f }) * (crit || kill ? 1.7f : 1f);
@@ -212,7 +233,8 @@ public static class BlowRules
         return (float)(Math.Cos(t * Math.PI * 1.5) * Math.Pow(1f - t, 1.6));
     }
 
-    private const float Leaps = .085f, Aside = .20f, Returns = .36f;
+    /// <summary>A sidestep: how long the leap takes, how long they stay out there, and how long the way back is.</summary>
+    public const float Leaps = .085f, Aside = .20f, Returns = .36f;
     /// <summary>When a sidestep is over.</summary>
     public const float SidestepEnds = Leaps + Aside + Returns;
 

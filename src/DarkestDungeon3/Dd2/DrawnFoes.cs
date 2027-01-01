@@ -413,16 +413,22 @@ internal static class DrawnFoes
         bool hit = e.m_CombatResult is not { IsHit: false };
         if (hit && Standing.TryGetValue(e.m_PerformerGuid, out var one) && one.Skill != null && e.m_Actor != null && one.Art.Of(one.Skill) is { } deed)
             Blow(one.Foe.Family, deed.Strike, e.m_Actor, e.m_Actor.transform.position, SpineFigure.Unit, deed.Height * HeroHeight);
-        if (Of(e.m_Actor) is not { Falls: false, Flies: false } struck || struck.Actor.GetActorGuid() == e.m_PerformerGuid) return;
+        if (e.m_CombatResult is { IsFriendly: true } || e.m_Actor == null || e.m_Actor.GetActorGuid() == e.m_PerformerGuid) return;       // a friend's help hurts nobody
+        var result = e.m_CombatResult;
+        Strike(e.m_Actor, result?.m_SkillId, hit, result is { IsCrit: true }, result is { IsKill: true }, result is { IsBlocked: true }, result?.HealthDamagePercent ?? 0f);
+    }
+
+    /// <summary>A skill of the party's has come down on one that stands here, or has missed it.</summary>
+    /// <param name="share">The part of its whole life the blow took.</param>
+    internal static void Strike(CombatActorBhv on, string skill, bool hit, bool crit, bool kill, bool blocked, float share)
+    {
+        if (Of(on) is not { Falls: false, Flies: false } struck) return;
         Show(struck, "defend", loop: false);
         struck.Missed = !hit;
-        if (hit && struck.Boss != null && e.m_CombatResult is { } result)
-        {
-            // Large as they are, a blow moves them less than a man.
-            var (units, degrees) = BlowRules.Throw(BlowKind.Cut, result.HealthDamagePercent, result.IsCrit, result.IsBlocked);
-            struck.Boss.Struck(Time.unscaledTime, units * .7f, degrees * .6f, BlowRules.Stands(BlowKind.Cut, result.IsCrit, result.IsKill));
-        }
-        if (hit) Dd1Audio.Play(Dd1Cries.Event(struck.Foe.Family, "vo_hurt"));
+        if (!hit) return;
+        var kind = BlowRules.Of(skill).Kind;
+        struck.Boss?.Struck(Time.unscaledTime + BlowRules.Reaches(kind), kind == BlowKind.None ? BlowKind.Force : kind, share, crit, blocked, kill);
+        Dd1Audio.Play(Dd1Cries.Event(struck.Foe.Family, "vo_hurt"));
     }
 
     private static void OnDeath(EventCombatActorDeath e)

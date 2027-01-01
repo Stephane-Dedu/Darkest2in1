@@ -32,12 +32,13 @@ namespace Run
         {
             var by = Who(a[1]); var on = Who(a[2]); var how = a[3].Split('+'); float share = a.Length > 4 && a[4] != "" ? F(a[4]) : .25f; bool hit = !how.Contains("miss");
             Blows.Strike(by.GetComponent<CombatActorBhv>(), on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share, how.Contains("burn"), how.Contains("blight"));
+            DrawnFoes.Strike(on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share);   // DD2 tells both of them
             if (a.Length > 6 && a[6] != "") Move(on, a[6]); else { var p = Of(on); foreach (var name in hit ? new[] { "hit_reaction", "hit", "impact" } : new[] { "miss", "dodge" }) { int i = p.g.states.FindIndex(s => s.label != null && s.label.Contains(name)); if (i >= 0) { p.Play((int)p.g.states[i].name, 0); break; } } }
             Of(on).Tick(.1f); if (a.Length > 5 && a[5] != "") Move(by, a[5]);
             // DD2 lets go of the hurt when the action of its timeline is over, about a second after its first frame.
             var lets = on.GetComponent<LetsGo>() ?? on.gameObject.AddComponent<LetsGo>(); lets.At = how.Contains("kill") ? float.MaxValue : Time.time + 1.02f; lets.Who = Of(on);
         }
-        sealed class LetsGo : MonoBehaviour { public float At; public Player Who; void Update() { if (Time.time < At) return; At = float.MaxValue; Who.Set((int)Sim.Clips.Hash("hit_recovery"), 1); var stands = (System.Collections.IDictionary)typeof(Blows).GetField("Stands", Any).GetValue(null); if (stands[GetComponent<CombatActorBhv>()] is Stand stand) stand.LetGo = Time.time; } }
+        sealed class LetsGo : MonoBehaviour { public float At; public Player Who; void Update() { if (Time.time < At) return; At = float.MaxValue; Who.Set((int)Sim.Clips.Hash("hit_recovery"), 1); var stands = (System.Collections.IDictionary)typeof(Blows).GetField("Stands", Any).GetValue(null); if (stands[GetComponent<CombatActorBhv>()] is Stand stand) stand.LetGo = Time.time; DrawnFoes.LetsGo(GetComponent<CombatActorBhv>()); } }
         /// <summary>whole: everybody stands as before the first blow.</summary>
         public static void Rest() { foreach (var side in new[] { "shown", "against" }) foreach (var a in (List<ActorBhv>)typeof(Battle).GetField(side, Any).GetValue(null)) if (Figures.Of(a) is { Now: not null } f) { if (a.GetComponent<LetsGo>() is { } lets) lets.At = float.MaxValue; Player.Of(f.Now).Play(f.modes[f.mode].idle, 0); } }
         /// <summary>scars: where missed shots have hit the wall, on the page.</summary>
@@ -81,7 +82,7 @@ namespace Run
         public static void Trace(string[] a)
         {
             var body = SeenBody.BodiesOf(Who(a[1]).GetComponent<CombatActorBhv>()).OrderByDescending(b => b.sharedMesh.vertexCount).First(); var root = body.bones.First(b => b != null); while (root.parent != null && root.parent.GetComponent<CombatActorBhv>() == null) root = root.parent;
-            var main = root.GetComponentsInChildren<Transform>().Select(t => (t, j: Reeling.JointOf(t.name))).Where(x => x.j.Kind is JointKind.Root or JointKind.Spine or JointKind.Head or JointKind.Leg || x.j.Kind == JointKind.Arm && x.j.Along >= 2 || x.j.Kind == JointKind.Loose).Select(x => x.t).ToArray();
+            var prefix = Reeling.PrefixOf(root.GetComponentsInChildren<Transform>().Select(t => t.name)); var main = root.GetComponentsInChildren<Transform>().Select(t => (t, j: Reeling.JointOf(t.name, prefix))).Where(x => x.j.Kind is JointKind.Root or JointKind.Spine or JointKind.Head or JointKind.Leg || x.j.Kind == JointKind.Arm && x.j.Along >= 2 || x.j.Kind == JointKind.Loose).Select(x => x.t).ToArray();
             float fps = F(a[3]); int n = (int)Math.Round(F(a[2]) * fps); using var w = new StreamWriter(Path.Combine(Stage.Out, a[0] + ".csv")); w.WriteLine("t," + string.Join(",", main.Select(t => t.name.Replace("SHJnt", "") + " x," + t.name.Replace("SHJnt", "") + " y," + t.name.Replace("SHJnt", "") + " z")));
             for (int i = 0; i < n; i++)
             {

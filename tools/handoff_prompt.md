@@ -1,21 +1,23 @@
-# Handoff, 31 December 2026
+# Handoff, 1 January 2027
 
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten entries, search the rest), the checklist is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are
 in `tools/handoff_history.md`.
 
-## Now (31 December, evening)
-Carry on without asking, commit and push often, install only while the game is closed.
-1. **Branch `claude/bosses-3d`** is ahead of main: DD3 Studio, the 3D Prophet, Siren and Hag, the boss keys, the 3D bosses' shader, size and motion, Escape on an expedition, and the Mountain's five confessions.
-   Read the last six entries of `MODLOG.md`. Check the installed DLL's ProductVersion for the deployed commit. This branch also changes `data/zones.json`: it has to go into the plugin's `data` folder with the DLLs.
-   **Installed on 31 December, 18:10: `1.0.0+6e2f222`** (after his "yes" at 17:51), with the ten painted figures (`PrivateHeroModels/<family>/figure`) and the pack `past`. The twenty later rooms are not on the PC.
-   Way back: `<file>.22ee5ff-witch-rollback` beside the four plugin files and `data/zones.json`. He has not played it yet. In the log look for "8 rooms beyond the altars", "the altar opens", "the past closes", `[drawn]` and `[confession]`; in `scenery-check` for the frames while an altar burns.
-2. **His last words, 31 December:** play it through and tell the major flaws; hits first, curios second; "priorise yours findings with my findings, so we have a list to work on"; "blinding gas should stun". The answer is the work list below.
-3. **The owner played last** on 29 December, 18:17 to 18:20, with `0ecfb86`: the Hag, the Prophet and the Swine Prince were seen in 3D, no error of ours. The motion that came after (`22ee5ff`) and the Mountain have not been played.
+## Now (1 January)
+Carry on without asking, commit and push often, install only while the game is closed and after his yes.
+1. **Branch `claude/bosses-3d`** is ahead of main: DD3 Studio, the 3D bosses with skeleton and DD2 paint, eight rooms beyond the altars, the Mountain's five confessions, and since 1 January the whole work list below.
+   Read the last ten entries of `MODLOG.md`. The cloud cannot push: he has `bosses-3d.bundle` and `Push bosses-3d to GitHub.cmd` on the PC.
+   **Installed since 31 December, 18:10: `1.0.0+6e2f222`**, with ten painted figures (`PrivateHeroModels/<family>/figure`) and the pack `past`. Way back: `<file>.22ee5ff-witch-rollback` beside the four plugin files and
+   `data/zones.json`. Whether anything newer is there, the installed DLL's ProductVersion says. The twenty later rooms are not on the PC.
+2. **His last words, 1 January, 02:41: "you can fix all this"**, with the work list open. All thirteen points are built, tested, seen in the stand-in and committed. To install them: the four plugin files and `data`, and for the curios the loose
+   files of the pack folder `props` (132 `.prop` and `props.json`; they go before the volumes `props.000` to `.002`, which stay).
+3. **He played last** on 31 December, until 18:33, with `6e2f222`: a short quest in the Sprawl, six fights, no exception of ours. What he saw there made him write "they look to goofy when monsters take hits". He met no altar.
 4. **Asked for and built, waits for the game**: the Mountain ends each of its five quests with one of DD2's confession bosses. Look for `[confession]` in the log. Ctrl+Alt+1 to 5 calls them in a region.
 5. **Waits for the owner's yes:** Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`; the picture was sent on 28 December). A second knight of our own was drawn and then not wanted ("nevermind lets no do that").
-   **The Cultist Witch in 3D** (30 December) is on this branch since; she is in the installed plugin. Never install a build that lacks `WitchModel.cs`, or she is gone from the game.
-6. **His to decide:** the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"). DD2's close-up cuts off tall bosses' heads (offered, no answer).
-7. **Next**, unless he reports something: a map and places for the fifth quest; the confession bosses measured on the bench; then the list below. DD1's question before the provisioner is built (`SecondThoughts`).
+   Never install a build that lacks `WitchModel.cs`, or the Cultist Witch is gone from the game.
+6. **His to decide:** DD2's bodies instead of DD1's flat drawings for whom an altar's boss calls (Wilbur, the Necromancer's skeletons; asked on 31 December, no answer); the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face");
+   DD2's close-up cuts off tall bosses' heads (offered, no answer); double missions, an altar quest that leads on into the old dungeon.
+7. **Next**, unless he reports something: what he says after playing; then the list below.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
@@ -25,6 +27,9 @@ Carry on without asking, commit and push often, install only while the game is c
 
 ## The owner's words that rule now
 Newest wins.
+- **1 Jan, 02:41: "you can fix all this"**, the ranked work list open: every point of it, also the two that had waited for his word (the Guild's ranks, the low light).
+- **31 Dec, 18:29:** "animation, they look to goofy when monsters take hits, there is a lot of work on fluidifcations, more use of the mesh etc"; "the curios, we could remodel 2D from 3D like the bosses, to get accurate from
+  the dd1 version". So things of DD1 that stand in the world are made from DD1's own drawing, as bodies, with the DD2 painting, and nothing that is struck or missed stands still or slides as one piece.
 - **31 Dec, 14:52: "when touching the altar, can you make a transition, into the original boss room reworked in 3D ?"** Each of DD1's eight old bosses has a room of his own now, made of one of DD1's paintings
   (pack `past`, `ExpeditionViewStage.Beyond.cs`); the altar's place burns away before it and comes back when he is dead. This lifts "no new rooms for now" for these eight only. A place made of DD1's paint is
   baked with `true = True` (`tools/artkit/grade.py`), or DD2's colour table turns its colours.
@@ -66,17 +71,15 @@ Read `BepInEx\LogOutput.log` and `scenery-check\speed.txt` with its pictures (be
 4. No `stuck death` lines, no `[letters]` warning.
 
 ## The work list of 31 December (the owner's points and those of a played-through campaign, ranked; he has it as a doc with pictures)
-1. **Hits** (owner, "too goofy … more use of the mesh"). DD2's bodies take one still clip and `Stand.Push` tips and slides the root (`Blows.cs`, `BlowRules.Throw`: .53 units, 21.9 degrees). Wanted: the blow runs through the bones
-   (chest, then head, arms, weapon), feet planted, a step back for a heavy one, cloth after the body, axe turns, stab folds, club throws. The bosses bend already (`BossBend.Struck`). One monster and one boss first, filmed before and after:
-   `foes=brigand_cutthroat_A,… fight …`, then `blow=maa_crush,hero:1,foe:0,hit+crit,.5` and `frames=name,36,30,9,.44,.18,.78,.68`.
-2. **Halls** half as long as DD1's and crammed: `MapGenerator` lays `spacing - 1` squares. DD1: `spacing` squares and an empty one at each door. Then look at light, hunger, stress and torches for a whole quest again (`bench=mission`, robot).
-3. **Curios** as DD1 drew them, in 3D and with the DD2 painting, like the bosses, closed and used. By how often they are met: four chests and the torch holder; the four pairs that share a model; twenty others (giant fish, old tree, coral, cabinet, iron maiden…); sack, pack, crate, books last. Table and order: `tools/curios/remake.md`; `tools/curios/compare.py` draws both side by side.
-4. **The Old Road counts as two quests** (`Estate.QuestsCompleted = 1`, `Homecoming` adds one): everything opens one quest early. Small.
-5. **A curio hides behind the leader** when the party comes from the right or stops on it, looks like the scenery until the party stands there, and has no key (DD1 has one).
-6. **One rank of the Guild decides veteran quests** (rank 2 26 %, rank 3 93 % of the parties come back whole). The owner's call.
-7. **Nothing explains the game** in the dungeon: DD1's forty help cards (`shared/tutorial_popup`, texts `tutorial_popup_*`) lie in his DD1.
-8. **A curio's result is written twice**, the second time in a tip under the mouse, over Continue. 9. **The Old Road pays the loot of a random group.** 10. **Quest marks look alike**, their tip shows no reward. 11. **"Camera motion" and "Reset view"** stand in the
-   Hamlet's sky. 12. **At low light the fourth monster nearly vanishes** (his call). 13. **Blinding Gas** (owner) stuns: built, waits for his yes to install.
+All built on 1 January, none of it seen by him in the game yet. What to look at, and where it is:
+1. **Hits** (his): `Reeling`, `Stand.Reel`, `PackedBones`; the 3D figures `BossBend.Gives`, `Twists`; whoever is missed `Sidestepping`; a hero under a monster's blow `Blows.Suffer`. In the log: `[blows] mdl_fanatics_flayer: .. bones unpacked`.
+2. **Halls** as long as DD1's: `MapGenerator.DoorSquares`. Light and torches for a whole quest were measured again.
+3. **Curios** (his) as DD1 drew them, in 3D: `tools/curios/remake.md`, `solid.py`, `varnish.py`. The recipes and the objects are private (his D: drive, never in Git).
+4. **The Old Road** is no finished quest. 9. Its bandits pay for themselves.
+5. **A curio within reach** has its name and DD1's key over it, in front of everybody: `CrawlUi.Reach.cs`.
+6. **The Guild's second level** goes two thirds of the way to DD2's mastery: `SkillFacts.Might`. Rank 2 brings 49 of 100 veterans' parties home whole (26 before), rank 3 87.
+7. **DD1's help cards**: `HelpCards`, `HelpPage`; off under Options.
+8. A curio's result is written once. 10. Quest marks show their reward. 11. No camera buttons in the sky. 12. Low light darkens the place before the figures (`TorchDark`). 13. Blinding Gas stuns (`OpenStuns`).
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
@@ -95,7 +98,7 @@ stands still; black shapes in front hide heroes at rest in some halls.
 - **The original checkout on the PC is old.** `C:\Users\Piral\DarkestDungeon3\mod` stands at `b453e9d`
   with local changes and private art. A build from there would overwrite the installed mod. Use the separate
   `dd3-codex` worktree. Leave the owner's original checkout intact.
-- **The PC's C: drive is nearly full** (1.3 GB free on 28 December; the owner was told). Put nothing big there. D: has 8.7 GB.
+- **The PC's C: drive is nearly full** (6.1 GB free on 1 January, 1.3 on 28 December). Put nothing big there. D: has 5.1 GB.
 - The painted packs are not in Git: `D:\CodexArtifacts\DarkestDungeon3\painted-scenery-1` (config `PaintedSceneryFolder`). Neither are
   Sir Vilhelm's model (`game\PrivateHeroModels`) and the letters (`letters.bundle`, made by `tools/artkit/letters.py`).
 - Never commit game files, extracted art or decompiled code; the repository is public.

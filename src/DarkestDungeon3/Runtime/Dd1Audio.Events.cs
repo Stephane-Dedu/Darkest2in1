@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
 using FMOD;
 using FMODUnity;
@@ -110,6 +111,6 @@ internal static partial class Dd1Audio
     public static void Footstep(string hero, float level = 1f, float pan = 0f)
     {
         Play("/general/party/foot_assets_surfaces/" + (_ground ?? "stone"), GroundLevel * level, pan);
-        if (hero != null) Play("/general/party/foot_assets_heroes/" + hero, WornLevel * level, pan);
+        if (hero != null) Play("/general/party/foot_assets_heroes/" + (hero == ExperimentalHeroes.Vilhelm ? ExperimentalHeroes.VilhelmDonor : hero), WornLevel * level, pan);
     }
 }
