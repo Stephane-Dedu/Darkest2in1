@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Presentation;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Dd1;
 
@@ -60,8 +61,6 @@ public sealed class BossBend
     // How much of the head's way a height takes part in, and of the shoulders'.
     private static float Heads(float high) => Math.Max(0f, Math.Min(1f, (high - .68f) / .26f));
     private static float Shoulders(float high) => Smooth((high - .28f) / .36f);
-    private static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
-    private static float Hump(float t) => t <= 0f || t >= 1f ? 0f : (float)Math.Sin(Math.PI * t);
 
     /// <summary>How far a height gives beside the throw, in parts of the lean: the breast goes first, the head stays behind for a moment and
     /// then whips after it. Over a point they double up.</summary>

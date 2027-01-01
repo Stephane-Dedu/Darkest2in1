@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -55,7 +56,6 @@ public static class HamletLandscape
         new("valley_tile_02",Valley+"valley_tile_02.prefab",125,82,23,16,.75f),
     };
 
-    private static float Smooth(float x) { x=Math.Max(0,Math.Min(1,x)); return x*x*(3-2*x); }
     public static float Height(float x,float z)
     {
         float bx=Math.Max(HamletLayout.MinX,Math.Min(HamletLayout.MaxX,x));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -69,9 +70,6 @@ public static class HamletLayout
         new Route("blacksmith", 3.4f, new(2,0,-16), new(20,0,-18), new(29,0,-12), Door("blacksmith")),
     }.Concat(HamletTownscape.Streets).ToArray();
     public static readonly IReadOnlyList<Site> Foundations = Sites.Concat(HamletTownscape.Lots.Select(l=>l.Pad)).ToArray();
-
-    private static float Smooth(float a, float b, float x)
-    { float t = Math.Max(0, Math.Min(1, (x-a)/(b-a))); return t*t*(3-2*t); }
 
     private static float Hill(float x, float z)
     {

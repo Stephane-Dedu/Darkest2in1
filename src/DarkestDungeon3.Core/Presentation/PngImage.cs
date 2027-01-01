@@ -16,15 +16,29 @@ public sealed class PngImage
     public int Height { get; private set; }
     public byte[] Rgba { get; private set; }
 
-    /// <summary>How large a picture is, without unpacking it. Throws where the file is none.</summary>
+    public const int HeadBytes = 33;
+    /// <summary>Kinds of picture: three colours, or three and how much of it is seen.</summary>
+    public const int Rgb = 2, RgbAndClear = 6;
+
+    /// <summary>What a picture's first bytes say of it, before anything is unpacked. Its size is 0 by 0 where that is no picture.</summary>
+    public static (int Width, int Height, int Bits, int Kind) Head(byte[] png)
+    {
+        if (png == null || png.Length < HeadBytes) return default;
+        for (int i = 0; i < Signature.Length; i++)
+            if (png[i] != Signature[i]) return default;
+        if (Number(png, 8) != 13 || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R') return default;
+        int width = Number(png, 16), height = Number(png, 20);
+        return width > 0 && height > 0 ? (width, height, png[24], png[25]) : default;
+    }
+
+    /// <summary>How large the picture in a file is. Throws where the file is none.</summary>
     public static (int Width, int Height) Size(string file)
     {
-        var head = new byte[24];
+        var bytes = new byte[HeadBytes];
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 256);
-        Fill(stream, head, head.Length);
-        for (int i = 0; i < Signature.Length; i++)
-            if (head[i] != Signature[i]) throw new InvalidDataException("Not a PNG");
-        return (Number(head, 16), Number(head, 20));
+        Fill(stream, bytes, bytes.Length);
+        var head = Head(bytes);
+        return head.Width > 0 ? (head.Width, head.Height) : throw new InvalidDataException("Not a PNG");
     }
 
     public static PngImage Decode(byte[] png, bool topDown = false)

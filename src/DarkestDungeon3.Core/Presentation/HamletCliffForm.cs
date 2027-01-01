@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -26,8 +27,6 @@ public static class HamletCliffForm
         return new(x-dx/slope*relief, y+weight*(chip-.5f)*.36f, z-dz/slope*relief);
     }
 
-    private static float Smooth(float a,float b,float value)
-    { float t=Math.Max(0,Math.Min(1,(value-a)/(b-a))); return t*t*(3-2*t); }
 
     private static float Noise(float x,float y)
     {

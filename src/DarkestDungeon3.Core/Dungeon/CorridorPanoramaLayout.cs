@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -41,8 +42,6 @@ public static class CorridorPanoramaLayout
         float top = 680f / 720 * h - 680;
         return new PanoramaCrop((w - 1920) * Clamp(progress) / w, (h - top - 720) / h, 1920 / w, 720 / h);
     }
-
-    private static float Clamp(float value) => Math.Max(0, Math.Min(1, value));
 }
 
 public readonly struct PanoramaCrop

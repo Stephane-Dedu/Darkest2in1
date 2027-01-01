@@ -106,19 +106,13 @@ internal static class ExpeditionMapEffects
                 if (!File.Exists(path) || new FileInfo(path).Length > 8 * 1024 * 1024) continue;
                 byte[] bytes = File.ReadAllBytes(path);
                 // Inspect dimensions before Unity allocates the image; all accepted files are bounded RGBA PNGs.
-                if (bytes.Length < 33 || bytes[0] != 137 || bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71
-                    || bytes[12] != 73 || bytes[13] != 72 || bytes[14] != 68 || bytes[15] != 82
-                    || bytes[24] != 8 || bytes[25] != 6) continue;
-                int width = BigEndian(bytes, 16), height = BigEndian(bytes, 20);
-                if (width < 16 || height < 16 || width > 2048 || height > 2048) continue;
+                if (PngImage.Head(bytes) is not (>= 16 and <= 2048, >= 16 and <= 2048, 8, PngImage.RgbAndClear)) continue;
                 result.Images.Enqueue((clip.File, bytes));
             }
         }
         catch (Exception e) { result.Error = e.Message; }
         return result;
     }
-
-    private static int BigEndian(byte[] data, int at) => (data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3];
 }
 
 [HarmonyPatch(typeof(Driver), "Update")]

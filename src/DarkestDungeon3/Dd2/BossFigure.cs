@@ -187,9 +187,7 @@ internal sealed class BossFigure
                 var motion = BossMotion.Read(file);
                 if (new FileInfo(png).Length > 20L << 20) throw new InvalidDataException("Boss picture is too large");
                 var bytes = File.ReadAllBytes(png);
-                int Size(int at) => bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3];
-                if (bytes.Length < 33 || Size(0) != unchecked((int)0x89504e47) || Size(4) != 0x0d0a1a0a
-                    || Size(8) != 13 || Size(12) != 0x49484452 || Size(16) is < 1 or > 2048 || Size(20) is < 1 or > 2048)
+                if (PngImage.Head(bytes) is not (> 0 and <= 2048, <= 2048, _, _))
                     throw new InvalidDataException("Expected a boss PNG at most 2048 pixels per side");
                 return (motion, new BossLife(motion, own), bytes);
             }) };

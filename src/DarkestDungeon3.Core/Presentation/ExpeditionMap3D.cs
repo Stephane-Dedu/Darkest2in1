@@ -70,12 +70,7 @@ public sealed class ExpeditionMap3D
     }
 
     /// <summary>Smooth start and stop for the camera move; 0 and 1 stay fixed.</summary>
-    public static float Ease(float t)
-    {
-        if (float.IsNaN(t)) return 0;
-        t = Math.Max(0, Math.Min(1, t));
-        return t * t * (3 - 2 * t);
-    }
+    public static float Ease(float t) => float.IsNaN(t) ? 0 : Curves.Smooth(t);
 
     /// <summary>
     /// Where the full overview image is drawn at <paramref name="t"/> (0 overview, 1 zoomed): it grows about the

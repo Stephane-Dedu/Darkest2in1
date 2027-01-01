@@ -137,6 +137,19 @@ public class PngImageTests
     }
 
     [Fact]
+    public void Its_first_bytes_tell_what_it_is()
+    {
+        var file = Write(6, Samples(6));
+        Assert.Equal((Width, Height, 8, PngImage.RgbAndClear), PngImage.Head(file));
+        Assert.Equal((Width, Height, 8, PngImage.Rgb), PngImage.Head(Write(2, Samples(2))));
+        Assert.Equal(default, PngImage.Head(null));
+        Assert.Equal(default, PngImage.Head(file[..32]));
+        foreach (int at in new[] { 1, 5, 11, 13, 16 })        // the signature, the first chunk's length and name, and a width no picture has
+            Assert.Equal(default, PngImage.Head(file.Select((b, i) => i == at ? (byte)200 : b).ToArray()));
+        Assert.Equal(default, PngImage.Head(file.Select((b, i) => i is >= 20 and < 24 ? (byte)0 : b).ToArray()));
+    }
+
+    [Fact]
     public void The_size_alone_is_read_from_the_file()
     {
         string file = Path.GetTempFileName();

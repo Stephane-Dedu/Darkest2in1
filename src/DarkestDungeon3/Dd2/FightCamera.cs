@@ -1,5 +1,6 @@
 using Assets.Code.Combat;
 using Assets.Code.Utils;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -55,7 +56,7 @@ internal static class FightCamera
         bool runs = Dd2Combat.InFight && Dd2Combat.CoverAlpha <= 0f && SingletonMonoBehaviour<CombatBhv>.Instance is { IsBattleRunning: true };
         _own = Mathf.MoveTowards(_own, runs ? 1f : 0f, FightTransition.FrameAdvance(Time.unscaledDeltaTime) / EaseSeconds);
         if (_own >= 1f) return;
-        float t = FightTransition.Smooth(_own);
+        float t = Curves.Smooth(_own);
         var view = _camera.transform;
         view.SetPositionAndRotation(Vector3.Lerp(_eye, view.position, t), Quaternion.Slerp(_gaze, view.rotation, t));
         _camera.fieldOfView = Mathf.Lerp(_angle, _camera.fieldOfView, t);

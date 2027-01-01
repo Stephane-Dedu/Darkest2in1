@@ -90,7 +90,7 @@ namespace DarkestDungeon3.Ui.Tests
         {
             var data = new byte[33];
             new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }.CopyTo(data, 0);
-            new byte[] { 73, 72, 68, 82 }.CopyTo(data, 12);
+            new byte[] { 0, 0, 0, 13, 73, 72, 68, 82 }.CopyTo(data, 8);
             for (int i = 0; i < 4; i++) { data[16 + i] = (byte)(width >> (24 - i * 8)); data[20 + i] = (byte)(height >> (24 - i * 8)); }
             data[24] = 8; data[25] = 6;
             return data;

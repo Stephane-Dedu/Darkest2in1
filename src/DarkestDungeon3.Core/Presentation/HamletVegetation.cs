@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -48,8 +49,6 @@ public static class HamletVegetation
         float patch=(float)(Math.Sin(x*.14+Math.Sin(z*.09)*1.7)*Math.Cos(z*.16-x*.04));
         return Smooth(.4f,1.9f,clearance)*Smooth(-.9f,.4f,patch)*.82f;
     }
-    private static float Smooth(float a,float b,float value)
-    { float t=Math.Max(0,Math.Min(1,(value-a)/(b-a))); return t*t*(3-2*t); }
     private static Clump[] Place()
     {
         var result=new List<Clump>();

@@ -121,14 +121,7 @@ public sealed class ShieldbreakerModelData
 
     public static bool ValidTexturePng(byte[] d)
     {
-        byte[] signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
-        if (d == null || d.Length < 33 || d.Length > 16 * 1024 * 1024) return false;
-        for (int i = 0; i < 8; i++) if (d[i] != signature[i]) return false;
-        if (d[8] != 0 || d[9] != 0 || d[10] != 0 || d[11] != 13
-            || d[12] != 'I' || d[13] != 'H' || d[14] != 'D' || d[15] != 'R') return false;
-        uint w = (uint)d[16] << 24 | (uint)d[17] << 16 | (uint)d[18] << 8 | d[19];
-        uint h = (uint)d[20] << 24 | (uint)d[21] << 16 | (uint)d[22] << 8 | d[23];
-        return w == 4096 && h == 2048 && d[24] == 8 && (d[25] == 2 || d[25] == 6);
+        return PngImage.Head(d) is (4096, 2048, 8, PngImage.Rgb or PngImage.RgbAndClear) && d.Length <= 16 * 1024 * 1024;
     }
 }
 

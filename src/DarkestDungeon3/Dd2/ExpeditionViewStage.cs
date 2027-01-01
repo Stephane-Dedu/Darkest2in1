@@ -527,12 +527,11 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
                 var file = new FileInfo(Path.Combine(folder, key + ".png"));
                 if (!file.Exists || file.Length < 33 || file.Length > 40L << 20 || packed + file.Length > 256L << 20) continue;
                 var bytes = File.ReadAllBytes(file.FullName);
-                int Size(byte[] b, int i) => b[i] << 24 | b[i+1] << 16 | b[i+2] << 8 | b[i+3];
-                int w = Size(bytes, 16), h = Size(bytes, 20);
+                var (w, h, _, _) = PngImage.Head(bytes);
+                var old = PngImage.Head(src);
                 if (!TextureHeader(bytes, 8192) || (long)w*h > 4096L*4096 ||
                     pixels + (long)w*h > 240000000 ||
-                    !(w == 2*Size(src,16) && h == 2*Size(src,20) ||
-                      w == 4*Size(src,16) && h == 4*Size(src,20))) continue;
+                    !(w == 2*old.Width && h == 2*old.Height || w == 4*old.Width && h == 4*old.Height)) continue;
                 scene.Hd.Add(src, bytes);
                 packed += bytes.Length;
                 pixels += (long)w*h;
@@ -546,14 +545,7 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
     }
 
-    private static bool TextureHeader(byte[] bytes, uint limit = 4096)
-    {
-        if (bytes.Length < 33 || bytes[0] != 137 || bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71 ||
-            bytes[12] != 'I' || bytes[13] != 'H' || bytes[14] != 'D' || bytes[15] != 'R') return false;
-        uint Size(int index) => (uint)bytes[index] << 24 | (uint)bytes[index + 1] << 16 |
-            (uint)bytes[index + 2] << 8 | bytes[index + 3];
-        return Size(16) > 0 && Size(16) <= limit && Size(20) > 0 && Size(20) <= limit;
-    }
+    private static bool TextureHeader(byte[] bytes, int limit = 4096) => PngImage.Head(bytes) is (> 0 and var width, var height, _, _) && width <= limit && height <= limit;
 
     private bool TryPaintShader()
     {

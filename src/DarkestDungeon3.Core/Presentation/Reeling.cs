@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -130,8 +131,6 @@ public sealed class Reeling : IBodyMove
 
     // Whatever still swings at the end is laid to rest there.
     private float Rests(float since) => 1f - Smooth((since - Ends + .25f) / .25f);
-    private static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
-    private static float Hump(float t) => t <= 0f || t >= 1f ? 0f : (float)Math.Sin(Math.PI * t);
 
     // While DD2 holds them hurt they stand unsteadily: first towards the enemy, and then back.
     private float Sways(float since, float late = 0f) =>

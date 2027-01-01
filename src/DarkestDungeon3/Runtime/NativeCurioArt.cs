@@ -172,12 +172,11 @@ internal static class NativeCurioArt
             {
                 string path = Path.Combine(root, art.File(used).Replace('/', Path.DirectorySeparatorChar));
                 var info = new FileInfo(path);
-                if (!info.Exists || info.Length < 24 || info.Length > 8 * 1024 * 1024)
+                if (!info.Exists || info.Length < PngImage.HeadBytes || info.Length > 8 * 1024 * 1024)
                     throw new InvalidDataException("Missing or oversized curio PNG");
                 byte[] bytes = File.ReadAllBytes(path);
-                int IntAt(int at) => bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3];
-                if (bytes[0] != 137 || bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71 ||
-                    IntAt(16) != art.PixelWidth || IntAt(20) != art.PixelHeight)
+                var head = PngImage.Head(bytes);
+                if (head.Width != art.PixelWidth || head.Height != art.PixelHeight)
                     throw new InvalidDataException("Curio PNG header does not match the registered pair");
                 using var sha = SHA256.Create();
                 string hash = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();

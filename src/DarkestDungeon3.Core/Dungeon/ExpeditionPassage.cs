@@ -7,11 +7,7 @@ public static class ExpeditionPassage
 {
     public const float ApproachSeconds = .82f, ArrivalSeconds = .70f;
     public const float HingeX = -2f;
-    public static float Ease(float time)
-    {
-        float t = Math.Max(0, Math.Min(time, 1));
-        return t * t * (3 - 2 * t);
-    }
+    public static float Ease(float time) => Presentation.Curves.Smooth(time);
 
     public static (float HingeDegrees, float Approach) Pose(float progress, bool arriving)
     {

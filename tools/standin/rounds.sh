@@ -33,7 +33,7 @@ tour(){ case $1 in
   foes5)     o="zone=dd2_city,1,7 light=0 go film=.3 foes=ghoul_A,gargoyle_A fight $F foes=unclean_giant_A,spider_spitter_A,maggot_A fight $G";;
   bosses1)   o="zone=dd2_city,1,7 light=100 go film=.3 foes=necromancer_A fight $F foes=swine_prince_A,swine_piglet_A fight $G";;
   bosses2)   o="zone=dd2_coast,1,7 light=60 go film=.3 foes=siren_A fight $F foes=hag_A,cauldron_empty_A fight $G";;
-  bosses3)   o="zone=dd2_farm,1,7 light=60 go film=.3 foes=formless_melee_A,formless_guard_A,formless_weak_A,formless_ranged_A fight $F foes=prophet_A,pew_small_A,pew_medium_A,pew_large_A fight $G";;
+  bosses3)   o="zone=dd2_farm,1,7 light=60 go film=.3 foes=formless_melee_A,formless_guard_A,formless_weak_A,formless_ranged_A fight $F foes=prophet_A fight $G";;
   drawn)     o="zone=dd2_city,1,7 asold light=60 go film=.3 foes=brigand_fuseman_A,brigand_cannon_A fight $F foes=drowned_captain_A,drowned_anchor_A fight $G";;
   altar)     o="boss=necromancer zone=dd2_city go stand=boss camefrom foes=necromancer_A film=2 shot=a0 live use=hand film=3 shot=a1 film=3 shot=a2 film=4 shot=a3 blow=maa_crush,hero:1,foe:0,hit+crit,.9 film=1 shot=a4 foedies=0 film=2 shot=a5 fightend film=2 shot=a6 film=4 shot=a7";;
   mountain)  o="plot=plot_darkest_dungeon_2 go film=.5 shot=m0 rooms monkey=60,9";;

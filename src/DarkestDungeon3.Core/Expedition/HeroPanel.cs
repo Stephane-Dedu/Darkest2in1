@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using DarkestDungeon3.Core.Dd1;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Expedition;
 
@@ -83,7 +84,6 @@ public static class HeroPanel
     private static string Line(Dd1TrinketEffect effect, int battles) =>
         effect.Text + battles switch { 1 => " (1 Battle)", 0 => " (this expedition)", _ => $" ({battles} Battles)" };
 
-    private static float Clamp(float v) => Math.Max(0f, Math.Min(1f, v));
     private static string Whole(float v) => ((int)Math.Round(v)).ToString(CultureInfo.InvariantCulture);
     private static string Percent(float v) => Whole(v * 100f) + "%";
 

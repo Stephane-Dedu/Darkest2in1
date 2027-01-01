@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -73,7 +74,7 @@ public sealed class HandsOn : ICloseUp
 
     public float Ends => Result == Outcome.Pending ? float.MaxValue : Leaves + Out;
 
-    public float Near(float t) => t < Leaves ? Fast(t / In) : 1f - Smooth((t - Leaves) / Out);
+    public float Near(float t) => t < Leaves ? Curves.Out(t / In) : 1f - Smooth((t - Leaves) / Out);
 
     /// <summary>It never quite rests, and jumps nearer to somebody a trap has caught.</summary>
     public float Size(float t) => _size * (1f + .03f * Closer(t)) + (Math.Max(_size, Largest) - _size) * Trapped(t);
@@ -81,7 +82,7 @@ public sealed class HandsOn : ICloseUp
     public float Dark(float t) => (Dusk + (Night - Dusk) * Trapped(t)) * Near(t);
 
     /// <summary>How far a trap has changed the picture: from the first moment, or once it goes off in somebody's hands.</summary>
-    private float Trapped(float t) => Result != Outcome.Sprung ? 0f : _since > In ? Fast((t - _since) / In) : 1f;
+    private float Trapped(float t) => Result != Outcome.Sprung ? 0f : _since > In ? Curves.Out((t - _since) / In) : 1f;
 
     /// <summary>Whether the hero had to work at it.</summary>
     private bool Laboured => Opens > In;
@@ -95,10 +96,10 @@ public sealed class HandsOn : ICloseUp
     /// <summary>How far the thing swells upward as it opens, breaks or goes off: DD1's things move, these are of one piece.
     /// What the hero works at rattles, harder and harder.</summary>
     public float Swell(float t) => Result == Outcome.Pending || t < _since
-        ? Laboured ? .022f * Share((t - In) / (Opens - In)) * (float)Math.Sin(58f * t) : 0f
+        ? Laboured ? .022f * Clamp((t - In) / (Opens - In)) * (float)Math.Sin(58f * t) : 0f
         : .11f * (float)(Math.Exp(-7f * (t - _since)) * Math.Sin(24f * (t - _since)));
 
-    public float Page(float t) => t < Leaves ? 1f - Share(t / In) : Smooth((t - Leaves) / Out);
+    public float Page(float t) => t < Leaves ? 1f - Clamp(t / In) : Smooth((t - Leaves) / Out);
     public float Torch(float t) => Page(t);
 
     public (float X, float Y) Shudder(float t)
@@ -110,7 +111,7 @@ public sealed class HandsOn : ICloseUp
             Outcome.Pending => (0f, 1f, 0f),
             _ => (Laboured ? UpsetShakes : 0f, Jolt, 63f),   // it gives way
         };
-        float from = Result is Outcome.Badly ? Tells : _since, left = t < from ? 0f : strength * (1f - Share((t - from) / lasts));
+        float from = Result is Outcome.Badly ? Tells : _since, left = t < from ? 0f : strength * (1f - Clamp((t - from) / lasts));
         return left <= 0f ? (0f, 0f) : (left * (float)Math.Sin(t * wild), .55f * left * (float)Math.Sin(t * wild * 1.31f + 1.3f));
     }
 
@@ -150,8 +151,4 @@ public sealed class HandsOn : ICloseUp
 
     /// <summary>The hero in the middle of a trap.</summary>
     public static Shot Caught(float trap) => new(trap + Drawn, trap, Largest);
-
-    private static float Share(float x) => Math.Max(0f, Math.Min(1f, x));
-    private static float Smooth(float x) { x = Share(x); return x * x * (3f - 2f * x); }
-    private static float Fast(float x) { x = 1f - Share(x); return 1f - x * x * x; }
 }

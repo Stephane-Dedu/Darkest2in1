@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -19,5 +20,4 @@ public static class CorridorDoorLayout
         float halfWidth=.36f*(float)Math.Sqrt(Math.Max(0,1-arch*arch));
         return Smooth((halfWidth-Math.Abs(u-.5f))/.035f)*Smooth((v-.015f)/.055f);
     }
-    private static float Smooth(float x) { x=Math.Max(0,Math.Min(1,x));return x*x*(3-2*x); }
 }

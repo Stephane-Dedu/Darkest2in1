@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Presentation;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Dd1;
 
@@ -453,5 +454,4 @@ public sealed class BossBones : IBossLife
     }
 
     private static float Smooth(float t) => t * t * (3f - 2f * t);
-    private static float Out(float t) { t = 1f - Math.Max(0f, Math.Min(1f, t)); return 1f - t * t * t; }
 }

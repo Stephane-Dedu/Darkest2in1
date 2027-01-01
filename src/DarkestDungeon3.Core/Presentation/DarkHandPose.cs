@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -49,18 +50,16 @@ public readonly struct DarkHandPose
         var blow = takes ? Thrust : Shield;
         if (!struck)
         {
-            float raised = Ease(since / .35f), tremble = (float)Math.Sin(since * 11) * .012f, breath = (float)Math.Sin(since * 2.1) * .05f;
-            return new DarkHandPose(Flame.Drawn(tremble, Flame.Curl + breath), blow, Fist, 0, 0, raised, Waits * raised, 0, .8f * Ease(since / .7f));
+            float raised = Smooth(since / .35f), tremble = (float)Math.Sin(since * 11) * .012f, breath = (float)Math.Sin(since * 2.1) * .05f;
+            return new DarkHandPose(Flame.Drawn(tremble, Flame.Curl + breath), blow, Fist, 0, 0, raised, Waits * raised, 0, .8f * Smooth(since / .7f));
         }
-        float leaves = total - 1.35f, there = Ease(since / .09f), left = 1 - Ease((since - leaves) / Away);
+        float leaves = total - 1.35f, there = Smooth(since / .09f), left = 1 - Smooth((since - leaves) / Away);
         // What he holds pulls at him: the hand gives way a little and comes back, and the fingers close on it by and by.
         float pull = takes ? there * left * .07f * (float)(1 - Math.Cos(since * 7)) / 2 : 0;
-        float curl = blow.Curl + (takes ? .2f * Ease(since / Math.Max(.5f, leaves)) + pull : 0);
-        float taken = takes ? Ease((since - Math.Max(.3f, leaves - .3f)) / .16f) : 0;
-        float fire = (.8f + .2f * there) * (1 - .6f * taken) * (1 - Ease((since - leaves) / .25f));
+        float curl = blow.Curl + (takes ? .2f * Smooth(since / Math.Max(.5f, leaves)) + pull : 0);
+        float taken = takes ? Smooth((since - Math.Max(.3f, leaves - .3f)) / .16f) : 0;
+        float fire = (.8f + .2f * there) * (1 - .6f * taken) * (1 - Smooth((since - leaves) / .25f));
         return new DarkHandPose(Flame, blow.Drawn(pull, curl), Fist, there, taken, left,
             (Waits + ((takes ? Thrown : Stands) - Waits) * there) * left, (takes ? 1.1f : .18f) * there * left, fire);
     }
-
-    private static float Ease(float x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 }

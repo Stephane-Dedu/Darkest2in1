@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dungeon;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -300,12 +301,6 @@ public sealed class Soundscape
 
     /// <summary>How much of the dark is heard: nothing by a good torch, all of it when the torch is out.</summary>
     public static float Darkness(float light) => Smooth((70 - light) / 70);
-
-    private static float Smooth(float t)
-    {
-        t = Math.Max(0, Math.Min(1, t));
-        return t * t * (3 - 2 * t);
-    }
 
     private static float Gain(float decibels) => (float)Math.Pow(10, decibels / 20);
 }

@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Runtime;
 
@@ -25,5 +26,4 @@ internal sealed class CampaignLoadStatus
     }
 
     private static float Ratio(int completed, int total) => total > 0 ? Clamp(completed / (float)total) : 0;
-    private static float Clamp(float value) => Math.Max(0, Math.Min(1, value));
 }

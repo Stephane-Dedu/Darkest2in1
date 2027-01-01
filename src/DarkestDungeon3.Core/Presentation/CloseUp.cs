@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -60,44 +61,44 @@ public sealed class CloseUp : ICloseUp
 
     /// <summary>How near the camera is: 0 the road's own view, 1 at the hero. It creeps in while the words stand.</summary>
     public float Near(float t) => t < Words ? Creep * Smooth(t / Words)
-        : t < Leaves ? Creep + (1f - Creep) * Fast((t - Words) / In) : 1f - Smooth((t - Leaves) / Out);
+        : t < Leaves ? Creep + (1f - Creep) * Curves.Out((t - Words) / In) : 1f - Smooth((t - Leaves) / Out);
 
     /// <summary>How much larger than on the road the hero stands once the camera is there: it never quite rests.</summary>
-    public float Size(float t) => 2f + .25f * Share((t - Words) / (Leaves - Words));
+    public float Size(float t) => 2f + .25f * Clamp((t - Words) / (Leaves - Words));
 
     /// <summary>What the place loses of its light. DD1 leaves a fifth of it, but blurs it as well.</summary>
     public float Dark(float t) => t < Words ? Dusk * Smooth(t / Words)
-        : t < Leaves ? Dusk + (Night - Dusk) * Share((t - Words) / In) : Night * (1f - Smooth((t - Leaves) / Out));
+        : t < Leaves ? Dusk + (Night - Dusk) * Clamp((t - Words) / In) : Night * (1f - Smooth((t - Leaves) / Out));
 
     /// <summary>How far the colours have gone over to those of the verdict (DD1's affliction_ and virtue_colour_grade).</summary>
-    public float Graded(float t) => t < Words ? 0f : t < Leaves ? Fast((t - Words) / In) : 1f - Smooth((t - Leaves) / Out);
+    public float Graded(float t) => t < Words ? 0f : t < Leaves ? Curves.Out((t - Words) / In) : 1f - Smooth((t - Leaves) / Out);
 
     /// <summary>How much of their colour is left while the words stand. DD1 keeps half.</summary>
     public float Coloured(float t) => 1f - (t < Words ? .5f * Smooth(t / Words) : t < Leaves ? .5f : .5f * (1f - Smooth((t - Leaves) / Out)));
 
     /// <summary>What shows of the page round the scene: party, map and pack stay until the camera goes in.</summary>
-    public float Page(float t) => t < Leaves ? 1f - Share((t - Words) / In) : Smooth((t - Leaves) / Out);
+    public float Page(float t) => t < Leaves ? 1f - Clamp((t - Words) / In) : Smooth((t - Leaves) / Out);
 
     /// <summary>What shows of the torch: the words stand in its place.</summary>
-    public float Torch(float t) => t < Leaves ? 1f - Share(t / TopOut) : Smooth((t - Leaves) / Out);
+    public float Torch(float t) => t < Leaves ? 1f - Clamp(t / TopOut) : Smooth((t - Leaves) / Out);
 
     /// <summary>The picture's shudder in page units.</summary>
     public (float X, float Y) Shudder(float t)
     {
-        float left = t < Words ? 0f : _shudder * (1f - Share((t - Words) / Shudders));
+        float left = t < Words ? 0f : _shudder * (1f - Clamp((t - Words) / Shudders));
         return left <= 0f ? (0f, 0f)
             : (left * (float)Math.Sin(t * 71f), left * (float)Math.Sin(t * 93f + 1.3f));
     }
 
-    public float WordsShown(float t) => Math.Min(Share(t / .3f), Share((Words - t) / .1f));
+    public float WordsShown(float t) => Math.Min(Clamp(t / .3f), Clamp((Words - t) / .1f));
 
     /// <summary>The verdict's letters: how much of them shows and how much larger than at rest they are.</summary>
     public (float Shown, float Larger) Verdict(float t) => t < Words ? (0f, 1f)
-        : (Math.Min(Share((t - Words) / .08f), Share((Ends - t) / .2f)), 1f + .35f * (1f - Fast((t - Words) / .16f)));
+        : (Math.Min(Clamp((t - Words) / .08f), Clamp((Ends - t) / .2f)), 1f + .35f * (1f - Curves.Out((t - Words) / .16f)));
 
     /// <summary>The hero's line: how many letters stand and how much of the balloon shows.</summary>
     public (int Letters, float Shown) Line(float t) => _letters == 0 || t < LineAt || t >= _lineEnds ? (0, 0f)
-        : (Math.Min(_letters, 1 + (int)((t - LineAt) / PerLetter)), Math.Min(Share((t - LineAt) / .12f), Share((_lineEnds - t) / LineFades)));
+        : (Math.Min(_letters, 1 + (int)((t - LineAt) / PerLetter)), Math.Min(Clamp((t - LineAt) / .12f), Clamp((_lineEnds - t) / LineFades)));
 
     /// <summary>Where a click takes it: from the words to the verdict, and from there back to the road.</summary>
     public float Next(float t) => t < Words - In ? Words - In : t > Words + .4f && t < Leaves ? Leaves : t;
@@ -108,8 +109,4 @@ public sealed class CloseUp : ICloseUp
     /// <summary>Where the close camera shows the hero's chest, and how high above the ground that is in units of 100 of the
     /// road's pixels.</summary>
     public const float ChestX = 960f, ChestY = 570f, Chest = 1.62f;
-
-    private static float Share(float x) => Math.Max(0f, Math.Min(1f, x));
-    private static float Smooth(float x) { x = Share(x); return x * x * (3f - 2f * x); }
-    private static float Fast(float x) { x = 1f - Share(x); return 1f - x * x * x; }
 }

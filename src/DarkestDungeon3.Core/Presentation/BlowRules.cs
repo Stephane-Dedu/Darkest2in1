@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -212,7 +213,6 @@ public static class BlowRules
         since <= 0f || since >= stands ? 0f : (float)Math.Sin(since * 210f) * (1f - .5f * since / stands);
 
     private static float Rush(float t) => (float)Math.Pow(Math.Max(0f, Math.Min(1f, t)), 1.7);
-    private static float Out(float t) { t = 1f - Math.Max(0f, Math.Min(1f, t)); return 1f - t * t * t; }
 
     /// <summary>How far a body is thrown (in units, a man is 1.9 tall) and how far it leans.</summary>
     /// <param name="share">The part of its whole life that the blow took.</param>

@@ -63,16 +63,8 @@ public static class PrivateRoomScenery
     /// <summary>Check allocation bounds before Unity decodes/uploads a PNG.</summary>
     public static bool ValidPng(byte[] data, bool corridor = false)
     {
-        if (data == null || data.Length < 33 || data.Length > MaxFileBytes) return false;
-        byte[] signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
-        for (int i = 0; i < signature.Length; i++) if (data[i] != signature[i]) return false;
-        if (data[8] != 0 || data[9] != 0 || data[10] != 0 || data[11] != 13
-            || data[12] != 'I' || data[13] != 'H' || data[14] != 'D' || data[15] != 'R') return false;
-        uint width = (uint)data[16] << 24 | (uint)data[17] << 16 | (uint)data[18] << 8 | data[19];
-        uint height = (uint)data[20] << 24 | (uint)data[21] << 16 | (uint)data[22] << 8 | data[23];
-        return width >= 1920 && width <= 4096 && height >= 720 && height <= 2048
-            && (!corridor || (ulong)width * height <= 4096UL * 768)
-            && (double)width / height >= 2.6 && (double)width / height <= (corridor ? 5.4 : 2.7)
-            && data[24] == 8 && (data[25] == 2 || data[25] == 6);
+        return Presentation.PngImage.Head(data) is (>= 1920 and <= 4096 and var width, >= 720 and <= 2048 and var height, 8, Presentation.PngImage.Rgb or Presentation.PngImage.RgbAndClear)
+            && data.Length <= MaxFileBytes && (!corridor || width * height <= 4096 * 768)
+            && (double)width / height >= 2.6 && (double)width / height <= (corridor ? 5.4 : 2.7);
     }
 }

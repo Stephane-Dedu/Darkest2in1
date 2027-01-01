@@ -16,11 +16,11 @@ public class NativeCurioArtTests
     {
         public readonly string Root=Path.Combine(Path.GetTempPath(),"dd3-curio-"+Guid.NewGuid());
         private readonly string _previous=Plugin.NativeRoomSceneryPath.Value;
-        public readonly byte[] Png=new byte[24];
+        public readonly byte[] Png=new byte[33];
         public Pack(int count=1,int width=64,int height=64)
         {
             Directory.CreateDirectory(Path.Combine(Root,"curios/art"));
-            Png[0]=137;Png[1]=80;Png[2]=78;Png[3]=71;
+            new byte[] {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82}.CopyTo(Png,0);Png[24]=8;Png[25]=6;
             void Dimension(int at,int value){for(int b=0;b<4;b++)Png[at+b]=(byte)(value>>(24-b*8));}
             Dimension(16,width);Dimension(20,height);
             string hash=Convert.ToHexString(SHA256.HashData(Png)).ToLowerInvariant();

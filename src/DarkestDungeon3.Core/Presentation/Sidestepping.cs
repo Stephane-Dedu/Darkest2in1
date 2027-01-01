@@ -1,4 +1,5 @@
 using System;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -37,9 +38,6 @@ public sealed class Sidestepping : IBodyMove
     /// <param name="walks">It has two feet to step with. Beasts leap.</param>
     public Sidestepping(float wide, bool walks = true) => (_wide, _walks) = (Math.Max(0f, wide), walks);
 
-    private static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
-    private static float Hump(float t) => t <= 0f || t >= 1f ? 0f : (float)Math.Sin(Math.PI * t);
-    private static float Out(float t) { t = 1f - Math.Max(0f, Math.Min(1f, t)); return 1f - t * t * t; }
 
     private static float Sways(float since, float late = 0f) =>
         .8f * Smooth((since - .5f) / .35f) * (float)Math.Sin(2.0 * Math.PI * (since - late - .5f) / Sway);

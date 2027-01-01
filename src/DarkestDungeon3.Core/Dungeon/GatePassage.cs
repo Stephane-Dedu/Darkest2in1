@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Expedition;
+using static DarkestDungeon3.Core.Presentation.Curves;
 
 namespace DarkestDungeon3.Core.Dungeon;
 
@@ -75,7 +76,7 @@ public static class GatePassage
         float t = Math.Max(0f, seconds);
         float whole = LeaveSeconds(way);
         float part = Math.Min(1f, t / whole);
-        float item = lead * (1f - Ease(t / 0.35f)) + way * (float)Math.Pow(part, 2.4);
+        float item = lead * (1f - Smooth(t / 0.35f)) + way * (float)Math.Pow(part, 2.4);
         float run = way < 0f ? Math.Max(0f, t - TurnSeconds) : t;
         float from = way < 0f ? 0f : Math.Max(0f, Math.Min(Sprint, pace));
         float gain = Math.Min(run, (Sprint - from) / Push);
@@ -98,10 +99,10 @@ public static class GatePassage
         return 0f;
     }
 
-    public static float TurnedBack(float seconds, float way) => way < 0f ? Ease(seconds / 0.21000001f) : 0f;
+    public static float TurnedBack(float seconds, float way) => way < 0f ? Smooth(seconds / 0.21000001f) : 0f;
 
     public static float Marks(float leaving, float arriving) =>
-        arriving >= 0f ? Ease((arriving - 0.62f) / 0.3f) : 1f - Ease(leaving / 0.2f);
+        arriving >= 0f ? Smooth((arriving - 0.62f) / 0.3f) : 1f - Smooth(leaving / 0.2f);
 
     public static float Follow(float lead, float step, float seconds)
     {
@@ -109,11 +110,5 @@ public static class GatePassage
         lead = (lead - step) * (float)Math.Exp((-Math.Max(0f, seconds)) / Lag);
         if (!(Math.Abs(lead) < 0.01f)) return lead;
         return 0f;
-    }
-
-    private static float Ease(float t)
-    {
-        t = Math.Max(0f, Math.Min(1f, t));
-        return t * t * (3f - 2f * t);
     }
 }
