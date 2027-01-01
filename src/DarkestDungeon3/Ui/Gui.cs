@@ -119,6 +119,14 @@ internal static partial class Gui
     public static void Text(Rect r, string text, float size, Color colour, TextAnchor align = TextAnchor.UpperLeft, bool heading = false)
         => CampaignPanelSkin.Text(r, text, size, colour, align, heading);
 
+    /// <summary>The name of a key, as the cap of one.</summary>
+    public static void KeyCap(Rect r, string key)
+    {
+        Fill(r, new Color(Dd1Name.r, Dd1Name.g, Dd1Name.b, .9f));
+        Fill(new Rect(r.x + 1.5f, r.y + 1.5f, r.width - 3f, r.height - 3f), new Color(.07f, .06f, .05f, 1f));
+        Text(new Rect(r.x - 4f, r.y - 1f, r.width + 8f, r.height), key, r.height * .68f, Dd1Name, TextAnchor.MiddleCenter);
+    }
+
     /// <summary>Draw a DD1 texture at its natural size with its top-left at (x, y).</summary>
     public static Rect At(Texture tex, float x, float y, bool flipX = false)
     {

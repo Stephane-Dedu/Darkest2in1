@@ -187,9 +187,25 @@ public class WalkedHallTests
         var hall = new Corridor { Tiles = { taken, new HallTile { Visited = true, Resolved = true, Content = HallContent.Battle } } };
         var rules = CrawlRules.Defaults();
         rules.ReturnBattle = rules.ReturnHunger = rules.ReturnTrap = Always;
-        for (int seed = 0; seed < 20; seed++) WalkedHall.Refill(hall, rules, 100f, new Rng(seed), "spikes");
+        for (int seed = 0; seed < 20; seed++) WalkedHall.Refill(new DungeonMap { Corridors = { hall } }, hall, rules, 100f, new Rng(seed), "spikes");
         Assert.Equal(before, JsonConvert.SerializeObject(taken));
         Assert.False(hall.Tiles[1].Resolved);
+    }
+
+    [Fact]
+    public void TheSquaresBeforeTheDoorsStayFree()
+    {
+        var hall = new Corridor { Tiles = Enumerable.Range(0, 5).Select(i => new HallTile { Index = i, Visited = true }).ToList() };
+        var rules = CrawlRules.Defaults();
+        rules.ReturnBattle = rules.ReturnHunger = rules.ReturnTrap = Always;
+        for (int seed = 0; seed < 50; seed++)
+        {
+            foreach (var t in hall.Tiles) (t.Content, t.Resolved, t.Fresh) = (HallContent.Empty, false, false);
+            WalkedHall.Refill(new DungeonMap { Corridors = { hall }, Doors = true }, hall, rules, 100f, new Rng(seed), "spikes");
+            Assert.Equal(HallContent.Empty, hall.Tiles[0].Content);
+            Assert.Equal(HallContent.Empty, hall.Tiles[4].Content);
+            Assert.Equal(3, hall.Tiles.Count(t => t.Content != HallContent.Empty));
+        }
     }
 
     [Theory]

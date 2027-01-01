@@ -24,6 +24,9 @@ internal sealed partial class HamletUi
 
     public bool WantsEmbark;
     internal string PreviewBuilding => _panel == Panel.Town ? null : _building;
+    /// <summary>The house whose page is open, or null in the street.</summary>
+    internal string OpenHouse => _panel == Panel.Town ? null : _building ?? "";
+    internal bool OptionsOpen => _regionsOpen;
 
     private static Session S => Session.Current;
     private static Estate E => S.Save.Estate;
@@ -414,8 +417,8 @@ internal sealed partial class HamletUi
     private void DrawRegions()
     {
         var zones = CampaignRegions.Options.ToList();
-        int rows = zones.Count + 1;
-        var panel = new Rect(300, BarY - 120 - rows * 74, 860, 110 + rows * 74);
+        int rows = zones.Count + 2;
+        var panel = new Rect(300, BarY - 120 - rows * OptionStep, 860, 110 + rows * OptionStep);
         Gui.Fill(panel, new Color(0.03f, 0.025f, 0.02f, 0.96f));
         Gui.Fill(new Rect(panel.x, panel.y, panel.width, 2), new Color(0.45f, 0.38f, 0.24f));
         Gui.Text(new Rect(panel.x + 24, panel.y + 12, 600, 44), "Options", 32, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
@@ -423,6 +426,13 @@ internal sealed partial class HamletUi
         if (Gui.DdButton(new Rect(panel.xMax - 108, panel.y + 14, 84, 38), "Close", size: 18)) _regionsOpen = false;
         if (OptionRow(panel, zones.Count, Dd2.HamletStage.MotionEnabled, "A living town", "", "The camera comes closer when a house opens, and the chimneys smoke. Wheel and middle button move the view."))
             Dd2.HamletStage.SetMotion(!Dd2.HamletStage.MotionEnabled);
+        if (OptionRow(panel, zones.Count + 1, E.HelpCards, "Help", E.HelpCards && E.HelpRead.Count > 0 ? $"{E.HelpRead.Count} of {HelpCards.All.Count} read" : "",
+            "Darkest Dungeon's help cards come when something is new. H shows those of the page you are on."))
+        {
+            E.HelpCards = !E.HelpCards;
+            if (E.HelpCards) E.HelpRead.Clear();
+            S.Persist();
+        }
         for (int i = 0; i < zones.Count; i++)
         {
             string z = zones[i];
@@ -445,9 +455,11 @@ internal sealed partial class HamletUi
     }
 
     /// <summary>One line of the options: a box to tick, what it is, how it stands and what it does.</summary>
+    private const float OptionStep = 68f;
+
     private static bool OptionRow(Rect panel, int index, bool on, string name, string state, string about)
     {
-        var row = new Rect(panel.x + 24, panel.y + 96 + index * 74, panel.width - 48, 66);
+        var row = new Rect(panel.x + 24, panel.y + 92 + index * OptionStep, panel.width - 48, 64);
         if (row.Contains(Event.current.mousePosition)) Gui.Fill(row, new Color(1, 1, 1, 0.04f));
         var box = new Rect(row.x + 4, row.y + 16, 32, 32);
         Gui.Fill(box, new Color(0.12f, 0.1f, 0.07f));

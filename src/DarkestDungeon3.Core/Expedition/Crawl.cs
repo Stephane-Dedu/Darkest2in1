@@ -349,7 +349,7 @@ public sealed class Crawl
         var corridor = Map.FindCorridor(State.RoomId, toRoomId);
         if (corridor == null) return Blocked();
 
-        WalkedHall.Refill(corridor, _rules, State.Light, NextRng(), _content?.Traps?.OfZone(State.Quest?.Dungeon));
+        WalkedHall.Refill(Map, corridor, _rules, State.Light, NextRng(), _content?.Traps?.OfZone(State.Quest?.Dungeon));
         State.CorridorId = corridor.Id;
         State.HeadingRoomId = toRoomId;
         State.TileIndex = corridor.RoomA == State.RoomId ? 0 : corridor.Tiles.Count - 1;

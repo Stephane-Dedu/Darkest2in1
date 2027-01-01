@@ -14,11 +14,17 @@ public static class MapGenerator
 {
     private static readonly (int dx, int dy)[] Dirs = { (1, 0), (-1, 0), (0, 1), (0, -1) };
 
+    /// <summary>
+    /// A hall has DD1's <c>spacing</c> squares and one more at either end, before the doors, where nothing ever is. So the rooms
+    /// of DD1's own maps stand seven apart where the spacing is four, and its map page hides the two door squares under the rooms.
+    /// </summary>
+    private const int DoorSquares = 2;
+
     public static DungeonMap Generate(MapGenParams p, int seed, ZoneProps props = null, Campaign.QuestGoal goal = null)
     {
         props ??= ZoneProps.Empty;
         var rng = new Rng(seed);
-        var map = new DungeonMap { Seed = seed, Dungeon = p.Dungeon, Size = p.Size, QuestType = p.QuestType };
+        var map = new DungeonMap { Seed = seed, Dungeon = p.Dungeon, Size = p.Size, QuestType = p.QuestType, Doors = true };
 
         int width = Math.Max(1, p.GridWidth), height = Math.Max(1, p.GridHeight);
         int roomCount = Math.Max(2, Math.Min(p.BaseRooms, width * height));
@@ -44,7 +50,7 @@ public static class MapGenerator
 
         // 2. Nudge whole columns and rows (DD1's nudge_span) so corridors vary in length. Shifting lines rather
         //    than single rooms keeps every corridor straight, so corridors can never cross each other.
-        int spacing = Math.Max(2, p.Spacing);
+        int spacing = Math.Max(1, p.Spacing) + DoorSquares + 1;
         int[] colX = NudgedLines(width, spacing, p, rng);
         int[] rowY = NudgedLines(height, spacing, p, rng);
         foreach (var room in map.Rooms)
@@ -113,7 +119,7 @@ public static class MapGenerator
             r.IsQuestGoal = true;
             placed++;
         }
-        foreach (var t in map.AllTiles.Where(t => t.Content == HallContent.Empty || t.Content == HallContent.Curio).OrderBy(_ => rng.Next(1000)))
+        foreach (var t in map.InnerTiles.Where(t => t.Content == HallContent.Empty || t.Content == HallContent.Curio).OrderBy(_ => rng.Next(1000)))
         {
             if (placed == goal.Amount) return;
             t.Content = HallContent.Curio;
@@ -132,8 +138,8 @@ public static class MapGenerator
     }
 
     /// <summary>
-    /// Positions of grid lines: line i sits at i*spacing plus a nudge, and neighbouring lines stay at least
-    /// two squares apart so every corridor keeps one hall tile or more.
+    /// Positions of grid lines: line i sits at i*spacing plus a nudge, and neighbouring lines stay far enough
+    /// apart for one square between the two doors.
     /// </summary>
     private static int[] NudgedLines(int count, int spacing, MapGenParams p, Rng rng)
     {
@@ -142,7 +148,7 @@ public static class MapGenerator
         {
             int span = rng.Roll(p.NudgeSpan);
             pos[i] = i * spacing + rng.Range(-span, span);
-            if (i > 0 && pos[i] < pos[i - 1] + 2) pos[i] = pos[i - 1] + 2;
+            if (i > 0) pos[i] = Math.Max(pos[i], pos[i - 1] + DoorSquares + 2);
         }
         return pos;
     }
@@ -204,27 +210,30 @@ public static class MapGenerator
 
     private static void SpaceHallCurios(DungeonMap map, ZoneProps props, Rng rng)
     {
-        // Preserve encounter counts and quest objectives. Within each hall prefer a walking square
-        // between ordinary curios; crowded halls still use their native weighted prop table.
+        // Preserve encounter counts and quest objectives. Two curios side by side read as one heap: the second goes to a free
+        // square away from others, of this hall or else of another. Where none is left, it is at least another thing.
+        static bool Curio(Corridor hall, int i) => i >= 0 && i < hall.Tiles.Count && hall.Tiles[i].Content == HallContent.Curio;
+        List<HallTile> Holes(Corridor hall) => Enumerable.Range(1, hall.Tiles.Count - DoorSquares)
+            .Where(j => hall.Tiles[j].Content == HallContent.Empty && !hall.Tiles[j].IsQuestGoal && !Curio(hall, j - 1) && !Curio(hall, j + 1))
+            .Select(j => hall.Tiles[j]).ToList();
         foreach (var hall in map.Corridors)
         {
-            bool Curio(int i) => i >= 0 && i < hall.Tiles.Count && hall.Tiles[i].Content == HallContent.Curio;
             for (int i = 1; i < hall.Tiles.Count; i++)
             {
                 var tile = hall.Tiles[i];
-                if (!Curio(i) || !Curio(i - 1) || tile.IsQuestGoal) continue;
-                var holes = Enumerable.Range(0, hall.Tiles.Count)
-                    .Where(j => hall.Tiles[j].Content == HallContent.Empty && !hall.Tiles[j].IsQuestGoal && !Curio(j - 1) && !Curio(j + 1)).ToList();
+                if (!Curio(hall, i) || !Curio(hall, i - 1) || tile.IsQuestGoal) continue;
+                var holes = Holes(hall);
+                if (holes.Count == 0) holes = map.Corridors.SelectMany(Holes).ToList();
                 if (holes.Count > 0)
                 {
-                    var target = hall.Tiles[rng.Pick(holes)];
+                    var target = rng.Pick(holes);
                     target.Content = tile.Content; target.ContentId = tile.ContentId;
                     tile.Content = HallContent.Empty; tile.ContentId = null;
                 }
                 else
                 {
                     var neighbours = new HashSet<string> { hall.Tiles[i - 1].ContentId };
-                    if (Curio(i + 1)) neighbours.Add(hall.Tiles[i + 1].ContentId);
+                    if (Curio(hall, i + 1)) neighbours.Add(hall.Tiles[i + 1].ContentId);
                     if (neighbours.Contains(tile.ContentId)) tile.ContentId = props.Pick(ZoneProps.HallCurios, rng, tile.ContentId, neighbours);
                 }
             }
@@ -233,7 +242,7 @@ public static class MapGenerator
 
     private static void FillHalls(DungeonMap map, MapGenParams p, Rng rng, ZoneProps props)
     {
-        var tiles = map.AllTiles.ToList();
+        var tiles = map.InnerTiles.ToList();
         rng.Shuffle(tiles);
         int next = 0;
 

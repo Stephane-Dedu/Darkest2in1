@@ -74,6 +74,10 @@ public sealed class Estate
     /// since the party last came home.</summary>
     public Dictionary<string, int> Narrated = new(), NarratedThisVisit = new();
 
+    /// <summary>DD1's help cards come up in this estate (new ones since January 2027, others when asked), and those already read.</summary>
+    public bool HelpCards;
+    public HashSet<string> HelpRead = new();
+
     /// <summary>Optional extras the user can switch on (e.g. DD2 regions as expedition zones).</summary>
     public Dictionary<string, bool> Toggles = new();
 

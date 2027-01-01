@@ -116,11 +116,18 @@ public sealed class DungeonMap
     public List<Corridor> Corridors = new();
     public int EntranceRoomId;
     public int BossRoomId = -1;
+    /// <summary>Every hall begins and ends with an empty square before its door, as in DD1. Dungeons begun before January 2027 have none.</summary>
+    public bool Doors;
 
     public Room Room(int id) => Rooms[id];
     public Corridor Corridor(int id) => Corridors[id];
 
     public IEnumerable<HallTile> AllTiles => Corridors.SelectMany(c => c.Tiles);
+
+    /// <summary>The squares where something can be: all but the ones before the doors.</summary>
+    public IEnumerable<HallTile> InnerTiles => Corridors.SelectMany(Inner);
+
+    public IEnumerable<HallTile> Inner(Corridor hall) => Doors ? hall.Tiles.Skip(1).Take(hall.Tiles.Count - 2) : hall.Tiles;
     public IEnumerable<Room> QuestRooms => Rooms.Where(r => !r.IsSecret);
 
     public Corridor FindCorridor(int a, int b) =>

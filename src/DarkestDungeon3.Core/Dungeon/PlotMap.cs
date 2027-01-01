@@ -141,7 +141,7 @@ public static class PlotMap
     {
         props ??= ZoneProps.Empty;
         var rng = new Rng(seed);
-        var map = new DungeonMap { Seed = seed, Dungeon = dungeon, Size = "plot", QuestType = questType };
+        var map = new DungeonMap { Seed = seed, Dungeon = dungeon, Size = "plot", QuestType = questType, Doors = true };
 
         // Append hidden branch rooms after normal rooms, preserving existing IDs and normal prop-roll order.
         var roomOf = new Dictionary<string, Room>();

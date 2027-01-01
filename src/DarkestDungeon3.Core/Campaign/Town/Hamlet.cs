@@ -27,7 +27,7 @@ public sealed class Hamlet
     /// <summary>A brand-new estate: DD1 starts you with two heroes, some gold, and the Ruins open.</summary>
     public static Estate NewEstate(int seed, Dd1Campaign dd1, Buildings buildings, IHeroCatalog catalog, CampingSkills camping = null)
     {
-        var estate = new Estate { Seed = seed, RegionLayoutVersion = CampaignRegions.LayoutVersion, LairPlan = LairLine.Version };
+        var estate = new Estate { Seed = seed, RegionLayoutVersion = CampaignRegions.LayoutVersion, LairPlan = LairLine.Version, HelpCards = true };
         CampaignJournal.Initialize(estate);
         // DD1's new game (scripts/starting_save): the opening's wallet (heirlooms, no gold) and heroes.
         var start = dd1.Install != null ? StartingSave.Load(dd1.Install) : null;

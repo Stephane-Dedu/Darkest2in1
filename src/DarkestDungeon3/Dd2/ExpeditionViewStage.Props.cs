@@ -29,7 +29,7 @@ internal sealed partial class ExpeditionViewStage
     private const float ShadowAboveGround = .03f;
     // The line round a thing the party can use: how wide, and how far behind the thing it is drawn. An altar is deep and has a
     // hole in it, and the line of its arms must not show before the dark in there.
-    private const float RimWidth = .026f, RimBehind = 1.014f, RimBehindAltar = 1.040f, RimBreath = 2.6f;
+    private const float RimWidth = .026f, RimBehind = 1.014f, RimBehindAltar = 1.040f, RimBreath = 2.6f, RimFarOff = .46f;
 
     private sealed class PropShape
     {
@@ -323,7 +323,11 @@ internal sealed partial class ExpeditionViewStage
             }
             if (altar) DrawHalo(stand, space, cam);
             if (prop.Shape.Blaze is { } blaze) DrawBlaze(stand, blaze, space, cam);
-            if (cam == PartyCamera && InReach(stand) && !Closing) DrawRim(stand, prop.Shape, space, cam, pointedAt);
+            if (cam == PartyCamera && !Closing)
+            {
+                if (InReach(stand)) DrawRim(stand, prop.Shape, space, cam, pointedAt ? 1f : .62f + .22f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / RimBreath));
+                else if (InSight(stand)) DrawRim(stand, prop.Shape, space, cam, RimFarOff);
+            }
 
             void Draw(Mesh mesh, Material paint, int part, MaterialPropertyBlock block) => Graphics.DrawMesh(mesh, pose, paint, Layer,
                 cam, part, block, ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
@@ -341,12 +345,21 @@ internal sealed partial class ExpeditionViewStage
         return exp.Map.Corridor(exp.CorridorId).Tiles[stand.Spot] is { Resolved: false, Content: HallContent.Curio or HallContent.Trap };
     }
 
+    /// <summary>A curio further down the hall that nobody has touched: DD2's places are full of shelves, books and chests, and only these
+    /// can be opened.</summary>
+    private static bool InSight(in SceneStand stand)
+    {
+        var driver = Driver.Instance;
+        return !stand.Used && stand.Spot >= 0 && driver?.Expedition is { InRoom: false, Camp: null } exp && driver.Phase == Phase.Crawling
+            && stand.Spot < exp.Map.Corridor(exp.CorridorId).Tiles.Count
+            && exp.Map.Corridor(exp.CorridorId).Tiles[stand.Spot] is { Resolved: false, Content: HallContent.Curio };
+    }
+
     /// <summary>A line of light round an object, as DD1 has round a curio within reach: the object again in one colour, moved
     /// a little to all sides and pushed back along the line of sight, so that only its edge looks out from behind it.</summary>
-    private void DrawRim(in SceneStand stand, PropShape shape, Matrix4x4 space, Camera cam, bool pointedAt)
+    private void DrawRim(in SceneStand stand, PropShape shape, Matrix4x4 space, Camera cam, float breath)
     {
         if (shape.Data.Solid.Length == 0) return;
-        float breath = pointedAt ? 1f : .62f + .22f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / RimBreath);
         bool trap = PropIndex.TryGet(stand.Name, out var kind) && kind.Kind == ScenePropIndex.Kind.Trap;
         _propLine.SetColor("_BaseColor", (trap ? new Color(1f, .36f, .2f) : new Color(1f, .84f, .5f)) * breath);
         var eye = cam.transform.position;

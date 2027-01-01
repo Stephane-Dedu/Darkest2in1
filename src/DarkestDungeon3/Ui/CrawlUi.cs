@@ -34,6 +34,8 @@ internal sealed partial class CrawlUi
 
     /// <summary>Something on the page is closed by Escape, or the camera is with a hero: the key is not for the pause menu.</summary>
     internal bool EscapeTaken => _sheetHeroId != null || _quest.Asking || IsClosingUp;
+    /// <summary>The player is in the middle of something: no help card now.</summary>
+    internal bool IsBusy => EscapeTaken || _work != null || _curioPanel != null;
 
     private static Session S => Session.Current;
     private static Driver D => Driver.Instance;
@@ -71,6 +73,7 @@ internal sealed partial class CrawlUi
         var mouse = Event.current.mousePosition;
         bool scene = _curioPanel == null && _sheetHeroId == null && !_quest.Under(mouse) && (D.Expedition?.Quest?.TorchBurns == false || !_torch.Under(mouse));
         DrawScene(crawl, exp, zone, doorInput: scene, partyScene: partyScene);
+        if (scene) TouchSign(crawl, exp);
         float partyAlpha = view != null ? view.PartyVisibility(exp) * view.Marks(exp) : 1f;
         if (partyScene == null) DrawModels(partyAlpha);
         if (view != null && view.Outgoing(exp, out float opacity) is { } outgoing && opacity > 0f)
@@ -96,6 +99,7 @@ internal sealed partial class CrawlUi
             DrawHeroes(exp, partyInScene: partyScene != null);
             DrawTalk(exp, partyScene != null);
             DrawNumbers(exp, partyScene != null);
+            if (scene) DrawSign(crawl, exp);
             GUI.color = original;
         }
         float fade = Mathf.Max(D.FadeAlpha, view?.Shade ?? 0f);
@@ -503,6 +507,7 @@ internal sealed partial class CrawlUi
             var area = new Rect(x - 110, Feet - 315, 220, 330);
             if (texture != null) GUI.DrawTexture(area, texture, ScaleMode.ScaleToFit);
             else { Gui.Fill(area, new Color(0.07f, 0.06f, 0.08f, 0.9f)); Gui.Text(area, "Faded Memory", 26, Gui.Dd1Name, TextAnchor.MiddleCenter); }
+            if (hoverable) WithinReach(area);
             if (hoverable && area.Contains(Event.current.mousePosition))
             {
                 Gui.Tip("Faded Memory\nA remnant of another age. Its horrors have not forgotten you.");
@@ -515,6 +520,7 @@ internal sealed partial class CrawlUi
         if (kind == "curios" && partyView != null &&
             partyView.CurioAt(tile, id, used, hoverable, Event.current.mousePosition, out var worldHit, out var worldArea))
         {
+            if (hoverable && !used) WithinReach(worldArea);
             if (worldHit) InteractWithPainting(worldArea);
             return;
         }
@@ -523,6 +529,7 @@ internal sealed partial class CrawlUi
             var placement = painting.At(feet.x, feet.y);
             var area = new Rect(placement.Left, placement.Top, placement.Width, placement.Height);
             bool hover = hoverable && !used && placement.Hit(Event.current.mousePosition.x, Event.current.mousePosition.y);
+            if (hoverable && !used) WithinReach(area);
             if (hover) InteractWithPainting(area);
             var colour = GUI.color;
             if (hover) GUI.color = colour * new Color(1.15f, 1.11f, 1.03f, 1f);
@@ -541,6 +548,7 @@ internal sealed partial class CrawlUi
             if (hoverable && !used && closed != null)
             {
                 var area = closed.RectAt(feet);
+                WithinReach(area);
                 if (hover && Gui.Hotspot(area)) CurioClicked = true;
                 if (hover && Drag.Drop<PackStack>(area, out var dropped)) CurioDrop = dropped.Key;
             }
@@ -580,13 +588,16 @@ internal sealed partial class CrawlUi
         GUI.DrawTexture(ir, tex, ScaleMode.ScaleToFit);
     }
 
-    private const float PropX = 1040;
+    private const float PropX = SceneStands.CurioAt;
 
     /// <summary>The object on the party's square, which the place draws: click a curio or drop something on it, click a
     /// spotted trap to disarm it (DD1).</summary>
     private static void PointAt(ExpeditionViewStage place, string kind, int spot, bool open)
     {
-        if (!open || kind == "obstacles" || !place.PropAt(spot, Event.current.mousePosition, out var area)) return;
+        if (!open || kind == "obstacles") return;
+        bool pointed = place.PropAt(spot, Event.current.mousePosition, out var area);
+        if (kind == "curios" && area.width > 0f) WithinReach(area);
+        if (!pointed) return;
         if (kind == "curios") InteractWithPainting(area);
         else
         {

@@ -69,6 +69,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - the Hamlet's pages: `page=<building>|hero[,<class or place in the roster>[,<skill>:<level>…]]` opens one with that hero on it, trained so far (`page=guild,vestal`)
 - on the road: `sheet=<place in the party>` opens that hero's page. `SLOWUI=<ms>` before a run tells of every pass of a page that takes longer
 - pages: `click=x,y`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
+  `press=w` presses a key of the input system for a picture (walking and DD1's W; `key=` is for the pages). DD1's help cards stay away unless `HELP=1` stands before the run.
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)
 - fights: `fight[=seconds]`, `fightend`; `battles` before `go`: what the mod itself asks DD2 for is fought, by the enemies it asks for;
   `foedo=index,DD1's skill[,hero]`, `foehurt=index`, `foedies=index`: DD2 tells of a foe's deed, a blow it takes, its end (what `DrawnFoes` shows); heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
@@ -94,7 +95,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   lies in the save folder (`home` starts a new one), `harm=<x>` says how hard the pretended fights are. 3D things need `live` before a click and `live=0` after it.
 - a sensible pretend player: `THRIFT=1` before `bot=` makes it choose rested heroes, fitting quests, provisions, houses, smith, Guild and trinkets; `LEDGER=1` prints one line
   a mission for a spreadsheet: week, region, type, length, difficulty, story, result, rooms, hall squares, battles there and fought, seconds walked, gold found, in gems and as reward,
-  heirlooms found and as reward, trinkets, stress, deaths, gold before spending, spent, on what, gold after, trinkets stored, roster, mean and highest resolve, regions' experience
+  heirlooms found and as reward, trinkets, stress, deaths, gold before spending, spent, on what, gold after, trinkets stored, roster, mean and highest resolve, regions' experience, torches used and left, mean and lowest light, squares stepped on
 
 `memory[=lines]` prints what the pictures would take on the graphics card, the largest first. `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
 

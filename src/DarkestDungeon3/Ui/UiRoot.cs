@@ -1,4 +1,5 @@
 using Assets.Code.Game;
+using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
@@ -12,7 +13,7 @@ internal sealed class UiRoot : MonoBehaviour
     private static bool _modal;
 
     /// <summary>A scroll, a sheet or a question waits for its answer (keys shouldn't walk the party).</summary>
-    public static bool ModalOpen { get => _modal || AskBox.Open || PauseMenu.Up; set => _modal = value; }
+    public static bool ModalOpen { get => _modal || AskBox.Open || HelpPage.Open || PauseMenu.Up; set => _modal = value; }
 
     private readonly HamletUi _hamlet = new();
     private readonly EmbarkUi _embark = new();
@@ -40,7 +41,7 @@ internal sealed class UiRoot : MonoBehaviour
     private void Update()
     {
         PageTurn.Advance(Time.unscaledDeltaTime);
-        PauseMenu.Update(free: !_crawl.EscapeTaken && !AskBox.Open && !Drag.Active && !PageTurn.Leaving && !CinematicPlayer.Active);
+        PauseMenu.Update(free: !_crawl.EscapeTaken && !AskBox.Open && !HelpPage.Open && !Drag.Active && !PageTurn.Leaving && !CinematicPlayer.Active);
     }
 
     /// <summary>The page on screen. The dungeon and its battles are one: a battle begins and ends where the party stands,
@@ -112,6 +113,12 @@ internal sealed class UiRoot : MonoBehaviour
         if (PauseMenu.Up && Event.current.type != EventType.Repaint)
         {
             PauseMenu.Draw();
+            ButtonSounds.End();
+            return;
+        }
+        if (HelpPage.Open && Event.current.type != EventType.Repaint)
+        {
+            HelpPage.Draw();
             ButtonSounds.End();
             return;
         }
@@ -216,8 +223,14 @@ internal sealed class UiRoot : MonoBehaviour
             // One bad frame must not kill the UI for good.
             Plugin.Log.LogError(e);
         }
-        Subtitles.Draw(d, _embarking, quiet: _crawl.IsClosingUp);
+        Help(d);
+        Subtitles.Draw(d, _embarking, quiet: _crawl.IsClosingUp || d.Phase == Phase.Hamlet && !_embarking && _hamlet.OptionsOpen);
         Drag.Overlay();
+        if (HelpPage.Open)
+        {
+            Gui.ForgetTip();
+            HelpPage.Draw();
+        }
         if (AskBox.Open)
         {
             Gui.ForgetTip();
@@ -233,6 +246,24 @@ internal sealed class UiRoot : MonoBehaviour
         if (PageTurn.Dark > 0f && Event.current.type == EventType.Repaint)
             Gui.Fill(Gui.WholeWindow, new Color(0, 0, 0, PageTurn.Dark));
         DrawSaveFailure(d);
+    }
+
+    /// <summary>DD1's help cards: the page on screen says what is going on, H leafs through what belongs to it.</summary>
+    private void Help(Driver d)
+    {
+        if (PageTurn.Leaving || PageTurn.Dark > .01f) return;
+        if (d.Phase == Phase.Hamlet && !d.OpeningDue)
+        {
+            if (_embarking) HelpPage.Offer(new[] { _embark.Provisioning ? "supplies" : "questparty" });
+            else if (HamletStage.Instance?.Ready == true) HelpPage.Offer(HelpCards.InTown(Session.Current.Save.Estate, _hamlet.OpenHouse));
+            HelpPage.Leaf(_embarking ? HelpCards.Quest : HelpCards.Town);
+        }
+        else if (d.Phase == Phase.Crawling && !d.Arriving && d.Crawl != null && d.Expedition is { } exp && !d.FightComing && !_crawl.IsBusy)
+        {
+            var road = HelpPage.Road(d.Crawl, exp);
+            HelpPage.Offer(HelpCards.OnTheRoad(road), over: road.Spoils || road.Camp);
+            HelpPage.Leaf(HelpCards.Road);
+        }
     }
 
     private static void DrawSaveFailure(Driver driver)

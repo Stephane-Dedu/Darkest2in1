@@ -583,7 +583,10 @@ internal sealed partial class Driver : MonoBehaviour
             }
             bool rightNow = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
             bool leftNow = kb != null && (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame);
-            bool up = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
+            bool touch = kb != null && kb.wKey.wasPressedThisFrame;
+            if (Ui.CrawlUi.Reading) return;   // the keys are the curio's
+            if (touch && Crawl.CurioHere != null && Touch()) return;
+            bool up = touch || kb != null && kb.upArrowKey.wasPressedThisFrame;
             bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame);
             Vector2 dir = rightNow ? Vector2.right
                 : (leftNow ? Vector2.left : (up ? Vector2.down : (down ? Vector2.up : Vector2.zero)));
@@ -612,11 +615,31 @@ internal sealed partial class Driver : MonoBehaviour
         }
         else if (!(Time.unscaledTime - LastStepTime < SecondsPerSquare))
         {
+            if (kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) && Touch()) return;
             int intent = !_comingFight.HasValue ? (right ^ left ? (right ? 1 : -1) : 0) : 0;
             if (intent != 0 || _comingFight.HasValue) StopWalking();
             else if (IsWalking) intent = RouteIntent();
             AdvanceWalk(intent, Time.unscaledDeltaTime, view?.RunningIn ?? 0f);
         }
+    }
+
+    /// <summary>DD1's key for what is before the party, W or the up arrow: a curio's page opens, a hero goes to a trap that was spotted,
+    /// or the party enters the door it stands at.</summary>
+    private bool Touch()
+    {
+        if (_comingFight.HasValue || Crawl.IsBlocked) return false;
+        bool trap = Crawl.CurrentTile is { Content: Core.Dungeon.HallContent.Trap, Resolved: false, Scouted: true };
+        if (Crawl.CurioHere != null || trap)
+        {
+            StopWalking();
+            _pace = 0f;
+            Ui.CrawlUi.Touch(trap);
+            return true;
+        }
+        if (Expedition.InRoom) return false;
+        if (Crawl.CanEnterSecretRoom) { StopWalking(); _pace = 0f; EnterSecretRoom(); return true; }
+        int ahead = Expedition.HeadingRoomId;
+        return EnterDoor(ahead) || EnterDoor(Crawl.CurrentCorridor.Other(ahead));
     }
 
     private int _mouseWalk;
@@ -1235,7 +1258,7 @@ internal sealed partial class Driver : MonoBehaviour
 
     private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
     {
-        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing && !BeyondOpens && Time.unscaledTime >= _fightNotBefore)
+        if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing && !BeyondOpens && Time.unscaledTime >= _fightNotBefore && !Explained(kind))
         {
             StartFight(kind, heroesSurprised, monstersSurprised);
             return;
@@ -1251,12 +1274,15 @@ internal sealed partial class Driver : MonoBehaviour
     private bool BeyondOpens => ExpeditionViewStage.Instance?.BeyondOpens(this) == true;
     private const float BeyondPatience = 10f;
 
+    /// <summary>The first fight of a campaign waits until its help card has been read.</summary>
+    private static bool Explained(FightKind kind) => Ui.HelpPage.Holds("combat");
+
     private void StartComingFight()
     {
         if (_comingFight is not { } coming) return;
         float waited = Time.unscaledTime - coming.Since;
         if (Time.unscaledTime < _fightNotBefore || !PartyStands && waited < RunOutPatience || StarsComing && waited < StarPatience || BeyondOpens && waited < BeyondPatience
-            || !CombatAssetPrewarm.Ready && waited < _fightPatience)
+            || !CombatAssetPrewarm.Ready && waited < _fightPatience || Explained(coming.Kind))
         {
             Gui.HoldAnnouncement();
             return;

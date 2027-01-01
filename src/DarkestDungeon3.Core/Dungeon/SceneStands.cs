@@ -152,9 +152,13 @@ public readonly struct SceneStand : IEquatable<SceneStand>
 /// </summary>
 public static class SceneStands
 {
-    // On the screen, in points at the depth of the party's line: a hall's curio right before the first hero, a room's
-    // further off, toward the middle of its free side. Nothing reaches further left than the first hero's shoulder.
-    private const float BeforeTheParty = 1040f, InTheRoom = 1180f, Shoulder = 905f, PointsPerUnit = 100f;
+    // On the screen, in points at the depth of the party's line: what blocks a hall right before the first hero, a curio a little
+    // further on, clear of a broad one with a shield, a room's toward the middle of its free side. Nothing reaches further left than
+    // the first hero's shoulder.
+    private const float BeforeTheParty = 1040f, InTheRoom = 1180f, Shoulder = 905f, CurioFree = 965f, PointsPerUnit = 100f;
+
+    /// <summary>Where a hall's curio stands while the party is in the middle of its square.</summary>
+    public const float CurioAt = 1100f;
 
     // An altar of the past stands further off and further back: the old boss rises before it, and it is seen over him.
     private const float AltarAt = 1400f, AltarBehind = 1.5f;
@@ -252,15 +256,16 @@ public static class SceneStands
             };
             if (name == null) continue;
             bool used = tile.Content == HallContent.Trap ? tile.Sprung || unseen : tile.Resolved;
-            Add(into, props, look.Place, mirrored, i, name, used, look.Place.ViewX(i, hall.Tiles.Count, reverse, 0f), BeforeTheParty);
+            Add(into, props, look.Place, mirrored, i, name, used, look.Place.ViewX(i, hall.Tiles.Count, reverse, 0f),
+                tile.Content == HallContent.Curio ? CurioAt : BeforeTheParty, free: tile.Content == HallContent.Curio ? CurioFree : Shoulder);
         }
     }
 
     private static void Add(List<SceneStand> into, ScenePropIndex props, ExpeditionViewPack.Scene place, bool mirrored, int spot,
-        string name, bool used, float square, float point, float? behind = null)
+        string name, bool used, float square, float point, float? behind = null, float free = Shoulder)
     {
         if (!props.TryGet(name, out var size)) return;
-        point = Math.Max(point, Shoulder - size.Left * PointsPerUnit);
+        point = Math.Max(point, free - size.Left * PointsPerUnit);
         // A curio stands behind the party's line, so that the heroes pass before it; what blocks the way stands across it.
         float z = size.Kind switch
         {

@@ -301,10 +301,11 @@ public class CrawlTests
                 var (crawl, party) = NewCrawl("weald", "short", "explore", seed, food: food);
                 crawl.Begin();
                 var map = crawl.State.Map;
-                var c = map.Corridors.FirstOrDefault(k => k.RoomA == map.EntranceRoomId && k.Tiles[0].Content == HallContent.Hunger);
+                var c = map.Corridors.FirstOrDefault(k => k.RoomA == map.EntranceRoomId && k.Tiles[1].Content == HallContent.Hunger);
                 if (c == null) break;
                 crawl.State.HungerRest = 0;                   // it has been a while since the last meal
-                Assert.Contains(crawl.Travel(c.RoomB), e => e.Type == CrawlEventType.Hunger);
+                Assert.DoesNotContain(crawl.Travel(c.RoomB), e => e.Type == CrawlEventType.Hunger);
+                Assert.Contains(crawl.Step(forward: true), e => e.Type == CrawlEventType.Hunger);
                 Assert.True(crawl.State.Hungry);
                 Assert.False(crawl.CanNavigate);              // DD1 stops here until the player has chosen
                 Assert.Equal(food > 0, crawl.CanEat);

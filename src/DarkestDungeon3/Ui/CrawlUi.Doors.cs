@@ -157,12 +157,15 @@ internal sealed partial class CrawlUi
             }
             if (input && crawl.CanEnterDoor(room))
             {
-                Gui.Fill(new Rect(x - 108f, labelY, 216f, 34f), new Color(0f, 0f, 0f, 0.78f));
-                Gui.Text(new Rect(x - 130f, labelY, 260f, 34f), ahead ? "Enter room" : "Return to room", 22f, hover
+                string label = ahead ? "Enter room" : "Return to room";
+                float words = ExpeditionSkin.Width(label, 22f, heading: true), wide = words + 56f;
+                Gui.Fill(new Rect(x - wide / 2f, labelY, wide, 34f), new Color(0f, 0f, 0f, 0.78f));
+                Gui.KeyCap(new Rect(x - wide / 2f + 6f, labelY + 5f, 24f, 24f), TouchKey);
+                Gui.Text(new Rect(x - wide / 2f + 34f, labelY, words + 16f, 34f), label, 22f, hover
                     ? Gui.Gold : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
             }
             if (input && !D.DoorTransitioning && hit.Contains(Event.current.mousePosition))
-                Gui.Tip(enabled ? "Click the passage to enter this room." : "Approach this passage to enter the room.");
+                Gui.Tip(enabled ? $"Click the passage, or press {TouchKey}, to enter this room." : "Approach this passage to enter the room.");
             if (enabled && Gui.Hotspot(hit)) D.EnterDoor(room);
         }
     }

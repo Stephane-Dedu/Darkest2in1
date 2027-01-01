@@ -92,6 +92,66 @@ public class MapGeneratorTests
         }
     }
 
+    /// <summary>DD1's own maps begin and end every hall with an empty square before the door and have about its spacing of squares between
+    /// them. So does ours: the party never comes in onto something, and what a mission's halls hold has room.</summary>
+    [Fact]
+    public void EveryHallHasDd1sLengthAndAFreeSquareAtEachDoor()
+    {
+        foreach (var p in MapGenTable.Load(Dd1.MapGenerator).All)
+        {
+            var props = ZoneProps.Load(Dd1.ZoneProps(p.Dungeon));
+            double squares = 0, halls = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var map = MapGenerator.Generate(p, seed, props);
+                Assert.True(map.Doors);
+                foreach (var hall in map.Corridors)
+                {
+                    Assert.Equal(HallContent.Empty, hall.Tiles[0].Content);
+                    Assert.Equal(HallContent.Empty, hall.Tiles[^1].Content);
+                    Assert.InRange(hall.Tiles.Count - 2, 1, p.Spacing + 2 * p.NudgeSpan.Max);
+                    Assert.Equal(hall.Tiles.Count - 2, map.Inner(hall).Count());
+                }
+                squares += map.AllTiles.Count();
+                halls += map.Corridors.Count;
+            }
+            Assert.InRange(squares / halls, p.Spacing + 1.7, p.Spacing + 2.5);
+        }
+    }
+
+    [Fact]
+    public void OurHallsAreAsLongAsThoseOfDd1sFirstMap()
+    {
+        var own = PlotMap.Load(Dd1, "tutorial_crypts", "crypts", "explore", 1, ZoneProps.Load(Dd1.ZoneProps("crypts")));
+        Assert.True(own.Doors);
+        Assert.All(own.Corridors, hall => Assert.Equal((HallContent.Empty, HallContent.Empty), (hall.Tiles[0].Content, hall.Tiles[^1].Content)));
+        var p = MapGenTable.Load(Dd1.MapGenerator).Find("crypts", "short", "explore");
+        double ours = Enumerable.Range(0, 50).SelectMany(seed => MapGenerator.Generate(p, seed).Corridors).Average(c => c.Tiles.Count);
+        Assert.InRange(ours - own.Corridors.Average(c => c.Tiles.Count), -.5, .5);
+    }
+
+    /// <summary>A map now and then has fewer halls than DD1 asks for, and the last curio finds no square. No fight is ever lost,
+    /// and no more than one curio in a hundred.</summary>
+    [Fact]
+    public void WhatAMissionsHallsShallHoldFindsASquareAndCuriosStandApart()
+    {
+        foreach (var p in MapGenTable.Load(Dd1.MapGenerator).All.Where(p => p.Size != "long"))
+        {
+            var props = ZoneProps.Load(Dd1.ZoneProps(p.Dungeon));
+            double wanted = 0, laid = 0, pairs = 0;
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var map = MapGenerator.Generate(p, seed, props);
+                Assert.InRange(map.AllTiles.Count(t => t.Content == HallContent.Battle), p.HallBattle.Min, p.HallBattle.Max);
+                wanted += (p.HallCurio.Min + p.HallCurio.Max) / 2.0;
+                laid += map.AllTiles.Count(t => t.Content == HallContent.Curio);
+                pairs += map.Corridors.Sum(c => c.Tiles.Skip(1).Zip(c.Tiles, (x, y) => x.Content == HallContent.Curio && y.Content == x.Content ? 1 : 0).Sum());
+            }
+            Assert.True(laid > wanted * .96, $"{p}: {laid} of {wanted} curios");
+            if (p.QuestType == "explore") Assert.True(pairs < 15, $"{p}: {pairs} pairs of curios side by side in a hundred maps");
+        }
+    }
+
     [Fact]
     public void SameSeedSameMap()
     {

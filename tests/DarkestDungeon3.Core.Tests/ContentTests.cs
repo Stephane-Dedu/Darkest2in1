@@ -88,9 +88,11 @@ public class ContentTests
             var party = new FakeParty("a", "b", "c", "d");
             var crawl = new Crawl(state, CrawlRules.FromDd1(Dd1.Rules), party, Content);
             crawl.Begin();
-            var c = map.Corridors.FirstOrDefault(k => k.RoomA == map.EntranceRoomId && k.Tiles[0].Content == HallContent.Curio);
+            var c = map.Corridors.FirstOrDefault(k => k.RoomA == map.EntranceRoomId && k.Tiles[1].Content == HallContent.Curio);
             if (c == null) continue;
             crawl.Travel(c.RoomB);
+            Assert.Null(crawl.CurioHere);   // the square before the door is free
+            crawl.Step(forward: true);
             Assert.NotNull(crawl.CurioHere);
             var report = crawl.InteractCurio("a", null, out var overflow);
             _out.WriteLine($"seed {seed}: {report.CurioId} → {report.OutcomeType}: {report.Text} {string.Join(", ", report.Loot)}");

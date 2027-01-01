@@ -14406,3 +14406,15 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - **Hamlet**: "Reset view" and "Retry scenery" show only when the view was moved or the scenery failed. "Regions" is called "Options" and has a row "A living town" for the camera's motion.
 - **Low light**: DD1 shades its monsters down to .4 and no further. Two veils now, a dark one before the place and a thinner one before the figures (`TorchDark.VeilOnScene`, `VeilOnFigures`). Seen at light 44 with four monsters.
 - Core 2,243 of 2,243, Ui 278 of 279 (`where.exe`), 134 patch classes under Mono (16 it cannot try). Not installed.
+
+## 1 January 2027 · Halls of DD1's length, curios that say so, DD1's help cards (branch claude/bosses-3d)
+
+- **Halls.** How long is a generated hall of DD1's? No raid save with one is at hand, but three things fit together: on its own maps the rooms stand seven apart with six squares between, the first and last always empty; the icons of its map page are 24 for a square and 64 for a room, so at 24 a step a hall of six shows four squares and hides two under the rooms; and its wiki speaks of halls of one to eight squares, which is `spacing` 4 with a nudge of up to 2 at both ends, doors not counted. So: `spacing` squares plus one before each door (`MapGenerator.DoorSquares`, `DungeonMap.Doors`, `Inner`).
+- Measured over 9,600 maps, before and after: squares that hold something 67 % (Foetor 95) and now 44 to 63 % (Foetor 62 to 86); pairs of curios side by side 2.5 to 2.9 a map, now none (a long quest in the Foetor 1.8); traps on the square behind a door a third, now none. In the Foetor half of what DD1 asks for had found no square, now all does.
+- **Light**: a hall costs 36 as in DD1, a short quest about 360. That is what DD1's shop is made for (18 torches for a short quest, 24, 36). The robot played six weeks with it, mean light 59 to 67, 6 to 8 torches for a short quest, 14 and 15 for a medium one; no party lost, no stop.
+- Something that comes after the party has passed (`WalkedHall`) never lies before a door.
+- **Curios in plain sight** (`CrawlUi.Reach.cs`): name and key over the thing, drawn after the heroes, its click taken before them. `SceneStands.CurioAt` 1100 instead of 1040, never further left than 965. The rim of light (`DrawRim`) at .46 for untouched curios further down the hall.
+- **Help cards** (Core `HelpCards`, page `HelpPage`): pages say what is going on, the first unread card of it comes once the moment has lasted .8 s and the last one is 4 s ago (9 in town). `Driver.Explained` holds the first fight. `Dd1Format.Coloured` turns DD1's colour marks into the page's.
+- The options of the Hamlet have a row for them; subtitles stay away while the options are open.
+- New in the stand-in: `press=`, `HELP=1`, and the robot's ledger has torches and light.
+- Core 2,287 of 2,287, Ui 278 of 279 (`where.exe`), 134 patch classes under Mono (16 it cannot try). Not installed.

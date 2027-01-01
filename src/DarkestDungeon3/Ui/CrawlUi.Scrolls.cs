@@ -72,6 +72,7 @@ internal sealed partial class CrawlUi
 
     private void DrawPrompt(Crawl crawl, ExpeditionState exp)
     {
+        Reading = false;
         if (exp.Camp != null) return;
         var tile = crawl.CurrentTile;
         string curio = crawl.CurioHere;
@@ -84,6 +85,7 @@ internal sealed partial class CrawlUi
         CurioClicked = false;
         CurioDrop = null;
         if (_curioPanel != here) curio = null;   // DD1: a curio waits until it is clicked
+        Reading = curio != null;
         if (curio == null && !obstacle && !trap && !battleStuck) return;
 
         using var _ = _entrance.Enter((curio ?? tile?.ContentId ?? "fight") + here, "/ui/dungeon/prop_interaction");
@@ -110,20 +112,20 @@ internal sealed partial class CrawlUi
         if (curio == FadedMemory.CurioId)
         {
             page.Say("A remnant of another age. Its horrors have not forgotten you. Enter the memory and face the horror within.");
-            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Confront the past.")) { _curioPanel = null; D.Investigate(D.SelectedHeroId, null); return; }
-            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Leave it")) _curioPanel = null;
+            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Confront the past.") || Pressed(lay: true)) { _curioPanel = null; D.Investigate(D.SelectedHeroId, null); return; }
+            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Leave it") || Pressed(lay: false)) _curioPanel = null;
             return;
         }
         if (curio == Altar.CurioId)
         {
             page.Say("The dial on its face has stopped. The sand in its glass falls and never runs out. Somebody waits on the other side. Lay a hand on the stone, and the past is here.");
-            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Touch it", tip: $"{SelectedName} will do it, and whoever the altar holds will stand before the party.\nNobody can camp here as long as it waits."))
+            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Touch it", tip: $"{SelectedName} will do it, and whoever the altar holds will stand before the party.\nNobody can camp here as long as it waits.") || Pressed(lay: true))
             {
                 _curioPanel = null;
                 Investigate(D.SelectedHeroId, null);
                 return;
             }
-            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Not yet")) _curioPanel = null;
+            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Not yet") || Pressed(lay: false)) _curioPanel = null;
             return;
         }
         bool quest = crawl.QuestItemNeededHere != null;
@@ -132,13 +134,13 @@ internal sealed partial class CrawlUi
         page.Say(what ?? $"{SelectedName} will investigate.");
         string how = CurioWords("str_curio_tooltip_investigate_" + curio, "Investigate")
             + $"\n{SelectedName} will do it. Select another hero to send them instead.";
-        if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", CurioWords("str_curio_tooltip_investigate_controller", "Investigate"), tip: how))
+        if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", CurioWords("str_curio_tooltip_investigate_controller", "Investigate"), tip: how + "\nEnter does the same.") || Pressed(lay: true))
         {
             _curioPanel = null;
             Investigate(D.SelectedHeroId, null);
             return;
         }
-        if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", CurioWords("curio_tooltip_pass", "Ignore"))) { _curioPanel = null; return; }
+        if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", CurioWords("curio_tooltip_pass", "Ignore")) || Pressed(lay: false)) { _curioPanel = null; return; }
 
         // DD1's item slot: drag any item from the inventory into it (or onto the curio). The right item does
         // something (a key on a locked chest); any other has no effect and stays in the pack.

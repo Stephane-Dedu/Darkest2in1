@@ -12,8 +12,9 @@ namespace DarkestDungeon3.Ui;
 /// <summary>DD1 minimap drawing and pointer handling, shared by the raid screen and headless input tests.</summary>
 internal sealed class CrawlMapUi
 {
-    private const float MapUnit = 40;
-    private static Vector2 Pos(int x, int y) => new(x * MapUnit, y * MapUnit);
+    // DD1's squares are 24 wide and touch; those before the doors lie half under the rooms, which are 64 wide.
+    private static float Unit(DungeonMap map) => map.Doors ? 24f : 40f;
+    private static Vector2 Pos(DungeonMap map, int x, int y) => new(x * Unit(map), y * Unit(map));
 
     private Vector2 _mapPan, _mapPress;
     private bool _mapDragging, _mapPressed;
@@ -80,7 +81,7 @@ internal sealed class CrawlMapUi
             _mapPressed = _mapDragging = false;
         }
         Vector2 here;
-        if (exp.InRoom) here = Pos(map.Room(exp.RoomId).X, map.Room(exp.RoomId).Y);
+        if (exp.InRoom) here = Pos(map, map.Room(exp.RoomId).X, map.Room(exp.RoomId).Y);
         else
         {
             var t = map.Corridor(exp.CorridorId).Tiles[exp.TileIndex];
@@ -165,7 +166,7 @@ internal sealed class CrawlMapUi
         {
             bool seen = Known(room), known = seen || visitedNear.Contains(room.Id);
             if (!known) continue;
-            var p = Pos(room.X, room.Y) * _zoom + offset;
+            var p = Pos(map, room.X, room.Y) * _zoom + offset;
             var r = new Rect(p.x - 32 * _zoom, p.y - 32 * _zoom, 64 * _zoom, 64 * _zoom);
             string icon = seen ? RoomIcon(map, room) : "room_unknown";
             Icon(r, Art.MapIcon(icon) ?? Texture2D.whiteTexture, _reveal.Glow(room, now));
@@ -213,16 +214,16 @@ internal sealed class CrawlMapUi
     private static string Label(string name, string fallback) => Dd1Text.Get("miscellaneous", "str_map_" + name + "_tooltip") ?? fallback;
     private static string Append(string text, string extra) => string.IsNullOrEmpty(text) ? extra : text + "\n" + extra;
 
-    /// <summary>Plot maps keep DD1's square positions and turns; generated halls fit between the room icons.</summary>
+    /// <summary>A hall's squares lie where they are, with a plot map's turns. The short halls of older dungeons fit between the room icons.</summary>
     private static Vector2 HallPos(DungeonMap map, Corridor c, int index)
     {
-        if (map.Size == "plot")
+        if (map.Doors || map.Size == "plot")
         {
             var tile = c.Tiles[index];
-            return Pos(tile.X, tile.Y);
+            return Pos(map, tile.X, tile.Y);
         }
-        var a = Pos(map.Room(c.RoomA).X, map.Room(c.RoomA).Y);
-        var b = Pos(map.Room(c.RoomB).X, map.Room(c.RoomB).Y);
+        var a = Pos(map, map.Room(c.RoomA).X, map.Room(c.RoomA).Y);
+        var b = Pos(map, map.Room(c.RoomB).X, map.Room(c.RoomB).Y);
         var dir = (b - a).normalized;
         var start = a + dir * 32f;
         var end = b - dir * 32f;

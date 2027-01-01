@@ -145,7 +145,9 @@ public class SceneStandsTests
             Props.TryGet(stand.Name, out var size);
             float party = place.ViewX(stand.Spot, 3, false, 0f);
             float left = place.AnchorX + (stand.X + size.Left - party) * 1920f / place.Width;
-            Assert.InRange(left, 900f, 960f);
+            // What blocks the way begins at his shoulder, a curio beyond a broad one's shield.
+            if (size.Kind == ScenePropIndex.Kind.Block) Assert.InRange(left, 900f, 960f);
+            else Assert.InRange(left, 960f, 1060f);
             // And no curio stands in the way the heroes walk.
             if (size.Kind != ScenePropIndex.Kind.Block) Assert.True(stand.Z + size.Near > .2f);
         }
