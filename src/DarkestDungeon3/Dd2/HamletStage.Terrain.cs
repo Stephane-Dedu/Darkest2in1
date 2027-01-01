@@ -120,8 +120,6 @@ internal sealed partial class HamletStage
         if (privatePaving!=null) SetPaintTexture(paving,privatePaving);
         Grade(_groundMaterial,privateEarth!=null?HamletPalette.EarthDetail:HamletPalette.Soil,privateEarth==null&&soilLoaded,1024);
         Grade(rock,privateRock!=null?HamletTownscape.CliffPaint:HamletPalette.Rock,privateRock==null&&rockLoaded,2048);
-        if (Environment.GetCommandLineArgs().Contains("-dd3-hamlet3d-preview"))
-            Plugin.Log.LogInfo($"[hamlet 3d] cliff paint: {(privateRock!=null?"whole tile / Repeat / square UV":"native atlas crop / Mirror / native aspect")}");
         Grade(paving,privatePaving!=null?HamletPalette.CobbleDetail:HamletPalette.Paving,privatePaving==null,1024);
         Grade(stone,HamletPalette.Masonry);
         // Stairs need a floor tile, not the loose rubble at the bottom of a wall panel.
@@ -138,8 +136,6 @@ internal sealed partial class HamletStage
             grass=PaintCopy(privateTurf,HamletPalette.TurfDetail,false,1024);
         else if (_grassAsset.Status==AsyncOperationStatus.Succeeded && BaseTexture(_grassAsset.Result) is { } grassTexture)
             grass=PaintCopy(grassTexture,HamletPalette.Grass,false,512);
-        if (Environment.GetCommandLineArgs().Contains("-dd3-hamlet3d-preview"))
-            Plugin.Log.LogInfo($"[hamlet 3d paint] {_groundMaterial.shader.name}; color space {QualitySettings.activeColorSpace}; grass {_grassAsset.Status}/{_grassAsset.Result?.name}/{(_grassAsset.Result!=null?BaseTexture(_grassAsset.Result)?.name:null)}; rock {_rockAsset.Status}; earth {_earthAsset.Status}");
         var valley=new Material(_groundMaterial) { name="Hamlet surrounding valley" }; _details.Add(valley);
         SetPaintTint(valley,Color.white);
         SetPaintTint(paving,Color.white);

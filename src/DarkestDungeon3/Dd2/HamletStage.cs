@@ -186,7 +186,7 @@ internal sealed partial class HamletStage : MonoBehaviour
         _camera.allowMSAA = false;
         _camera.depth = -20;
         _camera.enabled = false;
-        UsePaintRenderer(cameraObject);
+        PaintRenderer.Use(cameraObject);
         _look = Overview;
         ResetView();
         MoveCamera(1);
@@ -206,45 +206,6 @@ internal sealed partial class HamletStage : MonoBehaviour
         Plugin.Log.LogInfo("[hamlet 3d] loading installed scenery; visual components only; no road scripts");
     }
 
-    internal static void UsePaintRenderer(GameObject cameraObject)
-    {
-        var urp = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
-        if (!(urp != null)) return;
-        var data = cameraObject.AddComponent(urp);
-        urp.GetProperty("renderPostProcessing")?.SetValue(data, false);
-        urp.GetProperty("renderShadows")?.SetValue(data, false);
-        urp.GetProperty("requiresDepthTexture")?.SetValue(data, false);    // see ExpeditionViewStage.ConfigureUrp
-        var pipeline = GraphicsSettings.currentRenderPipeline;
-        var rendererData = pipeline?.GetType()
-            .GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(pipeline) as Array;
-        int paintRenderer = -1;
-        if (rendererData != null)
-        {
-            for (int i = 0; i < rendererData.Length; i++)
-            {
-                if (rendererData.GetValue(i)is UnityEngine.Object { name: "Universal_Featureless_ForwardRenderer" })
-                    paintRenderer = i;
-            }
-        }
-        if (paintRenderer < 0)
-            throw new InvalidOperationException("Town renderer is unavailable. Retry to reload scenery.");
-        urp.GetMethod("SetRenderer")?.Invoke(data, new object[] { paintRenderer });
-        if (!Environment.GetCommandLineArgs().Contains("-dd3-hamlet3d-preview")) return;
-        if (rendererData != null)
-        {
-            foreach (var renderer2 in rendererData)
-            {
-                if (renderer2 != null)
-                {
-                    object obj = renderer2.GetType().GetProperty("rendererFeatures")?.GetValue(renderer2);
-                    Plugin.Log.LogInfo("[hamlet renderer] " + ((UnityEngine.Object)renderer2)
-                        .name + ": " + string.Join(",", (obj as IEnumerable)?.Cast<UnityEngine.Object>()
-                        .Select(f => f.name + ":" + f.GetType().Name) ?? Array.Empty<string>()));
-                }
-            }
-        }
-        Plugin.Log.LogInfo($"[hamlet renderer] using installed paint renderer {paintRenderer}; native cameras retain their own renderer");
-    }
     private void Update()
     {
         if (_root == null) return;
@@ -271,8 +232,8 @@ internal sealed partial class HamletStage : MonoBehaviour
                     _built = true;
                     _camera.enabled = true;
                 }
-                AnimatePainted(MotionEnabled ? Time.unscaledDeltaTime : 0f);
-                MoveCamera(MotionEnabled ? (1f - Mathf.Exp((-Time.unscaledDeltaTime) * 7f)) : 1f);
+                _paintedTown.Animate(MotionEnabled ? Time.unscaledDeltaTime : 0f);
+                MoveCamera(MotionEnabled ? 1f - Mathf.Exp(-Time.unscaledDeltaTime * 7f) : 1f);
                 return;
             }
             AdvancePaint();
@@ -305,7 +266,7 @@ internal sealed partial class HamletStage : MonoBehaviour
     }
     private void MatchNativeTarget()
     {
-        float detail = _painted ? Mathf.Clamp(Plugin.SceneryDetail?.Value ?? 2f, 1f, 3f) : 0f;
+        float detail = _painted ? ExpeditionViewStage.PictureDetail : 0f;
         if (_nativeTarget.Match(_camera, _texture, detail, 16, 9)) _rendered = false;
     }
     private static Mesh SourceMesh(Renderer renderer) => renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
@@ -375,8 +336,6 @@ internal sealed partial class HamletStage : MonoBehaviour
             _baseTints[renderer] = material != null && material.HasProperty(Tint) ? block.HasColor(Tint) ? block.GetColor(Tint) : material.GetColor(Tint)
                 : material != null && material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
             renderers.Add(renderer);
-            if (Environment.GetCommandLineArgs().Contains("-dd3-hamlet3d-preview"))
-                Plugin.Log.LogInfo($"[hamlet 3d mesh] {piece.Id ?? "scenery"}/{source.name}: {mesh.name}; {string.Join(",", source.sharedMaterials.Select(m => m == null ? "null" : m.name + ":" + m.shader.name))}; bounds {renderer.bounds.size}");
         }
         if (renderers.Count == 0) { Destroy(group.gameObject); if (piece.Id != null) throw new InvalidOperationException("No usable geometry for " + piece.Id); return; }
         var bounds = renderers[0].bounds;

@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Presentation;
 
-public sealed class PaintedEstate
+public sealed class PaintedEstate : IPaintedPlace
 {
     public const string Folder = "estate", Manifest = "estate.json", Scene = "estate.gltf";
     public const int MaxBytes = 65536;
@@ -80,6 +80,15 @@ public sealed class PaintedEstate
             Count = (int)PaintedTown.Number(jToken["count"], 1f, 200f) }).ToArray() };
         if (!(estate.Near < estate.Far)) throw new InvalidDataException("The painted estate has no depth");
         return estate;
+    }
+
+    /// <summary>What belongs to a region is named after it: "Town.warrens-sails.3" are the sails of the Warrens.</summary>
+    public string PlaceOf(string material)
+    {
+        string owner = PaintedTown.Owner(material);
+        int dash = owner?.IndexOf('-') ?? -1;
+        if (dash > 0) owner = owner.Substring(0, dash);
+        return owner != null && Places.ContainsKey(owner) ? owner : null;
     }
 
     public static (float X, float Y, float Scale) Project(in View view, float fieldOfView, HamletLayout.Point point)

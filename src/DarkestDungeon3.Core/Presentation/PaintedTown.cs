@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace DarkestDungeon3.Core.Presentation;
 
-public sealed class PaintedTown
+public sealed class PaintedTown : IPaintedPlace
 {
     public const string Folder = "hamlet", Manifest = "town.json", Scene = "town.gltf", Prefix = "Town.";
     public const int MaxBytes = 65536;
@@ -133,6 +133,8 @@ public sealed class PaintedTown
         if (end > Prefix.Length) return material.Substring(Prefix.Length, end - Prefix.Length);
         return null;
     }
+
+    public string PlaceOf(string material) => Owner(material) is { } owner && _services.ContainsKey(owner) ? owner : null;
 
     internal static IEnumerable<JToken> Rows(JToken list, int most)
     {

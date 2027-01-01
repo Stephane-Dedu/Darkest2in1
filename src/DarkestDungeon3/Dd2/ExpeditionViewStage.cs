@@ -593,31 +593,10 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
             _camera.nearClipPlane = Near;
             _camera.farClipPlane = Far;
             _camera.depth = -24f;
-            ConfigureUrp(cameraObject);
+            PaintRenderer.Use(cameraObject);
             _target = new RenderTexture(1, 1, 24) { name = "DD3 Expedition 3D" };
             _partyScreen.Match(_camera, _target, Detail);
         }
-    }
-
-    private static void ConfigureUrp(GameObject cameraObject)
-    {
-        var type = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
-        if (type == null) throw new InvalidOperationException("DD2 forward camera data is unavailable");
-        var pipeline = GraphicsSettings.currentRenderPipeline;
-        var renderers = pipeline?.GetType().GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?.GetValue(pipeline) as Array;
-        int index = -1;
-        if (renderers != null)
-            for (int slot = 0; slot < renderers.Length; slot++)
-                if (renderers.GetValue(slot) is UnityEngine.Object renderer && renderer.name == "Universal_Featureless_ForwardRenderer")
-                { index = slot; break; }
-        var setRenderer = type.GetMethod("SetRenderer");
-        if (index < 0 || setRenderer == null) throw new InvalidOperationException("DD2 forward scenery renderer is unavailable");
-        var data = cameraObject.AddComponent(type);
-        type.GetProperty("renderPostProcessing")?.SetValue(data, false);
-        type.GetProperty("renderShadows")?.SetValue(data, false);
-        type.GetProperty("requiresDepthTexture")?.SetValue(data, false);   // DD2 copies the depth for every camera; no paint asks for it
-        setRenderer.Invoke(data, new object[] { index });
     }
 
     private void SetCamera(ExpeditionViewPack.Scene scene, float x)

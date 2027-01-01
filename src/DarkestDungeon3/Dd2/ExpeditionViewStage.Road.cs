@@ -193,7 +193,7 @@ internal sealed partial class ExpeditionViewStage
                 _roadCamera.nearClipPlane = Near;
                 _roadCamera.farClipPlane = Far;
                 _roadCamera.depth = -25;
-                ConfigureUrp(go);
+                PaintRenderer.Use(go);
                 _roadTarget = new RenderTexture(1, 1, 24) { name = "DD3 3D adjoining road" };
             }
             if (_roadScreen.Match(_roadCamera, _roadTarget, Detail)) _roadRendered = false;

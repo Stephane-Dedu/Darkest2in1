@@ -44,7 +44,7 @@ internal sealed partial class ExpeditionViewStage
                     _fightCamera.allowMSAA = false;
                     _fightCamera.useOcclusionCulling = false;
                     _fightCamera.depth = _camera.depth;
-                    ConfigureUrp(owner);
+                    PaintRenderer.Use(owner);
                     _fightTarget = new RenderTexture(1, 1, 24) { name = "DD3 expedition behind a fight" };
                 }
                 _fightScreen.Match(_fightCamera, _fightTarget, Detail);

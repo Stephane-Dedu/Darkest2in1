@@ -15,10 +15,6 @@ internal sealed partial class HamletStage
     private HamletPaintBaker.Result _groundPaint;
     private int _groundUpload;
 
-    private const int TownLayer = 31, MaxTownPages = 24, MaxTownParts = 700;
-    private const long MaxTownBytes = 482344960L;
-    private const int TownVeils = 2501;
-
     private void AdvanceGroundPaint()
     {
         if (_cliffPaintPath!=null && !Art.ImageFinished(_cliffPaintPath)) return;
