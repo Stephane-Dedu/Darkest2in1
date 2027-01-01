@@ -206,7 +206,28 @@ public sealed class TrinketDescriptions
         bool damages = Field("ActorDataSkill", skillId, "m_IgnoreDamageMultipliers") != "True" && (Number("ActorDataSkill", skillId, "m_AdditionalDamageValueMultiplier") > 0
             || _blocks.TryGetValue(("ActorDataStats", Field("ActorDataSkill", skillId, "m_ActorDataStatsId") ?? skillId), out var stats)
             && stats.Any(line => line[0] == "key_map" && line.Contains("health_damage")));
-        return SkillFacts.Read(damages, Field("ActorDataSkill", skillId, "m_IsFriendly") == "True", effects);
+        var facts = SkillFacts.Read(damages, Field("ActorDataSkill", skillId, "m_IsFriendly") == "True", effects);
+        facts.Might = Might(Field("ActorDataSkill", skillId, "m_ActorDataStatsId") ?? skillId);
+        return facts;
+    }
+
+    private float Might(string statsId)
+    {
+        if (!_blocks.TryGetValue(("ActorDataStats", statsId), out var rows)) return 0f;
+        string[] keys = Array.Empty<string>();
+        float least = 0f, range = 0f;
+        foreach (var row in rows)
+        {
+            if (row[0] == "key_map") keys = row.Skip(1).ToArray();
+            else if (row[0] == "add_stats")
+                for (int i = 0; i < keys.Length && i + 1 < row.Count(); i++)
+                    if (float.TryParse(row[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
+                    {
+                        if (keys[i] == "health_damage") least = value;
+                        else if (keys[i] == "health_damage_range") range = value;
+                    }
+        }
+        return least + range / 2f;
     }
 
     /// <summary>Cold-menu skill preview. Uses native stats, targeting and the shared effect formatter.</summary>

@@ -26,6 +26,8 @@ public sealed class SkillFacts
     }
 
     public bool Damages, Heals, HealsLater;
+    /// <summary>The damage DD2 writes on it, in the middle; 0 where it has none of its own.</summary>
+    public float Might;
     /// <summary>It takes stress away, from the target or else from the hero.</summary>
     public bool Calms, CalmsTarget;
     /// <summary>The resistances of DD2 it has to get past: bleed, blight, burn, move, stun, debuff.</summary>
@@ -88,11 +90,15 @@ public sealed class SkillGains
 /// The five levels of a combat skill that DD1's Guild teaches, with its prices, the resolve and the Guild's own upgrade each one asks
 /// for, for DD2's skills. The third level is DD2's mastered version. Every other one is a step: DD1 gives a skill five points
 /// of accuracy and one of critical hits, ten points more chance for what it inflicts, and a fifth more of what it hands out;
-/// DD2 has no accuracy, so a step is five percent of damage here.
+/// DD2 has no accuracy, so a step is five percent of damage here. DD2's mastery is worth far more than a step: its blows are 29 %
+/// stronger on average, its heals a quarter to a half. So the second level goes two thirds of the way there. With a mere step in its
+/// place the third level decided a veteran's long quest by itself: of a hundred parties without trinkets 26 came back whole with the
+/// second and 87 with the third, now 50 and 87.
 /// </summary>
 public static class SkillLevels
 {
     public const int Top = 5, Mastered = 3;
+    private const float OnTheWay = 2f / 3f;
 
     // DD1's tree, for DD2's skills that DD1 does not know.
     private static readonly int[] Gold = { 1000, 250, 750, 1250, 2500 }, Resolve = { 0, 1, 2, 3, 5 };
@@ -126,26 +132,33 @@ public static class SkillLevels
 
     /// <summary>What <paramref name="steps"/> steps add to a skill.</summary>
     /// <param name="tokenName">DD2's word for a token.</param>
-    public static SkillGains Gains(SkillFacts skill, int steps, Func<string, string> tokenName = null)
+    /// <param name="mastered">DD2's mastered version, if this is the one before it and the hero on the way there.</param>
+    public static SkillGains Gains(SkillFacts skill, int steps, Func<string, string> tokenName = null, SkillFacts mastered = null)
     {
         var gains = new SkillGains();
         if (steps <= 0) return gains;
+        float damage = .05f * steps, healing = .1f * steps;
+        if (mastered != null)
+        {
+            if (skill.Might > 0f) damage = Math.Max(damage, (float)Math.Round((mastered.Might / skill.Might - 1f) * OnTheWay * 20f, MidpointRounding.AwayFromZero) / 20f);
+            healing *= 2f;
+        }
         static string N(float n) => n.ToString("0.##", CultureInfo.InvariantCulture);
         static string Said(string word) => char.ToUpperInvariant(word[0]) + word.Substring(1);
         var lines = new List<string>();
-        void Percent(string key, float each, string words)
+        void Percent(string key, float all, string words)
         {
-            lines.Add(key + N(each * steps) + ",");
-            gains.Words.Add("+" + N(each * steps * 100) + "% " + words);
+            lines.Add(key + N(all) + ",");
+            gains.Words.Add("+" + N(all * 100) + "% " + words);
         }
         if (skill.Damages)
         {
-            lines.Add($"key_map,health_damage_dealt_percent,crit_chance,\nadd_stats,{N(.05f * steps)},{N(.02f * steps)},");
-            gains.Words.Add($"+{5 * steps}% DMG");
+            lines.Add($"key_map,health_damage_dealt_percent,crit_chance,\nadd_stats,{N(damage)},{N(.02f * steps)},");
+            gains.Words.Add($"+{N(damage * 100)}% DMG");
             gains.Words.Add($"+{2 * steps}% CRIT");
         }
-        if (skill.Heals) Percent("sub_stat,health_heal_dealt_percent,skill,", .1f, "Healing Given");
-        foreach (string resist in skill.Resisted) Percent($"sub_stat,resistance_ignore,{resist},", .1f, Said(resist) + " Piercing");
+        if (skill.Heals) Percent("sub_stat,health_heal_dealt_percent,skill,", healing, "Healing Given");
+        foreach (string resist in skill.Resisted) Percent($"sub_stat,resistance_ignore,{resist},", .1f * steps, Said(resist) + " Piercing");
         if (steps >= 3)
             foreach (string dot in skill.Resisted.Where(r => r is "bleed" or "blight" or "burn"))
             {

@@ -117,6 +117,7 @@ hold: here all of them do, also those `patches.sh` cannot try.
   life and stress they have left, a third of the fights against DD2's own groups; food, hunger, a camp's rest and three stress a fight in between. The last line says how many parties
   came back and how much life and stress they brought to each fight. `SKILLS=2 WEAR=dd3_dd1_snake_oil,dd3_dd1_warriors_bracer` before it: heroes a player would send at level 3 (4 and better trinkets
   at 5). `HEAL=.08`: so much life back after every fight won. Twelve parties of six fights take a minute; two run at once on 8 GB.
+  `./missions.sh <name> <level> <skills> "<seeds>"` does it for all four regions (14 fights, 2 camps, 48 parties a seed, a minute each) and says how many of a hundred parties came back whole.
 - In the pages' own fight `foes=<id>,<id>,...` (before `fight`) sets the enemies: DD1 monsters (`skeleton_common_A`) or DD2 classes, on
   their bodies and in their places. The first fight of a run is photographed before its bodies are there: end it and start another
   (`fight film=1.5 fightend film=.6 fight film=3 shot=name`).

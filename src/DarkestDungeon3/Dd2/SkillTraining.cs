@@ -42,8 +42,14 @@ internal static class SkillTraining
                     Moves = effect.HasMove, Heals = effect.HasHealthHeal, Calms = effect.HasStressHeal,
                 });
             }
-        return SkillFacts.Read(skill.GetIsDamaging() && !skill.m_IgnoreDamageMultipliers, skill.m_IsFriendly, effects);
+        var facts = SkillFacts.Read(skill.GetIsDamaging() && !skill.m_IgnoreDamageMultipliers, skill.m_IsFriendly, effects);
+        var stats = Core.Dd1.Dd1SkillToDd2.Stats(Dd1SkillData.Text<ActorDataStats>(skillId));
+        if (stats.TryGetValue("health_damage", out float least)) facts.Might = least + (stats.TryGetValue("health_damage_range", out float range) ? range / 2f : 0f);
+        return facts;
     }
+
+    /// <summary>DD2's mastered version of a skill, which the Guild's second level leads up to; null for one that is mastered or cannot be.</summary>
+    private static SkillFacts Onward(string skillId) => skillId.EndsWith("_u", StringComparison.Ordinal) ? null : Facts(skillId + "_u");
 
     /// <summary>How many steps a hero is ahead of the version of the skill that they use.</summary>
     private static int Steps(string baseId, int level) => SkillLevels.Steps(level, HasMastery(baseId));
@@ -53,7 +59,7 @@ internal static class SkillTraining
 
     /// <summary>What a level adds to the version of the skill a hero then uses, in words; "" for nothing.</summary>
     public static string Words(string baseId, string skillId, int level) =>
-        Facts(skillId) is { } facts ? string.Join(", ", SkillLevels.Gains(facts, Steps(baseId, level), HeroPathBridge.TokenName).Words) : "";
+        Facts(skillId) is { } facts ? string.Join(", ", SkillLevels.Gains(facts, Steps(baseId, level), HeroPathBridge.TokenName, Onward(skillId)).Words) : "";
 
     /// <summary>Puts what a hero learned at the Guild on their fresh actor, once its path and its mastered skills are settled.</summary>
     internal static void Apply(HeroRecord hero, ActorInstance actor)
@@ -78,7 +84,7 @@ internal static class SkillTraining
         string id = Prefix + skill.Id + "_" + steps;
         if (OwnRules.Get<BuffDefinition>(id) is { } made) return made;
         if (Facts(skill.Id) is not { } facts) return null;
-        var gains = SkillLevels.Gains(facts, steps);
+        var gains = SkillLevels.Gains(facts, steps, null, Onward(skill.Id));
         if (gains.Stats.Length > 0) OwnRules.Add("ActorDataStats", id, gains.Stats);
         if (gains.Effect != null)
         {
@@ -97,7 +103,7 @@ internal static class SkillTraining
         foreach (var buff in actor.BuffContainer.GetInstances())
             if (buff.Definition.Id.StartsWith(Prefix + skill.Id + "_", StringComparison.Ordinal) && int.TryParse(buff.Definition.Id.Substring(Prefix.Length + skill.Id.Length + 1), out int steps)
                 && Facts(skill.Id) is { } facts)
-                return (skill.Id.EndsWith("_u", StringComparison.Ordinal) ? steps + 2 : steps + 1, string.Join(", ", SkillLevels.Gains(facts, steps, HeroPathBridge.TokenName).Words));
+                return (skill.Id.EndsWith("_u", StringComparison.Ordinal) ? steps + 2 : steps + 1, string.Join(", ", SkillLevels.Gains(facts, steps, HeroPathBridge.TokenName, Onward(skill.Id)).Words));
         return null;
     }
 }

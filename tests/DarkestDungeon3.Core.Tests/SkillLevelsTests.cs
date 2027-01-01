@@ -56,6 +56,25 @@ public class SkillLevelsTests
         Assert.Equal("key_map,health_damage_dealt_percent,crit_chance,\nadd_stats,0.1,0.04,\n", SkillLevels.Gains(Dd2.Facts("hwm_wicked_slice_u"), 2).Stats);
     }
 
+    /// <summary>The second level is two thirds of the way to DD2's mastery, and never beyond it.</summary>
+    [Fact]
+    public void The_second_level_goes_most_of_the_way_to_mastery()
+    {
+        Assert.Equal(new[] { "+15% DMG", "+2% CRIT" }, SkillLevels.Gains(Dd2.Facts("hwm_wicked_slice"), 1, null, Dd2.Facts("hwm_wicked_slice_u")).Words);
+        Assert.Equal(new[] { "+20% Healing Given" }, SkillLevels.Gains(Dd2.Facts("ves_divine_grace"), 1, null, Dd2.Facts("ves_divine_grace_u")).Words);
+        Assert.Equal(new[] { "+5% DMG", "+2% CRIT" }, SkillLevels.Gains(Dd2.Facts("hwm_wicked_slice_u"), 1).Words);
+        var ahead = new List<float>();
+        foreach (string skill in HeroSkills())
+        {
+            SkillFacts first = Dd2.Facts(skill), mastered = Dd2.Facts(skill + "_u");
+            if (first.Might <= 0f) continue;
+            float second = float.Parse(Regex.Match(SkillLevels.Gains(first, 1, null, mastered).Words.FirstOrDefault(word => word.EndsWith("DMG")) ?? "+0%", @"\d+").Value) / 100f;
+            if (mastered.Might > first.Might) Assert.True(first.Might * (1f + second) < mastered.Might * 1.05f, skill);
+            ahead.Add(first.Might * (1f + second) / (mastered.Might * 1.05f));
+        }
+        Assert.InRange(ahead.Average(), .84f, .92f);   // .78 with a mere step
+    }
+
     [Fact]
     public void The_town_tells_the_mods_own_skills_too()
     {

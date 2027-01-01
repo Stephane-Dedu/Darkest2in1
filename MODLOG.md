@@ -14418,3 +14418,12 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - The options of the Hamlet have a row for them; subtitles stay away while the options are open.
 - New in the stand-in: `press=`, `HELP=1`, and the robot's ledger has torches and light.
 - Core 2,287 of 2,287, Ui 278 of 279 (`where.exe`), 134 patch classes under Mono (16 it cannot try). Not installed.
+
+## 1 January 2027 · The Guild's second level (branch claude/bosses-3d)
+
+- The list's sixth point: one level of the Guild decided a veteran's long quest (14 fights, two camps, no trinkets): 26 parties of a hundred whole with the second, 93 (87 over more parties) with the third.
+- Why: DD2's mastery is no step of DD1's. Over 58 skills its blows are 29 % stronger (17 to 67), critical 5 points more often, its heals a quarter to a half larger; DD1 gives five points of accuracy a level. The second level had +5 %.
+- Tried on the bench, 96 parties a line, second and third level: half the way 42 and 87; half the way with tougher veterans' monsters (life .92, harm .95 instead of .85, .9) 29 and 80; **two thirds 49 and 87**; two thirds with slightly tougher monsters 42 and 87. Tougher monsters cost the second level more than the third, so they stay as they were.
+- `SkillFacts.Might`, `SkillLevels.Gains(.., mastered)`: each skill goes two thirds of its own way, so those whose damage DD2's mastery leaves alone keep the step. Never beyond the third level (tested over all skills). The Guild's page and the fight's line read the same numbers.
+- Elsewhere: apprentices' long quests 68 with the first level, 93 with the second. Champions were not touched.
+- Core 2,288 of 2,288. Not installed.
