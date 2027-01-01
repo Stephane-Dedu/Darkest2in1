@@ -3,6 +3,15 @@
 Start here, then read `CLAUDE.md`. The journal is `MODLOG.md` (read its last ten entries, search the rest), the checklist is `PARITY.md`, the project's words are in `GLOSSARY.md`. Older handoffs are
 in `tools/handoff_history.md`.
 
+## First: a refactor stands half done (1 January, 19:35)
+Branch **`claude/refactor`**, seven commits on `claude/bosses-3d` (`828df3b`). His order of 14:39: keep every feature, no bugs, no loss of data; faster and better built; then a build in which only the Hamlet can be played.
+He had it stopped for this handoff. It compiles and passes the suites; **it was compared with the old build in one tour of 33 and is not installed.** Go on in this order:
+1. Make `rounds.sh` independent of how long loading takes, record the old build again, run all tours (MODLOG, last entry, "Open"). Explain the `.bak` of `bosses1`.
+2. Measure before and after (`meter.sh`), look at bosses, altar, drawn monsters and results by eye.
+3. Then the rest: `EstateStage` and `HamletStage.Painted` share about 150 lines; large classes only where it pays; fewer allocations on the results page (147 KB a frame) and the map.
+4. The Hamlet-only build, as a switch of the build (`Ui/CampaignMenu.cs` adds "The Hamlet" to DD2's main menu).
+5. MODLOG, PARITY, an ADR; ask him before installing.
+
 ## Now (1 January)
 Carry on without asking, commit and push often, install only while the game is closed and after his yes.
 1. **Branch `claude/bosses-3d`** is ahead of main: DD3 Studio, the 3D bosses with skeleton and DD2 paint, eight rooms beyond the altars, the Mountain's five confessions, and since 1 January the whole work list below.
