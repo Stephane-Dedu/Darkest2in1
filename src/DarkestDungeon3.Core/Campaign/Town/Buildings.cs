@@ -94,11 +94,17 @@ public sealed class Buildings
     public int RecruitsPerWeek(Estate e) => (int?)Tiers.Current(StageCoachStore?["number_of_recruits_upgrades"], e)?["amount"] ?? 2;
     public int RosterSize(Estate e) => (int?)Tiers.Current(StageCoachStore?["roster_size_upgrades"], e)?["amount"] ?? 9;
 
-    /// <summary>Owned "experienced recruit" tiers: (resolve level, chance).</summary>
-    public IEnumerable<(int Level, float Chance)> ExperiencedRecruits(Estate e) =>
+    /// <summary>The steps of "Experienced Recruits" that the estate has built.</summary>
+    public IEnumerable<ExperiencedRecruit> ExperiencedRecruits(Estate e) =>
         (StageCoachStore?["upgraded_recruits_upgrades"] as JArray ?? new JArray())
             .Where(t => e.Upgrades.Contains((string)t["upgrade_tree_id"] + ":" + (string)t["upgrade_requirement_code"]))
-            .Select(t => ((int)t["level"], (float)t["chance"]));
+            .Select(t => new ExperiencedRecruit
+            {
+                Level = (int)t["level"], Chance = (float)t["chance"],
+                Positives = (int?)t["number_of_extra_positive_quirks"] ?? 0, Negatives = (int?)t["number_of_extra_negative_quirks"] ?? 0,
+                CombatSkills = (int?)t["number_of_extra_combat_skills"] ?? 0, CampingSkills = (int?)t["number_of_extra_camping_skills"] ?? 0,
+                AfterTheFallOf = (t["guaranteed_previous_raid_dead_hero_levels"] as JArray ?? new JArray()).Select(l => (int)l).ToList(),
+            });
 
     // ---- Nomad Wagon ----
     private JObject WagonStore => (JObject)Data(NomadWagon)["stores"]?.First?["data"];

@@ -21,6 +21,9 @@ public sealed class HeroRecord
     public int WeaponRank;      // blacksmith, 0..4
     public int ArmorRank;       // blacksmith, 0..4
     public Dictionary<string, int> SkillRanks = new();   // guild, per DD2 skill id
+    /// <summary>How many skills an experienced recruit knows beyond a newcomer, until their training is written down; null from then on,
+    /// and for everybody else (<see cref="Town.Hamlet.WriteDownTraining"/>).</summary>
+    public int? SkillsToTell;
 
     // DD2 loadout.
     public string PathId;                                  // null = class default

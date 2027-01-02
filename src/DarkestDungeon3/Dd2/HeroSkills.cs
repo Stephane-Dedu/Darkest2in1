@@ -109,6 +109,10 @@ internal static class HeroSkills
         return Ui.HamletUi.Pretty(s);
     }
 
+    /// <summary>A class's skills, and which of them every hero of the class starts with. Null while its resource loads.</summary>
+    public static IReadOnlyList<KeyValuePair<string, bool>> Taught(string classId) =>
+        ForClass(classId)?.Select(s => new KeyValuePair<string, bool>(s.Id, s.Starting)).ToList();
+
     public static bool Knows(HeroRecord hero, Skill skill) => skill.Starting || hero.LearnedSkills.Contains(skill.Id);
 
     /// <summary>The Guild's level of a skill (0: not learned). What a class of DD2 brings along already mastered counts as such.</summary>

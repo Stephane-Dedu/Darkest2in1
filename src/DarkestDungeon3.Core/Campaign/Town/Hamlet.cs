@@ -41,7 +41,7 @@ public sealed class Hamlet
             foreach (var h in start.Heroes) estate.Roster.Add(hamlet.StartingHero(h, rng));
         else
             foreach (var cls in new[] { "man_at_arms", "highwayman" })
-                estate.Roster.Add(hamlet.MakeHero(catalog.RecruitableClasses.Contains(cls) ? cls : rng.Pick(catalog.RecruitableClasses), rng, level: 0));
+                estate.Roster.Add(hamlet.MakeHero(catalog.RecruitableClasses.Contains(cls) ? cls : rng.Pick(catalog.RecruitableClasses), rng));
         estate.OpeningRaidPending = start?.Opening != null && estate.Roster.Count > 0;
         hamlet.RefreshWeek(first: true);
         return estate;
@@ -96,8 +96,10 @@ public sealed class Hamlet
 
     // ---------------- Stagecoach ----------------
 
-    public HeroRecord MakeHero(string classId, Rng rng, int level)
+    /// <param name="experience">What an experienced recruit brings; null for a newcomer.</param>
+    public HeroRecord MakeHero(string classId, Rng rng, ExperiencedRecruit experience = null)
     {
+        int level = experience?.Level ?? 0;
         var hero = new HeroRecord
         {
             Id = Estate.NewId(),
@@ -106,11 +108,50 @@ public sealed class Hamlet
             ResolveLevel = level,
             ResolveXp = level > 0 ? Dd1.ZoneLevelThresholds[Math.Min(level, Dd1.ZoneLevelThresholds.Count - 1)] : 0,
             WeekRecruited = Estate.Week,
+            WeaponRank = RankAt(classId, Weapon, level),
+            ArmorRank = RankAt(classId, Armour, level),
+            SkillsToTell = experience?.CombatSkills,
         };
-        // DD1 recruits arrive with one positive and one negative quirk, more for experienced recruits.
-        hero.Quirks.AddRange(Catalog.StartingQuirks(classId, rng, positives: 1 + level / 2, negatives: 1 + level / 3));
-        if (Camping != null) hero.CampingSkills = Camping.Starting(classId, rng);
+        // DD1 recruits arrive with one positive and one negative quirk.
+        hero.Quirks.AddRange(Catalog.StartingQuirks(classId, rng, positives: 1 + (experience?.Positives ?? 0), negatives: 1 + (experience?.Negatives ?? 0)));
+        if (Camping != null) hero.CampingSkills = Camping.Starting(classId, rng, experience?.CampingSkills ?? 0);
         return hero;
+    }
+
+    /// <summary>The rank of steel that a resolve level allows.</summary>
+    private int RankAt(string classId, string slot, int level) =>
+        level <= 0 ? 0 : Dd1.HeroUpgrades?.Equipment(classId, slot).TakeWhile(l => l.Resolve <= level).Count() ?? 0;
+
+    /// <summary>
+    /// Writes down what the experienced recruits have learned: a few skills more than a newcomer knows, and each of their skills trained as
+    /// far as their resolve allows. Which skills a class has DD2 only tells once it has loaded the class, so this waits for that.
+    /// </summary>
+    /// <param name="skillsOf">The skills of a class, and whether every hero of the class starts with them; null while they are not known.</param>
+    public void WriteDownTraining(Func<string, IReadOnlyList<KeyValuePair<string, bool>>> skillsOf)
+    {
+        foreach (var hero in Estate.Recruits) WriteDownTraining(hero, skillsOf);
+        foreach (var hero in Estate.Roster) WriteDownTraining(hero, skillsOf);
+    }
+
+    private void WriteDownTraining(HeroRecord hero, Func<string, IReadOnlyList<KeyValuePair<string, bool>>> skillsOf)
+    {
+        if (hero.SkillsToTell is not { } more || skillsOf(hero.ClassId) is not { } skills) return;
+        hero.SkillsToTell = null;
+        var others = skills.Where(s => !s.Value && !hero.LearnedSkills.Contains(s.Key)).Select(s => s.Key).ToList();
+        Estate.NextRng().Shuffle(others);
+        hero.LearnedSkills.AddRange(others.Take(more));
+        foreach (string id in skills.Where(s => s.Value).Select(s => s.Key).Concat(hero.LearnedSkills))
+        {
+            int level = 1;
+            while (SkillLevels.Next(Dd1.HeroUpgrades, hero.ClassId, id, level) is { } next && next.Resolve <= hero.ResolveLevel) level++;
+            Train(hero, id, level);
+        }
+    }
+
+    private static void Train(HeroRecord hero, string skillId, int level)
+    {
+        if (level > 1) hero.SkillRanks[skillId] = level;
+        if (level >= SkillLevels.Mastered && !hero.MasteredSkills.Contains(skillId)) hero.MasteredSkills.Add(skillId);
     }
 
     public bool CanRecruit => Estate.Roster.Count < Buildings.RosterSize(Estate);
@@ -308,8 +349,7 @@ public sealed class Hamlet
         int level = SkillLevels.Of(hero, skillId, known) + 1;
         Estate.Add(Currency.Gold, -SkillCost(hero, skillId, known));
         if (level == 1) hero.LearnedSkills.Add(skillId);
-        else hero.SkillRanks[skillId] = level;
-        if (level == SkillLevels.Mastered) hero.MasteredSkills.Add(skillId);
+        Train(hero, skillId, level);
         CampaignJournal.Town(Estate, level == 1 ? $"The Guild teaches {hero.Name} a new technique."
             : level == SkillLevels.Mastered ? $"The Guild masters {hero.Name}'s technique." : $"The Guild trains {hero.Name}'s technique (level {level}).", hero);
         return true;
@@ -571,11 +611,9 @@ public sealed class Hamlet
         var fixedClasses = first ? Buildings.FirstHeroClasses().Where(Catalog.RecruitableClasses.Contains).ToList() : new List<string>();
         for (int i = 0; i < Math.Max(Buildings.RecruitsPerWeek(Estate), fixedClasses.Count); i++)
         {
-            if (i < fixedClasses.Count) { Estate.Recruits.Add(MakeHero(fixedClasses[i], rng, 0)); continue; }
-            int level = 0;
-            foreach (var (lvl, chance) in experienced)
-                if (rng.Chance(chance)) { level = lvl; break; }
-            Estate.Recruits.Add(MakeHero(rng.Pick(Catalog.RecruitableClasses), rng, level));
+            if (i < fixedClasses.Count) { Estate.Recruits.Add(MakeHero(fixedClasses[i], rng)); continue; }
+            var experience = experienced.FirstOrDefault(t => rng.Chance(t.Chance));
+            Estate.Recruits.Add(MakeHero(rng.Pick(Catalog.RecruitableClasses), rng, experience));
         }
 
         RestockWagon(rng);
@@ -583,6 +621,22 @@ public sealed class Hamlet
         Estate.Quests = QuestBoard.Generate(Estate, Dd1, ToggledZones(), AnyTrinket);
         ShowShrieker();
         RollTownEvent(rng);
+    }
+
+    /// <summary>
+    /// The week's coach was filled as the party left. If a seasoned hero fell on the way, and the estate has the upgrade for it, one
+    /// of its seats is taken by an experienced recruit (guaranteed_previous_raid_dead_hero_levels).
+    /// </summary>
+    public void SendForTheExperienced(IEnumerable<int> levelsOfTheFallen)
+    {
+        var fallen = new HashSet<int>(levelsOfTheFallen);
+        foreach (var step in Buildings.ExperiencedRecruits(Estate).Where(s => s.AfterTheFallOf.Any(fallen.Contains)).OrderByDescending(s => s.Level))
+        {
+            if (Estate.Recruits.Any(r => r.ResolveLevel == step.Level && !r.FromGraveyard)) continue;
+            int seat = Estate.Recruits.FindIndex(r => r.ResolveLevel == 0 && !r.FromGraveyard);
+            if (seat < 0) return;
+            Estate.Recruits[seat] = MakeHero(Estate.Recruits[seat].ClassId, Estate.NextRng(), step);
+        }
     }
 
     // ---- Heirloom exchange ----
@@ -683,7 +737,7 @@ public sealed class Hamlet
         if (CurrentEvent == null) return;
         foreach (var (cls, count) in EventData("bonus_recruit"))
             if (Catalog.RecruitableClasses.Contains(cls))
-                for (int i = 0; i < Math.Max(1, (int)count); i++) Estate.Recruits.Add(MakeHero(cls, rng, 0));
+                for (int i = 0; i < Math.Max(1, (int)count); i++) Estate.Recruits.Add(MakeHero(cls, rng));
         // DD1's plot-quest events (the crow's trinket): their quest joins the board for the week.
         foreach (var (plotId, _) in EventData("plot_quest"))
         {

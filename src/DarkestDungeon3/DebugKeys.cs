@@ -82,7 +82,7 @@ public class DebugKeys : MonoBehaviour
                     var added = session.Catalog.RecruitableClasses.Where(c => c == Core.Campaign.Town.RecruitClasses.BountyHunter || c == Core.Campaign.Town.RecruitClasses.Crusader
                             || c == Core.Campaign.Town.RecruitClasses.Shieldbreaker)
                         .Where(c => e.Recruits.All(r => r.ClassId != c)).ToList();
-                    foreach (var cls in added) e.Recruits.Add(session.Hamlet.MakeHero(cls, rng, level: 0));
+                    foreach (var cls in added) e.Recruits.Add(session.Hamlet.MakeHero(cls, rng));
                     session.Persist();
                     Plugin.Log.LogInfo($"[F4] stagecoach recruits added: {(added.Count > 0 ? string.Join(", ", added) : "none")}");
                 }

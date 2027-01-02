@@ -52,6 +52,7 @@ internal sealed partial class HamletUi
             return;
         }
         Ancestor.Greet();
+        S.Hamlet.WriteDownTraining(Dd2.HeroSkills.Taught);
         if (_panel != Panel.Memorial || _memorialEstate != E) Dd1Audio.StopNarration();
         var recruit = _panel == Panel.StageCoach && _recruitSheet ? E.Recruits.FirstOrDefault(r => r.Id == _heroId) : null;
         bool enabled = GUI.enabled;

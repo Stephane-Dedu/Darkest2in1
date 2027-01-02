@@ -251,12 +251,12 @@ public sealed class CampingSkills
             .Select(s => s.Id).ToList();
     }
 
-    /// <summary>DD1 heroes start knowing four of their class's camp skills.</summary>
-    public List<string> Starting(string dd2ClassId, Rng rng)
+    /// <summary>DD1 heroes start knowing four of their class's camp skills, and an experienced one <paramref name="more"/>.</summary>
+    public List<string> Starting(string dd2ClassId, Rng rng, int more = 0)
     {
         var all = ForClass(dd2ClassId);
         rng.Shuffle(all);
-        return all.Take(4).ToList();
+        return all.Take(4 + more).ToList();
     }
 }
 

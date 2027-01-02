@@ -137,7 +137,7 @@ Owner's later overhaul tracks, 2026-10-09. Refine one at a time using [tools/ove
 
 Later owner ideas, after the main quest flow:
 - [?] DD1-style tiered combat-skill upgrades, with damage and utility scaling, instead of DD2's single mastery upgrade (28 Dec): five levels at the Guild, tied to resolve and the Guild's upgrades; a skill mastered before is at the third. Checked on the bench and in drawings.
-- [ ] Experienced recruits (Stagecoach): DD1 may send them with trained skills and better steel, for their upgrade asks for the smith's and the Guild's first. Ours come with resolve and quirks only. Look it up in the code map.
+- [?] Experienced recruits (Stagecoach; 2 Jan 2027): they come with the steel and the training that their resolve allows, a skill or two more than a newcomer, more camping skills and quirks, all by DD1's own table (`ExperiencedRecruit`). When a hero of resolve 3 or more falls, the next coach brings one for certain (`guaranteed_previous_raid_dead_hero_levels`; read from the data, not from the exe: with the upgrade for it built).
 - [ ] Support trinkets from DD1 and DD2 with clear effects and appropriate equip rules.
 - [ ] Fit the trinket UI into the DD1-style layout, with a central main button consistent with the other panels.
 

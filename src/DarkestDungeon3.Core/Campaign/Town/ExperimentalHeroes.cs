@@ -13,7 +13,7 @@ public static class ExperimentalHeroes
     public static HeroRecord InviteVilhelm(Hamlet hamlet, Rng rng)
     {
         if (hamlet==null || !CanInviteVilhelm(hamlet.Estate)) return null;
-        var hero=hamlet.MakeHero(Vilhelm,rng,0);
+        var hero=hamlet.MakeHero(Vilhelm,rng);
         hero.Name=VilhelmName;
         hero.EquippedSkills.AddRange(VilhelmKit.Loadout);
         hamlet.Estate.Recruits.Add(hero);

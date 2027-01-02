@@ -1331,6 +1331,7 @@ internal sealed partial class Driver : MonoBehaviour
         LastReport = Homecoming.Report(S.Save.Estate, S.Campaign, exp, outcomes, S.Content.Items, rarity => S.Catalog.RandomTrinket(rarity, rng), EquipmentBuffs,
             S.Catalog);
         HomecomingLog = LastReport.Log;
+        S.Hamlet.SendForTheExperienced(LastReport.Heroes.Where(h => h.Died).Select(h => h.ResolveBefore));
         S.Save.Expedition = null;
         ResolveMoments.Clear();
         S.Persist();
