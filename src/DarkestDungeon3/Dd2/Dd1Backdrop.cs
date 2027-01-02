@@ -634,16 +634,27 @@ internal static class Dd1Backdrop
     }
 
     private static Mesh _mesh, _curtain;
-    private const float Margin = 0.35f;
+    private const float Margin = 0.35f, Beside = .6f;
 
     private static Mesh QuadMesh() => _mesh != null ? _mesh : _mesh = Flat("DD3BackdropQuad", 0f);
 
-    /// <summary>The scene's page with a third of it more on every side.</summary>
+    // How light the page is at its columns. DD2 looks over its right edge at every critical hit, and farther where the camera follows a boss. There it goes on
+    // mirrored, and grows dark, so that nobody sees the same house twice.
+    private static readonly (float At, float Light)[] Columns = { (-Beside, .05f), (-.3f, .3f), (-.12f, .78f), (0f, 1f), (1f, 1f), (1.12f, .78f), (1.3f, .3f), (1f + Beside, .05f) };
+
+    /// <summary>The scene's page with a third of it more above and below, and more than half of it on either side.</summary>
     private static Mesh Curtain()
     {
-        if (_curtain == null) _curtain = Flat("DD3BackdropCurtain", Margin);
-        float page = FightBackdropLayout.CanvasHeight / (FightBackdropLayout.CanvasHeight + _over), from = -Margin, to = 1f + Margin;
-        _curtain.uv = new[] { new Vector2(from, from * page), new Vector2(from, to * page), new Vector2(to, to * page), new Vector2(to, from * page) };
+        if (_curtain == null)
+        {
+            _curtain = new Mesh { name = "DD3BackdropCurtain" };
+            _curtain.vertices = Columns.SelectMany(c => new[] { new Vector3(c.At - .5f, -.5f - Margin, 0f), new Vector3(c.At - .5f, .5f + Margin, 0f) }).ToArray();
+            _curtain.colors = Columns.SelectMany(c => Enumerable.Repeat(new Color(c.Light, c.Light, c.Light, 1f), 2)).ToArray();
+            _curtain.triangles = Enumerable.Range(0, Columns.Length - 1).SelectMany(i => new[] { 2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 3, 2 * i + 2, 2 * i }).ToArray();
+            _curtain.RecalculateBounds();
+        }
+        float page = FightBackdropLayout.CanvasHeight / (FightBackdropLayout.CanvasHeight + _over);
+        _curtain.uv = Columns.SelectMany(c => new[] { new Vector2(c.At, -Margin * page), new Vector2(c.At, (1f + Margin) * page) }).ToArray();
         return _curtain;
     }
 

@@ -60,7 +60,7 @@ internal static class FightCamera
         if (Dd2Combat.InFight) StepBack(_camera != null ? _camera : Camera.main);
     }
 
-    // DD2's close-up has room for a man. For a boss the camera goes back until all of him is seen.
+    // DD2's close-up has room for a man. For a boss the camera goes back until all of him is seen, and to the side where a blow pushes him out of the picture.
     private static void StepBack(Camera camera)
     {
         if (camera == null) return;
@@ -68,13 +68,20 @@ internal static class FightCamera
         if (view.position == _ours) view.position = _dd2s;          // DD2 has left it alone since
         _dd2s = view.position;
         float back = 0f, up = 0f, slope = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
-        foreach (var (feet, high) in DrawnFoes.InCloseUp())
+        Vector3? edge = null;
+        foreach (var (feet, high, behind) in DrawnFoes.InCloseUp())
         {
-            Vector3 low = feet - view.position, top = low + Vector3.up * high;
+            Vector3 low = feet - view.position, top = low + Vector3.up * high, side = feet + new Vector3(behind, high * .5f, 0f);
             var room = CloseUpFrame.Room(slope, Vector3.Dot(low, view.up), Vector3.Dot(low, view.forward), Vector3.Dot(top, view.up), Vector3.Dot(top, view.forward));
             if (room.Back > back) (back, up) = room;
+            if (edge is not { } farthest || side.x > farthest.x) edge = side;
         }
         if (back > 0f) view.position += view.up * up - view.forward * back;
+        if (edge is { } right && FightCloseUp.Leftmost is { } left)
+        {
+            (left, right) = (left - view.position, right - view.position);
+            view.position += view.right * CloseUpFrame.Aside(slope * camera.aspect, Vector3.Dot(left, view.right), Vector3.Dot(left, view.forward), Vector3.Dot(right, view.right), Vector3.Dot(right, view.forward));
+        }
         _ours = view.position;
     }
 

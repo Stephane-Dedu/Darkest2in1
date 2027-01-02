@@ -132,8 +132,9 @@ public sealed class BossBones : IBossLife
         return at * every;
     }
 
-    /// <summary>How far it reaches towards whoever stands before it, and how high, at a moment of what it does, in the arena's units. All that it did before is forgotten.</summary>
-    public unsafe (float Reach, float High) Extent(string action, string pose, float at)
+    /// <summary>How far it reaches towards whoever stands before it, how far to the other side, and how high, at a moment of what it does, in the arena's units.
+    /// All that it did before is forgotten.</summary>
+    public unsafe (float Reach, float Behind, float High) Extent(string action, string pose, float at)
     {
         Reset();
         Act("idle", null, 0f);
@@ -142,14 +143,14 @@ public sealed class BossBones : IBossLife
         Step(at);
         float[] places = new float[Corners * 3], normals = new float[Corners * 3], contour = new float[Corners * 3];
         fixed (float* p = places, n = normals, c = contour) Shape(0, Corners, p, n, c);
-        float before = float.MaxValue, top = float.MinValue;
+        float before = float.MaxValue, behind = float.MinValue, top = float.MinValue;
         for (int i = 0; i < places.Length; i += 3)
         {
-            before = Math.Min(before, places[i]);
+            (before, behind) = (Math.Min(before, places[i]), Math.Max(behind, places[i]));
             top = Math.Max(top, places[i + 1]);
         }
         Reset();
-        return ((Moved.X - before) * _score.Size, (top - Moved.Y) * _score.Size);
+        return ((Moved.X - before) * _score.Size, (behind - Moved.X) * _score.Size, (top - Moved.Y) * _score.Size);
     }
 
     private void Hold(int corner)

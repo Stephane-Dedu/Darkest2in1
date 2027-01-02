@@ -53,11 +53,27 @@ public class CloseUpFrameTests
         }
     }
 
+    [Theory]
+    [InlineData(1.85f, 0f)]          // all of him is seen already
+    [InlineData(2.6f, .71f)]         // pushed out to the right: the camera follows until his edge is in the picture again
+    [InlineData(6f, .91f)]           // but never leaves the hero on the left behind
+    public void TheCameraFollowsWhoeverABlowPushesOutOfThePicture(float right, float goes)
+    {
+        const float wide = .39f, away = 5f;
+        float aside = CloseUpFrame.Aside(wide, -.98f, away, right, away);
+        Assert.Equal(goes, aside, 2);
+        Assert.True(aside == 0f || right - aside >= wide * away * (1f - CloseUpFrame.Beside) - .001f);
+        Assert.True(-.98f - aside >= -wide * away * (1f - CloseUpFrame.Beside) - .001f);
+    }
+
     [Fact]
     public void WhoeverIsBehindTheCameraMovesNothing()
     {
         Assert.Equal((0f, 0f), CloseUpFrame.Room(Slope, -1f, -.5f, 2f, -.5f));
         Assert.Equal((0f, 0f), CloseUpFrame.Room(0f, -1f, 5f, 2f, 5f));
         Assert.Equal((0f, 0f), CloseUpFrame.Room(Slope, float.NaN, 5f, 2f, 5f));
+        Assert.Equal(0f, CloseUpFrame.Aside(.28f, -1f, -2f, 3f, 5f));
+        Assert.Equal(0f, CloseUpFrame.Aside(.28f, -9f, 5f, 3f, 5f));
+        Assert.Equal(0f, CloseUpFrame.Aside(.28f, -1f, 5f, float.NaN, 5f));
     }
 }

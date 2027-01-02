@@ -128,7 +128,7 @@ internal sealed class BossFigure
         public Vector2[] Uv;
         public Color32[] Red;
         public int[] Inside;
-        public Dictionary<string, float> Highest, Reaches;
+        public Dictionary<string, (float Reach, float Behind, float High)> Poses;
     }
 
     private Task<(BossMotion Motion, BossLife Life, byte[] Picture)> _reading;
@@ -226,16 +226,21 @@ internal sealed class BossFigure
         for (int i = 0; i < made.Uv.Length; i++) (made.Uv[i], made.Red[i]) = (new Vector2(bones.Uv[i * 2], bones.Uv[i * 2 + 1]), new Color32(255, 0, 0, 255));       // as DD2's own figures have it: red is their shading
         // What is seen of the line round it is its inside, wherever it stands out behind the figure.
         for (int i = 0; i + 2 < made.Inside.Length; i += 3) (made.Inside[i + 1], made.Inside[i + 2]) = (made.Inside[i + 2], made.Inside[i + 1]);
-        // What DD2's close-up needs to know of it: how far it reaches over whoever stands before it, and how high it is, in every pose.
-        var (reach, high) = bones.Extent("idle", null, .5f);
-        (made.Highest, made.Reaches) = (new Dictionary<string, float>(StringComparer.Ordinal) { [Rests] = high }, new Dictionary<string, float>(StringComparer.Ordinal) { [Rests] = reach });
-        float Top(string action, float soon, float late) => Mathf.Max(high, Mathf.Max(bones.Extent(action, "defend", soon).High, bones.Extent(action, "defend", late).High));
-        (made.Highest["defend"], made.Highest["death"]) = (Top("hurt", .15f, .5f), Top("death", .15f, .4f));
-        foreach (string deed in bones.Score.Deeds.Keys)
+        // What DD2's close-up needs to know of it in every pose: how far it reaches over whoever stands before it, how far to the other side, and how high it is.
+        // While it is struck it still counts as it stands at rest, and as somewhat wider than its clip is: the blow throws it back.
+        var rests = bones.Extent("idle", null, .5f);
+        made.Poses = new Dictionary<string, (float, float, float)>(StringComparer.Ordinal) { [Rests] = rests };
+        (float Reach, float Behind, float High) Most(string action, string pose, float soon, float late)
         {
-            var (lands, later) = (bones.Extent("melee", deed, BossLife.Lands + .02f), bones.Extent("melee", deed, .5f));
-            (made.Highest[deed], made.Reaches[deed]) = (Mathf.Max(lands.High, later.High), Mathf.Max(lands.Reach, later.Reach));
+            var (one, other) = (bones.Extent(action, pose, soon), bones.Extent(action, pose, late));
+            return (Mathf.Max(one.Reach, other.Reach), Mathf.Max(one.Behind, other.Behind), Mathf.Max(one.High, other.High));
         }
+        foreach (var (pose, action, soon, late) in new[] { ("defend", "hurt", .15f, .5f), ("death", "death", .15f, .4f) })
+        {
+            var most = Most(action, "defend", soon, late);
+            made.Poses[pose] = (rests.Reach, Mathf.Max(rests.Behind, most.Behind) + Thrown, Mathf.Max(rests.High, most.High));
+        }
+        foreach (string deed in bones.Score.Deeds.Keys) made.Poses[deed] = Most("melee", deed, BossLife.Lands + .02f, .5f);
         bones.Step(now);
         fixed (Vector3* points = made.Points, normals = made.Normals, around = made.Around) bones.Shape(0, bones.Corners, (float*)points, (float*)normals, (float*)around);
         return made;
@@ -275,7 +280,7 @@ internal sealed class BossFigure
         _contour.bounds = _mesh.bounds;
         _shaping = new SharedWork(Shares, Shape, Helpers);
         _life = _bones = bones;
-        (_highest, _reaches) = (made.Highest, made.Reaches);
+        _poses = made.Poses;
         Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
     }
 
@@ -383,15 +388,16 @@ internal sealed class BossFigure
     internal float? Falls => _bones?.Falls;
 
     private const string Rests = "";
-    private Dictionary<string, float> _highest, _reaches;
+    private const float Thrown = .3f;
+    private Dictionary<string, (float Reach, float Behind, float High)> _poses;
 
-    /// <summary>How high it is at the most in this pose of DD1's.</summary>
-    internal float Top(string pose, bool falls) => _highest == null ? _height * 1.04f : Of(_highest, falls ? "death" : pose);
-
-    /// <summary>How far before its place its arms and weapons are in this pose, or 0 where that is not known.</summary>
-    internal float Reach(string pose) => _reaches == null ? 0f : Of(_reaches, pose) - Back;
-
-    private static float Of(Dictionary<string, float> poses, string pose) => poses.TryGetValue(pose ?? Rests, out float much) ? much : poses[Rests];
+    /// <summary>In this pose of DD1's: how far its arms and weapons are before its place, how far all of it goes to the other side, and how high it is at the most.</summary>
+    internal (float Reach, float Behind, float High) Room(string pose)
+    {
+        if (_poses == null) return (0f, 1f, _height * 1.04f);
+        var (reach, behind, high) = _poses.TryGetValue(pose ?? Rests, out var room) ? room : _poses[Rests];
+        return (reach - Back, behind + Back, high);
+    }
 
     internal void LetGo(float at) => _life?.LetGo(at);
 

@@ -11,6 +11,7 @@ namespace DarkestDungeon3.Dd2;
 /// </summary>
 internal static class FightCloseUp
 {
+    private const float Half = .75f;               // of a man's width
     private const float Nearer = .5f;              // less than that is no close-up of this kind: a death by poison is filmed where they stand
     private const float Dims = .94f, Lifts = .22f; // what the others lose of their light, and what DD2's extra lamp adds to those who are in it
 
@@ -27,6 +28,9 @@ internal static class FightCloseUp
     /// <summary>1 while they stand there, falling to 0 on their way home.</summary>
     internal static float Share { get; private set; }
 
+    /// <summary>The left edge of whoever of them stands farthest to the left, at the height of a breast.</summary>
+    internal static Vector3? Leftmost { get; private set; }
+
     /// <summary>DD2's own camera for them, or null while it is off: whoever stands there is hidden from the fight's other camera by everybody it draws.</summary>
     internal static Camera Lens { get; private set; }
     internal static int Layer { get; private set; } = -1;
@@ -37,6 +41,7 @@ internal static class FightCloseUp
     internal static void Tick()
     {
         float share = 0f;
+        Leftmost = null;
         foreach (var fighter in Dd2Figures.Fighting)
         {
             if (fighter == null) continue;
@@ -52,7 +57,10 @@ internal static class FightCloseUp
             if (!way.In || (at - way.Row).sqrMagnitude > (way.Near - way.Row).sqrMagnitude) way.Near = at;
             way.In = true;
             float far = Vector3.Distance(way.Near, way.Row);
-            if (way.Goes = far > Nearer) share = Mathf.Max(share, Vector3.Distance(at, way.Row) / far);
+            if (!(way.Goes = far > Nearer)) continue;
+            share = Mathf.Max(share, Vector3.Distance(at, way.Row) / far);
+            var edge = at + new Vector3(-Half, 1f, 0f);
+            if (Leftmost is not { } left || edge.x < left.x) Leftmost = edge;
         }
         Share = Mathf.Clamp01(share);
     }
@@ -88,6 +96,6 @@ internal static class FightCloseUp
     {
         Ways.Clear();
         Share = 0f;
-        Lens = null;
+        (Lens, Leftmost) = (null, null);
     }
 }

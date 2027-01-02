@@ -29,16 +29,23 @@ internal static class PageEdges
             if (shader == null) return;
             _paint = new Material(shader) { name = "DD3 beyond the page", hideFlags = HideFlags.HideAndDontSave };
         }
-        var strip = FightBackdropLayout.SceneStrip(snapshot.width, snapshot.height);
-        if (over > 0f)
+        // What is drawn at once is written as it is, unless it is told that the page holds sRGB.
+        bool encodes = GL.sRGBWrite;
+        GL.sRGBWrite = QualitySettings.activeColorSpace == ColorSpace.Linear;
+        try
         {
-            var place = ExpeditionViewStage.Instance?.AboveFight;
-            if (_above == null || _aboveOf != (strip, place != null)) (_aboveOf, _above) = ((strip, place != null), Above(_above, strip, place != null));
-            Draw(_above, place != null ? place : snapshot, over, 1f);
+            var strip = FightBackdropLayout.SceneStrip(snapshot.width, snapshot.height);
+            if (over > 0f)
+            {
+                var place = ExpeditionViewStage.Instance?.AboveFight;
+                if (_above == null || _aboveOf != (strip, place != null)) (_aboveOf, _above) = ((strip, place != null), Above(_above, strip, place != null));
+                Draw(_above, place != null ? place : snapshot, over, 1f);
+            }
+            if (closeUp <= 0f) return;
+            if (_floor == null || _floorOf != strip) (_floorOf, _floor) = (strip, Floor(_floor, strip));
+            Draw(_floor, snapshot, over + Scene, closeUp);
         }
-        if (closeUp <= 0f) return;
-        if (_floor == null || _floorOf != strip) (_floorOf, _floor) = (strip, Floor(_floor, strip));
-        Draw(_floor, snapshot, over + Scene, closeUp);
+        finally { GL.sRGBWrite = encodes; }
     }
 
     private static void Draw(Mesh sheet, Texture picture, float down, float seen)

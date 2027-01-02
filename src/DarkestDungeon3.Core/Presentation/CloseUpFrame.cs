@@ -29,4 +29,20 @@ public static class CloseUpFrame
         back = Math.Min(Farthest, Back(ground));
         return (back, feetUp - ground * slope * (feetAhead + back));
     }
+
+    /// <summary>What stays free beside whoever stands farthest out, in parts of half the picture's width.</summary>
+    public const float Beside = .03f;
+
+    /// <summary>How far it then goes to the right, so that a boss whom a hard blow pushes back is not pushed out of the picture; never so far that somebody on the
+    /// other side would leave it instead.</summary>
+    /// <param name="slope">How wide half the picture is at a distance of one.</param>
+    /// <param name="left">How far to the right of the line of sight the left edge of the leftmost is (less than 0: to the left of it), and how far ahead.</param>
+    /// <param name="right">The same for the right edge of the rightmost.</param>
+    public static float Aside(float slope, float left, float leftAhead, float right, float rightAhead)
+    {
+        if (!(slope > 0f) || !(leftAhead > 0f) || !(rightAhead > 0f)) return 0f;
+        const float free = 1f - Beside;
+        float over = right - free * slope * rightAhead, room = left + free * slope * leftAhead;
+        return over > 0f && room > 0f ? Math.Min(over, room) : 0f;
+    }
 }

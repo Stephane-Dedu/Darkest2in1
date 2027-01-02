@@ -53,7 +53,7 @@ internal static class DrawnFoes
         public bool Lies, Rests;             // DD2 has made a corpse of it; DD1's picture of that is shown
         // In DD2's close-up: its two places, how much of the way home is left, whether it lays hands on somebody there, and how far it stands aside for them.
         public FightCloseUp.Way Way;
-        public float Near, Aside, Tall;      // Tall: the highest he has been since the cut, or the camera would bob with every pose
+        public float Near, Aside, Tall, Wide;   // Tall, Wide: the most he has been of it since the cut, or the camera would bob with every pose
         public bool Touches;
 
         public float Age => Time.unscaledTime - Since;
@@ -447,19 +447,26 @@ internal static class DrawnFoes
     // DD2's close-up has room for one rank on either side. Whoever holds his arms out before him would have them in the face of whoever strikes him, and a claw
     // that is meant for a breast would go over the shoulder: he stands as much farther away as he reaches too far.
     private static float Away(One one) => one.Boss is not { Lives: true, HasBones: true } boss ? 0f
-        : Mathf.Clamp(boss.Reach(one.Pose) - FightCloseUp.Room(one.Actor) - (one.Touches ? .15f : -.25f), 0f, one.Touches ? 1.1f : .8f);
+        : Mathf.Clamp(boss.Room(one.Pose).Reach - FightCloseUp.Room(one.Actor) - (one.Touches ? .15f : -.25f), 0f, one.Touches ? 1.1f : .8f);
 
-    private static float High(One one) => Lives(one) ? one.Boss.Top(one.Pose, one.Falls) : one.Film == null ? 0f : Mathf.Min(Tallest, one.Film.High * one.Size);
+    private static (float Reach, float Behind, float High) Room(One one) => one.Boss.Room(one.Falls ? "death" : one.Pose);
 
-    /// <summary>Who of them DD2's camera has gone in on: where they stand, and how high they have been since.</summary>
-    internal static IEnumerable<(Vector3 Feet, float High)> InCloseUp()
+    private static float High(One one) => Lives(one) ? Room(one).High : one.Film == null ? 0f : Mathf.Min(Tallest, one.Film.High * one.Size);
+
+    /// <summary>Who of them DD2's camera has gone in on: where they stand, how high they have been since, and how far they went to the side away from the heroes.</summary>
+    internal static IEnumerable<(Vector3 Feet, float High, float Behind)> InCloseUp()
     {
         foreach (var one in Standing.Values)
         {
             bool near = FightCloseUp.Holds(one.Actor);
-            one.Tall = near || one.Near > 0f ? Mathf.Max(one.Tall, High(one)) : 0f;
-            if (near) yield return (one.Actor.transform.position, one.Tall);
-            else if (one.Near > 0f) yield return (Vector3.Lerp(one.Way.Row, one.Way.Near, Mathf.Min(one.Near, FightCloseUp.Share)), one.Tall);
+            if (!near && !(one.Near > 0f))
+            {
+                one.Tall = one.Wide = 0f;
+                continue;
+            }
+            (one.Tall, one.Wide) = (Mathf.Max(one.Tall, High(one)), Mathf.Max(one.Wide, Lives(one) ? Room(one).Behind : .9f));
+            float share = near ? FightCloseUp.Share : Mathf.Min(one.Near, FightCloseUp.Share);
+            yield return (near ? one.Actor.transform.position : Vector3.Lerp(one.Way.Row, one.Way.Near, share), one.Tall, one.Wide + one.Aside * share);
         }
     }
 
