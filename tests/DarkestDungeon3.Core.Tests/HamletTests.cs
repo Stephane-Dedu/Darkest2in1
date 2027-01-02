@@ -127,7 +127,7 @@ public class HamletTests
     {
         var h = NewHamlet(9);
         Assert.NotNull(Dd1.TownEvents.Get("plot_quest_crow_trinket"));
-        Assert.Null(Dd1.TownEvents.Get("plot_quest_town_invasion_0"));        // the `town` dungeon has no zone in the mod
+        Assert.NotNull(Dd1.TownEvents.Get("plot_quest_town_invasion_0"));     // BrigandIncursionTests
         h.Estate.TownEventId = "plot_quest_crow_trinket";
         h.StartTownEvent(new Rng(2));
         var crow = Assert.Single(h.Estate.Quests, q => q.PlotId == "plot_crow_trinket");

@@ -500,10 +500,38 @@ public sealed class Hamlet
             else hero.ActivityLocked = false; // locked for one more week only
         }
 
+        var burnt = PayForTheIgnored(rng, log);
         Estate.Week++;
         RefreshWeek();
-        CampaignJournal.TownResults(Estate, log, actors);
+        CampaignJournal.TownResults(Estate, log, actors, burnt);
         return log;
+    }
+
+    /// <summary>
+    /// DD1's brigands at the door: the week is over, their quest is still on the board, and some of what the Hamlet had built is ash. A party that
+    /// went and failed has at least kept them busy, and nothing burns. Which levels go DD1 leaves to chance; here none that others stand on.
+    /// </summary>
+    private List<ActivityBuildingUpgrade> PayForTheIgnored(Rng rng, List<string> log)
+    {
+        var burnt = new List<ActivityBuildingUpgrade>();
+        foreach (var quest in Estate.Quests.Where(q => q.PlotId != null))
+        {
+            var plot = Dd1.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId);
+            if (plot == null || plot.LostWhenIgnored.Count == 0) continue;
+            log.Add("Town Event: Quest failed. Nobody went, and the Hamlet paid for it.");
+            foreach (var (tag, amount) in plot.LostWhenIgnored)
+            foreach (var level in Buildings.Trees.Burn(Estate, tag, amount, rng))
+            {
+                string building = level.TreeId.Split('.')[0];
+                burnt.Add(new ActivityBuildingUpgrade
+                {
+                    MessageIndex = log.Count, Building = building, Tree = level.TreeId, Code = level.Code, Lost = true,
+                    Percent = Buildings.Trees.Percent(Estate, building)
+                });
+                log.Add($"{building.Replace('_', ' ')}: an upgrade was destroyed.");
+            }
+        }
+        return burnt;
     }
 
     private void FinishActivity(HeroRecord hero, ActivityDef activity, Rng rng, List<string> log)

@@ -106,6 +106,19 @@
         "cowardice": { "battle": "config:mountain_boss_body", "arena": "combat_arena_mountain_boss_body", "own_arena": true }
       }
     },
+    "town": {
+      "name": "The Hamlet",
+      "arenas": {
+        "hall": ["combat_arena_city_dungeon_exterior"],
+        "room": ["combat_arena_city_dungeon_interior"]
+      },
+      "battles": {
+        "6": { "hall": ["table:pillager_mashes_hard"], "room": ["table:pillager_mashes_hard", "table:pillager_mashes_antiq"] }
+      },
+      "bosses": {
+        "brigand_sapper": { "battle": "table:pillager_mashes_antiq", "arena": "combat_arena_city_dungeon_interior", "scenery": true }
+      }
+    },
     "dd2_city": {
       "name": "The Sprawl",
       "blurb": "Burning streets ruled by the Fanatics. Bosses: the Necromancer, the Prophet, the Librarian and the Exemplar.",

@@ -44,8 +44,21 @@ public class FoeTests
         select (region, level, row.Values("types").ToList());
 
     // The Darkest Dungeon's: named rows, which DD1's hand-made maps put in their places, and its bosses.
-    private static IEnumerable<List<string>> Mountain() =>
-        from row in DarkestFile.Load(Install.PathOf("dungeons", "darkestdungeon", "darkestdungeon.6.mash.darkest"))
+    private static IEnumerable<List<string>> Mountain() => Named("darkestdungeon");
+
+    // And the brigands' who come down on the Hamlet.
+    private static IEnumerable<List<string>> Town() => Named("town");
+
+    // Whom an altar of the past calls back: the bosses of DD1's own four.
+    private static IEnumerable<List<string>> Called() =>
+        from region in Regions
+        from level in new[] { 1, 3, 5 }
+        from row in DarkestFile.Load(Install.PathOf("dungeons", region, $"{region}.{level}.mash.darkest"))
+        where row.Type == "boss" && row.Values("types").Count > 0
+        select row.Values("types").ToList();
+
+    private static IEnumerable<List<string>> Named(string dungeon) =>
+        from row in DarkestFile.Load(Install.PathOf("dungeons", dungeon, dungeon + ".6.mash.darkest"))
         where row.Type is "named" or "boss" && row.Values("types").Count > 0
         select row.Values("types").ToList();
 
@@ -54,8 +67,13 @@ public class FoeTests
 
     private static List<Dd1Foe> Everyone()
     {
-        var all = Groups().SelectMany(g => g.Group).Concat(Perch).Concat(Mountain().SelectMany(g => g)).Distinct().Select(Foes.Of).Where(f => f != null).GroupBy(f => f.Id).Select(g => g.First()).ToList();
-        for (int i = 0; i < all.Count; i++)                  // and whoever they call, and whoever those call
+        return AndWhomTheyCall(Groups().SelectMany(g => g.Group).Concat(Perch).Concat(Mountain().Concat(Town()).Concat(Called()).SelectMany(g => g)).Distinct().Select(Foes.Of).Where(f => f != null));
+    }
+
+    private static List<Dd1Foe> AndWhomTheyCall(IEnumerable<Dd1Foe> foes)
+    {
+        var all = foes.GroupBy(f => f.Id).Select(g => g.First()).ToList();
+        for (int i = 0; i < all.Count; i++)                  // and whoever those call
             all.AddRange(all[i].Calls.Select(Foes.Of).Where(c => c != null && all.All(f => f.Id != c.Id)).GroupBy(c => c.Id).Select(g => g.First()).ToList());
         return all;
     }
@@ -67,7 +85,7 @@ public class FoeTests
         Assert.True(missing.Count == 0, string.Join("\n", missing));
         var foes = Everyone();
         _out.WriteLine($"{Groups().Count()} groups, {foes.Count} foes, {foes.SelectMany(f => f.Skills).Count()} skills, {foes.SelectMany(f => f.Rules).Distinct().Count()} rules");
-        Assert.InRange(foes.Count, 110, 160);
+        Assert.InRange(foes.Count, 190, 220);
     }
 
     [Fact]
@@ -78,6 +96,16 @@ public class FoeTests
         Assert.All(groups, group => Assert.True(Foes.Group(group) != null, string.Join(" ", group.Where(m => Foes.ClassOf(m) == null))));
         // Nobody in it is wider than DD2's four ranks allow.
         Assert.All(groups, group => Assert.InRange(group.Sum(m => Foes.Of(m).Size), 1, 4));
+    }
+
+    [Fact]
+    public void EveryGroupThatComesDownOnTheHamletHasItsBodies()
+    {
+        var groups = Town().ToList();
+        Assert.Equal(15, groups.Count);                       // eight for the invasion, six for weaker parties, and their leader with his keg
+        Assert.All(groups, group => Assert.True(Foes.Group(group) != null, string.Join(" ", group.Where(m => Foes.ClassOf(m) == null))));
+        Assert.All(groups, group => Assert.InRange(group.Sum(m => Foes.Of(m).Size), 1, 4));
+        Assert.Contains(groups, group => group.SequenceEqual(new[] { "brigand_sapper_D", "brigand_barrel_D" }));
     }
 
     [Fact]
@@ -123,7 +151,7 @@ public class FoeTests
         {
             var known = new HashSet<(string, string)>(Perch.Select(m => ("ActorDataClass", Dd1Foe.IdOf(m))));      // the nest names its bird
             if (foe.LivesBy != null) known.Add(("ActorDataClass", Dd1Foe.IdOf(foe.LivesBy)));                      // DD2 is told his name first
-            known.UnionWith(foe.Calls.Select(Foes.Of).Where(c => c != null).Select(c => ("ActorDataClass", c.Id)));
+            known.UnionWith(AndWhomTheyCall(new[] { foe }).Select(c => ("ActorDataClass", c.Id)));                 // and every class of them
             foreach (var (kind, id, text) in foe.Rules)
             {
                 foreach (string[] line in text.Split('\n').Where(l => l.Length > 0).Select(l => l.Split(',')))
@@ -774,6 +802,66 @@ public class FoeTests
         Assert.True(nobody.TakesATurn(Dd1Moment.RoundOver, self, all));
         nobody.TurnStarts();
         Assert.Null(nobody.Decide(all, reach, rng));
+    }
+
+    /// <summary>The brigands' leader aims before a round and lets it blow up at its end, but only while his powder keg stands there. The keg itself does
+    /// nothing but answer whoever strikes it, as often as somebody does.</summary>
+    [Fact]
+    public void TheBrigandsLeaderNeedsHisKeg()
+    {
+        var vvulf = Foes.Of("brigand_sapper_D");
+        var keg = Foes.Of("brigand_barrel_D");
+        Assert.Empty(vvulf.Unsaid);
+        Assert.Empty(keg.Unsaid);
+        Assert.Equal(new[] { "brigand_barrel_D", "brigand_raider_D" }, vvulf.Calls.OrderBy(c => c));
+        Assert.Equal("brigand_sapper_D", keg.LivesBy);
+        Assert.True(keg.KeepsTheAim);
+        Assert.DoesNotContain(Everyone(), f => f.KeepsTheAim && f.Family != "brigand_barrel");
+
+        // DD1: 6 to 8 points, at Champion level eight tenths of them, and a token for the next blow with every answer.
+        Assert.Empty(keg.Skills);
+        string id = Assert.Single(keg.Riposte.Ways).Id;
+        Assert.Contains("add_stats,5,1,0.12", keg.Rules.Single(r => r.Kind == "ActorDataStats" && r.Id == id).Text);
+        Assert.Contains("performer_effects,add_1_riposte\n", keg.Rules.Single(r => r.Kind == "ActorDataEffects" && r.Id == id).Text);
+        string rule = keg.Rules.Single(r => r.Kind == "ActorDataSkill" && r.Id == id).Text;
+        foreach (string said in new[] { "m_IsRiposteDamaging,True", "m_IsRiposteNonDamaging,True", "token_ignores,til_standard_riposte", "launch_ranks,1,2,3,4", "target_ranks,1,2,3,4" }) Assert.Contains(said + "\n", rule);
+        Assert.DoesNotContain("m_CanBeRiposted", rule);
+        Assert.Contains("spawn_effects,add_1_riposte\n", keg.Rules.Single(r => r.Kind == "ActorDataEffects" && r.Id == keg.Id).Text);
+        Assert.Equal("Riposte", keg.Words["skill_name_" + id]);
+        Assert.Contains("m_IsRiposteDamaging,True", Dd2[("ActorDataSkill", keg.Riposte.Donor)]);                        // only such a gesture is played beside the blow it answers
+        Assert.DoesNotContain(Everyone(), f => f.Riposte != null && f != keg);
+
+        var line = Line(new[] { "brigand_sapper_D", "brigand_barrel_D" });
+        var party = Party();
+        var all = party.Concat(line).ToList();
+        var rng = new Rng(3);
+        var reach = Dd2Reach(vvulf, line[0], party, line);
+        var acting = Foes.Enter(vvulf);
+        acting.RoundStarts();
+        Assert.True(acting.TakesATurn(Dd1Moment.RoundStarts, line[0], all));
+        acting.TurnStarts();
+        var aim = acting.Decide(all, reach, rng);
+        Assert.Equal("sapper_throw", aim.Skill.Dd1.Id);
+        Assert.True(aim.Skill.Dd1.Aims);
+        acting.Acts();
+        acting.TurnEnds();
+        party.Single(h => h.Id == aim.Targets.Single()).Aimed = true;
+        Assert.True(acting.TakesATurn(Dd1Moment.RoundOver, line[0], all));
+        acting.TurnStarts();
+        var boom = acting.Decide(all, reach, rng);
+        Assert.Equal("sapper_detonate", boom.Skill.Dd1.Id);
+        Assert.Equal(aim.Targets, boom.Targets);
+        acting.Acts();
+        acting.TurnEnds();
+
+        var alone = Line(new[] { "brigand_sapper_D" });
+        var without = Foes.Enter(vvulf);
+        without.RoundStarts();
+        Assert.False(without.TakesATurn(Dd1Moment.RoundStarts, alone[0], party.Concat(alone).ToList()));
+        Assert.False(without.TakesATurn(Dd1Moment.RoundOver, alone[0], party.Concat(alone).ToList()));
+        Assert.Equal(new[] { "sapper_summon" }, Habits("brigand_sapper_D", Party(), alone).Keys);                       // first of all he sends for another
+        // With raiders about him he stands before one of them, never before the keg.
+        Assert.Contains("sapper_guard", Habits("brigand_sapper_D", Party(), Line(new[] { "brigand_raider_D", "brigand_raider_D", "brigand_sapper_D", "brigand_barrel_D" })).Keys);
     }
 
     /// <summary>`life` and `harm` in foes.json: a share of DD1's.</summary>

@@ -33,6 +33,11 @@ public sealed class PlotQuest
     public int ResolveXp;
     public List<Reward> Rewards = new();
     public bool Repeatable, Progression;
+    /// <summary>DD1 has_achievement: one of the campaign's goals, which the caretaker keeps his list of.</summary>
+    public bool Goal;
+    /// <summary>DD1 upgrade_tags_to_remove_on_ignore: what the Hamlet loses when the week passes and nobody went, so many levels of the
+    /// upgrades with this tag.</summary>
+    public List<(string Tag, int Amount)> LostWhenIgnored = new();
     /// <summary>The Shrieker's perch: how many lost trinkets it gives back, and how rare the best of them must be.</summary>
     public int KeepsTrinkets;
     public string KeepsFrom;
@@ -117,6 +122,9 @@ public sealed class QuestGoals
                 ResolveXp = (int?)quest["completion_reward"]?["resolve_xp"] ?? 0,
                 Repeatable = (bool?)p["is_repeatable"] ?? false,
                 Progression = (bool?)p["is_progression"] ?? false,
+                Goal = (bool?)p["has_achievement"] ?? false,
+                LostWhenIgnored = (p["upgrade_tags_to_remove_on_ignore"] as JArray ?? new JArray())
+                    .Select(t => ((string)t["upgrade_tag"], (int?)t["amount"] ?? 0)).ToList(),
                 CanRetreat = (bool?)p["can_retreat"] ?? true,
                 RetreatKillCount = (int?)p["retreat_party_kill_count"] ?? 0,
                 RetreatEnds = (bool?)p["retreat_always_from_raid"] ?? false,

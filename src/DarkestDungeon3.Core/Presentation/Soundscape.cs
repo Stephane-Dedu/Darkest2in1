@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dungeon;
 using static DarkestDungeon3.Core.Presentation.Curves;
@@ -110,6 +111,10 @@ public sealed class Soundscape
 
     /// <summary>The Shrieker's nest, wherever it lies: DD1 gives its quests a sound and a music of their own.</summary>
     public const string Perch = "perch";
+
+    /// <summary>The place a quest sounds like where that is not its region: the Shrieker's nest, and the Hamlet with brigands in its streets. Null for any other.</summary>
+    public static string Of(QuestOffer quest) =>
+        Shrieker.IsPerch(quest?.PlotId) ? Perch : quest?.Dungeon == QuestBoard.Town ? QuestBoard.Town : null;
 
     public static readonly Soundscape Hamlet = Dd1("amb_town_gen_base", 3, 8, 20, new[] { "amb_town_gen_base_os" });
 

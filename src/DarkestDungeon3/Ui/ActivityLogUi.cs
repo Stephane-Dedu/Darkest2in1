@@ -39,7 +39,7 @@ internal sealed class ActivityLogUi
             if (_estate != estate) { scroll = Vector2.zero; _goalScroll = Vector2.zero; _questScroll = Vector2.zero; _showQuests = true; }
             _estate = estate; _week = estate.Week; _weeks = weeks; _town = town; _raids = raids; _font = font;
             _layout = ActivityLogLayout.Build(estate.ActivityLog, (text, width) => Gui.TextHeight(text, 20, width), region => Session.Current.Zones.ZoneName(region),
-                upgrade => ActivityLogLayout.BuildingText(upgrade, Session.Current.Lore.Text("str_building_upgraded_to_percent"), Session.Current.Lore.Text("town_name_" + upgrade.Building)));
+                upgrade => ActivityLogLayout.BuildingText(upgrade, Session.Current.Lore.Text));
         }
         var view = new Rect(window.x + 25, window.y + 160, ActivityLogLayout.ViewWidth, ActivityLogLayout.ViewHeight);
         scroll.y = Mathf.Clamp(scroll.y, 0, Mathf.Max(0, _layout.Height - view.height));
@@ -144,7 +144,7 @@ internal sealed class ActivityLogUi
                 Gui.Image(new Rect(20, row.Y + 15, 90, 90), Art.BuildingIcon(row.Building.Building), ScaleMode.ScaleToFit);
             bool icon = row.Actor != null || row.Building != null;
             Gui.Text(new Rect(icon ? 135 : 25, row.Y + 16,
-                icon ? 440 : 550, row.Height - 32), row.Text, 20, levelUp || row.Building != null ? Gui.Dd1Name : Gui.Dd1Text);
+                icon ? 440 : 550, row.Height - 32), row.Text, 20, levelUp || row.Building is { Lost: false } ? Gui.Dd1Name : Gui.Dd1Text);
             return;
         }
         var raid = row.Raid;

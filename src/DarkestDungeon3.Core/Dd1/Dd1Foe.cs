@@ -66,6 +66,8 @@ public sealed class Dd1Foe
     public Dd1FoeBody Body { get; private set; }
     public int Size { get; private set; }
     public IReadOnlyList<Dd1FoeSkill> Skills { get; private set; }
+    /// <summary>What it answers every blow with, or null.</summary>
+    public Dd1FoeSkill Riposte { get; private set; }
     /// <summary>The DD1 brain that chooses for it.</summary>
     public string Brain { get; private set; }
     /// <summary>The effect it gives the others of its side at the start of every round while it lives, or null.</summary>
@@ -114,6 +116,8 @@ public sealed class Dd1Foe
     public bool Untouchable { get; private set; }
     /// <summary>What a turn under its song costs a hero in DD1's stress; 0 for those who do not sing.</summary>
     public int StressOfTheEnthralled { get; private set; }
+    /// <summary>Nothing comes down on the ranks that were aimed at once it is dead.</summary>
+    public bool KeepsTheAim { get; private set; }
     /// <summary>Everything DD2 has to learn for it: the sort of the entry, its id and its text, in that order.</summary>
     public IReadOnlyList<(string Kind, string Id, string Text)> Rules { get; private set; }
     /// <summary>Its words for DD2's pages, by DD2's keys.</summary>
@@ -165,6 +169,9 @@ public sealed class Dd1Foe
             CorpseId = body.Corpse != "" && kit.DeathClassId?.StartsWith("corpse", StringComparison.Ordinal) == true ? IdOf(kit.Id) + Corpse : null,
         };
         made.Skills = kit.Skills.Where(s => body.Skills.ContainsKey(s.Id)).Select(s => made.Teach(s, body.Skills[s.Id], rules, kit.Tier)).ToList();
+        if (kit.Riposte != null && body.Skills.TryGetValue(kit.Riposte.Id, out string answer) && kit.SpawnEffects.Any(rules.Ripostes))
+            made.Riposte = made.Teach(kit.Riposte, answer, rules, kit.Tier, riposte: true);
+        made.KeepsTheAim = kit.LastDeeds.Any(rules.LowersTheAim);
         made.Rouses = rules.Rouse(kit.BuffsForOthers);
         if (made.Full != null) made.Fills = rules.Becomes(made.Full);
         if (made.Empty != null) made.Empties = rules.Becomes(made.Empty);
@@ -178,7 +185,7 @@ public sealed class Dd1Foe
         return made;
     }
 
-    private Dd1FoeSkill Teach(SkillShape skill, string donor, Dd1FoeRules rules, char tier)
+    private Dd1FoeSkill Teach(SkillShape skill, string donor, Dd1FoeRules rules, char tier, bool riposte = false)
     {
         var deeds = rules.Of(skill);
         (skill.Captures, skill.Anchors, skill.Aims, skill.StrikesTheAimed) = (deeds.Captures, deeds.Anchors, deeds.Aims, deeds.StrikesTheAimed);
@@ -219,10 +226,11 @@ public sealed class Dd1Foe
             else if (deeds.Target.Count > 0) effects.Add("target_effects," + string.Join(",", deeds.Target.Distinct()));
             // Three who come at once are three effects: DD2 does the same one only once.
             var each = calls.Select((call, i) => calls.Take(i).Count(c => c == call) is var before && before > 0 ? rules.Again(call, before + 1) : call);
+            if (riposte) deeds.Self.Add(Dd1FoeRules.Ready);
             if (deeds.Self.Count + calls.Count > 0) effects.Add("performer_effects," + string.Join(",", deeds.Self.Concat(each).Distinct()));
             if (deeds.After.Count > 0) effects.Add("performer_after_target_effects," + string.Join(",", deeds.After.Distinct()));
             if (effects.Count > 0) rules.Add("ActorDataEffects", way, effects.ToArray());
-            rules.Add("ActorDataSkill", way, Aim(skill, way, deeds, raises != null).ToArray());
+            rules.Add("ActorDataSkill", way, Aim(skill, way, deeds, raises != null, riposte).ToArray());
         }
     }
 
@@ -240,7 +248,7 @@ public sealed class Dd1Foe
 
     // Whom the skill may reach and from where, in DD2's words. DD1's own choice among its skills is made elsewhere (Dd1Brain):
     // none of them is forced or has to wait here.
-    private static IEnumerable<string> Aim(SkillShape skill, string id, Dd1FoeDeeds deeds, bool raises)
+    private static IEnumerable<string> Aim(SkillShape skill, string id, Dd1FoeDeeds deeds, bool raises, bool riposte)
     {
         bool alone = skill.TargetRanks.Count == 0 && !raises, friendly = skill.Friendly || alone || raises;
         yield return "m_IsFriendly," + (friendly ? "True" : "False");
@@ -258,13 +266,15 @@ public sealed class Dd1Foe
         if (!friendly) yield return "m_ValidActOutTypes,skill_before,skill_after,skill_additional";
         yield return "m_AverageRankIgnored,False";
         if (deeds.Against.Count > 0) yield return "performer_buffs," + string.Join(",", deeds.Against.Distinct());
+        if (riposte) { yield return "m_IsRiposteDamaging,True"; yield return "m_IsRiposteNonDamaging,True"; }      // a miss is answered too
         var ignores = new List<string>();
+        if (riposte) ignores.Add("til_standard_riposte");
         if (skill.IgnoreProtection) ignores.Add("til_ignore_block_buff");
         if (skill.IgnoreGuard) ignores.Add("til_ignore_guard");
         if (skill.IgnoreStealth) ignores.Add("til_ignore_stealth");
         if (ignores.Count > 0) yield return "token_ignores," + string.Join(",", ignores);
         if (skill.PerBattleLimit > 0) yield return "m_Limit," + skill.PerBattleLimit;
-        yield return "m_Tags," + (friendly ? "" : skill.Ranged ? "ranged," : "melee,") + id + (skill.Id == Dd1FoeRules.Eye ? "," + Dd1FoeRules.SkillTag(skill.Id) : "");
+        yield return "m_Tags," + (friendly ? "" : skill.Ranged ? "ranged," : "melee,") + (riposte ? "riposte," : "") + id + (skill.Id == Dd1FoeRules.Eye ? "," + Dd1FoeRules.SkillTag(skill.Id) : "");
         yield return "m_IsStallInvalidating,False";
     }
 
@@ -295,7 +305,7 @@ public sealed class Dd1Foe
         float dodge = kit.Dodge - growth.Dodge;
         if (kit.Untouchable) dodge = 0f;
         if (dodge >= .145f) start.Add(dodge >= .245f ? "add_2_dodge" : "add_1_dodge");
-        start.AddRange(rules.AtItsStart(kit.SpawnEffects));
+        start.AddRange(rules.AtItsStart(kit.SpawnEffects, Riposte != null));
         var effects = new List<string> { "turn_skip_effects,stun_temp_resist_buff_e" };
         if (start.Count > 0) effects.Insert(0, "spawn_effects," + string.Join(",", start));
         if (Simmers > 0) effects.Add("on_release_per_turn_captured_effects," + rules.Simmer(Simmers));   // DD2 settles it when they come out
@@ -348,6 +358,7 @@ public sealed class Dd1Foe
         foreach (var skill in Skills)
             foreach (var (id, _) in skill.Ways)
                 words["skill_name_" + id] = lore != null && lore.MonsterSkillNames.TryGetValue(skill.Dd1.Id, out var called) ? called : skill.Dd1.Id;
+        if (Riposte != null) words["skill_name_" + Riposte.Ways[0].Id] = "Riposte";
     }
 
     private static string Ranks(IEnumerable<int> ranks) => string.Join(",", ranks.Select(r => r.ToString(CultureInfo.InvariantCulture)));

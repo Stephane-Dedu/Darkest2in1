@@ -131,15 +131,26 @@ public sealed class Dd1FoeRules
     }
 
     /// <summary>What a monster enters the fight with, or gives its side: DD1's effects, as DD2 effects on itself.</summary>
-    public List<string> AtItsStart(IEnumerable<string> effects)
+    /// <param name="ripostes">Whether it knows how to answer a blow.</param>
+    public List<string> AtItsStart(IEnumerable<string> effects, bool ripostes = false)
     {
         var start = new List<string>();
         foreach (string name in effects)
-            if (_effects(name) is { } effect && effect.Int("stealth") > 0) start.Add(effect.Int("duration") > 1 ? "add_2_stealth" : "add_1_stealth");
+            if (ripostes && Ripostes(name)) start.Add(Ready);
+            else if (_effects(name) is { } effect && effect.Int("stealth") > 0) start.Add(effect.Int("duration") > 1 ? "add_2_stealth" : "add_1_stealth");
             else if (_effects(name)?.Values("buff_ids").Select(_buffs).FirstOrDefault(b => b?.Stat == "damage_received_percent") is { } armour) start.Add(Armour(armour.Amount));
             else Unsaid.Add(name);
         return start;
     }
+
+    /// <summary>DD2's own token for it, which is gone with the blow it answers: whoever ripostes in DD1 without end takes another with every answer.</summary>
+    internal const string Ready = "add_1_riposte";
+
+    /// <summary>Whether this DD1 effect lets somebody answer every blow for as long as the fight lasts.</summary>
+    internal bool Ripostes(string effect) => _effects(effect) is { } e && e.Int("riposte") > 0 && e.Int("duration") < 0;
+
+    /// <summary>Whether this DD1 effect takes back what was aimed at the party's ranks.</summary>
+    internal bool LowersTheAim(string effect) => _effects(effect)?.Has("clear_rank_target") == true;
 
     // All blows do this much less (-0.25) as long as the fight lasts.
     private string Armour(float amount)

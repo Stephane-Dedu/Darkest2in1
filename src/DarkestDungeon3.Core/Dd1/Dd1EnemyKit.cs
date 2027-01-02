@@ -55,6 +55,10 @@ public sealed class Dd1EnemyKit
     public (string Family, int Life) Costs { get; private set; }
     /// <summary>DD1 effects on whoever strikes it (`skill_reaction`).</summary>
     public IReadOnlyList<string> Answers { get; private set; }
+    /// <summary>DD1 effects on the others of its side when it is killed (`was_killed_other_monsters_effects`).</summary>
+    public IReadOnlyList<string> LastDeeds { get; private set; }
+    /// <summary>What it answers a blow with while it has DD1's riposte (`riposte_skill`), or null.</summary>
+    public SkillShape Riposte { get; private set; }
     /// <summary>No blow hurts it.</summary>
     public bool Untouchable { get; private set; }
     /// <summary>Nobody is blamed for a long fight while it lives.</summary>
@@ -122,7 +126,8 @@ public sealed class Dd1EnemyKit
             NextForm = next?.Str("monster_class_id"), NextEffects = next?.Values("change_class_effects").ToList() ?? new List<string>(),
             NextLife = next?.Float("carry_over_hp_min_percent") ?? 0f,
             Costs = costs != null ? (costs.Str("target_base_class_id"), costs.Int("target_damage")) : default,
-            Answers = records.FirstOrDefault(r => r.Type == "skill_reaction")?.Values("was_hit_performer_effects").ToList() ?? new List<string>(),
+            Answers = Reaction(records, "was_hit_performer_effects"), LastDeeds = Reaction(records, "was_killed_other_monsters_effects"),
+            Riposte = Dd1MonsterSkills.Riposte(records),
             Untouchable = Said(records, "battle_modifier", "can_be_damaged_directly", "false") || Said(records, "battle_modifier", "can_be_hit", "false"),
             NeverStalls = string.Equals(records.FirstOrDefault(r => r.Type == "battle_modifier")?.Str("disable_stall_penalty"), "True", StringComparison.OrdinalIgnoreCase),
             Skills = skills.AsReadOnly(),
@@ -132,6 +137,9 @@ public sealed class Dd1EnemyKit
             Resists = new System.Collections.ObjectModel.ReadOnlyDictionary<string, float>(resists),
         };
     }
+
+    private static List<string> Reaction(IEnumerable<DarkestRecord> records, string to) =>
+        records.FirstOrDefault(r => r.Type == "skill_reaction")?.Values(to).ToList() ?? new List<string>();
 
     private static List<(string Monster, int Weight, IReadOnlyList<int> Ranks)> ShapesIn(IEnumerable<DarkestRecord> records)
     {

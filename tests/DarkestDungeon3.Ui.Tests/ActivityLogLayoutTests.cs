@@ -110,7 +110,7 @@ public class ActivityLogLayoutTests
     {
         var lore = Dd1Lore.Load(Dd1TestInstall.Find());
         var upgrade = new ActivityBuildingUpgrade { MessageIndex = 0, Building = "stage_coach", Tree = "stage_coach.rostersize", Code = "a", Percent = 8 };
-        string Format(ActivityBuildingUpgrade b) => ActivityLogLayout.BuildingText(b, lore.Text("str_building_upgraded_to_percent"), lore.Text("town_name_" + b.Building));
+        string Format(ActivityBuildingUpgrade b) => ActivityLogLayout.BuildingText(b, lore.Text);
         Assert.Equal("Stage Coach has been leveled up to 8%", Format(upgrade));
         var week = new ActivityWeek { Town = { "Fallback upgrade message" }, BuildingUpgrades = { upgrade } };
         var layout = ActivityLogLayout.Build(new[] { week }, Measure, buildingText: Format);
@@ -119,8 +119,13 @@ public class ActivityLogLayoutTests
         Assert.Equal(8, row.Building.Percent);
         Assert.Null(row.Actor);
         Assert.Equal(2, layout.Rows.Count); // week header and the existing purchase entry
-        Assert.Equal("Survivalist has been leveled up to 100%", ActivityLogLayout.BuildingText(new ActivityBuildingUpgrade { Building = "camping_trainer", Percent = 100 }, null, "Survivalist"));
+        Assert.Equal("Survivalist has been leveled up to 100%", Format(new ActivityBuildingUpgrade { Building = "camping_trainer", Percent = 100 }));
+        Assert.Equal("Survivalist has been leveled up to 100%", ActivityLogLayout.BuildingText(new ActivityBuildingUpgrade { Building = "camping_trainer", Percent = 100 }, id => id == "town_name_camping_trainer" ? "Survivalist" : null));
         Assert.DoesNotContain("{", row.Text);
         Assert.DoesNotContain("%%", row.Text);
+        // What the brigands burnt down.
+        upgrade.Lost = true;
+        Assert.Equal("Hero Barracks upgrade destroyed", Format(upgrade));
+        Assert.Equal("stage coach upgrade destroyed", ActivityLogLayout.BuildingText(upgrade, _ => null));
     }
 }

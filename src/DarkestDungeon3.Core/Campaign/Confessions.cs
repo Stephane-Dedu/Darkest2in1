@@ -83,7 +83,7 @@ public static class Confessions
         goals.Plot.Insert(at + 1, new PlotQuest
         {
             Id = Added, ZoneLevel = model.ZoneLevel, Dungeon = model.Dungeon, Type = model.Type, Difficulty = model.Difficulty, Length = model.Length,
-            GoalIds = model.GoalIds.ToList(), ResolveXp = model.ResolveXp, Progression = true, CanRetreat = model.CanRetreat, RetreatKillCount = model.RetreatKillCount,
+            GoalIds = model.GoalIds.ToList(), ResolveXp = model.ResolveXp, Progression = true, Goal = true, CanRetreat = model.CanRetreat, RetreatKillCount = model.RetreatKillCount,
             Rewards = model.Rewards.Where(r => r.Id != Talismans.Id).Select(r => new Reward(r.Type, r.Amount, r.Id)).ToList(),
             SurpriseEnabled = model.SurpriseEnabled, ScoutingEnabled = model.ScoutingEnabled, ClearsRosterStress = model.ClearsRosterStress,
             CompletionDungeonXp = model.CompletionDungeonXp, RosterBuffsOnFailure = model.RosterBuffsOnFailure.ToList(), RosterBuffMinResolve = model.RosterBuffMinResolve,

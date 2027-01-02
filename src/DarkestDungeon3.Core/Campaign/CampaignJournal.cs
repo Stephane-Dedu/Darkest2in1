@@ -35,7 +35,8 @@ public static class CampaignJournal
     }
 
     /// <summary>Resolve town activities into the newly advanced week, keeping the previous week's entries.</summary>
-    public static void TownResults(Estate estate, IEnumerable<string> messages, IEnumerable<ActivityTownActor> actors = null)
+    public static void TownResults(Estate estate, IEnumerable<string> messages, IEnumerable<ActivityTownActor> actors = null,
+        IEnumerable<ActivityBuildingUpgrade> buildings = null)
     {
         var week = Current(estate);
         estate.TownLog = messages.ToList();
@@ -44,6 +45,12 @@ public static class CampaignJournal
         foreach (var actor in actors ?? Enumerable.Empty<ActivityTownActor>())
             if (actor.MessageIndex >= 0 && actor.MessageIndex < estate.TownLog.Count)
                 week.TownActors.Add(CopyActor(actor, start));
+        foreach (var building in buildings ?? Enumerable.Empty<ActivityBuildingUpgrade>())
+            week.BuildingUpgrades.Add(new ActivityBuildingUpgrade
+            {
+                MessageIndex = start + building.MessageIndex, Building = building.Building, Tree = building.Tree, Code = building.Code,
+                Percent = building.Percent, Lost = building.Lost
+            });
     }
 
     public static ActivityTownActor Actor(HeroRecord hero, int messageIndex, ActivityEntryKind kind = ActivityEntryKind.HeroActivity) => new()
@@ -120,6 +127,8 @@ public sealed class ActivityBuildingUpgrade
 {
     public int MessageIndex, Percent;
     public string Building, Tree, Code;
+    /// <summary>Burnt down instead of built.</summary>
+    public bool Lost;
 }
 
 public sealed class ActivityRaid

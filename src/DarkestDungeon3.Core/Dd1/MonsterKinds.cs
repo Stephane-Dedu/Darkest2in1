@@ -16,7 +16,7 @@ public static class MonsterKinds
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
         ["man"] = "Human", ["beast"] = "Beast", ["unholy"] = "Unholy", ["eldritch"] = "Eldritch", ["stonework"] = "Stonework",
-        ["thatchery"] = "Thatchery", ["cosmic"] = "Cosmic",
+        ["thatchery"] = "Thatchery", ["carpentry"] = "Carpentry", ["ironwork"] = "Ironwork", ["cauldron"] = "Crockery", ["cosmic"] = "Cosmic",
     };
 
     // Who in this campaign is of a kind, for the box that explains a trinket.

@@ -179,6 +179,7 @@ internal static class Dd1FoeClasses
             addresses[foe.CorpseId] = addresses[fallen.name];
         }
         Made[foe.Id] = Copy(body, foe.Id, foe.Skills.SelectMany(Gestures).ToList(), corpse);
+        if (foe.Riposte != null) Made[foe.Id].m_RiposteSkill = Gestures(foe.Riposte).First() as ResourceZoomInSkill;
         addresses[foe.Id] = addresses[foe.Body.Of];
     }
 

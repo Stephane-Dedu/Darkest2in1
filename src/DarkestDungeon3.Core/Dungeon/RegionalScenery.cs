@@ -72,12 +72,14 @@ public sealed class RegionalScenery
         ["darkestdungeon_4"] = new("darkestdungeon_4", "Edge", 0x15131F),
     };
 
-    /// <summary>Whose places a quest leads through: its region's, and in the Darkest Dungeon those of its own part.</summary>
-    public static string Of(QuestOffer quest)
+    /// <summary>Whose places a quest leads through: its region's, and in the Darkest Dungeon those of its own part. The Hamlet under attack
+    /// is streets on fire, as the Sprawl is.</summary>
+    public static string Of(QuestOffer quest) => quest?.Dungeon switch
     {
-        if (quest?.Dungeon != QuestBoard.DarkestDungeon) return quest?.Dungeon;
-        return ZoneBase.DarkestParts[(Confessions.Of(quest)?.Part ?? 1) - 1];
-    }
+        QuestBoard.DarkestDungeon => ZoneBase.DarkestParts[(Confessions.Of(quest)?.Part ?? 1) - 1],
+        QuestBoard.Town => "dd2_city",
+        var region => region,
+    };
 
     public static RegionalScenery For(string region) => region != null && Plans.TryGetValue(region, out var plan) ? plan : null;
 }

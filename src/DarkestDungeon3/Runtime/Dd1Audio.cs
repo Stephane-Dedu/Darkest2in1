@@ -188,7 +188,7 @@ internal static partial class Dd1Audio
     /// </summary>
     /// <param name="scene">The hall or room by the name of its scenery.</param>
     /// <param name="fires">How the fires in sight are heard (<see cref="FireSound"/>).</param>
-    /// <param name="quest">A quest with a sound and a music of its own (<see cref="Soundscape.Perch"/>), or null.</param>
+    /// <param name="quest">A quest with a sound and a music of its own (<see cref="Soundscape.Of(Core.Campaign.QuestOffer)"/>), or null.</param>
     public static void Update(Phase phase, string region, string scene, bool camping, float light = 100f, bool hallFight = false, bool boss = false,
                               bool won = false, (float, float) fires = default, string quest = null)
     {

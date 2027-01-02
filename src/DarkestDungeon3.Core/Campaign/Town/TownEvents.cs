@@ -29,7 +29,7 @@ public sealed class TownEvents
     public List<TownEvent> Events { get; } = new();
     public List<float> ChanceByMisses { get; } = new() { 0.33f, 0.67f, 0.75f, 1f };
 
-    /// <summary>Effects with no DD2-hero meaning yet (plot invasion, arena) are not rolled.</summary>
+    /// <summary>Effects with no DD2-hero meaning yet (the arena) are not rolled.</summary>
     private static readonly HashSet<string> Supported = new()
     {
         "free_activity", "activity_cost_change", "activity_lock", "in_activity_buff", "idle_buff", "embark_party_buff",
@@ -38,20 +38,23 @@ public sealed class TownEvents
         "trinket_retention_add_from_storage",
     };
 
-    // Plot quests an event can bring that the mod has no dungeon for (the town invasion's `town`).
-    private static readonly HashSet<string> NoZone = new() { "town" };
+    // The story quests DD1 offers once only: the event that brings such a one has nothing left to bring when it is won.
+    private readonly HashSet<string> _onceOnly = new();
 
     public static TownEvents Load(Dd1Install dd1)
     {
         var lib = new TownEvents();
         string dir = dd1.PathOf("campaign", "town_events");
         if (!Directory.Exists(dir)) return lib;
-        // Each plot quest's dungeon (quest.plot_quests.json), to leave out events whose quest can't be played.
-        var plotDungeon = new Dictionary<string, string>();
+        // The story quests there are, to leave out an event whose quest there is not.
+        var known = new HashSet<string>();
         string plots = dd1.PathOf("campaign", "quest", "quest.plot_quests.json");
         if (File.Exists(plots))
             foreach (var p in JToken.Parse(File.ReadAllText(plots))["plot_quests"] ?? new JArray())
-                plotDungeon[(string)p["id"] ?? ""] = (string)p["quest"]?["dungeon"];
+            {
+                known.Add((string)p["id"]);
+                if ((bool?)p["is_repeatable"] != true) lib._onceOnly.Add((string)p["id"]);
+            }
         foreach (var name in new[] { "base.town_events.events.json", "shared_dlc.town_events.events.json" })
         {
             string path = Path.Combine(dir, name);
@@ -74,7 +77,7 @@ public sealed class TownEvents
                     HeroLevelCounts = (req["hero_level_counts"] ?? new JArray()).Select(h => ((int)h["level"], (int)h["count"])).ToList(),
                     Data = (e["data"] ?? new JArray()).Select(d => ((string)d["type"], (string)d["string_data"] ?? "", (float?)d["number_data"] ?? 0f)).ToList(),
                 };
-                bool playable = ev.Data.Where(d => d.Type == "plot_quest").All(d => plotDungeon.TryGetValue(d.Str, out var z) && z != null && !NoZone.Contains(z));
+                bool playable = ev.Data.Where(d => d.Type == "plot_quest").All(d => known.Contains(d.Str));
                 if (ev.Id != null && ev.Data.Count > 0 && ev.Data.All(d => Supported.Contains(d.Type)) && playable) lib.Events.Add(ev);
             }
         }
@@ -103,6 +106,7 @@ public sealed class TownEvents
         if (e.Unique && estate.TownEventLastWeek.ContainsKey(e.Id)) return false;
         if (estate.TownEventLastWeek.TryGetValue(e.Id, out int last) && estate.Week - last <= e.Cooldown) return false;
         if (!e.RequiredUpgrades.All(estate.Upgrades.Contains)) return false;
+        if (e.Data.Any(d => d.Type == "plot_quest" && _onceOnly.Contains(d.Str) && estate.CompletedPlotQuests.Contains(d.Str))) return false;
         return e.HeroLevelCounts.All(r => estate.Roster.Count(h => h.ResolveLevel >= r.Level) >= r.Count);
     }
 

@@ -67,6 +67,9 @@ public static class QuestBoard
 
     public const string DarkestDungeon = "darkestdungeon";
 
+    /// <summary>The Hamlet's own streets, where DD1's brigands are fought when they come down on it ("Brigand Incursion!").</summary>
+    public const string Town = "town";
+
     /// <summary>The level one of DD1's own dungeons must have reached before the Darkest Dungeon's quests are offered. DD2's
     /// regions open it with their masters' trophies (<see cref="LairLine"/>).</summary>
     public const int DarkestDungeonAt = 6;

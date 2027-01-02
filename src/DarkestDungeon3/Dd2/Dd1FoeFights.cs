@@ -43,7 +43,7 @@ internal static class Dd1FoeFights
     /// <summary>The round the fight is in, from 1, and DD1's name of the skill one of its monsters is using in this turn (null: none).</summary>
     internal static int Round => _rounds;
     internal static string LastSkill => _lastSkill;
-    private static bool _reported, _spent, _carries;
+    private static bool _reported, _spent, _carries, _kept;      // _kept: somebody stands there with whom every aim is gone
     private static int _rounds;
 
     /// <summary>A new fight: nobody in it has made up its mind.</summary>
@@ -58,7 +58,7 @@ internal static class Dd1FoeFights
         Ui.Offering.Forget();
         _lastSkill = null;
         _rng = new Rng(Environment.TickCount);
-        _reported = _spent = _carries = false;
+        _reported = _spent = _carries = _kept = false;
         _rounds = 0;
     }
 
@@ -255,6 +255,7 @@ internal static class Dd1FoeFights
                 return;
             }
             Costs(___m_BattleTeams);
+            Keeper(___m_BattleTeams);
             foreach (uint one in Next(__instance.GetIsOnLastTurn() ? Dd1Moment.RoundOver : Dd1Moment.TurnOver, ___m_BattleTeams))
             {
                 EventBattleAddTurn.Trigger(one, 1, isEndRound: false, isValidOnExtraTurn: true);
@@ -291,6 +292,7 @@ internal static class Dd1FoeFights
             if (!Dd2Combat.InFight) return;
             foreach (var (_, foe) in Foes(___m_BattleTeams)) foe.RoundStarts();
             if (Aimed.Count > 0) Lower();
+            Keeper(___m_BattleTeams);
             foreach (var late in ___m_TurnOrder.Where(turn => Speed(turn) < Slowest).ToList())
             {
                 ___m_TurnOrder.Remove(late);
@@ -482,6 +484,14 @@ internal static class Dd1FoeFights
         foreach (uint guid in targets)
             if (Dd2Api.Actor(guid) is { } hero && Aimed.Add(hero.GetFrontRank() + 1)) Ui.AimSign.Over(Dd2Figures.Fighting.FirstOrDefault(f => f != null && f.GetActorGuid() == guid));
         Plugin.Log.LogInfo("[aim] at rank " + string.Join(" and ", Aimed.OrderBy(rank => rank)));
+    }
+
+    // The brigands' powder keg: with it gone nothing comes down any more.
+    private static void Keeper(BattleTeams teams)
+    {
+        bool kept = Foes(teams).Any(f => f.Foe.Foe.KeepsTheAim);
+        if (_kept && !kept && Aimed.Count > 0) Lower();
+        _kept = kept;
     }
 
     private static void Lower()

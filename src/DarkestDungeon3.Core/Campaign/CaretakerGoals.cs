@@ -37,10 +37,10 @@ public static class CaretakerGoals
             }
         foreach (var plot in dd1.Goals?.Plot ?? Enumerable.Empty<PlotQuest>())
         {
-            if (!plot.Progression || (plot.Type == "explore" && plot.MapName == null)) continue;
+            if (!plot.Goal) continue;
             string region = CampaignRegions.StoryRegion(estate, plot);
             bool complete = estate.CompletedPlotQuests.Contains(plot.Id);
-            if (region == QuestBoard.DarkestDungeon || CampaignRegions.Enabled(estate, region) || complete)
+            if (!CampaignRegions.IsRegion(region) || CampaignRegions.Enabled(estate, region) || complete)
                 goals.Add(new CaretakerQuestGoal { Id = plot.Id, Region = region, Complete = complete });
         }
         return goals;

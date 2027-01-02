@@ -14,7 +14,7 @@ public class CaretakerQuestTests
     {
         var estate = new Estate();
         var goals = CaretakerGoals.Quests(estate, Dd1);
-        Assert.Equal(22, goals.Count);
+        Assert.Equal(23, goals.Count);
         foreach (var zone in CampaignRegions.Primary)
         {
             var lairs = goals.Where(g => g.Region == zone && g.BossId != null).ToList();
@@ -30,7 +30,8 @@ public class CaretakerQuestTests
         Assert.Equal("dd2_city", goals.Single(g => g.Id == "plot_tutorial_crypts").Region);
         Assert.Equal(5, goals.Count(g => g.Region == QuestBoard.DarkestDungeon));
         Assert.All(goals, g => Assert.False(g.Complete));
-        Assert.DoesNotContain(goals, g => g.Id == "plot_town_invasion_0" || g.Id.StartsWith("plot_trinket_retention") || g.Id == "plot_crow_trinket");
+        Assert.Equal(QuestBoard.Town, goals.Single(g => g.Id == "plot_town_invasion_0").Region);     // "Repel the Brigand Incursion"
+        Assert.DoesNotContain(goals, g => g.Id.StartsWith("plot_trinket_retention") || g.Id == "plot_crow_trinket");
     }
 
     [Fact]

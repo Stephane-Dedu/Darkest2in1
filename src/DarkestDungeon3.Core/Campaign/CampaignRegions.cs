@@ -13,6 +13,9 @@ public static class CampaignRegions
     public static readonly IReadOnlyList<string> Primary = new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" };
     public static readonly IReadOnlyList<string> Legacy = new[] { "crypts", "warrens", "weald", "cove" };
     public static IEnumerable<string> Options => Primary.Concat(Legacy).Concat(ZoneBase.ExtraZones.Except(Primary).OrderBy(z => z, StringComparer.Ordinal));
+    /// <summary>Whether a place is one of the estate's regions. DD1's story leads to two that are not: the Mountain, and the Hamlet itself once brigands are at the
+    /// door. Those have no level, no switch among the options and no quests of the week.</summary>
+    public static bool IsRegion(string zone) => zone is not (QuestBoard.DarkestDungeon or QuestBoard.Town);
     public static string MainFor(string dd1Zone) => Primary.FirstOrDefault(z => ZoneBase.Of(z) == dd1Zone);
     public static bool Enabled(Estate estate, string zone) => estate.Toggles.TryGetValue("zone." + zone, out bool on) ? on : Primary.Contains(zone);
     public static int UnlockAfter(Dd1Campaign dd1, string zone) => dd1.ZoneUnlocks.TryGetValue(ZoneBase.Of(zone), out int after) ? after : 1;
@@ -20,9 +23,11 @@ public static class CampaignRegions
     public static IEnumerable<string> Open(Estate estate, Dd1Campaign dd1) => Options.Where(z => Enabled(estate, z) && Unlocked(estate, dd1, z)).Distinct();
 
     /// <summary>Enabled destinations sharing a map position, native first. Locked areas remain visible so their
-    /// unlock requirement can be shown. This does not merge their campaign identities or progress.</summary>
+    /// unlock requirement can be shown. This does not merge their campaign identities or progress. The Mountain is always
+    /// in sight, the Hamlet only while a quest is to be done there.</summary>
     public static IReadOnlyList<string> AtLocation(Estate estate, string location) =>
-        Options.Where(z => ZoneBase.Of(z) == location && Enabled(estate, z)).Distinct().ToList();
+        IsRegion(location) ? Options.Where(z => ZoneBase.Of(z) == location && Enabled(estate, z)).Distinct().ToList()
+            : location == QuestBoard.DarkestDungeon || estate.Quests.Any(q => q.Dungeon == location) ? new[] { location } : Array.Empty<string>();
 
     // The intro/crow story survives in a native region when the original area is disabled. DD1 boss chains stay optional.
     public static string StoryRegion(Estate estate, PlotQuest plot) =>
@@ -44,7 +49,7 @@ public static class CampaignRegions
             if (!quest.IsPlot && MainFor(quest.Dungeon) is { } main) quest.Dungeon = main;
             else if (dd1.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId) is { } plot) quest.Dungeon = StoryRegion(estate, plot);
         }
-        estate.Quests.RemoveAll(q => q.Dungeon != QuestBoard.DarkestDungeon && !Enabled(estate, q.Dungeon));
+        estate.Quests.RemoveAll(q => IsRegion(q.Dungeon) && !Enabled(estate, q.Dungeon));
         if (estate.Quests.Count == 0) estate.Quests = QuestBoard.Generate(estate, dd1);
         else
             foreach (var plot in QuestBoard.PlotOffers(estate, dd1, Open(estate, dd1)))

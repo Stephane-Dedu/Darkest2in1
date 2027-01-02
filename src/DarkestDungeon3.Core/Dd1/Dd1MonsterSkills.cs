@@ -79,41 +79,47 @@ public static class Dd1MonsterSkills
         return file != null && File.Exists(file) ? file : null;
     }
 
-    public static List<SkillShape> Parse(IEnumerable<DarkestRecord> records)
+    public static List<SkillShape> Parse(IEnumerable<DarkestRecord> records) => records.Where(r => r.Type == "skill").Select(Shape).ToList();
+
+    /// <summary>What a monster answers a blow with (`riposte_skill`), or null.</summary>
+    public static SkillShape Riposte(IEnumerable<DarkestRecord> records)
     {
-        var skills = new List<SkillShape>();
-        foreach (var r in records.Where(r => r.Type == "skill"))
+        if (records.FirstOrDefault(r => r.Type == "riposte_skill") is not { } record) return null;
+        var skill = Shape(record);
+        skill.CanBeRiposted = false;
+        return skill;
+    }
+
+    private static SkillShape Shape(DarkestRecord r)
+    {
+        string target = string.Concat(r.Values("target"));
+        var dmg = r.Range("dmg");
+        var heal = r.Range("heal");
+        var move = r.Values("move");
+        return new SkillShape
         {
-            string target = string.Concat(r.Values("target"));
-            var dmg = r.Range("dmg");
-            var heal = r.Range("heal");
-            var move = r.Values("move");
-            skills.Add(new SkillShape
-            {
-                Id = r.Str("id"),
-                Ranged = r.Str("type") is "ranged" or "teleport",
-                Teleports = r.Str("type") == "teleport",
-                Friendly = target.Length == 0 || target.Contains('@'),
-                LaunchRanks = Ranks(string.Concat(r.Values("launch"))),
-                TargetRanks = Ranks(target),
-                AllTargets = target.Contains('~'),
-                DamageMin = dmg.Min,
-                DamageMax = dmg.Max,
-                Crit = r.Has("crit") ? r.Float("crit") : 0f,
-                CritValid = !Denied(r, "is_crit_valid"),
-                Effects = r.Values("effect").ToList(),
-                MoveBack = move.Count > 0 && int.TryParse(move[0], out int mb) ? mb : 0,
-                MoveForward = move.Count > 1 && int.TryParse(move[1], out int mf) ? mf : 0,
-                HealMin = heal.Min,
-                HealMax = heal.Max,
-                ExtraTargets = r.Int("extra_targets_count"),
-                ExtraTargetsChance = r.Float("extra_targets_chance"),
-                CanBeRiposted = !Denied(r, "can_be_riposted"),
-                SelfTargetValid = !Denied(r, "self_target_valid"),
-                PlayerChooses = string.Equals(r.Str("is_user_selected_targets"), "true", StringComparison.OrdinalIgnoreCase),
-            });
-        }
-        return skills;
+            Id = r.Str("id"),
+            Ranged = r.Str("type") is "ranged" or "teleport",
+            Teleports = r.Str("type") == "teleport",
+            Friendly = target.Length == 0 || target.Contains('@'),
+            LaunchRanks = Ranks(string.Concat(r.Values("launch"))),
+            TargetRanks = Ranks(target),
+            AllTargets = target.Contains('~'),
+            DamageMin = dmg.Min,
+            DamageMax = dmg.Max,
+            Crit = r.Has("crit") ? r.Float("crit") : 0f,
+            CritValid = !Denied(r, "is_crit_valid"),
+            Effects = r.Values("effect").ToList(),
+            MoveBack = move.Count > 0 && int.TryParse(move[0], out int mb) ? mb : 0,
+            MoveForward = move.Count > 1 && int.TryParse(move[1], out int mf) ? mf : 0,
+            HealMin = heal.Min,
+            HealMax = heal.Max,
+            ExtraTargets = r.Int("extra_targets_count"),
+            ExtraTargetsChance = r.Float("extra_targets_chance"),
+            CanBeRiposted = !Denied(r, "can_be_riposted"),
+            SelfTargetValid = !Denied(r, "self_target_valid"),
+            PlayerChooses = string.Equals(r.Str("is_user_selected_targets"), "true", StringComparison.OrdinalIgnoreCase),
+        };
     }
 
     private static bool Denied(DarkestRecord skill, string flag) => string.Equals(skill.Str(flag), "False", StringComparison.OrdinalIgnoreCase);

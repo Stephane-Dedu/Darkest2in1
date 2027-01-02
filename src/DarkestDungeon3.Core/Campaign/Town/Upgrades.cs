@@ -21,6 +21,8 @@ public sealed class UpgradeLevel
 public sealed class UpgradeTrees
 {
     public Dictionary<string, List<UpgradeLevel>> Trees { get; } = new();
+    /// <summary>The names DD1 calls a group of trees by, for each tree: "building" all of them, "abbey" the Abbey's.</summary>
+    private readonly Dictionary<string, List<string>> _tags = new();
 
     public static UpgradeTrees Load(Dd1Install dd1)
     {
@@ -29,6 +31,7 @@ public sealed class UpgradeTrees
             foreach (var tree in Json.Read(file)["trees"])
             {
                 string id = (string)tree["id"];
+                trees._tags[id] = (tree["tags"] ?? new JArray()).Select(t => (string)t).ToList();
                 trees.Trees[id] = tree["requirements"].Select(r => new UpgradeLevel
                 {
                     TreeId = id,
@@ -62,6 +65,27 @@ public sealed class UpgradeTrees
     /// <summary>The levels that have to be built before this one: of its own tree, or of other buildings' (Experienced Recruits).</summary>
     public List<UpgradeLevel> Missing(Estate estate, UpgradeLevel level) =>
         level.Prerequisites.Where(p => !estate.Upgrades.Contains(p)).Select(p => Find(p.Split(':')[0], p.Split(':')[1])).Where(l => l != null).ToList();
+
+    /// <summary>
+    /// Burns so many of the levels the estate has bought in the trees with this tag, and tells which. Never one that another still stands on:
+    /// a tree loses its last level first, and the Guild's stays while the coach brings recruits for it.
+    /// </summary>
+    public List<UpgradeLevel> Burn(Estate estate, string tag, int amount, Rng rng)
+    {
+        var burnt = new List<UpgradeLevel>();
+        var open = Trees.Where(t => _tags.TryGetValue(t.Key, out var tags) && tags.Contains(tag)).SelectMany(t => t.Value).ToList();
+        while (burnt.Count < amount)
+        {
+            var bought = Trees.Values.SelectMany(t => t).Where(l => estate.Upgrades.Contains(l.Key)).ToList();
+            var loose = open.Where(l => estate.Upgrades.Contains(l.Key) && !bought.Any(b => b.Prerequisites.Contains(l.Key)))
+                .OrderBy(l => l.Key, StringComparer.Ordinal).ToList();
+            if (loose.Count == 0) break;
+            var level = rng.Pick(loose);
+            estate.Upgrades.Remove(level.Key);
+            burnt.Add(level);
+        }
+        return burnt;
+    }
 
     public bool CanBuy(Estate estate, UpgradeLevel level) =>
         level != null

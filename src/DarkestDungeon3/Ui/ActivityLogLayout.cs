@@ -58,10 +58,14 @@ internal sealed class ActivityLogLayout
         Add(new Row { Type = Kind.Town, Text = text, Actor = actor, Building = building,
             Height = Math.Max(120, measure(text, actor == null && building == null ? Width - 50 : 440) + 32) });
 
-    public static string BuildingText(ActivityBuildingUpgrade upgrade, string template, string name) =>
-        Regex.Replace(template ?? "%s has been leveled up to %d%%", @"\{[^}]*\}", "")
-            .Replace("%s", name ?? upgrade.Building.Replace('_', ' '))
-            .Replace("%d", upgrade.Percent.ToString()).Replace("%%", "%");
+    /// <summary>What became of a building, in DD1's words (<paramref name="text"/> is its string table): raised, or an upgrade of it burnt down.</summary>
+    public static string BuildingText(ActivityBuildingUpgrade upgrade, Func<string, string> text)
+    {
+        string line = upgrade.Lost ? text("str_town_event_upgrade_destroyed_per_upgrade") ?? "%s upgrade destroyed"
+            : text("str_building_upgraded_to_percent") ?? "%s has been leveled up to %d%%";
+        string name = text(upgrade.Lost ? "upgrade_tree_name_" + upgrade.Tree : "town_name_" + upgrade.Building) ?? upgrade.Building.Replace('_', ' ');
+        return Regex.Replace(line, @"\{[^}]*\}", "").Replace("%s", name).Replace("%d", upgrade.Percent.ToString()).Replace("%%", "%");
+    }
 
     private void Party(ActivityRaid raid, Func<string, float, float> measure, Func<string, string> regionName)
     {

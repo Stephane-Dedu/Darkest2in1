@@ -103,7 +103,7 @@ internal sealed partial class Driver : MonoBehaviour
                         Expedition?.Light ?? 100f, Expedition is { InRoom: false },
                         boss: Expedition is { InRoom: true } && Crawl?.CurrentRoom?.Content == Core.Dungeon.RoomContent.Boss,
                         won: LastReport?.Result == "complete", fires: view?.FiresHeard ?? default,
-                        quest: Shrieker.IsPerch(Expedition?.Quest?.PlotId) ? Soundscape.Perch : null);
+                        quest: Soundscape.Of(Expedition?.Quest));
         Ancestor.Update(Phase);
         Talk.Tick(this);
         if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
@@ -861,10 +861,10 @@ internal sealed partial class Driver : MonoBehaviour
             if (checkpoint == null) Crawl.FightMonsters(Crawl.CurrentRoom.Content == RoomContent.Boss ? "boss" : "room");
             Plugin.Log.LogInfo($"[confession] {confession.Id}: {plan.Battle}");
         }
-        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's
-        // and those an altar of the past calls back.
+        // A boss DD1's map names (the Shrieker) fights as itself in DD2's regions too, where it has a body; so do the Mountain's,
+        // the one at the Hamlet's door, and those an altar of the past calls back.
         else if (kind == FightKind.Boss && _calling == null && plan.NativePresentation && !memory && !_exportedBossFight && checkpoint == null
-            && (Crawl.CurrentRoom?.MashName != null || quest.Dungeon == QuestBoard.DarkestDungeon || Altar.Boss(quest) != null)
+            && (Crawl.CurrentRoom?.MashName != null || !CampaignRegions.IsRegion(quest.Dungeon) || Altar.Boss(quest) != null)
             && Crawl.FightMonsters("boss") is var named && Dd1FoeClasses.HaveBodies(named))
         {
             plan.Enemies = Dd1FoeClasses.Group(named);
