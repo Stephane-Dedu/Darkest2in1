@@ -43,7 +43,7 @@ what the owner's game says (`SceneryDetail = 2`): a lower one once hid a fight s
 copies between pictures fail, `PACKS=folder` takes the painted packs from another folder. Orders, in the order given:
 
 - set up: `zone=dd2_city[,length number[,seed]]`, `quest=type,goal`, `boss=<key>[,tier]` (the quest that leads to this boss of the region; `stand=boss` then puts the party before it), `plot=<id>` (one of DD1's story quests, `plot_darkest_dungeon_2`; the four are seasoned then), `party=` (rank 1 first), `light=`, `home[=town]`,
-  `rich[=weeks[,experience of every region]]`, `event=<town event>` (`happens=` also does what the event does when the week begins: a quest, a recruit, a theft), `vilhelm`, `go`
+  `rich[=weeks[,experience of every region]]`, `event=<town event>` (`happens=` also does what the event does when the week begins: a quest, a recruit, a theft), `chronicle=<an estate's file>` (that estate's week and activity log), `vilhelm`, `go`
   (or `opening[=picture]`: a new estate's Old Road, through its own pages)
 - once it stands: `calm` (the Hamlet has no event), `peace`, `clear`, `done` (the quest's goal is met),
   `put=Content[,id[,scouted]]`, `furnish=[#hall,]crate,-,b:rubble,t:spikes*,room:id` (what stands on a hall's squares: `b:`

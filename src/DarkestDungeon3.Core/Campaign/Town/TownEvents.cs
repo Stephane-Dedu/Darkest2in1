@@ -96,6 +96,9 @@ public sealed class TownEvents
 
     public TownEvent Get(string id) => id == null ? null : Events.FirstOrDefault(e => e.Id == id);
 
+    /// <summary>The event that puts this plot quest on the board, or null.</summary>
+    public TownEvent Bringing(string plotQuest) => Events.FirstOrDefault(e => e.Data.Any(d => d.Type == "plot_quest" && d.Str == plotQuest));
+
     /// <param name="joins">Whether heroes of a class can join this campaign (null: every class can). DD1 has events for
     /// classes that DD2 lacks (the Archery Tournament's Arbalests), and nothing would come of them.</param>
     public bool Eligible(TownEvent e, Estate estate, System.Func<string, bool> joins = null)

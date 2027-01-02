@@ -2,6 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -39,7 +40,7 @@ internal sealed class ActivityLogUi
             if (_estate != estate) { scroll = Vector2.zero; _goalScroll = Vector2.zero; _questScroll = Vector2.zero; _showQuests = true; }
             _estate = estate; _week = estate.Week; _weeks = weeks; _town = town; _raids = raids; _font = font;
             _layout = ActivityLogLayout.Build(estate.ActivityLog, (text, width) => Gui.TextHeight(text, 20, width), region => Session.Current.Zones.ZoneName(region),
-                upgrade => ActivityLogLayout.BuildingText(upgrade, Session.Current.Lore.Text));
+                upgrade => ActivityLogLayout.BuildingText(upgrade, Line), Told, entry => CaretakerWords.Entry(entry, Line, Called));
         }
         var view = new Rect(window.x + 25, window.y + 160, ActivityLogLayout.ViewWidth, ActivityLogLayout.ViewHeight);
         scroll.y = Mathf.Clamp(scroll.y, 0, Mathf.Max(0, _layout.Height - view.height));
@@ -50,6 +51,23 @@ internal sealed class ActivityLogUi
         GUI.EndScrollView();
         DrawGoals(window, estate);
     }
+
+    /// <summary>A string of DD1's with its own colours.</summary>
+    private static string Line(string id) =>
+        Dd1Format.Coloured(Session.Current.Lore.Text(id), colour => ColorUtility.ToHtmlStringRGB(Dd1Palette.Get(colour, Gui.Dd1Name)));
+
+    /// <summary>A party's way out or home, and beneath it, paler, what it brought.</summary>
+    private static string Told(ActivityRaid raid)
+    {
+        string said = CaretakerWords.Raid(raid, Line, Called), spoils = CaretakerWords.Spoils(raid, Called);
+        return said == null || spoils == null ? said : $"{said}\n<color=#{ColorUtility.ToHtmlStringRGB(Gui.Dim)}>{spoils}</color>";
+    }
+
+    private static string Called(string kind, string id) => kind switch
+    {
+        "quirk" => HamletUi.QuirkName(id), "trinket" => HeroSheet.TrinketName(id), "class" => HamletUi.Pretty(id),
+        "region" => Session.Current.Zones.ZoneName(id), _ => id,
+    };
 
     private void DrawGoals(Rect window, Estate estate)
     {
@@ -134,17 +152,22 @@ internal sealed class ActivityLogUi
         }
         if (row.Type == ActivityLogLayout.Kind.Town)
         {
-            bool levelUp = row.Actor?.Kind == ActivityEntryKind.LevelUp;
-            var backdrop = Art.Dd1("activity_log", row.Building != null ? "building_upgrade_entry_backdrop.png"
-                : levelUp ? "hero_level_up_entry_backdrop.png" : "hero_activity_entry_backdrop.png");
+            var kind = row.Actor?.Kind ?? ActivityEntryKind.Note;
+            var backdrop = Art.Dd1("activity_log", row.Building != null ? "building_upgrade_entry_backdrop.png" : kind switch
+            {
+                ActivityEntryKind.LevelUp => "hero_level_up_entry_backdrop.png", ActivityEntryKind.Shrieker => "trinket_retention_entry_backdrop.png",
+                ActivityEntryKind.Region => "dungeon_unlocked_entry_backdrop.png", ActivityEntryKind.Mountain => "darkest_dungeon_entry_backdrop.png",
+                _ => "hero_activity_entry_backdrop.png",
+            });
             if (backdrop != null) GUI.DrawTexture(rect, backdrop); else Gui.Fill(rect, new Color(0.1f, 0.1f, 0.1f, 0.95f));
-            if (row.Actor != null && Art.HeroIcon(row.Actor.HeroClass) is { } portrait)
-                Art.DrawSprite(new Rect(20, row.Y + 15, 90, 90), portrait);
-            else if (row.Building != null)
-                Gui.Image(new Rect(20, row.Y + 15, 90, 90), Art.BuildingIcon(row.Building.Building), ScaleMode.ScaleToFit);
-            bool icon = row.Actor != null || row.Building != null;
-            Gui.Text(new Rect(icon ? 135 : 25, row.Y + 16,
-                icon ? 440 : 550, row.Height - 32), row.Text, 20, levelUp || row.Building is { Lost: false } ? Gui.Dd1Name : Gui.Dd1Text);
+            var picture = new Rect(20, row.Y + 15, 90, 90);
+            if (row.Building != null) Gui.Image(picture, Art.BuildingIcon(row.Building.Building), ScaleMode.ScaleToFit);
+            else if (kind == ActivityEntryKind.Shrieker) Gui.Image(picture, Art.Dd1("activity_log", "trinket_retention_log_icon.png"), ScaleMode.ScaleToFit);
+            else if (kind == ActivityEntryKind.Mountain) Gui.Image(picture, Art.Dd1("activity_log", "darkest_dungeon_log_icon.png"), ScaleMode.ScaleToFit);
+            else if (row.Actor?.HeroClass != null && Art.HeroIcon(row.Actor.HeroClass) is { } portrait) Art.DrawSprite(picture, portrait);
+            // A sentence of DD1's brings its own gold; the plain lines of old weeks are gold where it is good news.
+            bool good = (kind == ActivityEntryKind.LevelUp || row.Building is { Lost: false }) && !row.Text.Contains("<color");
+            Gui.Text(new Rect(row.HasPicture ? 135 : 25, row.Y + 16, row.HasPicture ? 440 : 550, row.Height - 32), row.Text, 20, good ? Gui.Dd1Name : Gui.Dd1Text);
             return;
         }
         var raid = row.Raid;

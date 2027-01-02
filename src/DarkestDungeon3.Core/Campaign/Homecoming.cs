@@ -34,6 +34,9 @@ public static class Homecoming
     /// (<see cref="ResolveStress.SettingOut"/>).</summary>
     public const float Protests = 2f;
 
+    /// <summary>What became of a hero who stayed behind so that the others got away.</summary>
+    public const string CoveredTheRetreat = "sacrificed to cover the retreat";
+
     /// <summary>Resolve XP for a finished quest: 2 / 4 / 6 by length (DD1's values; not in its data files).</summary>
     public static int ResolveXp(QuestOffer quest) => quest.ResolveXp > 0 ? quest.ResolveXp : 2 * Math.Max(1, quest.Length);
 
@@ -59,7 +62,7 @@ public static class Homecoming
             var o = rng.Pick(living);
             living.Remove(o);
             o.Died = true;
-            o.CauseOfDeath = "sacrificed to cover the retreat";
+            o.CauseOfDeath = CoveredTheRetreat;
         }
         return list;
     }
@@ -93,7 +96,7 @@ public static class Homecoming
         report.Result = success ? "complete" : wiped ? "defeat" : "retreat";
         bool marks = catalog != null && dd1 != null && dd1.AfterQuest.Counts(expedition, success, outcomeList);
         report.JournalPages = JournalPages.Collect(estate, expedition.Pack, survived: outcomeList.Any(o => !o.Died));
-        foreach (int page in report.JournalPages) log.Add($"Brought home journal page {page}.");
+        foreach (int page in report.JournalPages) report.Note($"Brought home journal page {page}.");
 
         // Survivors carry loot home even after a retreat. A wiped party recovers no pack goods.
         foreach (var kv in expedition.Pack.Items.Where(_ => !wiped).ToList())
@@ -131,7 +134,7 @@ public static class Homecoming
         {
             // DD1: a Darkest Dungeon win clears the stress of every hero on the roster (is_roster_stress_cleared_on_completion).
             foreach (var h in estate.Roster) { h.Stress = 0; h.Resolve?.Clear(); }
-            log.Add("The victory lifts every heart in the Hamlet: all stress is gone.");
+            report.Note("The victory lifts every heart in the Hamlet: all stress is gone.", ActivityEntryKind.Mountain, null, "darkest_dungeon_success_stress_bonus");
         }
 
         if (success)
@@ -156,7 +159,14 @@ public static class Homecoming
             // A new estate already counts the Old Road (Estate.QuestsCompleted starts at 1, as in DD1): it does not open anything twice.
             if (quest.MapName != Dungeon.PlotMap.Opening) estate.QuestsCompleted++;
             int zoneXp = ZoneXp(dd1, quest);
-            if (zoneXp > 0) estate.ZoneXp[quest.Dungeon] = (estate.ZoneXp.TryGetValue(quest.Dungeon, out var z) ? z : 0) + zoneXp;
+            if (zoneXp > 0)
+            {
+                estate.ZoneXp.TryGetValue(quest.Dungeon, out int had);
+                estate.ZoneXp[quest.Dungeon] = had + zoneXp;
+                int level = dd1.ZoneLevel(had + zoneXp);
+                if (level > dd1.ZoneLevel(had))
+                    report.Note($"{quest.Dungeon} is at level {level}.", ActivityEntryKind.Region, null, $"{Dungeon.ZoneBase.Of(quest.Dungeon)}_level_{level}_unlocked", "region:" + quest.Dungeon);
+            }
             if (quest.IsPlot && quest.PlotId != null) estate.CompletedPlotQuests.Add(quest.PlotId);
         }
         else if (!wiped && quest.Stolen.Count > 0)
@@ -183,7 +193,7 @@ public static class Homecoming
         estate.Nest.AddRange(prey);
         report.Stolen = prey.Count;
         if (prey.Count > 0)
-            log.Add($"The Shrieker carried off {prey.Count} trinket{(prey.Count == 1 ? "" : "s")}. {estate.Nest.Count} lie in its nest.");
+            report.Note($"The Shrieker carried off {prey.Count} trinket{(prey.Count == 1 ? "" : "s")}. {estate.Nest.Count} lie in its nest.", ActivityEntryKind.Shrieker);
         var plot = quest.IsPlot ? dd1?.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId) : null;
 
         foreach (var o in outcomeList)
@@ -246,8 +256,8 @@ public static class Homecoming
                 hero.ResolveLevel = Math.Max(before, Math.Min(6, dd1.HeroResolveLevel(hero.ResolveXp)));
                 if (hero.ResolveLevel > before)
                 {
-                    report.MessageActors.Add(CampaignJournal.Actor(hero, log.Count, ActivityEntryKind.LevelUp));
-                    log.Add($"{hero.Name} reached resolve level {hero.ResolveLevel}.");
+                    report.Note($"{hero.Name} reached resolve level {hero.ResolveLevel}.", ActivityEntryKind.LevelUp, hero, "is_now_a",
+                        "hero:", "text:str_resolve_" + hero.ResolveLevel, "class:" + hero.ClassId, hero.ResolveLevel.ToString());
                 }
             }
             result.ResolveAfter = hero.ResolveLevel;
@@ -263,11 +273,11 @@ public static class Homecoming
             foreach (var h in estate.Roster)
                 foreach (var b in quest.RosterBuffsOnFailure.Where(b => !h.PendingBuffs.Contains(b)))
                     h.PendingBuffs.Add(b);
-            log.Add("The survivors' tales steel the Hamlet's heroes for their next quest.");
+            report.Note("The survivors' tales steel the Hamlet's heroes for their next quest.", ActivityEntryKind.Mountain, null, "darkest_dungeon_failure_bonus");
         }
 
         int talismans = Talismans.Return(estate);
-        if (talismans > 0) log.Add(talismans == 1 ? "A Talisman of the Flame lies in the trunk again, still warm." : $"{talismans} Talismans of the Flame lie in the trunk again, still warm.");
+        if (talismans > 0) report.Note(talismans == 1 ? "A Talisman of the Flame lies in the trunk again, still warm." : $"{talismans} Talismans of the Flame lie in the trunk again, still warm.");
 
         Shrieker.TakeBack(estate, estate.Quests.Where(q => q.Id == quest.Id && q != quest));
         estate.Quests.RemoveAll(q => q.Id == quest.Id);
@@ -303,7 +313,14 @@ public sealed class HomecomingReport
     public List<int> JournalPages = new();
     public List<Reward> Rewards = new();
     public List<string> Log = new();
+    /// <summary>What the caretaker writes down of the Log besides the quest itself. The other lines are the results page's business.</summary>
     public List<ActivityTownActor> MessageActors = new();
+
+    internal void Note(string line, ActivityEntryKind kind = ActivityEntryKind.Note, HeroRecord hero = null, string story = null, params string[] words)
+    {
+        MessageActors.Add(CampaignJournal.Actor(hero, Log.Count, kind, story, words));
+        Log.Add(line);
+    }
 }
 
 public sealed class HeroResult

@@ -446,22 +446,20 @@ public sealed class Hamlet
     {
         var gone = new HashSet<string>(away ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
         CampaignJournal.Initialize(Estate);
-        var log = new List<string>();
-        var actors = new List<ActivityTownActor>();
+        var notes = new WeekNotes();
         var rng = Estate.NextRng();
-
-        void Capture(HeroRecord hero, int first)
-        {
-            for (int i = first; i < log.Count; i++) actors.Add(CampaignJournal.Actor(hero, i));
-        }
 
         foreach (var hero in Estate.Roster.ToList())
         {
-            int first = log.Count;
             if (hero.MissingWeeks > 0)
             {
-                if (--hero.MissingWeeks == 0) log.Add($"{hero.Name} has returned to the Hamlet.");
-                Capture(hero, first);
+                string from = hero.MissingFrom ?? "";
+                if (--hero.MissingWeeks == 0)
+                {
+                    hero.MissingFrom = null;
+                    notes.Add(hero, $"{hero.Name} has returned to the Hamlet.", from == "" ? null : Story(from, "go_missing_found"), Building(from), "hero:");
+                }
+                else notes.Add(hero, $"{hero.Name} is still missing.", from == "" ? null : "still_missing", Building(from), "hero:");
                 continue;
             }
             if (hero.Activity == null && gone.Contains(hero.Id)) continue;
@@ -475,9 +473,8 @@ public sealed class Hamlet
                     float was = hero.Stress;
                     hero.Stress = Math.Max(0, hero.Stress - idleRelief);
                     if (hero.Stress == 0) hero.Resolve?.Clear();
-                    log.Add($"{hero.Name} rested in the Hamlet: stress {Told(was)} → {Told(hero.Stress)}.");
+                    notes.Add(hero, CaretakerWords.Rested(hero.Name, Told(was), Told(hero.Stress)));
                 }
-                Capture(hero, first);
                 continue;
             }
 
@@ -485,11 +482,9 @@ public sealed class Hamlet
             // but cancelling that later stay must not refund a week of treatment already received.
             hero.ActivityPayment = new Reward(Currency.Gold, 0);
             if (hero.Activity.StartsWith("sanitarium."))
-                FinishTreatment(hero, rng, log);
+                FinishTreatment(hero, rng, notes);
             else if (Buildings.Activity(hero.Activity) is { } activity)
-                FinishActivity(hero, activity, rng, log);
-
-            Capture(hero, first);
+                FinishActivity(hero, activity, rng, notes);
 
             if (!hero.ActivityLocked)
             {
@@ -500,53 +495,81 @@ public sealed class Hamlet
             else hero.ActivityLocked = false; // locked for one more week only
         }
 
-        var burnt = PayForTheIgnored(rng, log);
+        var burnt = PayForTheIgnored(rng, notes);
         Estate.Week++;
         RefreshWeek();
-        CampaignJournal.TownResults(Estate, log, actors, burnt);
-        return log;
+        CampaignJournal.TownResults(Estate, notes.Lines, notes.Actors, burnt);
+        if (CurrentEvent is { } ev)
+            CampaignJournal.Town(Estate, $"Town Event: {ev.Id.Replace('_', ' ')}.", null, ActivityEntryKind.TownEvent, "town_event_started", "text:town_event_title_" + ev.Id);
+        return notes.Lines;
     }
+
+    /// <summary>A week's entries as they are written: the plain line, whom it is about, and DD1's sentence for it with its words.</summary>
+    private sealed class WeekNotes
+    {
+        public readonly List<string> Lines = new();
+        public readonly List<ActivityTownActor> Actors = new();
+
+        public void Add(HeroRecord hero, string line, string story = null, params string[] words) =>
+            Add(hero, line, ActivityEntryKind.HeroActivity, story, words);
+
+        public void Add(HeroRecord hero, string line, ActivityEntryKind kind, string story, params string[] words)
+        {
+            Actors.Add(CampaignJournal.Actor(hero, Lines.Count, kind, story, story == null ? Array.Empty<string>() : words));
+            Lines.Add(line);
+        }
+    }
+
+    /// <summary>DD1's sentences for an activity go by its bare name: "bar_stress_relief_story".</summary>
+    private static string Story(string activity, string what) => activity.Substring(activity.LastIndexOf('.') + 1) + "_" + what + "_story";
+
+    /// <summary>They begin with the building: "Tavern: …".</summary>
+    private static string Building(string activity) => "text:town_name_" + activity.Split('.')[0];
 
     /// <summary>
     /// DD1's brigands at the door: the week is over, their quest is still on the board, and some of what the Hamlet had built is ash. A party that
     /// went and failed has at least kept them busy, and nothing burns. Which levels go DD1 leaves to chance; here none that others stand on.
     /// </summary>
-    private List<ActivityBuildingUpgrade> PayForTheIgnored(Rng rng, List<string> log)
+    private List<ActivityBuildingUpgrade> PayForTheIgnored(Rng rng, WeekNotes notes)
     {
         var burnt = new List<ActivityBuildingUpgrade>();
         foreach (var quest in Estate.Quests.Where(q => q.PlotId != null))
         {
             var plot = Dd1.Goals?.Plot.FirstOrDefault(p => p.Id == quest.PlotId);
             if (plot == null || plot.LostWhenIgnored.Count == 0) continue;
-            log.Add("Town Event: Quest failed. Nobody went, and the Hamlet paid for it.");
+            notes.Add(null, "Town Event: Quest failed. Nobody went, and the Hamlet paid for it.", ActivityEntryKind.TownEvent, "town_event_upgrade_destroyed",
+                "text:town_event_title_" + Dd1.TownEvents?.Bringing(plot.Id)?.Id);
             foreach (var (tag, amount) in plot.LostWhenIgnored)
             foreach (var level in Buildings.Trees.Burn(Estate, tag, amount, rng))
             {
                 string building = level.TreeId.Split('.')[0];
                 burnt.Add(new ActivityBuildingUpgrade
                 {
-                    MessageIndex = log.Count, Building = building, Tree = level.TreeId, Code = level.Code, Lost = true,
+                    MessageIndex = notes.Lines.Count, Building = building, Tree = level.TreeId, Code = level.Code, Lost = true,
                     Percent = Buildings.Trees.Percent(Estate, building)
                 });
-                log.Add($"{building.Replace('_', ' ')}: an upgrade was destroyed.");
+                notes.Lines.Add($"{building.Replace('_', ' ')}: an upgrade was destroyed.");
             }
         }
         return burnt;
     }
 
-    private void FinishActivity(HeroRecord hero, ActivityDef activity, Rng rng, List<string> log)
+    private void FinishActivity(HeroRecord hero, ActivityDef activity, Rng rng, WeekNotes notes)
     {
         var (low, high) = activity.StressHeal(Estate);
         int dd1Heal = (int)Math.Round(rng.Range(low, high) * Restfulness(activity));
         float points = ToDd2Points(dd1Heal, rng);
         float before = hero.Stress;
         hero.Stress = Math.Max(0, hero.Stress - points);
+        string cured = hero.Stress == 0 && hero.Resolve is { Virtuous: false } ? hero.Resolve.TraitId : null;
         if (hero.Stress == 0) hero.Resolve?.Clear();
-        log.Add($"{hero.Name} spent the week in the {Place(activity)}: stress {Told(before)} → {Told(hero.Stress)}.");
+        string line = $"{hero.Name} spent the week in the {Place(activity)}: stress {Told(before)} → {Told(hero.Stress)}.", relief = (Told(before) - Told(hero.Stress)).ToString();
+        if (cured == null) notes.Add(hero, line, Story(activity.Key, "stress_relief"), Building(activity.Key), "hero:", relief);
+        else notes.Add(hero, line, Story(activity.Key, "stress_relief_affliction_cured"), Building(activity.Key), "hero:", relief, "text:str_affliction_name_" + cured);
 
         if (!rng.Chance(activity.SideEffectChance)) return;
         var effect = PickWeighted(activity.SideEffects, rng);
-        if (effect != null) ApplySideEffect(hero, activity, effect, rng, log);
+        if (effect != null) ApplySideEffect(hero, activity, effect, rng, notes);
     }
 
     /// <summary>Stress as every page shows it: DD1's points, 0 to 200.</summary>
@@ -560,70 +583,90 @@ public sealed class Hamlet
         _ => activity.Building,
     };
 
-    private void ApplySideEffect(HeroRecord hero, ActivityDef activity, JObject effect, Rng rng, List<string> log)
+    private void ApplySideEffect(HeroRecord hero, ActivityDef activity, JObject effect, Rng rng, WeekNotes notes)
     {
         var options = effect["data"] as JArray ?? new JArray();
         var pick = PickWeighted(options, rng);
+        void Note(string line, string what, params string[] words) =>
+            notes.Add(hero, line, Story(activity.Key, what), new[] { Building(activity.Key), "hero:" }.Concat(words).ToArray());
         switch ((string)effect["type"])
         {
             case "activity_lock":
                 hero.ActivityLocked = true;
-                log.Add($"{hero.Name} refuses to leave the {Place(activity)}.");
+                Note($"{hero.Name} refuses to leave the {Place(activity)}.", "activity_lock");
                 break;
             case "go_missing":
                 hero.MissingWeeks = (int?)pick?["duration"] ?? 1;
-                log.Add($"{hero.Name} has gone missing for {hero.MissingWeeks} week(s).");
+                hero.MissingFrom = activity.Key;
+                Note($"{hero.Name} has gone missing for {hero.MissingWeeks} week(s).", "go_missing");
                 break;
             case "add_quirk":
-                var quirk = Catalog.MapDd1Quirk((string)pick?["quirk_library_name"]);
+                string dd1Quirk = (string)pick?["quirk_library_name"];
+                var quirk = Catalog.MapDd1Quirk(dd1Quirk);
                 string replaced = Dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, Catalog.IsPositive, Catalog.IsDisease, rng, out bool gained);
-                if (gained) log.Add(replaced != null ? $"{hero.Name} gained a quirk: {quirk} (replacing {replaced})." : $"{hero.Name} gained a quirk: {quirk}.");
+                if (!gained) break;
+                if (replaced == null) Note($"{hero.Name} gained a quirk: {quirk}.", "add_quirk_" + dd1Quirk, "quirk:" + quirk);
+                else Note($"{hero.Name} gained a quirk: {quirk} (replacing {replaced}).", "add_quirk_" + dd1Quirk, "quirk:" + quirk, "replaced:" + replaced);
                 break;
             case "apply_buff":
-                foreach (var b in pick?["buff_library_ids"] ?? new JArray()) hero.PendingBuffs.Add((string)b);
-                log.Add($"{hero.Name} leaves the {Place(activity)} worse for wear.");
+                var buffs = (pick?["buff_library_ids"] as JArray ?? new JArray()).Select(b => (string)b).ToList();
+                hero.PendingBuffs.AddRange(buffs);
+                string felt = "add_buff_" + buffs.FirstOrDefault();
+                Note($"{hero.Name} leaves the {Place(activity)} worse for wear.", felt, "text:str_" + Story(activity.Key, felt) + "_desc");
+                break;
+            case "add_currency":
+                string won = (string)pick?["type"] ?? Currency.Gold;
+                int gain = (int?)pick?["amount"] ?? 0;
+                Estate.Add(won, gain);
+                Note($"{hero.Name} won {gain} {won}.", "currency_gained", gain.ToString());
                 break;
             case "remove_currency":
                 int amount = Math.Min(Estate.Get((string)pick?["type"] ?? Currency.Gold), (int?)pick?["amount"] ?? 0);
                 Estate.Add((string)pick?["type"] ?? Currency.Gold, -amount);
-                log.Add($"{hero.Name} lost {amount} gold.");
+                Note($"{hero.Name} lost {amount} gold.", "currency_lost", amount.ToString());
                 break;
             case "add_trinket":
                 var found = Catalog.RandomTrinket((string)pick?["rarity"], rng);
-                if (found != null) { Estate.Trinkets.Add(found); log.Add($"{hero.Name} came back with a trinket: {found}."); }
+                if (found == null) break;
+                Estate.Trinkets.Add(found);
+                Note($"{hero.Name} came back with a trinket: {found}.", "add_trinket", "trinket:" + found);
                 break;
             case "remove_trinket":
                 if (hero.WornTrinkets.Any())
                 {
                     var lost = rng.Pick(hero.WornTrinkets.ToList());
                     hero.SetTrinket(hero.Trinkets.IndexOf(lost), null);
-                    log.Add($"{hero.Name} lost a trinket: {lost}.");
+                    Note($"{hero.Name} lost a trinket: {lost}.", "remove_trinket", "trinket:" + lost);
                 }
                 break;
         }
     }
 
-    private void FinishTreatment(HeroRecord hero, Rng rng, List<string> log)
+    private void FinishTreatment(HeroRecord hero, Rng rng, WeekNotes notes)
     {
         string target = hero.ActivityTarget;
         if (target == null) return;
+        void Note(string line, string story, string cured) => notes.Add(hero, line, story, Building(hero.Activity), "hero:", "quirk:" + cured);
         if (hero.Activity == "sanitarium.disease_treatment")
         {
-            if (rng.Chance(Buildings.DiseaseCureAllChance(Estate)))
-                hero.Quirks.RemoveAll(Catalog.IsDisease);
+            var ills = hero.Quirks.Where(Catalog.IsDisease).ToList();
+            bool all = rng.Chance(Buildings.DiseaseCureAllChance(Estate));
+            if (all) hero.Quirks.RemoveAll(Catalog.IsDisease);
             else hero.Quirks.Remove(target);
-            log.Add($"{hero.Name}'s illness was treated.");
+            string line = $"{hero.Name}'s illness was treated.";
+            if (all && ills.Count > 1) Note(line, "disease_treatment_removed_diseases_crit_story", string.Join("|", ills));
+            else Note(line, "disease_treatment_remove_negative_quirk", target);
         }
         else if (Catalog.IsPositive(target))
         {
             if (!hero.LockedQuirks.Contains(target)) hero.LockedQuirks.Add(target);
-            log.Add($"{hero.Name}'s {target} is now locked in.");
+            Note($"{hero.Name}'s {target} is now locked in.", "lock_quirk_story", target);
         }
         else
         {
             hero.Quirks.Remove(target);
             hero.LockedQuirks.Remove(target);
-            log.Add($"{hero.Name} was cured of {target}.");
+            Note($"{hero.Name} was cured of {target}.", "treatment_remove_negative_quirk", target);
         }
     }
 

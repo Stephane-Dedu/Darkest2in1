@@ -102,7 +102,30 @@ public class ActivityLogLayoutTests
         raid.MessageActors.Clear();
         var legacy = ActivityLogLayout.Build(new[] { new ActivityWeek { Raids = { raid } } }, Measure);
         Assert.All(legacy.Rows, r => Assert.Null(r.Actor));
-        Assert.Single(legacy.Rows, r => r.Text == level.Text);
+        Assert.Single(legacy.Rows, r => r.Text == string.Join("\n", raid.Messages)); // nobody's lines share one entry
+    }
+
+    [Fact]
+    public void TheCaretakersSentenceStandsForTheResultsPagesLinesAndTheIdleShareOneEntry()
+    {
+        var raid = new ActivityRaid
+        {
+            Result = "complete", Quest = "Short quest", Story = "returned", Messages = { "Brought home 4 bust", "Dismas reached resolve level 1.", "The Shrieker carried off 1 trinket." },
+            MessageActors =
+            {
+                new() { MessageIndex = 1, HeroName = "Dismas", HeroClass = "highwayman", Kind = ActivityEntryKind.LevelUp, Story = "is_now_a" },
+                new() { MessageIndex = 2, Kind = ActivityEntryKind.Shrieker },
+            }
+        };
+        var week = new ActivityWeek
+        {
+            Week = 4, Raids = { raid }, Town = { "Junia rested in the Hamlet: stress 35 → 30.", "Town Event: free abbey.", "Baldwin rested in the Hamlet: stress 5 → 0." },
+            TownActors = { new() { MessageIndex = 0, HeroName = "Junia", HeroClass = "vestal" }, new() { MessageIndex = 1, Kind = ActivityEntryKind.TownEvent } }
+        };
+        var layout = ActivityLogLayout.Build(new[] { week }, Measure, raidText: r => "They " + r.Story, entryText: a => a?.Story == null ? null : a.HeroName + " " + a.Story);
+        Assert.Equal(new[] { "Week 4", "They returned", "Dismas is_now_a", "The Shrieker carried off 1 trinket.", "Town Event: free abbey.",
+            "Rested in the Hamlet: Junia 35 → 30, Baldwin 5 → 0." }, layout.Rows.Select(r => r.Text));
+        Assert.Equal(new[] { false, false, true, true, false, false }, layout.Rows.Select(r => r.HasPicture));
     }
 
     [Fact]

@@ -57,6 +57,7 @@ public sealed class HeroRecord
     public bool ActivityLocked;                            // DD1 side effect: refuses to leave next week
     public List<string> PendingBuffs = new();              // DD1 town buffs (hangover...) for the next expedition
     public int MissingWeeks;                               // "went missing" side effect
+    public string MissingFrom;                             // the activity they vanished from
     public int WeekRecruited;
 
     // Death.

@@ -192,19 +192,18 @@ public class CampaignJournalTests
         {
             new HeroOutcome { HeroId = "a" }, new HeroOutcome { HeroId = "b" }, new HeroOutcome { HeroId = "dead", Died = true }
         });
-        Assert.Equal(2, report.MessageActors.Count);
-        Assert.Equal(2, report.MessageActors.Select(a => a.MessageIndex).Distinct().Count());
-        Assert.All(report.MessageActors, a => Assert.Equal(ActivityEntryKind.LevelUp, a.Kind));
+        Assert.Equal(new[] { ActivityEntryKind.Region, ActivityEntryKind.LevelUp, ActivityEntryKind.LevelUp }, report.MessageActors.Select(a => a.Kind));
+        Assert.Equal(3, report.MessageActors.Select(a => a.MessageIndex).Distinct().Count());
         var messages = report.Log.ToList();
-        report.MessageActors[0].HeroClass = "Changed";
+        report.MessageActors[1].HeroClass = "Changed";
         report.MessageActors.Clear();
         var loaded = SaveFile.FromJson(new SaveFile { Estate = estate }.ToJson()).Estate;
         var raid = Assert.Single(Assert.Single(loaded.ActivityLog).Raids);
         Assert.Equal(messages, raid.Messages);
-        Assert.Equal(new[] { "a", "b" }, raid.MessageActors.Select(a => a.HeroId));
-        Assert.Equal(new[] { "highwayman", "vestal" }, raid.MessageActors.Select(a => a.HeroClass));
-        Assert.All(raid.MessageActors, a => Assert.Equal("Shared reached resolve level 1.", raid.Messages[a.MessageIndex]));
-        Assert.All(raid.MessageActors, a => Assert.Equal(ActivityEntryKind.LevelUp, a.Kind));
+        var levels = raid.MessageActors.Where(a => a.Kind == ActivityEntryKind.LevelUp).ToList();
+        Assert.Equal(new[] { "a", "b" }, levels.Select(a => a.HeroId));
+        Assert.Equal(new[] { "highwayman", "vestal" }, levels.Select(a => a.HeroClass));
+        Assert.All(levels, a => Assert.Equal("Shared reached resolve level 1.", raid.Messages[a.MessageIndex]));
         Assert.Equal(1, loaded.RandomCounter); // Homecoming's existing retreat-sacrifice seed, no logging rolls
         Assert.Equal(2, loaded.Roster[0].ResolveXp);
         Assert.Equal(2, loaded.Roster[1].ResolveXp);
@@ -220,8 +219,8 @@ public class CampaignJournalTests
         estate.Roster.Add(new HeroRecord { Id = "a", Name = "Dismas", ClassId = "highwayman", ResolveLevel = 6, ResolveXp = 64 });
         var quest = new QuestOffer { Id = "q", Dungeon = "dd2_sprawl", Type = "explore", Length = 1, Difficulty = 1 };
         var report = Homecoming.Report(estate, Dd1, new ExpeditionState { Quest = quest, QuestComplete = success, Retreated = !success }, new[] { new HeroOutcome { HeroId = "a" } });
-        Assert.Empty(report.MessageActors);
-        Assert.Empty(Assert.Single(Assert.Single(estate.ActivityLog).Raids).MessageActors);
+        Assert.DoesNotContain(report.MessageActors, a => a.Kind == ActivityEntryKind.LevelUp);
+        Assert.DoesNotContain(Assert.Single(Assert.Single(estate.ActivityLog).Raids).MessageActors, a => a.Kind == ActivityEntryKind.LevelUp);
         Assert.DoesNotContain(report.Log, m => m.Contains("reached resolve level"));
         Assert.Equal(6, estate.Roster[0].ResolveLevel);
         Assert.Equal(success ? 66 : 64, estate.Roster[0].ResolveXp);
