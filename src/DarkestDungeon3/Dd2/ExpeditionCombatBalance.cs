@@ -45,6 +45,9 @@ internal static class ExpeditionCombatBalance
 
     private static readonly string[] OverTime = { "bleed", "blight", "burn" };
 
+    /// <summary>What this fight's enemies have of DD2's own health.</summary>
+    internal static float Health => _budget?.Strength.Health ?? 1f;
+
     internal static void Begin(FightPlan plan)
     {
         Clear();

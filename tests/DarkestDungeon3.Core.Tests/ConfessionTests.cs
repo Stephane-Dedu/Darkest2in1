@@ -156,7 +156,9 @@ public class ConfessionTests
                 // A fight taken up again names the battle that was rolled: it must be as strong as before.
                 Assert.Equal(Zones.StrengthOf(plan, 6), Zones.StrengthOf(new FightPlan { Battle = id }, 6));
             }
-            Assert.Equal(confession.Id != "cowardice", Zones.StrengthOf(plan, 6) is { Health: > 1f });
+            var strength = Zones.StrengthOf(plan, 6);
+            Assert.True(strength is { IsNative: false }, confession.Id);                                                     // measured in whole fights
+            if (confession.Id == "cowardice") Assert.True(999f * strength.Value.Health > 2 * (200f + .2f * 999f * strength.Value.Health), "two blows would do for his last form");
         }
     }
 
@@ -186,6 +188,11 @@ public class ConfessionTests
     [InlineData(2, 1000f)]
     [InlineData(1, 1000f)]
     [InlineData(0, 1000f)]
+    [InlineData(4, 800f)]                            // the Mountain's own strength for him (data/zones.json)
+    [InlineData(3, 800f)]
+    [InlineData(2, 800f)]
+    [InlineData(1, 800f)]
+    [InlineData(0, 800f)]
     public void TheBlowsWonFromTheirFailuresNearlyEndHim(int faced, float life)
     {
         float left = LastConfession.LifeLeft(faced) * life, blow = 200f + .2f * left;

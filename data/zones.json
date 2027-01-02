@@ -250,7 +250,7 @@
     "courtier_boss":      { "1": [0.42, 0.42], "3": [0.62, 0.62], "5": [0.8, 0.78] },
     "shambler":           { "1": [0.62, 0.6],  "3": [1.0, 0.95],  "5": [1.5, 1.4] },
     "collector_region_1": { "1": [0.6, 0.58],  "3": [1.4, 1.28],  "5": [1.9, 1.7] },
-    "_confessions": "The Mountain's, measured the same way for champions without trinkets (MODLOG, 2 January 2027). DD2 sends heroes whom a whole journey has made strong to them. The eyes are two fights in one, and both are as strong as said here. The last one's health stays as DD2 has it, for its third form is won by blows of a fixed strength.",
+    "_confessions": "The Mountain's, measured the same way for champions without trinkets (MODLOG, 2 January 2027). DD2 sends heroes whom a whole journey has made strong to them. The eyes are two fights in one, and both are as strong as said here. The last one's third form is won by three blows of 200 and a fifth of his life; with less than .67 of DD2's health two would do.",
     "mountain_boss_table_brain": { "5": [1.0, 0.95] },
     "mountain_boss_brain":   { "5": [1.0, 0.95] },
     "mountain_boss_brain_2": { "5": [1.0, 0.95] },
@@ -259,7 +259,8 @@
     "mountain_boss_brain_5": { "5": [1.0, 0.95] },
     "mountain_boss_lungs":   { "5": [1.0, 1.15] },
     "mountain_boss_eyes":    { "5": [0.85, 0.8] },
-    "mountain_boss_arms":    { "5": [0.6, 0.55] }
+    "mountain_boss_arms":    { "5": [0.6, 0.55] },
+    "mountain_boss_body":    { "5": [0.8, 0.7] }
   },
   "camp_ambush": "table:camp_mashes_master",
   "fallback_battle": "table:faction_mashes_road_master"

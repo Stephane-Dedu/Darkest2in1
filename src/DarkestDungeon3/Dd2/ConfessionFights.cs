@@ -100,7 +100,9 @@ internal static class ConfessionFights
             _measured = god.ActorGuid;
             float share = LastConfession.LifeLeft(actors.Count(a => a.Team == 0 && Faces(a.Actor.ActorDataId)));
             if (share >= 1f) return;
-            var stats = new ActorDataStats(Stats, "multiply_stat,health_max," + (share - 1f).ToString("0.###", CultureInfo.InvariantCulture) + ",\n");
+            // DD2 adds such changes up before it multiplies: this one takes its share of what the fight's own strength has left him.
+            float less = (share - 1f) * ExpeditionCombatBalance.Health;
+            var stats = new ActorDataStats(Stats, "multiply_stat,health_max," + less.ToString("0.###", CultureInfo.InvariantCulture) + ",\n");
             stats.Init(Stats);
             stats.SetSource(SourceType.COMBAT, Stats);
             god.BattleActorData.AddChild(stats);
