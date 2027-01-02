@@ -264,12 +264,14 @@ public class BossBonesTests
         foreach (string file in files)
         {
             var score = BossScore.Parse(File.ReadAllText(file));
-            var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), Path.GetFileNameWithoutExtension(file), tier);
-            Assert.NotNull(art);
+            // Brigand Vvulf comes once, with his keg: both have one strength only.
+            var art = Dd1MonsterArt.Read(Dd1TestInstall.Find(), Path.GetFileNameWithoutExtension(file), file.Contains("brigand_") ? 'D' : tier);
+            Assert.True(art != null, file);
             // The Hag's pot has a skill in DD1 that nobody has drawn. The Siren's song shows a mermaid there; her figure sings it as herself.
             bool Drawn(string pose) => Dd1MonsterArt.Pose(Dd1TestInstall.Find(), Path.GetFileNameWithoutExtension(file), pose) is var sheet && File.Exists(Path.Combine(sheet.Folder, sheet.Stem + ".skel"));
-            var poses = art.Skills.Select(skill => art.Of(skill).Pose).Where(pose => pose != null && Drawn(pose)).Distinct().ToList();
-            Assert.Equal(file.Contains("cauldron"), poses.Count == 0);
+            // "defend" is being struck, and how he ducks from his own bombs: every figure has that.
+            var poses = art.Skills.Select(skill => art.Of(skill).Pose).Where(pose => pose != null && pose != "defend" && Drawn(pose)).Distinct().ToList();
+            Assert.Equal(file.Contains("cauldron") || file.Contains("barrel"), poses.Count == 0);     // DD1 names no pose for the keg's blast
             Assert.All(poses, pose => Assert.True(BossMotion.ActionFor(pose, false) is "melee" or "special", pose));
             Assert.All(poses, pose => Assert.True(score.Deeds.ContainsKey(pose), $"{file}: {pose}"));
         }
