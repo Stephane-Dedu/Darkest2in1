@@ -12,9 +12,10 @@ public static class ScreenPictures
     private static readonly string[] Services = { "stage_coach", "tavern", "abbey", "sanitarium", "blacksmith", "guild",
         "camping_trainer", "nomad_wagon", "graveyard", "statue" };
 
-    /// <summary>What the town's first page is drawn from: read while DD2's main menu is still up.</summary>
+    /// <summary>The way to the town and what its first page is drawn from: read while DD2's main menu is still up.</summary>
     public static IEnumerable<string> FirstPage(Dd1Install dd1) => new[]
     {
+        "loading_screen/loading_screen.town_visit.png",
         "campaign/town/town_bg.png",
         "campaign/town/estate_title/estate_nameplate.png",
         "shared/estate/currency.gold.large_icon.png",

@@ -14694,3 +14694,4 @@ The owner, 13:53, after a fight with the Prophet in the real game: **"to fix : a
   Manacles, Cuff and Beast's Bile as a man, Rake and Rage as the beast (`SkillKit.FromTheStart`). Whoever has hired one before finds them on his page; what he brings stays as it was chosen.
 - The stand-in only owned DD2's base game, so neither its pages nor its robot had ever met the Crusader, the Duelist or the Abomination. It owns what the owner does now (`Stage` takes the labels out of DD2's catalogue, as the bench did).
 - The Shieldbreaker's portrait and skill pictures are read ahead like everybody else's, and DD2 is not asked for a class it does not know.
+- The loading page's painting was read while the page was already up (70 to 150 ms in the stand-in; PARITY's "single frames on the loading pages"). The way to the Hamlet is read while DD2's menu is up, a quest's own painting as soon as the player opens the provisions.

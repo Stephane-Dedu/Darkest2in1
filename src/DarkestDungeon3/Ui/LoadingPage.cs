@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dungeon;
@@ -55,6 +56,15 @@ internal static class LoadingPage
                 ?? LoadingTips.Pick(Dd1Text.All("miscellaneous", "str_" + zone + "_tip"), quest.MapSeed);
         End(Session.Current?.Zones?.ZoneName(zone), QuestText.Name(quest, id => Session.Current?.Lore?.Text(id))
             + $"  ·  {quest.DifficultyName} {quest.Size}", tip);
+    }
+
+    /// <summary>The painting of the place they will leave for is read while the player still buys his provisions.</summary>
+    internal static void Expect(QuestOffer quest)
+    {
+        if (quest == null || Session.Current is not { } session) return;
+        string file = new[] { quest.PlotId, quest.Dungeon + "_0" }.Where(name => !string.IsNullOrEmpty(name))
+            .Select(name => session.Dd1.PictureOf("loading_screen", $"loading_screen.{name}.png")).FirstOrDefault(File.Exists);
+        if (file != null) Art.Ask(file);
     }
 
     /// <summary>A new estate's first road, on DD1's own page for it (starting_save/persist.loading_screen.json).</summary>

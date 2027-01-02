@@ -186,6 +186,7 @@ internal sealed partial class EmbarkUi
     {
         TurnPage(() => { _provisioning = true; _error = null; HeroSheet.RealmOpen = false; Ancestor.On("enter_provision_select"); });
         if (!Preview && Driver.FilmOf(_quest) is { } film) CinematicCache.Prepare(S.Dd1, new[] { film });      // it has to be there when they win
+        LoadingPage.Expect(_quest);
     }
 
     /// <summary>A hero dropped on a rank: from the roster it joins (whoever held the rank goes back), from another

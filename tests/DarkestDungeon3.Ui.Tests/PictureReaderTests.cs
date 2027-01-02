@@ -34,7 +34,7 @@ public class PictureReaderTests
     public void The_towns_first_page_comes_from_the_background_as_it_is_in_the_files()
     {
         var paths = ScreenPictures.FirstPage(Dd1TestInstall.Find()).ToArray();
-        Assert.Equal(12, paths.Distinct().Count());
+        Assert.Equal(13, paths.Distinct().Count());
         Assert.All(paths, path => Assert.True(File.Exists(path), path));
         var reader = Reader();
         foreach (string path in paths)
@@ -43,7 +43,7 @@ public class PictureReaderTests
             reader.AskFirst(path);          // twice is once
             Assert.True(reader.Waits(path));
         }
-        Assert.Equal(12, reader.Left);
+        Assert.Equal(13, reader.Left);
         Assert.Empty(_shown);
         int most = 0;
         Until(reader, () =>
