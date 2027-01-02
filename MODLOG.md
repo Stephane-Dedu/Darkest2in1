@@ -14523,3 +14523,9 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
   Unity port does the same, `Hero(…, RecruitUpgrade)` and `GeneratePurchaseInfo`), the extra skills, camping skills and quirks of the table. A recruit of resolve 2 comes with their skills mastered. Which skills a class has DD2 tells only once it has loaded the class, so the training is written down when the Hamlet stands
   (`Hamlet.WriteDownTraining`; `HeroRecord.SkillsToTell` until then, also in the save).
 - The mod fills the next coach when the party leaves, DD1 when it comes home. So a recruit after the fall of a seasoned hero takes the seat of a newcomer of the same class at the homecoming (`Hamlet.SendForTheExperienced`).
+- **A recruit's quirks are drawn without repeats** (`Dd2Catalog.StartingQuirks`): the table's "two more good quirks" could draw the same one twice and lose it.
+- **The road's page before and after**, the same orders to both builds (`rounds.sh check mark page1`): walking, curios, camp, afflictions, the four regions, provisions, the three results, the town, the robot, the Mountain, a boss, the altar, painted figures, stars,
+  Sir Vilhelm twice: every picture dot for dot, every sound, every save. (In one fight tour only an estate's `.bak` differed, which the thread that writes saves makes a matter of chance.)
+- **Memory over three quests in a row** (21 fights, two camps): the mod itself holds 25, 23, 23, 23 MB after a clean-up; nothing grows. The `speed.txt` of the game counted what had not been cleaned up yet (`GC.GetTotalMemory(false)`), which looked like 100 MB more after every
+  fight. It now also tells what the first and the last clean-up left (`SpeedReport._keptFirst`, `_keptLast`).
+- The stand-in: `coach=<class>,…` fills the stagecoach (first a newcomer, then recruits of level 1, 2, 3); `Scenes.OfLevel` makes a hero of a level for a scene; the robot's patience begins again after it has quit and come back.

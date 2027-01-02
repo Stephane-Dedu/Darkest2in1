@@ -147,7 +147,7 @@ namespace Run
         {
             quits++; Count("quit " + where); var before = Mark(D.Expedition); if (Dd2Combat.InFight) Battle.Drop(); Troupe.Driving = false; Host.Fighting = false; Ring.Running = false; Steps(3); if (D.Phase != Phase.Off) { Halt("leaving for the menu while " + where); return false; }
             Troupe.Hosting = false; Steps(dice.Next(20)); D.EnterHamlet(2); double end = Now + 60; while (D.Phase == Phase.Embarking || D.Phase == Phase.Crawling && D.Arriving) { Steps(1); if (D.Arriving) System.Threading.Thread.Sleep(12); if (Now > end) { Halt("coming back from " + where); return false; } }
-            if (D.Expedition == null || D.Phase is not (Phase.Crawling or Phase.Fighting)) { Halt("coming back from " + where + " to " + D.Phase + " " + D.RecoveryMessage); return false; } var after = Mark(D.Expedition); if (after != before && where != "a fight") Tell($"after {where} the party came back to something else:\n      was {before}\n      now {after}"); return true;
+            if (D.Expedition == null || D.Phase is not (Phase.Crawling or Phase.Fighting)) { Halt("coming back from " + where + " to " + D.Phase + " " + D.RecoveryMessage); return false; } var after = Mark(D.Expedition); if (after != before && where != "a fight") Tell($"after {where} the party came back to something else:\n      was {before}\n      now {after}"); since = Now; return true;
         }
         static int quits, carried, at = -9; static readonly bool Straight = Environment.GetEnvironmentVariable("STRAIGHT") == "1"; public static int QuitOneIn = 0; public static bool Bosses;
         /// <summary>The nearest room that still has something to do.</summary>
