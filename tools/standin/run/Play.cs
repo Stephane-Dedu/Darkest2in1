@@ -190,6 +190,25 @@ namespace Run
                         var page = typeof(DarkestDungeon3.Ui.UiRoot).GetField("_crawl", (System.Reflection.BindingFlags)52)!.GetValue(UnityEngine.Object.FindObjectsOfType<DarkestDungeon3.Ui.UiRoot>()[0]); object Ask(string name, params object[] with) => page!.GetType().GetMethod(name, (System.Reflection.BindingFlags)52)!.Invoke(page, with);
                         Ring.Begin ??= _ => Battle.Begin(); if (v is "clear" or "shovel") Ask("ClearTheWay", v == "clear"); else if (v == "disarm") Ask("Disarm"); else Ask("Investigate", D.SelectedHeroId ?? D.Expedition.Party[0], v == "hand" ? null : v); break;
                     }
+                    case "quirk":   // quirk=<place in the party, or in the town's roster>,<quirk>[,<quirk>…]: they have it from now on
+                    {
+                        bool away = D.Phase == Phase.Crawling;
+                        var who = away ? Session.Current.Save.Estate.Hero(D.Expedition.Party[I(a[0])]) : Session.Current.Save.Estate.Roster[I(a[0])];
+                        if (away) D.CapturePartyState();
+                        var has = away ? D.Expedition.PartyStates[who.Id].Outcome.Quirks : who.Quirks;
+                        foreach (string q in a.Skip(1))
+                        {
+                            has.Add(q);
+                            if (away && !Session.Current.Campaign.Quirks.Has(q)) Troupe.Get(D.Party.Guid(who.Id)).quirks.Add(q);
+                        }
+                        Console.WriteLine($"{who.Name} has {string.Join(", ", has)}"); break;
+                    }
+                    case "weak": { var urges = D.Crawl.Urges; D.Crawl.Urges = h => urges(h).Select(u => { u.Chance = 1; return u; }); break; }   // whoever a curio draws gives in every time
+                    case "why":   // what would keep the camera from going to a hero at work
+                    {
+                        var exp = D.Expedition; var view = ExpeditionViewStage.Instance;
+                        Console.WriteLine($"close-up: preview {DarkestDungeon3.Ui.HallThings.PreviewCurio ?? "none"}, crossing {view.IsCrossing(exp)}, shade {view.Shade}, fade {D.FadeAlpha}, party's picture {view.PartyTextureFor(exp) != null}, models {string.Join(" ", exp.Party.Select(h => HeroStage.Instance.HasHeroModel(D.Party.Guid(h))))}"); break;
+                    }
                     // readall=<file with lines pack/name.gltf>: the mod's own loader reads each of these places
                     case "readall":
                     {

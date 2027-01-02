@@ -63,7 +63,7 @@ namespace Run
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
             else if (what == "levels") Levels(a.Skip(1).ToArray());
             else if (what == "kits") Kits(a.Skip(1).ToArray());
-            else if (what == "comfort") Comforts(); else if (what == "dress") Dresses();
+            else if (what == "comfort") Comforts(); else if (what == "dress") Dresses(); else if (what == "quirks") Crowd();
             else if (what == "mission") Missions(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), a.Length > 5 ? int.Parse(a[5]) : 1, a.Length > 6 ? int.Parse(a[6]) : 0);
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
             Say("done", watch);
@@ -658,6 +658,21 @@ namespace Run
             {
                 record.Trinkets = worn.ToList(); Dd2Heroes.Dress(record, hero);
                 Console.WriteLine($"bench: wears {string.Join(" and ", hero.GetTrinketInventory().GetItemIds().DefaultIfEmpty("nothing"))}: life {hero.HpRaw:0.##} of {hero.CurrentHpMax:0.##}, speed {hero.GetClampedStatValue(Assets.Code.Actor.ActorStatType.SPEED):0.##}, crit {hero.GetClampedStatValue(Assets.Code.Actor.ActorStatType.CRIT_CHANCE) * 100:0.#} %");
+            }
+        }
+
+        /// <summary>Five good quirks, five bad ones and three diseases for one hero: what DD2 leaves of them on the mod's expeditions (Dd2/QuirkRoom) and in its own runs.</summary>
+        private static void Crowd()
+        {
+            var all = SingletonMonoBehaviour<Library<string, Assets.Code.Quirk.QuirkDefinition>>.Instance.GetLibraryElements().OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
+            foreach (bool ours in new[] { true, false })
+            {
+                Troupe.Hosting = ours;
+                var hero = LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor("man_at_arms"));
+                hero.QuirkContainer.RemoveAllInstances(_ => true, Assets.Code.Source.SourceType.ROSTER, "dd3", 0u, sendEvent: false);
+                foreach (var (kind, many) in new[] { ("positive", 5), ("negative", 5), ("disease", 3) })
+                    foreach (var quirk in all.Where(q => q.Tags.Contains(kind) && (kind == "disease" || !q.Tags.Contains("disease"))).Take(many)) hero.QuirkContainer.Add(quirk, Assets.Code.Source.SourceType.ROSTER, "dd3", 0u);
+                Console.WriteLine($"bench: {(ours ? "the mod's expedition" : "DD2's own run")} leaves " + string.Join(", ", new[] { "positive", "negative", "disease" }.Select(kind => $"{hero.QuirkContainer.GetNumberOfInstancesWithTag(kind)} {kind}")));
             }
         }
 

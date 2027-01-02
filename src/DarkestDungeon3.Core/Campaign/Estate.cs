@@ -38,6 +38,8 @@ public sealed class Estate
     public HashSet<string> CompletedResolveGoals = new();
     /// <summary>Journal page indices carried home; older estates start with no invented collection.</summary>
     public HashSet<int> CollectedJournalPages = new();
+    /// <summary>What came of each item tried on each curio (<see cref="Expedition.CurioLessons"/>).</summary>
+    public Dictionary<string, string> CurioLessons = new();
 
     public List<HeroRecord> Roster = new();
     public List<HeroRecord> Recruits = new();

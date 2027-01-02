@@ -81,7 +81,9 @@ Campaign HUD, roster, results and native status tooltips display0–200. Ten pip
 second layer above100. Native floating stress numbers are rescaled at presentation;
 the underlying event amount remains compatible for other listeners.
 
-DD1 curio compulsion/loot theft, generic combat buff/item refusal and player-directed
+DD1's curio compulsion and loot theft are connected (2 January 2027, `Core/Expedition/Compulsion.cs`,
+`Runtime/Driver.Temptation.cs`): the fearful, the selfish, the masochistic and the irrational lay hands on a
+curio unasked, and the selfish keep what they find. Generic combat buff/item refusal and player-directed
 move refusal are not yet connected. Their trait metadata is loaded, but they must not
 be reported as verified trait parity. Native act-out animation/bark timing also remains
 an adaptation using announcements rather than DD1's original presentation.

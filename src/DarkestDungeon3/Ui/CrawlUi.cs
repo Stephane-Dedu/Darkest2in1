@@ -26,7 +26,7 @@ internal sealed partial class CrawlUi : IHands
     private readonly CrawlMapUi _map = new();
     private readonly CampPage _camp = new();
     private readonly RoadScrolls _scrolls;
-    private bool _packOpen;        // the pack is shown, not the map
+    private readonly Core.Presentation.MapOrPack _corner = new();
     private string _sheetHeroId;   // the hero whose DD1 sheet is open (right-click)
 
     public CrawlUi() => _scrolls = new RoadScrolls(this);
@@ -46,7 +46,7 @@ internal sealed partial class CrawlUi : IHands
     /// <summary>Something on the page is closed by Escape, or the camera is with a hero: the key is not for the pause menu.</summary>
     internal bool EscapeTaken => _sheetHeroId != null || _quest.Asking || IsClosingUp;
     /// <summary>The player is in the middle of something: no help card now.</summary>
-    internal bool IsBusy => EscapeTaken || _work != null || _scrolls.CurioOpen;
+    internal bool IsBusy => EscapeTaken || _work != null || _scrolls.CurioOpen || D.Tempted;
 
     private static Session S => Session.Current;
     private static Driver D => Driver.Instance;
@@ -105,6 +105,7 @@ internal sealed partial class CrawlUi : IHands
             DrawHeroes(exp, partyInScene: partyScene != null);
             RoadTalk.Draw(exp, partyScene != null);
             _numbers.Draw(exp, partyScene != null);
+            PassageDoors.DrawHallSigns();
             if (scene) _sign.Draw(crawl, exp, SignsFree);
             GUI.color = original;
         }
@@ -160,13 +161,21 @@ internal sealed partial class CrawlUi : IHands
         if (exp.Camp == null && exp.Quest?.TorchBurns != false) _torch.Draw(exp, S.Rules, input: top == null && !_quest.Asking);
         GUI.color = old;
         _quest.Draw(crawl, exp, top);
+        bool pack = _corner.Pack;
+        if (_work == null) _corner.Needs(_scrolls.NeedsPack(crawl, exp));   // a hero at a thing: its page has only stepped aside
+        if (top == null && !_quest.Asking && Event.current is { type: EventType.KeyDown, keyCode: KeyCode.Tab } tab)
+        {
+            tab.Use();
+            _corner.Choose(!_corner.Pack);
+        }
         try
         {
-            if (_panel.Draw(exp, _camp, ref _packOpen) is { } asked) _sheetHeroId = asked;
+            if (_panel.Draw(exp, _camp, _corner) is { } asked) _sheetHeroId = asked;
         }
         catch (NullReferenceException) { }   // DD2 tearing its actors down (leaving the dungeon)
-        if (_map.Watch(exp)) _packOpen = false;   // the scouts are back: the map is what they talk about
-        if (_packOpen || _scrolls.LootWaiting(crawl)) _pack.Draw(crawl, exp, _scrolls); else _map.Draw(exp, WalkTo, Choose);
+        if (_map.Watch(exp)) _corner.Choose(pack: false);   // the scouts are back: the map is what they talk about
+        if (_corner.Pack != pack) Dd1Audio.Play("/ui/dungeon/button_pickup");
+        if (_corner.Pack) _pack.Draw(crawl, exp, _scrolls); else _map.Draw(exp, WalkTo, Choose);
     }
 
     /// <summary>The dungeon scene and the party only (painted while DD2 sets up a fight), at this opacity.</summary>

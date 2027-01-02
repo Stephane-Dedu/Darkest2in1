@@ -109,6 +109,9 @@ internal sealed partial class ExpeditionViewStage
         return false;
     }
 
+    // A sconce or a trap's plate is hard to hit: with anything this thin or flat the room around it counts too.
+    private const float Slight = 130f, Flat = 70f;
+
     /// <summary>Where the object on this square is on the screen, and whether the pointer is on it.</summary>
     internal bool PropAt(int spot, Vector2 mouse, out Rect area)
     {
@@ -116,15 +119,21 @@ internal sealed partial class ExpeditionViewStage
         if (_camera == null || !TryStand(spot, out var stand) || Painted(stand) is not { } prop) return false;
         var clip = _camera.projectionMatrix * _camera.worldToCameraMatrix * Matrix4x4.Translate(Origin) * Pose(stand);
         area = SceneCurios.AreaOf(prop.Shape.Body.bounds, clip);
-        if (!area.Contains(mouse)) return false;
+        bool slight = area.width < Slight || area.height < Flat;
+        if (slight) area = new Rect(0f, 0f, Mathf.Max(area.width, Slight), Mathf.Max(area.height, Flat)) { center = area.center };
+        if (!area.Contains(mouse) || !slight && !On(prop, clip, mouse)) return false;
+        _curios.Hover(spot);
+        return true;
+    }
+
+    private static bool On(PropPaint prop, in Matrix4x4 clip, Vector2 mouse)
+    {
         var back = clip.inverse;
         var ndc = new Vector3(mouse.x / 960f - 1f, 1f - mouse.y / 360f, -1f);
         var from = back.MultiplyPoint(ndc);
         ndc.z = .5f;
         var way = (back.MultiplyPoint(ndc) - from).normalized;
-        if (!prop.Shape.Data.Hit(from.x, from.y, from.z, way.x, way.y, way.z)) return false;
-        _curios.Hover(spot);
-        return true;
+        return prop.Shape.Data.Hit(from.x, from.y, from.z, way.x, way.y, way.z);
     }
 
     private static Matrix4x4 Pose(in SceneStand stand) => Matrix4x4.Translate(new Vector3(stand.X, 0f, stand.Z));

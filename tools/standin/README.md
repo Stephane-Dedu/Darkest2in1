@@ -59,6 +59,8 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - an altar of the past: `boss=necromancer zone=dd2_city go stand=boss camefrom foes=necromancer_A wait=9 use=hand film=6` (touched, opened, fought; `camefrom`: the
   party has a hall to run into), `flee`, `quit[=where]` (to the menu and back at once), `lut=name` (what DD2's colour table makes of every colour, for `tools/artkit/grade.py`).
   What waits for a camera's picture, as the altar does, needs `film` or `live`: with `wait` no camera runs
+- quirks: `quirk=<place>,<quirk>[,<quirk>…]` gives them to a hero of the party, or in town to that place of the roster (`quirk=3,kleptomaniac`); `weak`: whoever a curio draws gives in every time; `why` says what would keep the
+  camera from going to a hero at work
 - a hero at work: `live[=0]` (the cameras run during clicks and steps, as in the game), `bag=holy_water:2,torch,trinket:dd3_dd1_speed_stone` (what the party carries besides),
   `hands=hand|<item>|clear|shovel|disarm` (the page's own way of doing it, with the close-up), `gesture=<animator state>` (everybody on the road)
 - places: `look=<part of a room's or hall's file name>[,*]` (the party stands there now, `*` turned round), `nogate`, `raw=name` (the place's own picture,

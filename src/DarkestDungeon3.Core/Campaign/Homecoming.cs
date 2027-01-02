@@ -236,7 +236,7 @@ public static class Homecoming
                     dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, catalog.IsPositive, catalog.IsDisease, rng, out _);
             }
             if (catalog != null && plot != null && Mark(success ? plot.MarksWon : plot.MarksLost, estate) is { } corvid)
-                foreach (string quirk in corvid.Select(catalog.MapDd1Quirk).Where(q => q != null))
+                foreach (string quirk in corvid.Select(q => catalog.MapDd1Quirk(q, hero.ClassId)).Where(q => q != null))
                     dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, catalog.IsPositive, catalog.IsDisease, estate.NextRng(), out _);
             result.Stress = hero.Stress;
             result.NewQuirks = hero.Quirks.Except(quirksBefore).ToList();

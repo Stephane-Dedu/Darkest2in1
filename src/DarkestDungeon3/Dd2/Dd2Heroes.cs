@@ -189,7 +189,8 @@ internal static class Dd2Heroes
             {
                 HeroId = hero.Id, Died = dead, CauseOfDeath = dead ? Dd1Stress.DeathCause(guid) ?? "fell in the dungeon" : null,
                 Resolve = actor != null ? Dd1Stress.Capture(actor) : previous?.Resolve?.Copy(),
-                Quirks = actor?.QuirkContainer?.GetInstances().Select(i => i.Definition.Id).ToList() ?? previous?.Outcome.Quirks?.ToList(),
+                Quirks = actor?.QuirkContainer?.GetInstances().Select(i => i.Definition.Id) is { } dd2s
+                    ? Runtime.Session.Current.Campaign.Quirks.Beside(dd2s, previous?.Outcome.Quirks ?? hero.Quirks) : previous?.Outcome.Quirks?.ToList(),
                 // The dead keep what they wore, whatever DD2 does with their pockets: the living may take it (ExpeditionParty.Strip).
                 Trinkets = (dead ? previous?.Outcome.Trinkets?.ToList() : null) ?? actor?.GetTrinketInventory()?.GetItemIds()?.ToList()
                     ?? previous?.Outcome.Trinkets?.ToList()

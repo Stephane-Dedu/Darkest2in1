@@ -74,6 +74,9 @@ public sealed class TalkTurns
         _waiting.RemoveAll(s => s.Waited > s.Patience);
     }
 
+    /// <summary>It is being said, or will be.</summary>
+    public bool Has(Speech speech) => speech != null && (Now == speech || _waiting.Contains(speech));
+
     /// <summary>The one who speaks comes to an end now.</summary>
     public void Hurry()
     {

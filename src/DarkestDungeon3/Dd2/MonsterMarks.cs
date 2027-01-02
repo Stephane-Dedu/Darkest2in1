@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
+using Assets.Code.Combat;
 using Assets.Code.Library;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Dd1;
@@ -32,5 +33,17 @@ internal static class MonsterMarks
         }
         OwnWords.Add(MonsterKinds.Hunted.ToDictionary(k => "tag_" + MonsterKinds.Tag(k), MonsterKinds.Name));
         Plugin.Log.LogInfo($"[combat] {count} of DD2's enemies marked with DD1's kinds of monsters");
+    }
+
+    /// <summary>The kinds of monsters that stand in this fight.</summary>
+    internal static IReadOnlyCollection<string> Present()
+    {
+        var kinds = new HashSet<string>();
+        if (FightState.Teams is not { } teams) return kinds;
+        for (int i = 0; i < teams.GetNumberOfTeams(); i++)
+            foreach (var foe in teams.GetTeam(i).Actors)
+                if (foe is { IsLiving: true, ActorDataClass: { } one } && foe.TeamIndex != BattleTeams.HERO_TEAM_INDEX && !one.ContainsTag("corpse"))
+                    kinds.UnionWith(MonsterKinds.Hunted.Where(k => one.ContainsTag(MonsterKinds.Tag(k))));
+        return kinds;
     }
 }

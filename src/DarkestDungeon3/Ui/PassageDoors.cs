@@ -121,9 +121,25 @@ internal static class PassageDoors
         }
     }
 
+    private static readonly List<(Rect At, string Words, bool Under)> HallSigns = new();
+
+    /// <summary>The words at the doors of a hall, over the dark: the less light is left, the more they are needed.</summary>
+    public static void DrawHallSigns()
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        foreach (var (at, words, under) in HallSigns)
+        {
+            Gui.Fill(at, new Color(0f, 0f, 0f, 0.78f));
+            Gui.KeyCap(new Rect(at.x + 6f, at.y + 5f, 24f, 24f), ReachSign.TouchKey);
+            Gui.Text(new Rect(at.x + 34f, at.y, at.width - 40f, at.height), words, 22f, under ? Gui.Gold : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+        }
+        HallSigns.Clear();
+    }
+
     public static void DrawHallDoors(Crawl crawl, ExpeditionState exp, string zone, float slide, bool native, bool input,
         ExpeditionViewPack.FloorFrame? floor, ExpeditionViewStage gates)
     {
+        HallSigns.Clear();
         var c = crawl.CurrentCorridor;
         bool reverse = exp.HeadingRoomId != c.RoomB;
         var plate = !floor.HasValue ? FlatScenery.HallPlate(exp, c) : null;
@@ -145,7 +161,12 @@ internal static class PassageDoors
                 x = Mathf.Clamp(hit.center.x, 136f, 1784f);
                 labelY = hit.y + 96f;
             }
-            bool hover = enabled && hit.Contains(Event.current.mousePosition);
+            string label = ahead ? "Enter room" : "Return to room";
+            float wide = ExpeditionSkin.Width(label, 22f, heading: true) + 56f;
+            // Half a gate beyond the edge of the picture leaves its sign beside it: the sign is the door as well.
+            var sign = new Rect(x - wide / 2f, labelY, wide, 34f);
+            bool signed = input && crawl.CanEnterDoor(room), under = hit.Contains(Event.current.mousePosition) || signed && sign.Contains(Event.current.mousePosition);
+            bool hover = enabled && under;
             var old = GUI.color;
             if (native)
             {
@@ -157,18 +178,10 @@ internal static class PassageDoors
                     GUI.color = old;
                 }
             }
-            if (input && crawl.CanEnterDoor(room))
-            {
-                string label = ahead ? "Enter room" : "Return to room";
-                float words = ExpeditionSkin.Width(label, 22f, heading: true), wide = words + 56f;
-                Gui.Fill(new Rect(x - wide / 2f, labelY, wide, 34f), new Color(0f, 0f, 0f, 0.78f));
-                Gui.KeyCap(new Rect(x - wide / 2f + 6f, labelY + 5f, 24f, 24f), ReachSign.TouchKey);
-                Gui.Text(new Rect(x - wide / 2f + 34f, labelY, words + 16f, 34f), label, 22f, hover
-                    ? Gui.Gold : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-            }
-            if (input && !D.DoorTransitioning && hit.Contains(Event.current.mousePosition))
+            if (signed) HallSigns.Add((sign, label, hover));
+            if (input && !D.DoorTransitioning && under)
                 Gui.Tip(enabled ? $"Click the passage, or press {ReachSign.TouchKey}, to enter this room." : "Approach this passage to enter the room.");
-            if (enabled && Gui.Hotspot(hit)) D.EnterDoor(room);
+            if (enabled && (Gui.Hotspot(sign) || Gui.Hotspot(hit))) { D.EnterDoor(room); return; }
         }
     }
 }

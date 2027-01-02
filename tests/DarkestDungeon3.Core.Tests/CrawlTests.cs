@@ -26,7 +26,7 @@ public class FakeParty : IParty
     public void Heal(string heroId, float f) => Hp[heroId] = System.Math.Min(1f, Hp[heroId] + f);
     public void AddStress(string heroId, float points, string cause) => Stress[heroId] += points;
     public List<string> Quirks = new();
-    public string AddDd1Quirk(string heroId, string dd1QuirkId) { Quirks.Add(heroId + ":" + dd1QuirkId); return "dd2_" + dd1QuirkId; }
+    public string AddDd1Quirk(string heroId, string dd1QuirkId, Rng rng) { Quirks.Add(heroId + ":" + dd1QuirkId); return "dd2_" + dd1QuirkId; }
     public string PurgeNegative(string heroId) => "purged";
     public string CureDisease(string heroId) => "cured";
 }

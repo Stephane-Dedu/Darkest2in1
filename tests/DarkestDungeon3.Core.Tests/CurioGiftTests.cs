@@ -26,9 +26,29 @@ public class CurioGiftTests
         public void Damage(string heroId, float f, string cause) => _party.Damage(heroId, f, cause);
         public void Heal(string heroId, float f) => _party.Heal(heroId, f);
         public void AddStress(string heroId, float points, string cause) => _party.AddStress(heroId, points, cause);
-        public string AddDd1Quirk(string heroId, string quirk) => _party.AddDd1Quirk(heroId, quirk);
+        public string AddDd1Quirk(string heroId, string quirk, Rng rng) => _party.AddDd1Quirk(heroId, quirk, rng);
         public string PurgeNegative(string heroId) => _party.PurgeNegative(heroId);
         public string CureDisease(string heroId) => _party.CureDisease(heroId);
+    }
+
+    /// <summary>DD1 opens these as soon as they are clicked; about everything else it asks, and takes an item.</summary>
+    [Fact]
+    public void SacksCratesAndPacksAskNothing()
+    {
+        foreach (string plain in new[] { "sack", "crate", "discarded_pack", "sconce" })
+        {
+            Assert.True(Content.Curios.OpensAtOnce(plain), plain);
+            Assert.False(Content.Curios.TakesItems(plain), plain);
+            Assert.Empty(Content.Curios.UsefulItems(plain));
+        }
+        foreach (string full in new[] { "unlocked_strongbox", "heirloom_chest", "troubling_effigy" })
+        {
+            Assert.False(Content.Curios.OpensAtOnce(full), full);
+            Assert.True(Content.Curios.TakesItems(full), full);
+        }
+        Assert.All(Library.Curios.Values.Where(c => c.Items.Count > 0), c => Assert.True(c.Full, c.Id));
+        Assert.False(Content.Curios.OpensAtOnce("altar_of_the_past"));   // one of our own: its page asks
+        Assert.False(Content.Curios.TakesItems("altar_of_the_past"));
     }
 
     private static (CurioReport Report, ExpeditionState State) Touch(string curio, string item, int seed = 1, IParty party = null, ExpeditionState state = null)

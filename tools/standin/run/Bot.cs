@@ -69,7 +69,7 @@ namespace Run
             foreach (var want in First) foreach (var tree in h.Buildings.Trees.Trees.Keys.Where(t => t.StartsWith(want)).ToList()) while (h.Buildings.Trees.Next(E, tree) is { } next && h.Buildings.Trees.CanBuy(E, next) && next.Cost.All(c => c.Type != Currency.Gold || E.Get(Currency.Gold) - c.Amount > reserve) && h.BuyUpgrade(tree, next.Code)) got.Add(tree + ":" + next.Code);
             foreach (var hero in E.Roster.Where(x => x.IsAvailable).OrderByDescending(x => x.ResolveLevel).Take(8).ToList())
             {
-                foreach (var slot in new[] { "weapon", "armour" }) while (h.WhyCantUpgradeEquipment(hero, slot) == null && E.Get(Currency.Gold) - h.EquipmentCost(h.NextEquipment(hero, slot)) > reserve) { h.UpgradeEquipment(hero.Id, slot); got.Add(hero.ClassId + " " + slot); }
+                foreach (var slot in new[] { "weapon", "armour" }) while (h.WhyCantUpgradeEquipment(hero, slot) == null && E.Get(Currency.Gold) - h.EquipmentCost(hero, h.NextEquipment(hero, slot)) > reserve) { h.UpgradeEquipment(hero.Id, slot); got.Add(hero.ClassId + " " + slot); }
                 foreach (var skill in HeroSkills.Loadout(hero)) while (h.WhyCantTrainSkill(hero, skill, true) == null && E.Get(Currency.Gold) - h.SkillCost(hero, skill, true) > reserve) { h.TrainSkill(hero.Id, skill, true); got.Add("skill"); }
             }
             spent = had - E.Get(Currency.Gold); bought = string.Join(" ", got.GroupBy(g => g.Contains(':') ? "house" : g.Contains("skill") ? "skill" : g.Split(' ')[1]).Select(g => g.Count() + " " + g.Key));

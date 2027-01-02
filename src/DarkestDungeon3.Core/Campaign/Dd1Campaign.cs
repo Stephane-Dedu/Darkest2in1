@@ -37,6 +37,8 @@ public sealed class Dd1Campaign
     public JObject Rules { get; private set; }
     /// <summary>DD1's quirk limits (quirks_max_*), with replacement over the cap.</summary>
     public QuirkLimits QuirkLimits { get; private set; } = new();
+    /// <summary>DD1's quirks that live on under their own names. Which those are is known once DD2's are (the plugin sets it).</summary>
+    public CampaignQuirks Quirks { get; set; } = CampaignQuirks.None;
     public AfterQuest AfterQuest { get; private set; } = new();
     /// <summary>DD1's trinket rarities, the rarest first.</summary>
     public List<string> TrinketRarities { get; } = new();

@@ -69,41 +69,65 @@ internal sealed class Dd2Party : IParty, ITravelResistance, IResolveParty
         else if (points < 0) a.ApplyStressHeal(-points, SourceType.DRIVING);
     }
 
-    public string AddDd1Quirk(string heroId, string dd1QuirkId)
+    /// <summary>The hero's quirks as the expedition keeps them: DD2's, which their actor has too, and those of DD1's it knows nothing of.</summary>
+    private static List<string> Held(string heroId)
     {
-        var a = Dd2Api.Actor(Guid(heroId));
-        var quirk = _catalog.QuirkFor(dd1QuirkId, Runtime.Session.Current?.Save.Estate.Hero(heroId)?.ClassId);
-        if (a?.QuirkContainer == null || quirk == null) return null;
-        // DD1's limits (5 positive, 5 negative, 3 diseases): over the cap the new quirk replaces an unlocked one of
-        // its kind, or isn't gained if they're all locked.
-        var s = Runtime.Session.Current;
-        var instances = a.QuirkContainer.GetInstances().ToList();
-        var current = instances.Select(i => i.Definition.m_Id).ToList();
-        var locked = s?.Save.Estate.Hero(heroId)?.LockedQuirks ?? new List<string>();
-        var limits = s?.Campaign?.QuirkLimits ?? new Core.Campaign.QuirkLimits();
-        // Seeded from the hero and their quirks, not the clock: a gain replayed after a reload replaces the same quirk.
-        var rng = new Core.Rng(Core.Campaign.QuirkLimits.ReplacementSeed(heroId, quirk.m_Id, current));
-        var (gained, replaced) = limits.Gain(current, locked, quirk.m_Id, _catalog.IsPositive, _catalog.IsDisease, rng);
-        if (!gained) return null;
-        if (replaced != null && instances.FirstOrDefault(i => i.Definition.m_Id == replaced) is { } old)
-        {
-            a.QuirkContainer.Remove(old, SourceType.DRIVING, "dd3", 0u);
-            Plugin.Log.LogInfo($"[quirks] {heroId}: {quirk.m_Id} replaces {replaced} (DD1 quirk limit)");
-        }
-        a.QuirkContainer.Add(quirk, SourceType.DRIVING, dd1QuirkId, 0u);
-        return quirk.m_Id;
+        var driver = Driver.Instance;
+        driver?.CapturePartyState();
+        if (driver?.Expedition?.PartyStates.TryGetValue(heroId, out var state) != true) return null;
+        return state.Outcome.Quirks ??= Runtime.Session.Current.Save.Estate.Hero(heroId)?.Quirks.ToList() ?? new List<string>();
     }
 
-    public string PurgeNegative(string heroId) => RemoveFirst(heroId, q => q.IsNegative || q.IsDisease);
-
-    public string CureDisease(string heroId) => RemoveFirst(heroId, q => q.IsDisease);
-
-    private string RemoveFirst(string heroId, System.Predicate<Assets.Code.Quirk.QuirkDefinition> which)
+    public string AddDd1Quirk(string heroId, string dd1QuirkId, Core.Rng rng)
     {
-        var a = Dd2Api.Actor(Guid(heroId));
-        var target = a?.QuirkContainer?.GetInstances().FirstOrDefault(i => which(i.Definition));
-        if (target == null) return null;
-        a.QuirkContainer.Remove(target, SourceType.DRIVING, "dd3", 0u);
-        return target.Definition.m_Id;
+        var session = Runtime.Session.Current;
+        var actor = Dd2Api.Actor(Guid(heroId));
+        if (actor == null || session?.Save.Estate.Hero(heroId) is not { } hero || Held(heroId) is not { } held) return null;
+        string quirk = CurioResolver.Meant(dd1QuirkId, _catalog, hero.ClassId, held, rng);
+        // DD1's limits (5 positive, 5 negative, 3 diseases): over the cap the new quirk replaces an unlocked one of
+        // its kind, or isn't gained if they're all locked.
+        // Seeded from the hero and their quirks, not the clock: a gain replayed after a reload replaces the same quirk.
+        var dice = new Core.Rng(Core.Campaign.QuirkLimits.ReplacementSeed(heroId, quirk, held));
+        var (gained, replaced) = session.Campaign.QuirkLimits.Gain(held, hero.LockedQuirks, quirk, _catalog.IsPositive, _catalog.IsDisease, dice);
+        if (!gained || !session.Campaign.Quirks.Has(quirk) && !Learn(actor, quirk, dd1QuirkId)) return null;
+        if (replaced != null)
+        {
+            Forget(actor, replaced);
+            held.Remove(replaced);
+            Plugin.Log.LogInfo($"[quirks] {heroId}: {quirk} replaces {replaced} (DD1 quirk limit)");
+        }
+        held.Add(quirk);
+        return quirk;
+    }
+
+    public string PurgeNegative(string heroId) => Lose(heroId, q => !_catalog.IsPositive(q) || _catalog.IsDisease(q));
+
+    public string CureDisease(string heroId) => Lose(heroId, _catalog.IsDisease);
+
+    /// <summary>One of those goes, and the same one after a reload.</summary>
+    private string Lose(string heroId, Func<string, bool> which)
+    {
+        var actor = Dd2Api.Actor(Guid(heroId));
+        if (actor == null || Held(heroId) is not { } held) return null;
+        var pool = held.Where(which).OrderBy(q => q, StringComparer.Ordinal).ToList();
+        if (pool.Count == 0) return null;
+        string gone = new Core.Rng(Core.Campaign.QuirkLimits.ReplacementSeed(heroId, "purge", held)).Pick(pool);
+        Forget(actor, gone);
+        held.Remove(gone);
+        return gone;
+    }
+
+    /// <summary>One of DD2's quirks for the actor. False: DD2 doesn't know it.</summary>
+    private static bool Learn(ActorInstance actor, string quirk, string cause)
+    {
+        if (actor.QuirkContainer == null || Dd2Catalog.Definition(quirk) is not { } definition) return false;
+        actor.QuirkContainer.Add(definition, SourceType.DRIVING, cause, 0u);
+        return true;
+    }
+
+    private static void Forget(ActorInstance actor, string quirk)
+    {
+        if (actor.QuirkContainer?.GetInstances().FirstOrDefault(i => i.Definition.m_Id == quirk) is { } instance)
+            actor.QuirkContainer.Remove(instance, SourceType.DRIVING, "dd3", 0u);
     }
 }

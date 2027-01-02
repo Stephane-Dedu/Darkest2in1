@@ -39,6 +39,14 @@ internal sealed class RoadScrolls
     /// <summary>The curio before the party has its page open.</summary>
     public bool CurioOpenHere(Crawl crawl) => _curio != null && _curio == CrawlInventoryInput.CurioPanelKey(crawl);
 
+    /// <summary>DD1's sign on an item in the pack while a curio's page is open: what it did to this curio before. Null: no sign.</summary>
+    public string SignOn(string item, Crawl crawl)
+    {
+        if (!CurioOpenHere(crawl) || crawl.CurioHere is not { } curio || !S.Content.Curios.TakesItems(curio)
+            || S.Content.Items.Get(item)?.Type is not ("supply" or "provision")) return null;
+        return crawl.QuestItemNeededHere != null ? CurioLessons.Nothing : CurioLessons.Sign(S.Save.Estate, curio, item);
+    }
+
     /// <summary>Which curio's page is open, as <see cref="CrawlInventoryInput.CurioPanelKey"/> names it; null: none.</summary>
     public string OpenCurio => _curio;
 
@@ -62,6 +70,11 @@ internal sealed class RoadScrolls
     {
         Reading = false;
         if (exp.Camp != null) return;
+        if (D.Tempted)   // somebody else decides
+        {
+            (_curio, HallThings.CurioClicked, HallThings.CurioDrop) = (null, false, null);
+            return;
+        }
         var tile = crawl.CurrentTile;
         string curio = crawl.CurioHere;
         bool obstacle = tile is { Content: HallContent.Obstacle, Resolved: false };
@@ -69,9 +82,11 @@ internal sealed class RoadScrolls
         bool battleStuck = crawl.FightWaiting && !D.FightComing;
         string here = CrawlInventoryInput.CurioPanelKey(crawl);
         if (HallThings.CurioDrop != null && curio != null) { string item = HallThings.CurioDrop; HallThings.CurioDrop = null; _curio = here; UseOnCurio(crawl, curio, item); return; }
-        if (HallThings.CurioClicked && curio != null) _curio = here;
+        bool clicked = HallThings.CurioClicked && curio != null;
         HallThings.CurioClicked = false;
         HallThings.CurioDrop = null;
+        if (clicked && crawl.QuestItemNeededHere == null && S.Content.Curios.OpensAtOnce(curio)) { _hands.Investigate(D.SelectedHeroId, null); return; }
+        if (clicked) _curio = here;
         if (_curio != here) curio = null;   // DD1: a curio waits until it is clicked
         Reading = curio != null;
         if (curio == null && !obstacle && !trap && !battleStuck) return;
@@ -142,7 +157,7 @@ internal sealed class RoadScrolls
 
     private void DrawObstaclePrompt(ExpeditionState exp, HallTile tile)
     {
-        if (S.Content.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true)
+        if (Talks(tile))
         {
             var beside = ScrollPage.Aside;
             beside.Draw(CurioWords($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
@@ -236,7 +251,7 @@ internal sealed class RoadScrolls
         using var _ = _entrance.Enter(report, report.Loot.Count > 0 ? "/ui/dungeon/loot_popup_chest" : null);
         page.Draw(CurioName(report.CurioId));
         string who = S.Save.Estate.Hero(report.HeroId)?.Name ?? "";
-        var lines = new List<string> { $"{who}: {CurioTold(report)}" };
+        var lines = new List<string> { report.Kept.Count == 0 ? $"{who}: {CurioTold(report)}" : $"{who} keeps what was in it: {string.Join(", ", report.Kept.Select(ItemArt.Told))}." };
         if (report.OutcomeType == "Quest") lines.Add(report.Text);
         if (report.ItemUsed != null) lines.Add($"Used {HamletUi.Pretty(report.ItemUsed)}.");
         lines.AddRange(report.Buffs.Select(id => Dd1TrinketEffect.Adapt(S.Content.Buffs?.Get(id))).Where(e => e is { Idle: false }).Select(e => e.Text + " (Quest)"));
@@ -278,10 +293,19 @@ internal sealed class RoadScrolls
         Gui.Text(area, "No room: shift+click a pack item to drop it,\nthen click a greyed item to take it.", 18, Gui.Dd1Text, TextAnchor.MiddleCenter);
     }
 
-    /// <summary>Loot the pack had no room for is waiting on a scroll (the pack stays in view to make room).</summary>
-    public bool LootWaiting(Crawl crawl) =>
-        (crawl.LastSpoils is { } sp && sp != _spoilsDismissed && sp.LeftBehind.Count > 0)
-        || (D.LastCurio is { } cr && cr != _resultDismissed && cr.LeftBehind.Count > 0);
+    /// <summary>What on the road opens the pack by itself, as in DD1: loot, hunger, rubble, and a curio that takes an item. Null: nothing.</summary>
+    public object NeedsPack(Crawl crawl, ExpeditionState exp)
+    {
+        if (crawl.LastSpoils is { } spoils && spoils != _spoilsDismissed && spoils.Taken.Count + spoils.LeftBehind.Count > 0) return spoils;
+        if (D.LastCurio is { } found && found != _resultDismissed) return found.Loot.Count > 0 ? found : null;
+        if (exp.Camp != null) return null;
+        if (exp.Hungry) return "hunger";
+        if (_curio != null) return CurioOpenHere(crawl) && S.Content.Curios.TakesItems(crawl.CurioHere) ? _curio : null;
+        return crawl.CurrentTile is { Content: HallContent.Obstacle, Resolved: false } rubble && !Talks(rubble) ? rubble : null;
+    }
+
+    /// <summary>Somebody stands in the way who only wants to be heard.</summary>
+    private static bool Talks(HallTile tile) => S.Content.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true;
 
     private static void TakeLeftBehind(Crawl crawl, List<LootDrop> left, int index, List<LootDrop> taken = null)
     {
@@ -307,7 +331,8 @@ internal sealed class RoadScrolls
         bool works = item == crawl.QuestItemNeededHere || S.Content.Curios.UsefulItems(curio).Contains(item);
         if (!works)
         {
-            Gui.Announce("Nothing happens.");
+            Gui.Announce(CurioWords("str_curio_item_had_no_effect", "That item had no effect."));
+            if (CurioLessons.Learn(S.Save.Estate, curio, item, null)) S.Persist();
             Dd1Audio.Play("/ui/shared/button_invalid");
             return;
         }

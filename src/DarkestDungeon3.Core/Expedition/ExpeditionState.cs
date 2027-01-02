@@ -114,6 +114,7 @@ public enum CrawlEventType
     Retreated,         // the party fled a fight and fell back
     CarriedOff,        // a foe has sent the party to another room of the map
     Hunger,            // the party stops: the player picks a meal or none
+    Compelled,         // a hero cannot keep their hands off the curio here (Crawl.Drawn)
 }
 
 public sealed class CrawlEvent

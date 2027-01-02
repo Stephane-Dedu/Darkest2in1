@@ -86,9 +86,13 @@ public sealed class HeroLines
     {
         line = line.Trim();
         // DD1 marks the acts its afflictions never do with a note to itself.
-        if (id.IndexOf("str_", StringComparison.Ordinal) < 0 || line.Length == 0 || line.Contains("<--ERROR") || line == "INVALID") return;
+        if (id.IndexOf("str_", StringComparison.Ordinal) < 0 && !id.StartsWith(Temptation, StringComparison.Ordinal)
+            || line.Length == 0 || line.Contains("<--ERROR") || line == "INVALID") return;
         Keep(_dd1, id, line);
     }
+
+    /// <summary>What a hero says who cannot leave a curio alone goes by another name than all the rest.</summary>
+    private const string Temptation = "trigger_curio_";
 
     private static void Keep(Dictionary<string, List<string>> among, string id, string line)
     {
@@ -101,7 +105,7 @@ public sealed class HeroLines
     /// <param name="trait">The affliction or virtue it depends on, or null.</param>
     public string Pick(string heroClass, string occasion, string trait, Rng rng)
     {
-        string plain = "str_" + occasion, own = heroClass + "+" + plain;
+        string plain = occasion.StartsWith(Temptation, StringComparison.Ordinal) ? occasion : "str_" + occasion, own = heroClass + "+" + plain;
         if (trait != null && Of(own + "_" + trait) is { Count: > 0 } theirs) return rng.Pick(theirs);
         var said = Of(own);
         var anybodys = trait != null && Of(plain + "_" + trait) is { Count: > 0 } known ? known : Of(plain);

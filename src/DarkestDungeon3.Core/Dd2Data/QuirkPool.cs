@@ -48,8 +48,15 @@ public static class QuirkPool
         static string After(string quirk, string start) => quirk.StartsWith(start, StringComparison.Ordinal) ? quirk.Substring(start.Length).TrimEnd('s') : null;
     }
 
+    /// <summary>DD2's id of one of DD1's quirks or diseases, when both games have it, or null.</summary>
+    /// <param name="may">Which of DD2's may be had.</param>
+    public static string SameIn(IReadOnlyDictionary<string, Dd2Quirk> dd2, string dd1Id, Func<Dd2Quirk, bool> may) =>
+        new[] { dd1Id, "quirk_" + dd1Id, "quirk_" + dd1Id + "_pos", "quirk_" + dd1Id + "_neg", "disease_" + dd1Id,
+                dd1Id.StartsWith("the_", StringComparison.Ordinal) ? "disease_" + dd1Id.Substring(4) : dd1Id }
+            .FirstOrDefault(id => dd2.TryGetValue(id, out var quirk) && may(quirk));
+
     /// <summary>DD1's id of a quirk both games have: "quirk_tough_pos" is DD1's "tough".</summary>
-    private static string Bare(string id)
+    internal static string Bare(string id)
     {
         if (id.StartsWith("quirk_", StringComparison.Ordinal)) id = id.Substring(6);
         return id.EndsWith("_pos", StringComparison.Ordinal) || id.EndsWith("_neg", StringComparison.Ordinal) ? id.Substring(0, id.Length - 4) : id;

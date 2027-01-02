@@ -18,6 +18,9 @@ internal static class Balloon
     /// <summary>The room it takes on the page.</summary>
     internal static Rect Around(Vector2 mouth, float scale) => new(mouth - Tail * scale, Size * scale);
 
+    /// <summary>The same without its tail.</summary>
+    internal static Rect Body(Vector2 mouth, float scale) => new(mouth - Tail * scale, new Vector2(Size.x, 142f) * scale);
+
     /// <summary>The colour of its letters. DD1's own dark red is hard to read on the balloon's dark ground.</summary>
     internal static Color Ink(Mood mood) => mood switch
     {

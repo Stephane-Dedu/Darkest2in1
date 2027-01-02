@@ -103,8 +103,9 @@ internal sealed class Session
                     session.Brains = Dd1Brain.Load(dd1Install);
                     Stage(8, "Reading DD2 heroes and equipment");
                     session.Dd2Data = Dd2Tables.Load(Path.Combine(streamingAssetsPath, "Excel"));
-                    QuirkCompatibility.AllowCampaignEffects(session.Dd2Data,
-                        session.Buildings.Activities.SelectMany(a => a.ForbiddenQuirks));
+                    var minded = session.Buildings.Activities.SelectMany(a => a.ForbiddenQuirks).ToList();
+                    QuirkCompatibility.AllowCampaignEffects(session.Dd2Data, minded);
+                    session.Campaign.Quirks = CampaignQuirks.Of(session.Lore, session.Campaign.Buffs, session.Dd2Data.Quirks, minded);
                     session.HeroPaths = HeroPathCatalog.Load(Path.Combine(streamingAssetsPath, "Excel"));
                     Volatile.Write(ref _current, session);
                     Stage(Stages, "Campaign data ready");
@@ -142,7 +143,7 @@ internal sealed class Session
 
     public bool HasSave(int slot) => File.Exists(SlotPath(slot));
 
-    public Dd2Catalog Catalog => _catalog ??= new Dd2Catalog(Lore);
+    public Dd2Catalog Catalog => _catalog ??= new Dd2Catalog(Lore, Campaign.Quirks);
     private Dd2Catalog _catalog;
 
     public Hamlet Hamlet => Save?.Estate == null ? null : new Hamlet(Save.Estate, Campaign, Buildings, Catalog, Content.Camping);

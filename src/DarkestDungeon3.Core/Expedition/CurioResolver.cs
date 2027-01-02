@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
 
 namespace DarkestDungeon3.Core.Expedition;
@@ -22,6 +23,9 @@ public sealed class CurioReport
     public float Light;
     public string QuirkGained, Purged;
     public bool Scouted;
+    /// <summary>What made them do it, when nobody had asked them to, and what they kept of it for themselves.</summary>
+    public Urge Urge;
+    public List<LootDrop> Kept = new();
     /// <summary>The set fight it called up (a <c>named:</c> row of DD1's encounter tables), else null: the Shambler's Altar.</summary>
     public string Summoned;
     /// <summary>Which of the curio's items was laid on it, counted from 1 as DD1's table lists them. 0 is the bare hand.</summary>
@@ -60,6 +64,23 @@ public sealed class CurioReport
 /// <summary>DD1 curio resolution: pick an outcome by weight (or the item interaction), then apply it.</summary>
 public sealed class CurioResolver
 {
+    /// <summary>DD1's words where its table names no quirk or disease: any good one, any bad one, any disease, and in the Crimson
+    /// Court perhaps its curse.</summary>
+    public const string AnyGood = "positive", AnyBad = "negative", AnyDisease = "random", Curse = "curio_curse";
+    /// <summary>How often that curse takes hold.</summary>
+    public const float CurseChance = .3f;
+
+    /// <summary>Which quirk or disease such a word means for a hero who has these already, or null for none.</summary>
+    /// <param name="word">What DD1's table says: one of the words above, or the id of a quirk or disease.</param>
+    public static string Meant(string word, IHeroCatalog catalog, string classId, IReadOnlyCollection<string> held, Rng rng) => word switch
+    {
+        AnyGood => catalog.QuirkFromQuest(positive: true, disease: false, classId, held, rng),
+        AnyBad => catalog.QuirkFromQuest(positive: false, disease: false, classId, held, rng),
+        AnyDisease => catalog.QuirkFromQuest(positive: false, disease: true, classId, held, rng),
+        Curse => rng.Chance(CurseChance) ? catalog.QuirkFromQuest(positive: false, disease: true, classId, held, rng) : null,
+        _ => catalog.MapDd1Quirk(word, classId),
+    };
+
     /// <summary>DD1 heroes have ~20-40 HP; effects with absolute numbers become fractions of a typical 30.</summary>
     public const float TypicalDd1Hp = 30f;
 
@@ -104,8 +125,17 @@ public sealed class CurioResolver
     public string WordsOf(string curioId) => _curios.WordsOf(curioId);
     public string SoundOf(string curioId) => _curios.SoundOf(curioId);
 
+    /// <summary>A click on it is all it takes: a sack, a crate. DD1 asks nothing about those.</summary>
+    public bool OpensAtOnce(string curioId) => _curios.Get(curioId) is { Full: false };
+
+    /// <summary>It can be given something out of the pack.</summary>
+    public bool TakesItems(string curioId) => _curios.Get(curioId) is { Full: true };
+
     /// <summary>Items that do something special on this curio (e.g. a skeleton key on a locked strongbox).</summary>
     public IEnumerable<string> UsefulItems(string curioId) => _curios.Get(curioId)?.Items.Select(i => i.Item) ?? Enumerable.Empty<string>();
+
+    /// <summary>What an item does to it, by DD1's name of the sign that reminds the player (<see cref="CurioLessons"/>). Null: nothing.</summary>
+    public string SignOf(string curioId, string item) => _curios.Get(curioId)?.Items.FirstOrDefault(i => i.Item == item)?.Sign;
 
     /// <summary>The set fights (<c>named:</c> rows) this curio can call up, by hand or with an item: the Shambler's Altar.</summary>
     public IEnumerable<string> Summons(string curioId) => _curios.Get(curioId) is not { } def ? Enumerable.Empty<string>()
@@ -113,7 +143,10 @@ public sealed class CurioResolver
             .SelectMany(o => o.Results.Select(r => r.Name)).Distinct();
 
     /// <summary>A chest or anything else DD1 tags as treasure.</summary>
-    public bool IsTreasure(string curioId) => _curios.Get(curioId)?.Tags.Contains("Treasure") == true;
+    public bool IsTreasure(string curioId) => TagsOf(curioId).Contains("Treasure");
+
+    /// <summary>What DD1 calls it: "Body", "Worship", and nearly always "All".</summary>
+    public IReadOnlyCollection<string> TagsOf(string curioId) => _curios.Get(curioId)?.Tags is { } tags ? tags : Array.Empty<string>();
 
     /// <param name="moreDraws">In the dark a treasure is richer: the chance (0 to 1) of each draw to bring another.</param>
     public CurioReport Resolve(string curioId, string heroId, string itemId, ExpeditionState state, IParty party, Rng rng,
@@ -167,7 +200,7 @@ public sealed class CurioResolver
             case "Quirk":
             case "Disease":
                 var quirk = PickWeighted(outcome.Results, r => r.Weight, rng);
-                if (quirk != null) report.QuirkGained = party.AddDd1Quirk(heroId, quirk.Name);
+                if (quirk != null) report.QuirkGained = party.AddDd1Quirk(heroId, quirk.Name, rng);
                 break;
             case "Purge":
                 report.Purged = party.PurgeNegative(heroId);

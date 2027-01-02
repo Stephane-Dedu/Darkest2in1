@@ -305,7 +305,8 @@ internal sealed partial class HamletUi
         }
     }
 
-    /// <summary>The name of the house whose sign the mouse is on, over whatever window is open beside it.</summary>
+    /// <summary>The name of the house whose sign the mouse is on, over whatever window is open beside it. The open house itself
+    /// has its name as the window's heading.</summary>
     private void DrawNavName()
     {
         if (Event.current.type != EventType.Repaint) return;
@@ -313,11 +314,11 @@ internal sealed partial class HamletUi
         {
             string b = NavOrder[i];
             var r = new Rect(NavX - 28, NavY + i * NavSpacing, 56, 56);
-            if (!r.Contains(Event.current.mousePosition)) continue;
+            if (!r.Contains(Event.current.mousePosition) || _building == b && _panel != Panel.Town) continue;
             bool open = IsOpen(b);
             r.y -= 5;
             float wide = Mathf.Max(ExpeditionSkin.Width(Name(b), 24, heading: true), open ? 0f : ExpeditionSkin.Width(StillClosed(b), 18));
-            Gui.Fill(new Rect(r.xMax + 4, r.y + (open ? 8 : 0), wide + 20, open ? 40 : 58), new Color(.02f, .018f, .017f, .9f));
+            Gui.Fill(new Rect(r.xMax + 4, r.y + (open ? 8 : 0), wide + 20, open ? 40 : 58), new Color(.02f, .018f, .017f, .98f));
             Gui.Text(new Rect(r.xMax + 14, r.y + (open ? 8 : 0), 300, open ? 40 : 34), Name(b), 24, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
             if (!open) Gui.Text(new Rect(r.xMax + 14, r.y + 31, 400, 24), StillClosed(b), 18, Drag.Carrying<HeroDrag>() ? CampaignPanelSkin.Red : Gui.Dd1Class, TextAnchor.MiddleLeft);
         }
@@ -681,14 +682,14 @@ internal sealed partial class HamletUi
                 {
                     if (costFrame != null) GUI.DrawTexture(new Rect(r.x - 15, r.y - 14, 103, 139), costFrame);
                     if (goldIcon != null) GUI.DrawTexture(new Rect(r.x + 9, r.y + 72, 30, 30), goldIcon);
-                    Gui.Text(new Rect(r.x + 40, r.y + 66, 70, 40), Gui.Num(hamlet.EquipmentCost(next), "#,0"), 22,
+                    Gui.Text(new Rect(r.x + 40, r.y + 66, 70, 40), Gui.Num(hamlet.EquipmentCost(hero, next), "#,0"), 22,
                              shortOfGold ? Gui.Dd1Health : Color.white, TextAnchor.MiddleLeft);
                     NextLevel(inner, !shortOfGold);
                 }
                 if (!r.Contains(Event.current.mousePosition)) continue;
                 if (highlight != null) GUI.DrawTexture(inner, highlight);
                 string needs = has ? "Purchased."
-                    : canTry ? (shortOfGold ? $"Costs {Gui.Num(hamlet.EquipmentCost(next), "#,0")} gold: not enough." : $"Costs {Gui.Num(hamlet.EquipmentCost(next), "#,0")} gold. Click to buy.")
+                    : canTry ? (shortOfGold ? $"Costs {Gui.Num(hamlet.EquipmentCost(hero, next), "#,0")} gold: not enough." : $"Costs {Gui.Num(hamlet.EquipmentCost(hero, next), "#,0")} gold. Click to buy.")
                     : level > rank + 1 ? "Buy the level before it first."
                     : why ?? "Unavailable.";
                 Gui.Tip(EquipmentTip(dd1Class, slot, level) + "\n" + needs);
@@ -1143,6 +1144,7 @@ internal sealed partial class HamletUi
     public static string QuirkName(string id)
     {
         if (string.IsNullOrEmpty(id)) return "";
+        if (S?.Campaign?.Quirks.Name(id) is { } dd1s) return dd1s;
         var localized = Assets.Code.Utils.Singleton<Assets.Code.Locale.Localization>.Instance?.TryGetString(id);
         if (!string.IsNullOrEmpty(localized)) return Core.Dd2Data.TrinketDescriptions.Plain(localized);
         string s = id.StartsWith("quirk_") ? id.Substring(6) : id;
@@ -1157,10 +1159,12 @@ internal sealed partial class HamletUi
     {
         if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(id)) return;
         bool disease = S.Catalog.IsDisease(id), good = S.Catalog.IsPositive(id);
-        var words = Dd2.QuirkText.Of(id);
-        var refused = S.Hamlet?.Refused(id).Select(a => ServiceName(a.Id)).ToList() ?? new List<string>();
-        string effects = words == null ? "Reading DD2's files…" : words.Effects ?? (refused.Count == 0 ? "No effect in this campaign" : null);
-        if (refused.Count > 0) effects = (effects == null ? "" : effects + "\n") + "Will not go to: " + string.Join(", ", refused);
+        var words = S.Campaign.Quirks.Words(id) ?? Dd2.QuirkText.Of(id);
+        var does = new List<string>();
+        if (words?.Effects != null) does.Add(words.Effects);
+        does.AddRange(S.Campaign.Quirks.Compelled(id));
+        if (S.Hamlet?.Picky(id) is { } picky) does.Add((picky.Only ? "Will only go to: " : "Will not go to: ") + string.Join(", ", picky.Services.Select(a => ServiceName(a.Id))));
+        string effects = words == null ? "Reading DD2's files…" : does.Count == 0 ? "No effect in this campaign" : string.Join("\n", does);
         string kind = disease ? "Disease" : good ? "Positive quirk" : "Negative quirk";
         if (hero?.LockedQuirks.Contains(id) == true) kind += good ? ", locked in" : ", set in: dearer to cure";
         Gui.QuirkTip(QuirkName(id), kind, disease || !good ? Gui.Blood : Gui.Gold, effects,

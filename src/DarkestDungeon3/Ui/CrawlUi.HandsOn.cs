@@ -36,12 +36,14 @@ internal sealed partial class CrawlUi
         else BeginWork(D.Expedition, hero, deed, labour);
     }
 
-    public void Investigate(string hero, string item) => LayHandsOn(hero, () => D.Investigate(hero, item)?.Category(S.Catalog.IsPositive) switch
+    public void Investigate(string hero, string item) => LayHandsOn(hero, () => How(D.Investigate(hero, item)));
+
+    private static HandsOn.Outcome How(CurioReport report) => report?.Category(S.Catalog.IsPositive) switch
     {
         0 => HandsOn.Outcome.Badly,
         2 => HandsOn.Outcome.Well,
         _ => HandsOn.Outcome.Idle,
-    });
+    };
 
     public void ClearTheWay(bool byHand) => LayHandsOn(D.SelectedHeroId, () =>
     {
@@ -65,6 +67,7 @@ internal sealed partial class CrawlUi
     {
         bool repaint = Event.current.type == EventType.Repaint;
         if (_work != null && _workFor != exp) EndWork();   // the expedition was left meanwhile
+        if (_work == null && repaint && D.ReachesOut is { } urge) LayHandsOn(urge.HeroId, () => How(D.GiveIn()));
         if (_work == null)
         {
             if (!repaint || D.Caught is not { } caught) return false;

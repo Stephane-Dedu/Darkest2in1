@@ -3,6 +3,7 @@ using System.Linq;
 using Assets.Code.Actor;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Expedition;
+using DarkestDungeon3.Core.Presentation;
 using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -55,9 +56,9 @@ internal sealed class PartyPanel
             Stats = HeroPanel.Rows(stats, waiting), Tray = tray };
     }
 
-    /// <summary>The panel, and the two tabs on the right edge beside it: <paramref name="pack"/> is which of map and pack is open.</summary>
+    /// <summary>The panel, and the two tabs on the right edge beside it, which turn the <paramref name="corner"/> there to the map or the pack.</summary>
     /// <returns>The hero whose own page was asked for with the right button, or null.</returns>
-    public string Draw(ExpeditionState exp, CampPage camp, ref bool pack)
+    public string Draw(ExpeditionState exp, CampPage camp, MapOrPack corner)
     {
         CrawlUi.SelectWhoStands();
         Gui.Fill(new Rect(0, 720, Gui.W, 360), Color.black);
@@ -67,16 +68,16 @@ internal sealed class PartyPanel
         Gui.At(side, 1670, 720, flipX: true);
         Gui.At(Art.Panel("panel_banner.png"), 207, 720);
         Gui.At(Art.Panel("panel_hero.png"), 240, 856);
-        Gui.At(Art.Panel(pack ? "panel_inventory.png" : "panel_map.png"), 960, 720);
+        Gui.At(Art.Panel(corner.Pack ? "panel_inventory.png" : "panel_map.png"), 960, 720);
 
         // Tabs on the right edge of the map panel (DD1 panel.map tab_placement 672,252, 48 x 90): the map above,
         // the inventory bag below; each panel's art lights its own tab.
         var mapTab = new Rect(960 + 672, 720 + 162, 48, 90);
         var bagTab = new Rect(960 + 672, 720 + 252, 48, 90);
-        if (Gui.Hotspot(mapTab)) pack = false;
-        if (Gui.Hotspot(bagTab)) pack = true;
-        if (mapTab.Contains(Event.current.mousePosition)) Gui.Text(new Rect(mapTab.x - 120, mapTab.y - 26, 160, 24), "Map", 17, Gui.Dd1Text, TextAnchor.MiddleRight);
-        if (bagTab.Contains(Event.current.mousePosition)) Gui.Text(new Rect(bagTab.x - 160, bagTab.y - 26, 200, 24), "Inventory", 17, Gui.Dd1Text, TextAnchor.MiddleRight);
+        if (Gui.Hotspot(mapTab)) corner.Choose(pack: false);
+        if (Gui.Hotspot(bagTab)) corner.Choose(pack: true);
+        if (mapTab.Contains(Event.current.mousePosition)) Gui.Text(new Rect(mapTab.x - 120, mapTab.y - 26, 160, 24), "Map (Tab)", 17, Gui.Dd1Text, TextAnchor.MiddleRight);
+        if (bagTab.Contains(Event.current.mousePosition)) Gui.Text(new Rect(bagTab.x - 160, bagTab.y - 26, 200, 24), "Inventory (Tab)", 17, Gui.Dd1Text, TextAnchor.MiddleRight);
 
         var hero = S.Save.Estate.Hero(D.SelectedHeroId);
         var actor = Dd2Api.Actor(D.Party.Guid(D.SelectedHeroId ?? ""));

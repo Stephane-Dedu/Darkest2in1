@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Expedition;
 using Newtonsoft.Json.Linq;
 
@@ -89,7 +90,7 @@ public sealed class Hamlet
             Stress = ResolveStress.Units(h.Stress),
             WeekRecruited = Estate.Week,
         };
-        foreach (var q in h.Quirks.Select(Catalog.MapDd1Quirk).Where(q => q != null).Distinct()) hero.Quirks.Add(q);
+        foreach (var q in h.Quirks.Select(q => Catalog.MapDd1Quirk(q, cls)).Where(q => q != null).Distinct()) hero.Quirks.Add(q);
         if (Camping != null) hero.CampingSkills = Camping.Starting(cls, rng);
         return hero;
     }
@@ -218,13 +219,23 @@ public sealed class Hamlet
     public IEnumerable<ActivityDef> Refused(string quirkId) => quirkId == null ? Enumerable.Empty<ActivityDef>()
         : Buildings.Activities.Where(a => a.ForbiddenQuirks.Any(q => Catalog.MapDd1Quirk(q) == quirkId));
 
+    /// <summary>The same as it is easiest told: what they will not do, or the one thing that is left when they refuse all else. Null: they
+    /// do not mind.</summary>
+    public (bool Only, IReadOnlyList<ActivityDef> Services)? Picky(string quirkId)
+    {
+        var refused = Refused(quirkId).ToList();
+        if (refused.Count == 0) return null;
+        var left = Buildings.Activities.Where(a => a.ForbiddenQuirks.Any() && !refused.Contains(a)).ToList();
+        return left.Count == 1 && refused.Count > 1 ? (true, left) : (false, refused);
+    }
+
     public string WhyCantDo(HeroRecord hero, ActivityDef activity)
     {
         if (hero == null || activity == null) return "Unknown";
         if (!Buildings.IsOpen(activity.Building, Estate)) return "The building is not open yet.";
         if (!hero.IsAvailable) return hero.MissingWeeks > 0 ? "Missing." : "Busy.";
         if (UsedSlots(activity.Key) >= activity.Slots(Estate)) return "No free slot.";
-        var banned = activity.ForbiddenQuirks.Select(Catalog.MapDd1Quirk).Where(q => q != null);
+        var banned = activity.ForbiddenQuirks.Select(q => Catalog.MapDd1Quirk(q)).Where(q => q != null);
         if (hero.Quirks.Any(banned.Contains)) return QuirkForbids;
         if (Locked(activity)) return "Closed this week.";
         var cost = ActivityCost(activity);
@@ -399,15 +410,23 @@ public sealed class Hamlet
         return levels != null && rank < levels.Count ? levels[rank] : null;
     }
 
-    /// <summary>Gold for the next level, after the Blacksmith's discount upgrades.</summary>
     /// <summary>A town event can make the Blacksmith's next weapon or armour upgrades free.</summary>
     public bool FreeEquipment(string slot) => Estate.TownEventFreeUpgrades > 0 && EventData("upgrade_tag_free").Any(d => d.Str == slot);
 
-    public int EquipmentCost(HeroUpgradeLevel level)
+    /// <summary>Gold for the next level, after the Blacksmith's discount upgrades and what the hero can haggle.</summary>
+    public int EquipmentCost(HeroRecord hero, HeroUpgradeLevel level)
     {
-        if (FreeEquipment(level.TreeId.EndsWith(".weapon") ? Weapon : Armour)) return 0;
-        float discount = Tiers.TotalDiscount(Buildings.Data(Buildings.Blacksmith)["equipment_cost_discount_upgrades"], Estate);
+        string slot = level.TreeId.EndsWith(".weapon") ? Weapon : Armour;
+        if (FreeEquipment(slot)) return 0;
+        float discount = Tiers.TotalDiscount(Buildings.Data(Buildings.Blacksmith)["equipment_cost_discount_upgrades"], Estate) + FromQuirks(hero, "upgrade_discount", slot);
         return (int)System.Math.Round(level.Gold * System.Math.Max(0f, 1f - discount));
+    }
+
+    /// <summary>What a hero's quirks add to something in the Hamlet, by DD1's rules.</summary>
+    private float FromQuirks(HeroRecord hero, string stat, string sub = "", string activity = null)
+    {
+        var now = new Dd1TrinketEffect.Moment { Torch = 100f, Life = 1f, Stress = Told(hero.Stress), Activity = activity };
+        return Dd1.Quirks.Buffs(hero.Quirks).Where(b => b.Stat == stat && b.Sub == sub && Dd1TrinketEffect.Holds(b, now)).Sum(b => b.Amount);
     }
 
     public string WhyCantUpgradeEquipment(HeroRecord hero, string slot)
@@ -420,7 +439,7 @@ public sealed class Hamlet
         var missing = next.Prerequisites.Where(p => !p.StartsWith(next.TreeId + ":")).FirstOrDefault(p => !Estate.Upgrades.Contains(p));
         if (missing != null) return "Needs a Blacksmith upgrade";
         if (hero.ResolveLevel < next.Resolve) return $"Needs resolve {next.Resolve}";
-        if (Estate.Get(Currency.Gold) < EquipmentCost(next)) return "Not enough gold";
+        if (Estate.Get(Currency.Gold) < EquipmentCost(hero, next)) return "Not enough gold";
         return null;
     }
 
@@ -428,7 +447,7 @@ public sealed class Hamlet
     {
         var hero = Estate.Hero(heroId);
         if (hero == null || WhyCantUpgradeEquipment(hero, slot) != null) return false;
-        Estate.Add(Currency.Gold, -EquipmentCost(NextEquipment(hero, slot)));
+        Estate.Add(Currency.Gold, -EquipmentCost(hero, NextEquipment(hero, slot)));
         if (FreeEquipment(slot)) Estate.TownEventFreeUpgrades--;
         if (slot == Weapon) hero.WeaponRank++; else hero.ArmorRank++;
         CampaignJournal.Town(Estate, $"The Blacksmith improves {hero.Name}'s {slot} (rank {Rank(hero, slot) + 1}).", hero);
@@ -557,7 +576,7 @@ public sealed class Hamlet
     private void FinishActivity(HeroRecord hero, ActivityDef activity, Rng rng, WeekNotes notes)
     {
         var (low, high) = activity.StressHeal(Estate);
-        int dd1Heal = (int)Math.Round(rng.Range(low, high) * Restfulness(activity));
+        int dd1Heal = (int)Math.Round(rng.Range(low, high) * Restfulness(activity, hero));
         float points = ToDd2Points(dd1Heal, rng);
         float before = hero.Stress;
         hero.Stress = Math.Max(0, hero.Stress - points);
@@ -568,9 +587,14 @@ public sealed class Hamlet
         else notes.Add(hero, line, Story(activity.Key, "stress_relief_affliction_cured"), Building(activity.Key), "hero:", relief, "text:str_affliction_name_" + cured);
 
         if (!rng.Chance(activity.SideEffectChance)) return;
-        var effect = PickWeighted(activity.SideEffects, rng);
+        var effect = PickWeighted(activity.SideEffects, rng, o => Likely(activity, o, hero));
         if (effect != null) ApplySideEffect(hero, activity, effect, rng, notes);
     }
+
+    /// <summary>How much one of an activity's side effects weighs for this hero against the others: a bad gambler loses more often than
+    /// anybody else, a skilled one wins.</summary>
+    public float Likely(ActivityDef activity, JObject sideEffect, HeroRecord hero) =>
+        Weight(sideEffect) + FromQuirks(hero, "activity_side_effect_chance", (string)sideEffect["type"], activity.Id);
 
     /// <summary>Stress as every page shows it: DD1's points, 0 to 200.</summary>
     private static int Told(float stress) => (int)Math.Round(ResolveStress.Dd1(stress));
@@ -602,7 +626,7 @@ public sealed class Hamlet
                 break;
             case "add_quirk":
                 string dd1Quirk = (string)pick?["quirk_library_name"];
-                var quirk = Catalog.MapDd1Quirk(dd1Quirk);
+                var quirk = Catalog.MapDd1Quirk(dd1Quirk, hero.ClassId);
                 string replaced = Dd1.QuirkLimits.Apply(hero.Quirks, hero.LockedQuirks, quirk, Catalog.IsPositive, Catalog.IsDisease, rng, out bool gained);
                 if (!gained) break;
                 if (replaced == null) Note($"{hero.Name} gained a quirk: {quirk}.", "add_quirk_" + dd1Quirk, "quirk:" + quirk);
@@ -897,9 +921,10 @@ public sealed class Hamlet
         return ((int)Math.Round(low * k), (int)Math.Round(high * k));
     }
 
-    // Town events can make an activity more (or less) restful for the week.
-    private float Restfulness(ActivityDef activity) =>
-        Math.Max(0f, 1f + EventData("in_activity_buff").Where(d => d.Str.Contains("_in_activity_" + activity.Id + "_")).Sum(d => Dd1.Buffs?.Get(d.Str)?.Amount ?? 0f));
+    // Town events can make an activity more (or less) restful for the week, and some quirks always do.
+    private float Restfulness(ActivityDef activity, HeroRecord hero = null) =>
+        Math.Max(0f, 1f + EventData("in_activity_buff").Where(d => d.Str.Contains("_in_activity_" + activity.Id + "_")).Sum(d => Dd1.Buffs?.Get(d.Str)?.Amount ?? 0f)
+            + (hero == null ? 0f : FromQuirks(hero, "stress_heal_received_percent", activity: activity.Id)));
 
     /// <summary>Town events can lift the resolve limits on quests for the week.</summary>
     public bool AnyResolveCanEmbark => EventData("remove_quest_hero_level_restriction").Any();
@@ -1005,14 +1030,17 @@ public sealed class Hamlet
     /// <summary>Keep the legacy save scale without rounding away DD1 stress.</summary>
     public static float ToDd2Points(float dd1Stress, Rng rng) => ResolveStress.Units(dd1Stress);
 
-    private static JObject PickWeighted(JArray options, Rng rng)
+    private static float Weight(JObject option) => (float?)option["chance"] ?? 0f;
+
+    private static JObject PickWeighted(JArray options, Rng rng, Func<JObject, float> weight = null)
     {
-        float total = options.Sum(o => (float?)o["chance"] ?? 0f);
+        weight ??= Weight;
+        float total = options.Cast<JObject>().Sum(weight);
         if (total <= 0) return null;
         double roll = rng.NextDouble() * total;
         foreach (JObject o in options)
         {
-            roll -= (float?)o["chance"] ?? 0f;
+            roll -= weight(o);
             if (roll < 0) return o;
         }
         return (JObject)options.Last;

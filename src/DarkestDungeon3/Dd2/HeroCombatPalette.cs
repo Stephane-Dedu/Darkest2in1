@@ -124,7 +124,7 @@ internal sealed class HeroCombatPalette
             block2.AddOverride(own.Tint, 11u, 1f, _source);
         }
         _applied[actor] = signature;
-        Plugin.Log.LogInfo($"[hero-palette] {actor.GetActorGuid()}: Foetor combat materials applied ({count} blocks)");
+        Plugin.Log.LogInfo($"[hero-palette] {actor.GetActorGuid()}: DD2's combat materials applied ({count} blocks, the preset of its Foetor for every region)");
     }
 
     internal void Clear()

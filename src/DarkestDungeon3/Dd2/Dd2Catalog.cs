@@ -13,17 +13,19 @@ using DarkestDungeon3.Core.Dd1;
 namespace DarkestDungeon3.Dd2;
 
 /// <summary>
-/// DD2's heroes, quirks and trinkets as the Hamlet sees them. DD1 quirks are matched to DD2 quirks by id when
-/// both games have one, otherwise to a DD2 quirk of the same kind (positive / negative / disease), chosen
-/// stably from the DD1 id so the same DD1 quirk always becomes the same DD2 quirk.
+/// DD2's heroes, quirks and trinkets as the Hamlet sees them. A DD1 quirk keeps its name where DD1's rules decide what it does
+/// (<see cref="Core.Campaign.CampaignQuirks"/>). The others are matched to DD2 quirks by id when both games have one, otherwise to a DD2
+/// quirk of the same kind (positive / negative / disease), chosen stably from the DD1 id so the same DD1 quirk always becomes the same
+/// DD2 quirk.
 /// </summary>
 internal sealed class Dd2Catalog : IHeroCatalog
 {
     private readonly Dd1Lore _lore;
+    private readonly Core.Campaign.CampaignQuirks _own;
     private IReadOnlyList<string> _classes;
     private int _classAvailability;
 
-    public Dd2Catalog(Dd1Lore lore) => _lore = lore;
+    public Dd2Catalog(Dd1Lore lore, Core.Campaign.CampaignQuirks own) => (_lore, _own) = (lore, own);
 
     /// <summary>The stagecoach's classes, including each DLC hero once its owned DD2 resource is available.</summary>
     public IReadOnlyList<string> RecruitableClasses
@@ -66,34 +68,29 @@ internal sealed class Dd2Catalog : IHeroCatalog
 
     public IReadOnlyList<string> StartingQuirks(string classId, Rng rng, int positives, int negatives)
     {
-        // DD2's own starting pools (pos_start / neg_start), sorted so a seed always gives the same quirks.
-        var pos = AllQuirks.Where(q => q.CanGenerate(classId) && q.IsPositive && !q.IsDisease && q.IsStarting).OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
-        var neg = AllQuirks.Where(q => q.CanGenerate(classId) && q.IsNegative && !q.IsDisease && q.IsStarting).OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
         var result = new List<string>();
-        void Draw(List<Core.Dd2Data.Dd2Quirk> from, int count)
+        for (int i = 0; i < positives + negatives; i++)
         {
-            for (; count > 0 && from.Count > 0; count--)
+            bool positive = i < positives;
+            string quirk = _own.Draw(positive, result, rng);
+            if (quirk == null)
             {
-                var quirk = rng.Pick(from);
-                from.Remove(quirk);
-                result.Add(quirk.Id);
+                // DD2's own starting pools (pos_start / neg_start), sorted so a seed always gives the same quirks.
+                var pool = AllQuirks.Where(q => q.CanGenerate(classId) && (positive ? q.IsPositive : q.IsNegative) && !q.IsDisease && q.IsStarting && !result.Contains(q.Id)
+                    && !result.Any(held => Core.Dd2Data.QuirkPool.Contradict(held, q.Id, _lore.QuirkFoes))).OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
+                if (pool.Count == 0) continue;
+                quirk = rng.Pick(pool).Id;
             }
+            result.Add(quirk);
         }
-        Draw(pos, positives);
-        Draw(neg, negatives);
         return result;
     }
 
-    /// <summary>The DD2 quirk standing in for a DD1 quirk: same id if DD2 has it, else one of the same kind.</summary>
-    public string MapDd1Quirk(string dd1QuirkId) => MapDd1Quirk(dd1QuirkId, null);
-
-    public string MapDd1Quirk(string dd1QuirkId, string classId)
+    public string MapDd1Quirk(string dd1QuirkId, string classId = null)
     {
-        if (dd1QuirkId == null) return null;
-        if (Tables.Quirks.TryGetValue(dd1QuirkId, out var direct) && direct.CanGenerate(classId)) return dd1QuirkId;
-        foreach (var guess in new[] { "quirk_" + dd1QuirkId, "quirk_" + dd1QuirkId + "_pos", "quirk_" + dd1QuirkId + "_neg" })
-            if (Tables.Quirks.TryGetValue(guess, out var exact) && exact.CanGenerate(classId)) return guess;
-        var (positive, disease) = _lore.Quirks.TryGetValue(dd1QuirkId, out var kind) ? kind : (false, false);
+        if (dd1QuirkId == null || _own.Has(dd1QuirkId)) return dd1QuirkId;
+        if (Core.Dd2Data.QuirkPool.SameIn(Tables.Quirks, dd1QuirkId, q => q.CanGenerate(classId)) is { } same) return same;
+        bool known = _lore.Quirks.TryGetValue(dd1QuirkId, out var kind), positive = known && kind.Positive, disease = known && kind.Disease;
         var pool = AllQuirks.Where(q => q.CanGenerate(classId) && (disease ? q.IsDisease : positive ? q.IsPositive && !q.IsDisease : q.IsNegative && !q.IsDisease))
                             .OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
         if (pool.Count == 0) return null;
@@ -103,12 +100,10 @@ internal sealed class Dd2Catalog : IHeroCatalog
     }
 
     public string QuirkFromQuest(bool positive, bool disease, string classId, IReadOnlyCollection<string> held, Rng rng) =>
-        Core.Dd2Data.QuirkPool.Draw(AllQuirks, _lore.QuirkFoes, positive, disease, classId, held, rng);
-
-    public QuirkDefinition QuirkFor(string dd1QuirkId, string classId = null) => Definition(MapDd1Quirk(dd1QuirkId, classId));
+        (disease ? null : _own.Draw(positive, held, rng)) ?? Core.Dd2Data.QuirkPool.Draw(AllQuirks, _lore.QuirkFoes, positive, disease, classId, held, rng);
 
     public bool IsDisease(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsDisease;
-    public bool IsPositive(string quirkId) => quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsPositive;
+    public bool IsPositive(string quirkId) => _own.Get(quirkId)?.Positive ?? quirkId != null && Tables.Quirks.TryGetValue(quirkId, out var q) && q.IsPositive;
 
     /// <summary>A trinket of a DD1 rarity, from either game. Of DD1's own a piece that may be owned only so many times
     /// stays away once the estate has that many.</summary>

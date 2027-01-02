@@ -19,7 +19,7 @@ public class FakeCatalog : IHeroCatalog
     public string RandomName(string classId, Rng rng) => classId + "_" + rng.Next(1000);
     public IReadOnlyList<string> StartingQuirks(string classId, Rng rng, int positives, int negatives) =>
         Enumerable.Range(0, positives).Select(i => "pos_" + rng.Next(5)).Concat(Enumerable.Range(0, negatives).Select(i => "neg_" + rng.Next(5))).Distinct().ToList();
-    public string MapDd1Quirk(string dd1QuirkId) => dd1QuirkId == null ? null : "dd2_" + dd1QuirkId;
+    public string MapDd1Quirk(string dd1QuirkId, string classId = null) => dd1QuirkId == null ? null : "dd2_" + dd1QuirkId;
     public string QuirkFromQuest(bool positive, bool disease, string classId, IReadOnlyCollection<string> held, Rng rng) =>
         Enumerable.Range(0, 40).Select(i => (disease ? "disease_" : positive ? "pos_" : "neg_") + "quest_" + i).First(q => !held.Contains(q));
     public bool IsDisease(string q) => q.StartsWith("disease_");

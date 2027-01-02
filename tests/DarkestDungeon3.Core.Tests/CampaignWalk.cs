@@ -188,7 +188,7 @@ internal sealed class CampaignWalk
         {
             foreach (string slot in new[] { Hamlet.Weapon, Hamlet.Armour })
                 if (Dear(_hamlet.WhyCantUpgradeEquipment(hero, slot)))
-                    yield return new Wish { Kind = "gear", Price = _hamlet.EquipmentCost(_hamlet.NextEquipment(hero, slot)), Buy = () => _hamlet.UpgradeEquipment(hero.Id, slot) };
+                    yield return new Wish { Kind = "gear", Price = _hamlet.EquipmentCost(hero, _hamlet.NextEquipment(hero, slot)), Buy = () => _hamlet.UpgradeEquipment(hero.Id, slot) };
             foreach (string skill in Skills(hero))
             {
                 if (Dear(_hamlet.WhyCantTrainSkill(hero, skill, known: true)))

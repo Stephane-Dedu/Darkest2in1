@@ -49,19 +49,31 @@ internal sealed class TrinketDrag
 
 internal static class ItemArt
 {
+    /// <summary>DD1's name of something in the pack.</summary>
+    private static string Title(string key)
+    {
+        var words = Session.Current?.Lore;
+        if (Core.Campaign.JournalPages.TryPage(key, out int page)) return words?.Text("journal_page_title_" + page) ?? "Journal Page";
+        return words?.Text("str_inventory_title_" + InDd1(key, out _)) is { Length: > 0 } name ? name.Replace(" [QUEST]", "") : HamletUi.Pretty(key);
+    }
+
+    private static string InDd1(string key, out Core.Expedition.ItemDef item) =>
+        (item = Session.Current?.Content.Items.Get(key)) == null ? "supply" + key : item.Type + item.Id;
+
+    /// <summary>What somebody found, in words: "375 Gold", or the name of a trinket.</summary>
+    public static string Told(Core.Expedition.LootDrop drop) =>
+        drop.Type == "trinket" ? HeroSheet.TrinketName(drop.Id) : $"{Gui.Num(drop.Amount, "#,0")} {Title(drop.Key)}";
+
     /// <summary>What DD1 says about something in the pack: its name, its story, and its worth if only the merchants want it.</summary>
     public static string About(string key, string hint = null)
     {
         var words = Session.Current?.Lore;
-        string text;
-        if (Core.Campaign.JournalPages.TryPage(key, out int page))
-            text = (words?.Text("journal_page_title_" + page) ?? "Journal Page") + "\n"
-                + (words?.Text("str_inventory_description_journal_page") ?? "A snippet from the journal of a doomed expedition.");
+        string text = Title(key);
+        if (Core.Campaign.JournalPages.TryPage(key, out _))
+            text += "\n" + (words?.Text("str_inventory_description_journal_page") ?? "A snippet from the journal of a doomed expedition.");
         else
         {
-            var item = Session.Current?.Content.Items.Get(key);
-            string id = item == null ? "supply" + key : item.Type + item.Id;
-            text = (words?.Text("str_inventory_title_" + id) is { Length: > 0 } name ? name.Replace(" [QUEST]", "") : HamletUi.Pretty(key));
+            string id = InDd1(key, out var item);
             if (words?.Text("str_inventory_description_" + id) is { Length: > 0 } story) text += "\n" + story;
             if (item is { Type: "gem", SellPrice: > 0 })
                 text += "\n" + Core.Presentation.Dd1Format.Fill(words?.Text("str_inventory_gold_value_format") ?? "[Value: %s Gold Each]", Gui.Num(item.SellPrice, "#,0"));

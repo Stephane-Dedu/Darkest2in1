@@ -24,6 +24,7 @@ public sealed class CurioOutcome
 public sealed class ItemInteraction
 {
     public string Item;        // DD1 supply id
+    public string Sign;        // the picture that reminds the player of it (loot, purge_neg, ...)
     public CurioOutcome Outcome;
 }
 
@@ -33,6 +34,7 @@ public sealed class CurioDef
     public string Name;
     public string Category;    // Good, Mixed, Bad...
     public string Region;
+    public bool Full = true;   // DD1 asks what to do with it, and takes an item. Any other (a sack, a crate) is opened as soon as it is clicked.
     public List<string> Tags = new();
     public List<CurioOutcome> Outcomes = new();
     public List<ItemInteraction> Items = new();
@@ -156,6 +158,7 @@ public sealed class CurioLibrary
                 current.Items.Add(new ItemInteraction
                 {
                     Item = Col(4) == "provision" ? Supply.Food : Col(4),   // DD1 calls food "provision"
+                    Sign = Col(16) is { Length: > 0 } sign ? sign : null,
                     Outcome = ReadOutcome(Col(5), 1f, c, Col(17)),
                 });
                 continue;
@@ -171,6 +174,7 @@ public sealed class CurioLibrary
             }
             else if (label is "REGION FOUND" or "FULL CURIO?" or "TAGS") pendingLabel = label;
             else if (pendingLabel == "REGION FOUND" && label != "") { current.Region = label; pendingLabel = null; }
+            else if (pendingLabel == "FULL CURIO?" && label != "") { current.Full = !label.Equals("No", StringComparison.OrdinalIgnoreCase); pendingLabel = null; }
             else if (pendingLabel == "TAGS" && label != "")
             {
                 current.Tags.Add(label);

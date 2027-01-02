@@ -21,7 +21,7 @@ public class CrawlInventoryInputTests : IDisposable
         public void Damage(string id, float hp, string cause) { }
         public void Heal(string id, float hp) { }
         public void AddStress(string id, float points, string cause) { }
-        public string AddDd1Quirk(string id, string quirk) => quirk;
+        public string AddDd1Quirk(string id, string quirk, DarkestDungeon3.Core.Rng rng) => quirk;
         public string PurgeNegative(string id) => null;
         public string CureDisease(string id) => null;
     }

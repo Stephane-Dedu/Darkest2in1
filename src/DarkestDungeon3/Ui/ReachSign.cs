@@ -26,7 +26,7 @@ internal sealed class ReachSign
         name = RoadScrolls.CurioName(curio);
         float width = ExpeditionSkin.Width(name, 24, heading: true) + 62f;
         float x = Mathf.Clamp(HallThings.Reach.center.x, width / 2f + 16f, 1904f - width / 2f);
-        return new Rect(x - width / 2f, Mathf.Clamp(HallThings.Reach.y - Height - Above, 236f, 560f), width, Height);
+        return RoadTalk.ClearOf(new Rect(x - width / 2f, Mathf.Clamp(HallThings.Reach.y - Height - Above, 236f, 560f), width, Height));
     }
 
     /// <summary>A click on the sign is a click on the thing. It has to come before the heroes, who take theirs as soon as they are drawn.</summary>

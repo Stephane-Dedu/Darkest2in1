@@ -6,6 +6,7 @@ using Assets.Code.Buff;
 using Assets.Code.Item;
 using Assets.Code.Library;
 using Assets.Code.Utils;
+using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
@@ -48,24 +49,30 @@ internal static class Dd1TrinketData
         return true;
     }
 
-    /// <summary>How much of a stress an actor gains just now their DD1 trinkets leave.</summary>
+    /// <summary>How much of a stress an actor gains just now their DD1 trinkets and quirks leave.</summary>
     public static float StressMultiplier(ActorInstance actor)
     {
-        if (actor?.GetTrinketInventory()?.GetItemIds() is not { } ids) return 1f;
-        var works = ids.SelectMany(Effects).Where(e => e.Stress != 0f).ToList();
+        var works = (actor?.GetTrinketInventory()?.GetItemIds().SelectMany(Effects) ?? Enumerable.Empty<Dd1TrinketEffect>())
+            .Concat(Quirks(actor).Select(Dd1TrinketEffect.Adapt)).Where(e => e is { Stress: not 0f }).ToList();
         if (works.Count == 0) return 1f;
         var now = Now(actor);
         return Math.Max(0f, 1f + works.Sum(e => e.StressAt(now)));
     }
 
+    private static IEnumerable<Dd1Buff> Quirks(ActorInstance actor) =>
+        actor != null && FightTalk.HeroOf(actor.ActorGuid) is { } hero ? Driver.Instance.QuirkBuffs(hero) : Enumerable.Empty<Dd1Buff>();
+
     private static Dd1TrinketEffect.Moment Now(ActorInstance actor)
     {
         bool fights = Dd2Combat.InFight;
-        int place = fights ? actor.GetFrontRank() : Driver.Instance?.Expedition?.Party.IndexOf(FightTalk.HeroOf(actor.ActorGuid)) ?? -1;
+        var driver = Driver.Instance;
+        var away = driver?.Expedition;
+        int place = fights ? actor.GetFrontRank() : away?.Party.IndexOf(FightTalk.HeroOf(actor.ActorGuid)) ?? -1;
         return new Dd1TrinketEffect.Moment
         {
-            Torch = Driver.Instance?.Expedition?.Light ?? 100f, Life = Dd2Api.HpFraction(actor), Rank = place + 1,
-            Round = fights ? Dd1FoeFights.Round : 0, Skill = fights ? Dd1FoeFights.LastSkill : null,
+            Torch = away?.Light ?? 100f, Life = Dd2Api.HpFraction(actor), Stress = ResolveStress.Dd1(actor.Stress), Rank = place + 1,
+            Round = fights ? Dd1FoeFights.Round : 0, Skill = fights ? Dd1FoeFights.LastSkill : null, Foes = fights ? MonsterMarks.Present() : null,
+            Region = Core.Dungeon.ZoneBase.Of(away?.Quest?.Dungeon), InHall = away is { InRoom: false }, Backing = driver?.Crawl?.Backing == true,
         };
     }
 
@@ -76,8 +83,8 @@ internal static class Dd1TrinketData
 
     private static float Comfort(ActorInstance actor, string stat)
     {
-        if (actor?.GetTrinketInventory()?.GetItemIds() is not { } ids) return 1f;
-        var buffs = ids.Select(Get).Where(t => t != null).SelectMany(t => t.BuffIds).Select(Session.Current.Content.Buffs.Get).Where(b => b?.Stat == stat).ToList();
+        var ids = actor?.GetTrinketInventory()?.GetItemIds() ?? Enumerable.Empty<string>();
+        var buffs = ids.Select(Get).Where(t => t != null).SelectMany(t => t.BuffIds).Select(Session.Current.Content.Buffs.Get).Concat(Quirks(actor)).Where(b => b?.Stat == stat).ToList();
         return buffs.Count == 0 ? 1f : Dd1TrinketEffect.Left(buffs, stat, "", Now(actor));
     }
 }

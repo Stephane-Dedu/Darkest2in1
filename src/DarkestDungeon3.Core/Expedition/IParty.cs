@@ -21,8 +21,9 @@ public interface IParty
     /// <summary>Add fractional native units, ten DD1 stress per unit. Negative relieves.</summary>
     void AddStress(string heroId, float points, string cause);
 
-    /// <summary>Give a quirk or disease named by its DD1 id; the game maps it to DD2. Returns the DD2 id or null.</summary>
-    string AddDd1Quirk(string heroId, string dd1QuirkId);
+    /// <summary>Give a quirk or disease by its DD1 id, or any of a kind (<see cref="CurioResolver.AnyGood"/> and so on).
+    /// Returns what the hero has gained by the mod's id, or null.</summary>
+    string AddDd1Quirk(string heroId, string dd1QuirkId, Rng rng);
 
     /// <summary>DD1 "purge": remove one negative quirk or disease. Returns what was removed, or null.</summary>
     string PurgeNegative(string heroId);

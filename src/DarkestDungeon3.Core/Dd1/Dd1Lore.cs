@@ -10,8 +10,8 @@ namespace DarkestDungeon3.Core.Dd1;
 public sealed class Dd1Lore
 {
     public List<string> HeroNames { get; } = new();
-    /// <summary>DD1 quirk id → (positive, disease).</summary>
-    public Dictionary<string, (bool Positive, bool Disease)> Quirks { get; } = new();
+    /// <summary>DD1's quirks and diseases by id.</summary>
+    public Dictionary<string, Dd1Quirk> Quirks { get; } = new();
     /// <summary>The quirks nobody has together with this one (incompatible_quirks).</summary>
     public Dictionary<string, List<string>> QuirkFoes { get; } = new();
     public Dictionary<string, int> TrinketPriceByRarity { get; } = new();
@@ -63,8 +63,9 @@ public sealed class Dd1Lore
         if (File.Exists(quirks))
             foreach (var q in JToken.Parse(File.ReadAllText(quirks))["quirks"] ?? new JArray())
             {
-                lore.Quirks[(string)q["id"]] = ((bool?)q["is_positive"] ?? false, (bool?)q["is_disease"] ?? false);
-                if (q["incompatible_quirks"] is JArray { Count: > 0 } foes) lore.QuirkFoes[(string)q["id"]] = foes.Select(f => (string)f).ToList();
+                var quirk = Dd1Quirk.Read(q);
+                lore.Quirks[quirk.Id] = quirk;
+                if (q["incompatible_quirks"] is JArray { Count: > 0 } foes) lore.QuirkFoes[quirk.Id] = foes.Select(f => (string)f).ToList();
             }
 
         var trinkets = dd1.PathOf("trinkets", "base.entries.trinkets.json");

@@ -43,6 +43,7 @@ internal sealed class PackPanel
             Drag.Source(r, new PackStack(exp.Pack, slot, key), rect => ItemArt.Stack(rect, key, count, limit));
             bool carried = Drag.Payload is PackStack c && c.Pack == exp.Pack && c.Slot == slot;
             if (!carried) ItemArt.Stack(r, key, count, limit, hint: Hint(crawl, key, scrolls));
+            if (!carried && scrolls.SignOn(key, crawl) is { } sign) Gui.At(Art.Panel($"icons_curio_tracker/{sign}.curio_tracker.png"), r.x + 24f, r.y + 118f);
             bool shift = Event.current.shift;
             if (Event.current.type == EventType.MouseDown && RightClicked(r, crawl, key, scrolls)) continue;
             if (Gui.Hotspot(r) && !Drag.JustDropped)

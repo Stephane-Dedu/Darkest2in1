@@ -6,8 +6,9 @@ using System.Linq;
 namespace DarkestDungeon3.Core.Dd1;
 
 /// <summary>
-/// What a DD1 buff does in DD2's fights. Conditional rules are retained, never flattened. DD2 has neither accuracy nor
-/// dodge: accuracy becomes a third of itself in critical chance, and dodge less damage taken.
+/// What a DD1 buff does here. Conditional rules are retained, never flattened. What DD1's rules decide (stress, food, scouting, the camp,
+/// the Hamlet) asks <see cref="Holds"/>; the rest works on DD2's numbers. DD2 has neither accuracy nor dodge: accuracy becomes a third
+/// of itself in critical chance, and dodge less damage taken.
 /// </summary>
 public sealed class Dd1TrinketEffect
 {
@@ -24,15 +25,25 @@ public sealed class Dd1TrinketEffect
 
     private Dd1Buff _buff;
 
-    /// <summary>What is going on while a hero gains stress. DD2 knows no trinkets that change that, so their rules are asked here.</summary>
+    /// <summary>What is going on while a hero gains stress, eats, rests or looks out. DD2 has no say in that, so the rules are asked here.</summary>
     public struct Moment
     {
         public float Torch, Life;
+        /// <summary>In DD1's points.</summary>
+        public float Stress;
         /// <summary>Their place in the line, from 1; the round of the fight, 0 outside one.</summary>
         public int Rank, Round;
         /// <summary>DD1's name of the monster's skill it comes from, or null.</summary>
         public string Skill;
         public bool Camping;
+        /// <summary>DD1's name of the region ("crypts"), or null for none.</summary>
+        public string Region;
+        /// <summary>The party is in a hallway; it is backing out of it.</summary>
+        public bool InHall, Backing;
+        /// <summary>The kinds of monsters that stand against the party, or null outside a fight.</summary>
+        public IReadOnlyCollection<string> Foes;
+        /// <summary>What the hero does with their week in the Hamlet ("gambling"), or null.</summary>
+        public string Activity;
     }
 
     /// <summary>Whether a buff's rule holds at such a moment. What nothing here can tell never does, not even turned round.</summary>
@@ -50,10 +61,23 @@ public sealed class Dd1TrinketEffect
             "firstroundonly" => now.Round == 1,
             "skill" => now.Skill == buff.RuleString,
             "in_camp" => now.Camping,
+            "stress_above" => now.Stress > buff.RuleNumber,
+            "in_dungeon" => now.Region == null ? null : (bool?)(now.Region == buff.RuleString),
+            "in_corridor" => now.InHall,
+            "walking_backwards" => now.Backing,
+            "monster_type_count_min" => now.Foes?.Contains(buff.RuleString) == true,
+            "in_activity" => now.Activity == buff.RuleString,
             _ => null,
         };
         return holds is { } known && known != buff.Unless;
     }
+
+    // DD1's regions, and DD2's in the same places of the map.
+    private static readonly Dictionary<string, string> Places = new(StringComparer.Ordinal)
+    {
+        ["crypts"] = "the Ruins and the Sprawl", ["warrens"] = "the Warrens and the Foetor",
+        ["weald"] = "the Weald and the Tangle", ["cove"] = "the Cove and the Shroud",
+    };
 
     /// <summary>What this adds to the stress a hero gains at such a moment (-1: they feel nothing of it).</summary>
     public float StressAt(in Moment now) => Stress == 0f || Idle || !Holds(_buff, now) ? 0f : Stress;
@@ -148,6 +172,7 @@ public sealed class Dd1TrinketEffect
             case ("party_surprise_chance", _): result.Label = "Party Surprise Chance"; break;
             case ("monsters_surprise_chance", _): result.Label = "Enemy Surprise Chance"; break;
             case ("scouting_chance", _): result.Label = "Scouting Chance"; break;
+            case ("upgrade_discount", var what): result.Amount = -b.Amount; result.Label = (what == "weapon" ? "Weapon" : "Armour") + " Upgrade Cost"; break;
             default:
                 result.Idle = true;
                 result.Label = (b.Stat + (b.Sub == "" ? "" : " " + b.Sub)).Replace('_', ' ').Replace(" percent", ""); return result;
@@ -193,7 +218,16 @@ public sealed class Dd1TrinketEffect
                 when("vs Combo", "token_amount", "TARGET", "combo", 1, "GREATER_THAN_OR_EQUAL"); break;
             case "actorStatus" when b.RuleString == "poisoned":
                 when("vs Blighted", "dot_tag_amount", "TARGET", "blight", 1, "GREATER_THAN_OR_EQUAL"); break;
-            case "in_camp" when b.Stat == "stress_heal_received_percent": result.When = " (while camping)"; break;
+            case "in_camp" when b.Stat is "stress_heal_received_percent" or "stress_heal_percent" or "hp_heal_percent":
+                result.Stats = null; result.When = " (while camping)"; break;
+            // What works outside DD2's numbers may ask for more than DD2 can tell.
+            case "stress_above" when result.Stats == null: result.When = " (Stress above " + number(b.RuleNumber) + ")"; break;
+            case "in_dungeon" when result.Stats == null && Places.TryGetValue(b.RuleString, out string places): result.When = " (in " + places + ")"; break;
+            case "in_corridor" when result.Stats == null: result.When = " (in hallways)"; break;
+            case "walking_backwards" when result.Stats == null: result.When = " (walking back)"; break;
+            case "monster_type_count_min" when result.Stats == null && MonsterKinds.Hunted.Contains(b.RuleString):
+                result.When = " (facing " + MonsterKinds.Name(b.RuleString) + " foes)"; result.Kind = b.RuleString; break;
+            case "in_activity" when result.Stats == null: result.When = ""; break;
             case "at_deaths_door": when("Death's Door", "health_percent", "PERFORMER", "", 0, "LESS_THAN_OR_EQUAL"); break;
             case "monsterType" when MonsterKinds.Hunted.Contains(b.RuleString):
                 when("vs " + MonsterKinds.Name(b.RuleString), "tag", "TARGET", MonsterKinds.Tag(b.RuleString), 1, "GREATER_THAN_OR_EQUAL");

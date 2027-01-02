@@ -56,6 +56,11 @@ public static class ExpeditionParty
         return copy;
     }
 
+    /// <summary>The hero as they are now. Away from the Hamlet that is what the expedition knows of them; the estate's books hear of it when
+    /// it ends.</summary>
+    public static (IReadOnlyList<string> Quirks, float Stress) Now(ExpeditionState away, HeroRecord hero) =>
+        away?.PartyStates.TryGetValue(hero.Id, out var state) == true && state.Outcome != null ? (state.Outcome.Quirks ?? hero.Quirks, state.Stress) : (hero.Quirks, hero.Stress);
+
     public static ExpeditionHeroState Copy(ExpeditionHeroState snapshot) => new()
     {
         Hp = snapshot.Hp, HpMax = snapshot.HpMax, Stress = snapshot.Stress, WoundPercent = snapshot.WoundPercent,

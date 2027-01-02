@@ -38,7 +38,42 @@ public sealed class Crawl
     /// A hero investigates the curio here, optionally using an item on it. Loot goes into the pack; whatever
     /// doesn't fit comes back in <paramref name="overflow"/> for the player to sort out, as in DD1.
     /// </summary>
-    public CurioReport InteractCurio(string heroId, string itemId, out List<LootDrop> overflow)
+    public CurioReport InteractCurio(string heroId, string itemId, out List<LootDrop> overflow) => Lay(heroId, itemId, null, out overflow);
+
+    /// <summary>The hero who cannot keep their hands off the curio here. Nobody goes on before they have laid them on it (<see cref="GiveIn"/>).</summary>
+    public Urge Drawn { get; private set; }
+
+    /// <summary>Nothing else has to be settled first.</summary>
+    public bool MayGiveIn => Drawn != null && Free;
+
+    /// <summary>They do it, with bare hands and nobody's leave. What a thief finds the party does not see again.</summary>
+    public CurioReport GiveIn(out List<LootDrop> overflow)
+    {
+        overflow = new List<LootDrop>();
+        if (!MayGiveIn) return null;
+        var urge = Drawn;
+        Drawn = null;
+        return Lay(urge.HeroId, null, urge, out overflow);
+    }
+
+    /// <summary>They think better of it.</summary>
+    public void HoldBack() => Drawn = null;
+
+    /// <summary>What draws a hero to curios. The plugin sets this; without it nobody is drawn to anything.</summary>
+    public Func<string, IEnumerable<Urge>> Urges;
+
+    /// <summary>The party stands before a curio nobody has touched: somebody may not be able to resist.</summary>
+    private void Tempt(string curio, bool isGoal, HallTile tile = null, int roomId = -1)
+    {
+        if (Urges == null || isGoal || curio is null or FadedMemory.CurioId or Altar.CurioId || _content?.Curios == null) return;
+        var tags = _content.Curios.TagsOf(curio);
+        var party = _party.Alive.Select(h => Urges(h).Where(u => Compulsion.Speaks(u, tags)).ToList()).ToList();
+        if (party.All(felt => felt.Count == 0) || Compulsion.Decide(party, tags, NextRng()) is not { } urge) return;
+        Drawn = urge;
+        Emit(CrawlEventType.Compelled, tile: tile, roomId: roomId, contentId: curio, heroId: urge.HeroId);
+    }
+
+    private CurioReport Lay(string heroId, string itemId, Urge urge, out List<LootDrop> overflow)
     {
         overflow = new List<LootDrop>();
         if (!CanNavigate || heroId == null || !_party.Alive.Contains(heroId)) return null;
@@ -59,6 +94,7 @@ public sealed class Crawl
         if (itemId != null && (State.Pack.Count(itemId) <= 0 || !_content.Curios.UsefulItems(curio).Contains(itemId))) return null;
 
         var report = _content.Curios.Resolve(curio, heroId, itemId, State, _party, NextRng(), _rules.Band(State.Light).TreasureDrawsIncrease / 100f);
+        report.Urge = urge;
         if (State.InRoom) CurrentRoom.CurioTaken = true;
         else CurrentTile.Resolved = true;
         if (report.Summoned != null && Summon(report.Summoned)) return report;   // no scroll: the fight is the answer
@@ -71,6 +107,7 @@ public sealed class Crawl
             report.Loot = InThisLight(report.Loot);
         }
         for (int i = 0; i < report.Loot.Count; i++) report.Loot[i] = LootDrop.ResolveTrinket(report.Loot[i], TrinketOfRarity, pickRng);
+        if (urge?.KeepsLoot == true) (report.Kept, report.Loot) = (report.Loot, new List<LootDrop>());
 
         foreach (var drop in report.Loot)
         {
@@ -238,9 +275,10 @@ public sealed class Crawl
 
     private bool HasPendingEvent => State.Hungry || State.PendingCurio != null || State.PendingSpoils != null || State.PendingEncounter != null;
 
-    /// <summary>Traversal waits for the current event, loot, camp or encounter to finish.
+    /// <summary>Traversal waits for the current event, loot, camp or encounter to finish, and for a hero who cannot leave a curio alone.
     /// Destination obstacles are separate: the party may still back away from an unopened obstacle or trap.</summary>
-    public bool CanNavigate => !State.Ended && !HasPendingEvent && State.Camp == null;
+    public bool CanNavigate => Free && Drawn == null;
+    private bool Free => !State.Ended && !HasPendingEvent && State.Camp == null;
 
     public bool CanEnterDoor(int roomId)
     {
@@ -581,6 +619,7 @@ public sealed class Crawl
             room.Left = null;
             if (room.Content is RoomContent.GuardedCurio or RoomContent.GuardedTreasure && room.CurioId != null)
                 Emit(CrawlEventType.Curio, roomId: room.Id, contentId: room.CurioId);
+            if (!room.CurioTaken) Tempt(room.CurioId, room.IsQuestGoal, roomId: room.Id);
         }
         else if (CurrentTile != null)
         {
@@ -847,10 +886,13 @@ public sealed class Crawl
 
     /// <summary>A hero's DD1 class (for its trap disarm chance); the plugin sets this.</summary>
     public Func<string, string> HeroDd1Class;
+    /// <summary>What a hero's trinkets do by DD1's rules, and their quirks.</summary>
     public Func<string, IEnumerable<Dd1Buff>> EquipmentBuffs;
     public Func<string, bool> HeroAfflicted;
+    /// <summary>In DD1's points.</summary>
+    public Func<string, float> HeroStress;
 
-    /// <summary>What the trinkets of a hero do just now, in this light, at the camp, with the life they have left.</summary>
+    /// <summary>What the trinkets and quirks of a hero do just now, in this light, at the camp, with the life they have left.</summary>
     private IEnumerable<Dd1Buff> TrinketBuffs(string hero)
     {
         if (EquipmentBuffs?.Invoke(hero) is not { } worn) return Enumerable.Empty<Dd1Buff>();
@@ -861,9 +903,13 @@ public sealed class Crawl
     private Dd1TrinketEffect.Moment Now(string hero) => new()
     {
         Torch = State.Light, Life = _party.HpFraction(hero), Rank = _party.Alive.TakeWhile(h => h != hero).Count() + 1, Camping = State.Camp != null,
+        Stress = HeroStress?.Invoke(hero) ?? 0f, Region = ZoneBase.Of(State.Quest?.Dungeon), InHall = !State.InRoom, Backing = Backing,
     };
 
-    /// <summary>What a hero's trinkets leave of something (1: all of it, 0: nothing).</summary>
+    /// <summary>The party's last step took it back the way it came.</summary>
+    public bool Backing { get; private set; }
+
+    /// <summary>What a hero's trinkets and quirks leave of something (1: all of it, 0: nothing).</summary>
     private float Worn(string hero, string stat, string sub = "") => Dd1TrinketEffect.Left(EquipmentBuffs?.Invoke(hero), stat, sub, Now(hero));
 
     /// <summary>DD1's chance: the class's trap stat, +40% for a spotted trap, minus the difficulty's penalty.</summary>
@@ -921,7 +967,7 @@ public sealed class Crawl
     /// <summary>A stack of food is all a party eats at one sitting.</summary>
     private const int MostFood = 12;
 
-    /// <summary>What one hero needs: a ration, and what their trinkets make of it (rounded as the Unity port does).</summary>
+    /// <summary>What one hero needs: a ration, and what their trinkets and quirks make of it (rounded as the Unity port does).</summary>
     private int Rations(string hero) => (int)Math.Round(Worn(hero, "food_consumption_percent"));
 
     public string DescribeMeal(Meal meal) => _rules.DescribeMeal(meal);
@@ -1009,7 +1055,7 @@ public sealed class Crawl
                     allows = num;
                     accepted[t] = num;
                 }
-                if (allows) ApplyCampEffect(effect, t, rng, loot);
+                if (allows) ApplyCampEffect(effect, heroId, t, rng, loot);
             }
         }
         if (loot.Count > 0)
@@ -1022,13 +1068,14 @@ public sealed class Crawl
         return true;
     }
 
-    private void ApplyCampEffect(CampEffect effect, string hero, Rng rng, List<LootDrop> loot)
+    /// <param name="by">Whose skill it is: some are better at comforting and healing.</param>
+    private void ApplyCampEffect(CampEffect effect, string by, string hero, Rng rng, List<LootDrop> loot)
     {
         switch (effect.Type)
         {
-            case "stress_heal_amount": StressDd1(hero, -effect.Amount, rng, "camp"); break;
+            case "stress_heal_amount": StressDd1(hero, -effect.Amount * Worn(by, "stress_heal_percent"), rng, "camp"); break;
             case "stress_damage_amount": StressDd1(hero, effect.Amount, rng, "camp"); break;
-            case "health_heal_max_health_percent": _party.Heal(hero, effect.Amount); break;
+            case "health_heal_max_health_percent": _party.Heal(hero, effect.Amount * Worn(by, "hp_heal_percent")); break;
             case "health_damage_max_health_percent": _party.Damage(hero, effect.Amount, "camp"); break;
             case "remove_disease": _party.CureDisease(hero); break;
             case "remove_bleeding": State.TravelEffects.RemoveAll(e => e.HeroId == hero && e.Kind == "bleed"); break;
@@ -1109,6 +1156,8 @@ public sealed class Crawl
         var tile = CurrentTile;
         var rng = NextRng();
         State.StepsTaken++;
+        Drawn = null;
+        Backing = !forward;
         TickTravelEffects();
 
         HallwayStress(forward, rng);
@@ -1140,8 +1189,9 @@ public sealed class Crawl
             case HallContent.Obstacle when untouched:
                 Emit(CrawlEventType.Obstacle, tile: tile, contentId: tile.ContentId);
                 break;
-            case HallContent.Curio when untouched:
-                Emit(CrawlEventType.Curio, tile: tile, contentId: tile.ContentId);
+            case HallContent.Curio:
+                if (untouched) Emit(CrawlEventType.Curio, tile: tile, contentId: tile.ContentId);
+                Tempt(tile.ContentId, tile.IsQuestGoal, tile);   // DD1 asks again every time they pass
                 break;
         }
     }
@@ -1150,6 +1200,8 @@ public sealed class Crawl
     {
         bool firstVisit = !room.Visited;
         room.Visited = true;
+        Drawn = null;
+        Backing = false;
         Emit(CrawlEventType.EnteredRoom, roomId: room.Id);
 
         if (firstVisit && !room.IsSecret) Scout(room, enteringDungeon);
@@ -1157,8 +1209,12 @@ public sealed class Crawl
         bool altar = Altar.Sleeps(room);
         if (room.HasBattle && !room.Cleared && !altar)
             EmitBattle(CrawlEventType.Battle, null, corridor: false, NextRng(), room.Id);
-        else if (firstVisit && room.CurioId != null && (altar || room.Content is RoomContent.Curio or RoomContent.Treasure))
-            Emit(CrawlEventType.Curio, roomId: room.Id, contentId: room.CurioId);
+        else
+        {
+            if (firstVisit && room.CurioId != null && (altar || room.Content is RoomContent.Curio or RoomContent.Treasure))
+                Emit(CrawlEventType.Curio, roomId: room.Id, contentId: room.CurioId);
+            if (!altar && !room.CurioTaken) Tempt(room.CurioId, room.IsQuestGoal, roomId: room.Id);
+        }
 
         CheckQuest();
     }

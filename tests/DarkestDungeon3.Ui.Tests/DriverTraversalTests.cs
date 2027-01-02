@@ -43,7 +43,7 @@ public class DriverTraversalTests
         public void Heal(string id, float amount) { }
         public void AddStress(string id, int amount, string cause) { }
         public void AddStress(string id, float amount, string cause) { }
-        public string AddDd1Quirk(string id, string quirk) => quirk;
+        public string AddDd1Quirk(string id, string quirk, DarkestDungeon3.Core.Rng rng) => quirk;
         public string PurgeNegative(string id) => null;
         public string CureDisease(string id) => null;
     }

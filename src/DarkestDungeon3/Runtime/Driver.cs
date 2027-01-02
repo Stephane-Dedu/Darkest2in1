@@ -146,6 +146,8 @@ internal sealed partial class Driver : MonoBehaviour
         if (Ui.PauseMenu.Up) { _pace = 0f; return; }
         StartComingFight();
         if (Phase != Phase.Crawling) return;
+        StepTemptation();
+        if (Phase != Phase.Crawling || Crawl == null) return;
         var kb = Keyboard.current;
         Walk(kb);
         if (Phase != Phase.Crawling || Crawl == null) return;   // a step can end the expedition
@@ -458,6 +460,8 @@ internal sealed partial class Driver : MonoBehaviour
         Crawl = new Crawl(Expedition, S.Rules, Party, S.Content);
         Crawl.HeroDd1Class = id => S.Campaign.HeroUpgrades.Dd1Class(S.Save.Estate.Hero(id)?.ClassId);
         Crawl.HeroAfflicted = id => Dd1Stress.Afflicted(Dd2Api.Actor(Party.Guid(id)));
+        Crawl.HeroStress = id => ResolveStress.Dd1(Dd2Api.Actor(Party.Guid(id))?.Stress ?? 0f);
+        Crawl.Urges = Urges;
         Crawl.EquipmentBuffs = EquipmentBuffs;
         Crawl.TrinketOfRarity = (rarity, rng) => S.Catalog.RandomTrinket(rarity, rng);
         CapturePartyState();
@@ -470,11 +474,25 @@ internal sealed partial class Driver : MonoBehaviour
         Handle(resuming ? Crawl.Resume() : Crawl.Begin());
     }
 
-    /// <summary>DD1 buffs of the trinkets a hero wears. Read from the estate, so a homecoming resumed from a save
-    /// (no crawl yet) pays the same resolve XP bonus as one finished in play.</summary>
+    /// <summary>DD1 buffs of the trinkets a hero wears and of the quirks they have. Trinkets are read from the estate, so a homecoming
+    /// resumed from a save (no crawl yet) pays the same resolve XP bonus as one finished in play.</summary>
     private IEnumerable<Core.Dd1.Dd1Buff> EquipmentBuffs(string heroId) =>
         S.Save.Estate.Hero(heroId)?.WornTrinkets.Select(Dd1TrinketData.Get).Where(t => t != null)
-            .SelectMany(t => t.BuffIds).Select(S.Content.Buffs.Get).Where(b => b != null);
+            .SelectMany(t => t.BuffIds).Select(S.Content.Buffs.Get).Where(b => b != null).Concat(QuirkBuffs(heroId));
+
+    /// <summary>What a hero's quirks do by DD1's rules.</summary>
+    internal IEnumerable<Core.Dd1.Dd1Buff> QuirkBuffs(string heroId) =>
+        S.Save.Estate.Hero(heroId) is { } hero ? S.Campaign.Quirks.Buffs(ExpeditionParty.Now(Expedition, hero).Quirks) : Enumerable.Empty<Core.Dd1.Dd1Buff>();
+
+    /// <summary>What draws a hero to curios: what their resolve made of them, and their quirks.</summary>
+    private IEnumerable<Urge> Urges(string heroId)
+    {
+        if (S.Save.Estate.Hero(heroId) is not { } hero) return Enumerable.Empty<Urge>();
+        var actor = Dd2Api.Actor(Party.Guid(heroId));
+        var affliction = Dd1Stress.Afflicted(actor) ? Urge.Of(heroId, S.ResolveRules.Get(Dd1Stress.Trait(actor))) : null;
+        var quirks = S.Campaign.Quirks.Urges(heroId, ExpeditionParty.Now(Expedition, hero).Quirks);
+        return affliction == null ? quirks : quirks.Prepend(affliction);
+    }
 
     public void CapturePartyState()
     {
@@ -1024,8 +1042,14 @@ internal sealed partial class Driver : MonoBehaviour
             return null;
         }
         if (Crawl?.CurioHere == Altar.CurioId) { TouchAltar(heroId, itemId); return null; }
-        var report = Crawl.InteractCurio(heroId, itemId, out var overflow);
+        return Found(heroId, Crawl.InteractCurio(heroId, itemId, out var overflow), overflow);
+    }
+
+    /// <summary>The party hears and sees what came of a curio.</summary>
+    private CurioReport Found(string heroId, CurioReport report, List<LootDrop> overflow)
+    {
         if (report != null) Dd1Audio.Play("/props/curios/" + S.Content.Curios.SoundOf(report.CurioId), ("item_index", report.ItemNumber), ("result_category", report.Category(S.Catalog.IsPositive)));
+        if (report?.ItemUsed is { } used && S.Content.Curios.SignOf(report.CurioId, used) is { } sign) CurioLessons.Learn(S.Save.Estate, report.CurioId, used, sign);
         if (report?.Summoned != null && Crawl.FightWaiting)
         {
             // The Shambler's Altar: no scroll, he is there.
@@ -1040,10 +1064,13 @@ internal sealed partial class Driver : MonoBehaviour
         {
             Dd2Api.Torch = Expedition.Light;
             Say($"{S.Save.Estate.Hero(heroId)?.Name}: {RoadScrolls.CurioTold(report)}" +
-                (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : ""));
+                (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : "")
+                + (report.Kept.Count > 0 ? " Keeps " + string.Join(", ", report.Kept) + "." : ""));
             if (report.Scouted) Dd1Audio.Play("/general/map/scout_start");
             if (report.QuirkGained != null) Dd1Audio.PlayAfter(QuirkAfter, S.Catalog.IsPositive(report.QuirkGained) ? "/general/char/quirk_pos" : "/general/char/quirk_neg");
-            // Said when its scroll is closed. DD1: an afflicted friend has the first word, else one time in four who opened it.
+            // Said when its scroll is closed. DD1: a thief makes no secret of it, an afflicted friend has the next word, else one time in four
+            // who opened it.
+            if (report.Kept.Count > 0) Talk.Say(heroId, "keep_loot_string", patience: 60f);
             if (!FriendsComment(heroId, "comment_curio_interaction", patience: 60f) && Talk.Chance(HeroTalk.Remark))
                 Talk.Say(heroId, HeroTalk.OfTheCurio(report.Category(S.Catalog.IsPositive)), patience: 60f);
             foreach (var drop in overflow) Say($"No room for {drop}: make room in the pack to take it.");
@@ -1217,6 +1244,7 @@ internal sealed partial class Driver : MonoBehaviour
                 case CrawlEventType.Hunger: Interrupt("The party is hungry."); break;
                 case CrawlEventType.ObstacleCleared: if (S.Content.Obstacles?.Get(e.ContentId)?.AncestorTalk != true) Say("The way is clear."); break;
                 case CrawlEventType.Curio: _interrupts++; Say($"There is something here: {e.ContentId}."); break;
+                case CrawlEventType.Compelled: Interrupt($"{S.Save.Estate.Hero(e.HeroId)?.Name ?? "Somebody"} cannot resist it."); break;
                 case CrawlEventType.Ate:
                     Dd1Audio.Play("/general/party/eat");
                     Say("The party eats.");

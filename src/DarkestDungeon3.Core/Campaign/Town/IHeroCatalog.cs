@@ -16,8 +16,10 @@ public interface IHeroCatalog
     /// <summary>Starting DD2 quirks for a new recruit.</summary>
     IReadOnlyList<string> StartingQuirks(string classId, Rng rng, int positives, int negatives);
 
-    /// <summary>The DD2 quirk that stands in for a DD1 quirk (e.g. DD1 "alcoholism"), or null if none fits.</summary>
-    string MapDd1Quirk(string dd1QuirkId);
+    /// <summary>What a DD1 quirk is called here: one of DD1's own that lives on under its name (<see cref="CampaignQuirks"/>), DD2's of the
+    /// same name, or the one of DD2's that stands in for it. Null if none fits.</summary>
+    /// <param name="classId">Whose it is to be: some classes never have some quirks. Null asks for nobody in particular.</param>
+    string MapDd1Quirk(string dd1QuirkId, string classId = null);
 
     /// <summary>A quirk a hero of this class can bring home from a quest beside those they <paramref name="held"/>, or null.</summary>
     string QuirkFromQuest(bool positive, bool disease, string classId, IReadOnlyCollection<string> held, Rng rng);

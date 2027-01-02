@@ -13,6 +13,14 @@ _Avoid_: Hall, hallway
 One step along a corridor; it can hold a curio, a trap, an obstacle or a fight.
 _Avoid_: Tile, hall square
 
+**Urge**:
+What draws a hero to a curio against the player's will: a quirk or an affliction, the curios it is about, and its chance.
+_Avoid_: Act-out, compulsion event
+
+**Curio lesson**:
+What the estate has seen an item do to a kind of curio, shown as a small sign on that item.
+_Avoid_: Tracker entry, hint
+
 **Room role**:
 The purpose a room was given when its map was made, which decides its scenery even after the room is cleared.
 _Avoid_: Room type
@@ -72,6 +80,10 @@ _Avoid_: Roaming boss, random boss
 **Academy**:
 The building where a hero takes up a path of their class; the Guild only teaches and trains skills.
 _Avoid_: Path tab, specialisation page
+
+**Campaign quirk**:
+One of Darkest Dungeon 1's own quirks that Darkest Dungeon II has no counterpart for and that only touches the campaign: the Hamlet, curios, camps, meals, scouting, stress.
+_Avoid_: DD1 quirk, mapped quirk
 
 **Skill level**:
 How far the Guild has trained a hero in one combat skill, from one to five as in Darkest Dungeon 1. The third is Darkest Dungeon II's mastered version.

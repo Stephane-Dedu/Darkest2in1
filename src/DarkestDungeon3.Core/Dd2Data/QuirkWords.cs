@@ -45,6 +45,9 @@ public sealed class QuirkWords
         ["barnacle"] = "Bleed 1 when the hero moves; they stay with the rank",
     };
 
+    /// <summary>The words for a quirk that is not DD2's.</summary>
+    internal static QuirkWords Told(string effects, string note, string story) => new() { Effects = effects, Note = note, Story = story, Complete = true };
+
     public static QuirkWords Of(TrinketDescriptions files, string id, Func<string, string> localize = null)
     {
         string told = files.Quirk(id, out bool complete, localize);

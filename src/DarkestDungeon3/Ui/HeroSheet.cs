@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -71,15 +72,16 @@ internal static class HeroSheet
             Gui.Bar(At(75, 212, 112, 6), (h.ResolveXp - from) / Mathf.Max(1, to - from), Gui.Gold);
         }
 
-        DrawQuirks(h);
-        DrawStats(h);
+        var (quirks, stress) = ExpeditionParty.Now(Driver.Instance?.Expedition, h);
+        DrawQuirks(h, quirks);
+        DrawStats(h, stress);
         bool equipmentEnabled = GUI.enabled;
         GUI.enabled = equipmentEnabled && (readOnly || (h.IsAvailable && E.Roster.Contains(h)));
         try { DrawEquipment(h); }
         finally { GUI.enabled = equipmentEnabled; }
         DrawSkills(h, pick: !readOnly || repicked != null, repicked);
         DrawResistances(h);
-        DrawDiseases(h);
+        DrawDiseases(h, quirks);
 
         // Previous / next hero, dismiss, close.
         var ids = cycle ?? E.Roster.Select(x => x.Id).ToList();
@@ -122,11 +124,11 @@ internal static class HeroSheet
     private static void Title(float centreX, float y, string text) =>
         Gui.Text(At(centreX - 250, y - 2, 500, 36), text, 24, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
 
-    private static void DrawQuirks(HeroRecord h)
+    private static void DrawQuirks(HeroRecord h, IReadOnlyList<string> quirks)
     {
         Title(464, 128, "Quirks");
-        var pos = h.Quirks.Where(q => S.Catalog.IsPositive(q) && !S.Catalog.IsDisease(q)).ToList();
-        var neg = h.Quirks.Where(q => !S.Catalog.IsPositive(q) && !S.Catalog.IsDisease(q)).ToList();
+        var pos = quirks.Where(q => S.Catalog.IsPositive(q) && !S.Catalog.IsDisease(q)).ToList();
+        var neg = quirks.Where(q => !S.Catalog.IsPositive(q) && !S.Catalog.IsDisease(q)).ToList();
         var lockIcon = Ch("lockquirk.png");
         for (int i = 0; i < pos.Count && i < 5; i++)
         {
@@ -148,7 +150,7 @@ internal static class HeroSheet
         if (line.Contains(Event.current.mousePosition)) HamletUi.QuirkTip(quirk, h, line);
     }
 
-    private static void DrawStats(HeroRecord h)
+    private static void DrawStats(HeroRecord h, float stress)
     {
         Title(464, 358, "Base stats");
         var c = Dd2.Dd2Catalog.Tables.Classes.TryGetValue(h.ClassId, out var cs) ? cs : null;
@@ -159,7 +161,7 @@ internal static class HeroSheet
         {
             ("Max HP", Gui.Num(Mathf.Round(c.Get("health_max") * (1f + armourHp / 100f)), "0")),
             ("Speed", Gui.Num(c.Get("speed") + new[] { 0, 0, 1, 1, 2 }[rank], "0")),
-            ("Stress", Gui.Num(h.Stress * 10f, "0") + " / 200"),
+            ("Stress", Gui.Num(stress * 10f, "0") + " / 200"),
             ("Damage", $"+{new[] { 0, 10, 15, 30, 45 }[rank]}%"),
         };
         if (At(250, 422, 220, 28).Contains(Event.current.mousePosition)) Tip("At 100 stress a hero's resolve is tested. At 200 the heart gives out.");
@@ -296,10 +298,10 @@ internal static class HeroSheet
         }
     }
 
-    private static void DrawDiseases(HeroRecord h)
+    private static void DrawDiseases(HeroRecord h, IReadOnlyList<string> quirks)
     {
         Title(1060, 636, "Diseases");
-        var diseases = h.Quirks.Where(S.Catalog.IsDisease).ToList();
+        var diseases = quirks.Where(S.Catalog.IsDisease).ToList();
         if (diseases.Count == 0) Gui.Text(At(800, 674, 330, 28), "None", 18, Gui.Dim, TextAnchor.MiddleCenter);
         for (int i = 0; i < diseases.Count && i < 3; i++)
         {

@@ -61,6 +61,24 @@ internal static class Talk
         return true;
     }
 
+    /// <summary>A hero does what nobody has asked them to, and says why: before anybody else, and with what drives them over the words.
+    /// Null: neither game has words for it.</summary>
+    internal static Speech ActOut(string hero, string occasion, string drive, bool afflicted)
+    {
+        string line = Session.Current?.Save?.Estate?.Hero(hero) is { } record && Session.Current.Lines != null ? NewLine(record.ClassId, occasion, null) : null;
+        if (line == null) return null;
+        var speech = new Speech
+        {
+            Hero = hero, Occasion = occasion, Line = line, Deed = drive, Act = true, Patience = float.MaxValue,
+            Mood = afflicted ? SpeechMood.Afflicted : SpeechMood.Plain,
+        };
+        Turns.Hurry();
+        Turns.Ask(speech);
+        return speech;
+    }
+
+    internal static bool Has(Speech speech) => Turns.Has(speech);
+
     /// <summary>A line that was not heard a moment ago, if there is one.</summary>
     private static string NewLine(string heroClass, string occasion, string trait)
     {
