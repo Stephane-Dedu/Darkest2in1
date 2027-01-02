@@ -621,8 +621,8 @@ internal static class DrawnFoes
                 else if (burst.On != null) burst.At = burst.On.transform.position;
                 float beside = burst.Back + (burst.By == null ? 0f : burst.By.Aside * burst.By.Near);
                 var (at, size) = (burst.At + Vector3.up * burst.Height + Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized * beside, burst.Size);
-                // DD1's skull covered whoever died, for they were gone behind it. A figure that falls is seen falling, and the skull stands over it.
-                bool behind = burst.By is { Falls: true, Boss: { Lives: true, HasBones: true } };
+                // DD1's skull covered whoever died, for they were gone behind it. A figure in 3D is seen falling, so there the skull stands behind it.
+                bool behind = burst.By is { Falls: true, Boss: { Lives: true } };
                 if (behind) Behind(camera, ref at, ref size);
                 else Before(camera, ref at, ref size);
                 var (by, on) = Lens(burst.By != null ? burst.By.Near > 0f : FightCloseUp.Of(burst.On) is { Goes: true });

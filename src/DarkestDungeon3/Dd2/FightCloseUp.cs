@@ -13,6 +13,8 @@ internal static class FightCloseUp
 {
     private const float Half = .75f;               // of a man's width
     private const float Nearer = .5f;              // less than that is no close-up of this kind: a death by poison is filmed where they stand
+    private const float Large = 1.85f;             // whoever is no taller at rest is filmed as DD2 does it, whatever they do
+    private const float Looks = .1f, Follows = 5f; // how often a large one is looked at while it moves, and how fast the camera learns of it
     private const float Dims = .94f, Lifts = .22f; // what the others lose of their light, and what DD2's extra lamp adds to those who are in it
 
     /// <summary>A fighter's place in the row, and in the close-up.</summary>
@@ -20,7 +22,12 @@ internal static class FightCloseUp
     {
         public Vector3 Row, Near;
         public bool Goes;
-        internal bool In;
+        internal bool In, Known;
+
+        // How far a foe with a body of DD2's own reaches from its feet: at rest, at most since the cut, and what the camera knows of that.
+        internal Mesh Body;
+        internal Vector3[] Rest, Most, Reaches;
+        internal float Looked;
     }
 
     private static readonly Dictionary<CombatActorBhv, Way> Ways = new();
@@ -42,6 +49,7 @@ internal static class FightCloseUp
     {
         float share = 0f;
         Leftmost = null;
+        bool measures = Dd2Combat.CoverAlpha <= 0f;         // one of them a frame, once they are seen standing there
         foreach (var fighter in Dd2Figures.Fighting)
         {
             if (fighter == null) continue;
@@ -52,8 +60,10 @@ internal static class FightCloseUp
                 // Who has just been let go of keeps both places for a moment: of the dead a figure may still be on its way home.
                 if (!way.In) (way.Row, way.Near) = (at, at);
                 (way.In, way.Goes) = (false, false);
+                if (measures && !way.Known) (way.Known, measures) = (true, !Measures(fighter, way));
                 continue;
             }
+            Watch(fighter, way);
             if (!way.In || (at - way.Row).sqrMagnitude > (way.Near - way.Row).sqrMagnitude) way.Near = at;
             way.In = true;
             float far = Vector3.Distance(way.Near, way.Row);
@@ -63,6 +73,39 @@ internal static class FightCloseUp
             if (Leftmost is not { } left || edge.x < left.x) Leftmost = edge;
         }
         Share = Mathf.Clamp01(share);
+        if (Share > 0f) return;
+        foreach (var one in Ways)
+            if (!Holds(one.Key)) one.Value.Goes = false;            // the dead of this close-up
+    }
+
+    private static bool Measures(CombatActorBhv fighter, Way way)
+    {
+        if (fighter.ActorInstance == null || fighter.ActorInstance.TeamIndex == BattleTeams.HERO_TEAM_INDEX || Girth.Body(fighter) is not { } body || body == way.Body) return false;
+        (way.Body, way.Rest) = (body, Girth.Measure(fighter));
+        return true;
+    }
+
+    // A cannon that is hit throws up its barrel, a giant swings his arms: the camera makes room for that too, at once where they stand so from the first picture on.
+    private static void Watch(CombatActorBhv fighter, Way way)
+    {
+        float now = Time.unscaledTime;
+        if (!way.In) Measures(fighter, way);
+        if (way.Rest == null || way.Rest[0].y < Large) { way.Reaches = null; return; }
+        if (!way.In) (way.Most, way.Looked) = (Girth.Larger(way.Rest, Girth.Measure(fighter)), now);
+        else if (now - way.Looked > Looks) (way.Most, way.Looked) = (Girth.Larger(way.Most, Girth.Measure(fighter)), now);
+        if (!way.In || way.Reaches == null) { way.Reaches = way.Most; return; }
+        if (way.Reaches == way.Most) return;
+        var learnt = new Vector3[way.Most.Length];
+        for (int i = 0; i < learnt.Length; i++) learnt[i] = Vector3.MoveTowards(way.Reaches[i], way.Most[i], Follows * Time.unscaledDeltaTime);
+        way.Reaches = learnt;
+    }
+
+    /// <summary>The foes in it with a body of DD2's own, also one who has just died there: where they stand, and how far they reach from there (<see cref="Girth"/>).</summary>
+    internal static IEnumerable<(Vector3 Feet, Vector3[] Reaches)> Bodies()
+    {
+        foreach (var one in Ways)
+            if (one.Value is { Goes: true, Reaches: { } reaches } way)
+                yield return (Holds(one.Key) ? one.Key.transform.position : Vector3.Lerp(way.Row, way.Near, Share), reaches);
     }
 
     /// <summary>How far this one stands there from the next before it, towards the heroes. Two of one rank each stand one unit apart.</summary>

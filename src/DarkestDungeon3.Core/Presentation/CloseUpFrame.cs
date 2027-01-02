@@ -17,10 +17,11 @@ public static class CloseUpFrame
     /// <param name="slope">How high half the picture is at a distance of one: the tangent of half the angle of view.</param>
     /// <param name="feetUp">How far the feet are above the line of sight (less than 0: below it), and how far ahead of the camera.</param>
     /// <param name="headUp">The same for the top of the head.</param>
-    public static (float Back, float Up) Room(float slope, float feetUp, float feetAhead, float headUp, float headAhead)
+    /// <param name="above">What stays free above it.</param>
+    public static (float Back, float Up) Room(float slope, float feetUp, float feetAhead, float headUp, float headAhead, float above = Above)
     {
         if (!(slope > 0f) || !(feetAhead > 0f) || !(headAhead > 0f) || !(headUp > feetUp)) return default;
-        const float head = 1f - Above;
+        float head = 1f - above;
         float Back(float ground) => ((headUp - feetUp) / slope - head * headAhead + ground * feetAhead) / (head - ground);
         float feet = feetUp / (slope * feetAhead);
         if (!(feet < head) || !(Back(feet) is > 0f and var back)) return default;
@@ -28,6 +29,15 @@ public static class CloseUpFrame
         float ground = Math.Max(feet, feet + (Below - 1f - feet) * Math.Min(1f, back));
         back = Math.Min(Farthest, Back(ground));
         return (back, feetUp - ground * slope * (feetAhead + back));
+    }
+
+    /// <summary>What stays free above one of DD2's own bodies. Whoever fits into DD2's picture is filmed as DD2 does it; the farther a head stands out of it, the more
+    /// room it gets, up to what a boss has.</summary>
+    public static float AboveOwn(float slope, float headUp, float headAhead)
+    {
+        if (!(slope > 0f) || !(headAhead > 0f)) return 0f;
+        float over = headUp / (slope * headAhead) - 1f;
+        return over > 0f ? Above * Math.Min(1f, over / .1f) : 0f;
     }
 
     /// <summary>What stays free beside whoever stands farthest out, in parts of half the picture's width.</summary>

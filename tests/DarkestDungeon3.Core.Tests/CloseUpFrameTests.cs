@@ -53,6 +53,36 @@ public class CloseUpFrameTests
         }
     }
 
+    private static (float Back, float Up) OwnRoom(float tall)
+    {
+        var (feet, head) = (Seen(0f), Seen(tall));
+        return CloseUpFrame.Room(Slope, feet.Up, feet.Ahead, head.Up, head.Ahead, CloseUpFrame.AboveOwn(Slope, head.Up, head.Ahead));
+    }
+
+    [Fact]
+    public void WhoeverFitsIntoDd2sPictureIsFilmedAsDd2DoesIt()
+    {
+        float fits = 1.5f;
+        while (On(Seen(fits + .01f)) < 1f) fits += .01f;
+        Assert.InRange(fits, 1.9f, 2.2f);                                   // most of DD2's own are no taller
+        for (float tall = 1.2f; tall <= fits; tall += .05f) Assert.Equal((0f, 0f), OwnRoom(tall));
+    }
+
+    [Fact]
+    public void Dd2sOwnGiantsGetTheRoomOfABoss()
+    {
+        var last = OwnRoom(1.8f);
+        for (float tall = 1.8f; tall < 3.6f; tall += .01f)
+        {
+            var now = OwnRoom(tall);
+            Assert.InRange(now.Back - last.Back, -.001f, .2f);              // no size at which the picture jumps
+            last = now;
+        }
+        foreach (float tall in new[] { 2.5f, 2.99f, 3.4f }) Assert.Equal(Room(tall), OwnRoom(tall));
+        Assert.Equal(0f, CloseUpFrame.AboveOwn(Slope, 1f, -1f));
+        Assert.Equal(0f, CloseUpFrame.AboveOwn(Slope, float.NaN, 5f));
+    }
+
     [Theory]
     [InlineData(1.85f, 0f)]          // all of him is seen already
     [InlineData(2.6f, .71f)]         // pushed out to the right: the camera follows until his edge is in the picture again

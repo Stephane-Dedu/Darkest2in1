@@ -43,7 +43,7 @@ namespace Run
                 string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family);
                 int size = SizeOf(id);
                 var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
-                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; Sizes[a] = size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); bodies[a] = body?.Of ?? id; if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
+                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; Sizes[a] = size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); bodies[a] = body?.Of ?? id; Troupe.Foe(guid, body != null ? Dd1FoeClasses.ClassOf(id) : id);
                 if (body is { AsItIs: false } && Dd1FoeClasses.Of(Dd1FoeClasses.ClassOf(id)) is { } made) looks.Add((a, new Dd1FoeLooks.Look(a, made)));
             }
         }

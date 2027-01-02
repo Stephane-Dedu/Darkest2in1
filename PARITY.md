@@ -301,7 +301,7 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
   - [?] b) Round 46: Guild rows now use DD1 skill_frame, purchased/available/locked mastery icons, purchased connectors and compact blg_townupgrade_costframe with gold icons. Resolve/building locks show locked markers; insufficient gold shows an available marker with red cost. All row states have hover explanations. DD2 learn/master rules are preserved. Release build and 155 tests pass. In game: compare a learned, unlearned, mastered, resolve-locked and unaffordable skill; check cost frames fit the 91-pixel rows.
   - [?] c) 28 Dec, the owner's word: a click on a skill adds it or takes it out, at the Guild, on the hero's page and on the road between fights; DD1's gold
     frame marks what the hero brings. The "Brought" column is gone. Checked on the bench (1,760 clicks) and in drawings.
-- [?] Survivalist: camping skill purchase grid (`camping_trainer.building.json`).
+- [?] Survivalist: camping skill purchase grid (`camping_trainer.building.json`). Four of the learned skills come along, chosen here or on the hero's page, as in DD1 (`CampingKit`, 2 Jan 2027).
 - [x] Nomad Wagon: stock count from `number_of_trinkets_upgrades` (base 2; seen in game round 26). Rarity: DD1 `rarity_generation_table` weights 6/5/4/2/1 (very rare 1 in 18). Was: a fixed list giving very rare and rare 1 in 7 each. Now Buildings.WagonRarities + Hamlet.WagonRarity (HamletTests.TheWagonOffersRaritiesWithDd1sWeights; the weights can't be watched in one visit).
 - [?] Graveyard (round 47): graveyard.layout.darkest list_area_size height 600 and entry_spacing 20; runtime dead_hero_backdrop 600x118 and 0_1/2..6 tombstones. The window now has clipped scrolling rows with DD2 portraits, DD1 resolve titles, name, class, cause and week. Null death causes use DD1's unknown-peril text. Release build and 155 tests pass. In game: an estate with many deaths must scroll to every record; check portraits/tombstones, long causes and empty state fit.
 - [?] Memorial (statue): native video categories/replays, collected journals and independent boss/Darkest narration now have a distinct scrolling page (rounds 48, 120-121). Native playback/scroll/art remain to verify when launch is allowed.
@@ -424,6 +424,8 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 
 ## Camping
 - [?] Camp with firewood: respite points (`camp_start_camping_points`), DD1 camping skills per class, meal, torch restore (`camp_restore_torch`).
+- [?] Newcomers know three camping skills (one that all can learn, two of their class), Reynauld and Dismas those of DD1's starting save; the skills are told in DD1's words, by whom they are for (2 Jan 2027).
+- [ ] Play with Fire, Way of the Serpent and Way of the Sway have no effect; the Runaway has the Arbalest's camping skills, although DD1's Fire's Edge has her own.
 - [?] Night ambush (`ambush_camping_base_chance` 0.33, less the camp skills' reductions).
 - [?] Ambush in the dark: DD1 `ambush_torch_reduction` -100 — a camp ambush snuffs the torch, the fight starts in darkness. Was: relit to 100, fought in full light. Now Crawl.BreakCamp applies it (CampingTests). In game: after "The camp is ambushed in the night!" the fight's torch reads 0.
 
@@ -1599,3 +1601,13 @@ Played by hand in the stand-in, one picture at a time; `[?]` until it is seen in
 - [?] The numbers over the heroes in DD1's letters.
 - [?] Trinkets can be changed on the road: pack to hero and back, hero to hero, slot to slot; a click in the pack gives it to the chosen hero (ours). DD2 reckons with it at once (life keeps its share). Not in a fight.
 - [?] The Hamlet: right click on a hero in the roster opens their page also at the edge of the card; the buildings' names stand free of their signs; the Shieldbreaker's portrait has its frame.
+
+### 2 January 2027, 13:53, the owner: "to fix : animation when bosses die or hit are off, too big, camera movement weird etc"
+Cause and cure in MODLOG, "The bosses in DD2's close-ups". Filmed in the stand-in with DD2's own close-up cameras; installed at 15:27 (`1.0.0+a0a67b68`), the owner's word is awaited.
+- [?] DD2's close-up shows the whole boss, hero beside him: the camera steps back and up until he fits, stays there, and goes aside with him when a blow throws him.
+- [?] So does it for DD2's own large bodies: the Brigand Pounder, the giant, the swinetaur, the knight, and DD2's own bosses (not in the build of 15:27).
+- [?] He and his wounds, blood and bursts stand before the scene and beside the hero, no longer behind them.
+- [?] A hit throws him back and he comes again; sleeves, scrolls and chains swing after it without whirling.
+- [?] He falls within the close-up's second and lies in his own place afterwards; DD1's red skull stands behind him (since the evening of 2 January also behind the Cultist Witch and the Flesh).
+- [?] Beyond the picture of the place: more of it above, its floor below, darkness to the sides; no hard edge.
+- [?] The Drowned Crew has the DD2 finish in the game too (the raw paint was installed).

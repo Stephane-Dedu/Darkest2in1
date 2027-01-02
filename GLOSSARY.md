@@ -145,6 +145,10 @@ _Avoid_: Decal, wound texture
 What a shot that missed leaves on a wall of the place until the fight ends.
 _Avoid_: Chip decal, bullet hole (that is a mark)
 
+**Close-up**:
+Darkest Dungeon II's own shot of a skill: striker and struck stand near for a second, filmed by a camera of their own, and go home.
+_Avoid_: Zoom, cut-in (a hero at work on the road has a close-up too: say "the road's close-up")
+
 ## Working without the game
 
 **Stand-in**:

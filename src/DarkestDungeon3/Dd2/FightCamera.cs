@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Assets.Code.Combat;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Presentation;
@@ -23,6 +24,8 @@ internal static class FightCamera
     private static float _angle, _own;
     private static Vector2 _size;
     private static Vector3 _dd2s, _ours;            // where DD2 had its camera in the last frame, and where it went from there
+    private static float _back, _up;                // how far it goes back in this frame, and up
+    private static readonly List<Vector3> Edges = new();
 
     /// <summary>The camera is back where the fight began.</summary>
     internal static bool Rests => _camera == null || _own <= 0f;
@@ -57,32 +60,49 @@ internal static class FightCamera
     {
         if (Dd2Combat.InFight) FightCloseUp.Tick();
         Rest();
-        if (Dd2Combat.InFight) StepBack(_camera != null ? _camera : Camera.main);
+        if (Dd2Combat.InFight && !Dd2Combat.OwnArena) StepBack(_camera != null ? _camera : Camera.main);     // DD2's own places are filmed as DD2 does it
     }
 
-    // DD2's close-up has room for a man. For a boss the camera goes back until all of him is seen, and to the side where a blow pushes him out of the picture.
+    // DD2's close-up has room for a man. For whoever is larger the camera goes back until all of them is seen, and to the side where a blow pushes them out of the picture.
     private static void StepBack(Camera camera)
     {
         if (camera == null) return;
         var view = camera.transform;
         if (view.position == _ours) view.position = _dd2s;          // DD2 has left it alone since
         _dd2s = view.position;
-        float back = 0f, up = 0f, slope = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
-        Vector3? edge = null;
+        _back = _up = 0f;
+        Edges.Clear();
+        float slope = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
         foreach (var (feet, high, behind) in DrawnFoes.InCloseUp())
         {
-            Vector3 low = feet - view.position, top = low + Vector3.up * high, side = feet + new Vector3(behind, high * .5f, 0f);
-            var room = CloseUpFrame.Room(slope, Vector3.Dot(low, view.up), Vector3.Dot(low, view.forward), Vector3.Dot(top, view.up), Vector3.Dot(top, view.forward));
-            if (room.Back > back) (back, up) = room;
-            if (edge is not { } farthest || side.x > farthest.x) edge = side;
+            Fit(view, slope, feet, feet + Vector3.up * high, ours: true);
+            Edges.Add(feet + new Vector3(behind, high * .5f, 0f));
         }
-        if (back > 0f) view.position += view.up * up - view.forward * back;
-        if (edge is { } right && FightCloseUp.Leftmost is { } left)
+        foreach (var (feet, reaches) in FightCloseUp.Bodies())
+            for (int i = 0; i < reaches.Length; i++)
+                if (i < Girth.Tops) Fit(view, slope, feet, feet + reaches[i], ours: false);
+                else Edges.Add(feet + reaches[i]);
+        if (_back > 0f) view.position += view.up * _up - view.forward * _back;
+        if (Edges.Count > 0 && FightCloseUp.Leftmost is { } leftmost)
         {
-            (left, right) = (left - view.position, right - view.position);
-            view.position += view.right * CloseUpFrame.Aside(slope * camera.aspect, Vector3.Dot(left, view.right), Vector3.Dot(left, view.forward), Vector3.Dot(right, view.right), Vector3.Dot(right, view.forward));
+            float wide = slope * camera.aspect, farthest = float.NegativeInfinity, right = 0f, ahead = 0f;
+            foreach (var edge in Edges)
+            {
+                float aside = Vector3.Dot(edge - view.position, view.right), away = Vector3.Dot(edge - view.position, view.forward);
+                if (away > 0f && aside / away > farthest) (farthest, right, ahead) = (aside / away, aside, away);
+            }
+            leftmost -= view.position;
+            view.position += view.right * CloseUpFrame.Aside(wide, Vector3.Dot(leftmost, view.right), Vector3.Dot(leftmost, view.forward), right, ahead);
         }
         _ours = view.position;
+    }
+
+    private static void Fit(Transform view, float slope, Vector3 feet, Vector3 top, bool ours)
+    {
+        (feet, top) = (feet - view.position, top - view.position);
+        float high = Vector3.Dot(top, view.up), ahead = Vector3.Dot(top, view.forward);
+        var (back, up) = CloseUpFrame.Room(slope, Vector3.Dot(feet, view.up), Vector3.Dot(feet, view.forward), high, ahead, ours ? CloseUpFrame.Above : CloseUpFrame.AboveOwn(slope, high, ahead));
+        if (back > _back) (_back, _up) = (back, up);
     }
 
     private static void Rest()

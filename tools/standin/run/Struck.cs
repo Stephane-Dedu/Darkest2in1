@@ -76,6 +76,31 @@ namespace Run
             void Tell(Transform t, int deep) { var p = t.position - actor.transform.position; Console.WriteLine($"   {new string(' ', deep)}{t.name}{(used.Contains(t) ? "" : " (no skin)")}  high {p.y:0.00} side {p.x:0.00} deep {p.z:0.00}"); foreach (Transform c in t) if (c.name.IndexOf("inger", StringComparison.Ordinal) < 0 && c.GetComponent<ParticleSystem>() == null) Tell(c, deep + 1); }
             Console.WriteLine($"   {body.sharedMesh.name}: {body.bones.Length} bones, tall {body.bounds.size.y:0.00}, wide {body.bounds.size.x:0.00}"); Tell(top, 0);
         }
+        /// <summary>sizes: how much room each fighter takes as it stands: by Unity's boxes, by the points of its skin with and without what it carries, and where its head is.</summary>
+        public static void Sizes()
+        {
+            foreach (var fighter in UnityEngine.Object.FindObjectsOfType<CombatActorBhv>().Where(f => f.ActorInstance != null).OrderBy(f => f.transform.position.x))
+            {
+                var feet = fighter.transform.position; string line = $"   {fighter.name}:";
+                foreach (bool all in new[] { false, true })
+                {
+                    var parts = all ? fighter.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.enabled && !r.forceRenderingOff && r.sharedMesh != null && r.sharedMesh.name.IndexOf("vfx", StringComparison.OrdinalIgnoreCase) < 0).ToList() : SeenBody.BodiesOf(fighter).ToList();
+                    if (parts.Count == 0) continue;
+                    float top = -9, left = 9, right = -9, boxTop = -9, boxLeft = 9, boxRight = -9; var mesh = new Mesh(); var points = new List<Vector3>(); var xs = new List<float>(); var ys = new List<float>();
+                    foreach (var part in parts)
+                    {
+                        var b = part.bounds; boxTop = Math.Max(boxTop, b.max.y - feet.y); boxLeft = Math.Min(boxLeft, b.min.x - feet.x); boxRight = Math.Max(boxRight, b.max.x - feet.x);
+                        part.BakeMesh(mesh, true); mesh.GetVertices(points); var m = part.transform.localToWorldMatrix; foreach (var q in points) { var w = m.MultiplyPoint3x4(q) - feet; xs.Add(w.x); ys.Add(w.y); }
+                    }
+                    xs.Sort(); ys.Sort(); float Q(List<float> v, double q) => v[(int)((v.Count - 1) * q)];
+                    line += $" {(all ? "| with what it carries" : "body")} points {Q(xs, 0):0.00}..{Q(xs, 1):0.00} high {Q(ys, 1):0.00} (99.5 % {Q(xs, .0025):0.00}..{Q(xs, .9975):0.00} high {Q(ys, .995):0.00}) box {boxLeft:0.00}..{boxRight:0.00} high {boxTop:0.00}";
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }
+                var body = SeenBody.BodiesOf(fighter).OrderByDescending(b => b.sharedMesh.vertexCount).FirstOrDefault();
+                if (body != null) { string prefix = Reeling.PrefixOf(body.bones.Where(b => b != null).Select(b => b.name)); foreach (var bone in body.bones.Where(b => b != null && Reeling.JointOf(b.name, prefix).Kind == JointKind.Head).Take(1)) line += $" | head joint {bone.position.y - feet.y:0.00} at {bone.position.x - feet.x:0.00}"; }
+                Console.WriteLine(line);
+            }
+        }
         /// <summary>stiff (right after blow=): whoever is struck is pushed as one piece, as everybody was before December 31st: to compare.</summary>
         public static void Stiff() { foreach (Stand stand in ((System.Collections.IDictionary)typeof(Blows).GetField("Stands", Any).GetValue(null)).Values) typeof(Stand).GetField("_root", Any).SetValue(stand, null); }
         /// <summary>supple: and all of them bend again.</summary>
