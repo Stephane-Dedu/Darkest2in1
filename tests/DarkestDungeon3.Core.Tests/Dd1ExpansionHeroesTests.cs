@@ -78,4 +78,28 @@ public sealed class Dd1ExpansionHeroesTests : IDisposable
         Assert.Equal(10, ahead.Count(name => name.StartsWith("eqp_")));
         Assert.Equal(2, ScreenPictures.Expedition(_dd1, new[] { ("shieldbreaker", 1, 0), ("nobody", 1, 1) }).Count(file => Path.GetFileName(file).StartsWith("eqp_")));
     }
+
+    private static string Table(params (string Id, string Text)[] entries) =>
+        "<root><language id=\"english\">" + string.Concat(entries.Select(e => $"<entry id=\"{e.Id}\"><![CDATA[{e.Text}]]></entry>")) + "</language></root>";
+
+    [Fact]
+    public void ItsExpansionNamesWhatItWearsAndNeverRenamesWhatDd1Names()
+    {
+        Put("localization/heroes.string_table.xml", Table(("highwayman_weapon_0", "Dirk"), ("town_name", "Hamlet")));
+        Put("dlc/702540_shieldbreaker/localization/shieldbreaker.string_table.xml", Table(("shieldbreaker_weapon_0", "Crude Spear"), ("town_name", "Oasis")));
+        Put("dlc/580100_crimson_court/features/flagellant/localization/flagellant.string_table.xml", Table(("flagellant_weapon_0", "Flail")));
+        var lore = Dd1Lore.Load(_dd1);
+        Assert.Equal(new[] { "Dirk", "Crude Spear", "Flail", "Hamlet" },
+            new[] { "highwayman_weapon_0", "shieldbreaker_weapon_0", "flagellant_weapon_0", "town_name" }.Select(lore.Text));
+    }
+
+    [Fact]
+    public void ItsExpansionBringsItsColourToo()
+    {
+        Put("colours/base.colours.darkest", "colour: .id common .rgba 168 168 168 255\n");
+        Put("dlc/702540_shieldbreaker/colours/shieldbreaker.colours.darkest", "colour: .id shieldbreaker .rgba #e0ddce\ncolour: .id common .rgba #000000\n");
+        var colours = Dd1Colours.Load(_dd1);
+        Assert.Equal(0xE0DDCEFFu, colours.Rgba("shieldbreaker"));
+        Assert.Equal(0xA8A8A8FFu, colours.Rgba("common"));
+    }
 }

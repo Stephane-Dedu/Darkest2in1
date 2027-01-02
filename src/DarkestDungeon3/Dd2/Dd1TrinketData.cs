@@ -22,7 +22,24 @@ internal static class Dd1TrinketData
     public static IEnumerable<Dd1TrinketEffect> Effects(string id) => Get(id) is { } t
         ? t.BuffIds.Select(b => Dd1TrinketEffect.Adapt(Session.Current.Content.Buffs.Get(b))).Where(b => b != null)
         : Enumerable.Empty<Dd1TrinketEffect>();
-    public static string Description(string id) => string.Join("\n", Dd1TrinketEffect.Lines(Effects(id)));
+    public static string Description(string id) => string.Join("\n", Dd1TrinketEffect.Lines(Effects(id)).Concat(SetLines(Get(id))));
+
+    /// <summary>What wearing its whole set adds to a trinket.</summary>
+    private static IEnumerable<Dd1TrinketEffect> Bonus(Dd1Trinket t)
+    {
+        var all = Session.Current.MemoryTrinkets;
+        int pieces = all.Pieces(t.Set).Count;
+        return all.SetBuffs(t.Set).Select(b => Dd1TrinketEffect.WithSet(Session.Current.Content.Buffs.Get(b), t.Set, pieces)).Where(b => b != null);
+    }
+
+    private static IEnumerable<string> SetLines(Dd1Trinket t)
+    {
+        if (t?.Set == null) yield break;
+        var others = Session.Current.MemoryTrinkets.Pieces(t.Set).Where(p => p != t).Select(p => Name(FadedMemory.TrinketPrefix + p.Id));
+        yield return "With " + string.Join(", ", others) + ":";
+        foreach (string line in Dd1TrinketEffect.Lines(Bonus(t))) yield return line;
+    }
+
     /// <summary>What a word in its description means here, or null.</summary>
     public static string Note(string id) => string.Join("\n", Dd1TrinketEffect.Notes(Effects(id))) is { Length: > 0 } note ? note : null;
 
@@ -34,7 +51,9 @@ internal static class Dd1TrinketData
         if (items.GetHasLibraryKey(id)) return true;
         var buffIds = new List<string>();
         int index = 0;
-        foreach (var effect in Effects(id))
+        // The first piece of a set brings what the whole of it adds.
+        bool leads = t.Set != null && Session.Current.MemoryTrinkets.Pieces(t.Set)[0] == t;
+        foreach (var effect in leads ? Effects(id).Concat(Bonus(t)) : Effects(id))
         {
             string buffId = id + "_" + index++;
             if (Dd1NativeBuffs.Define(buffId, effect,
@@ -43,7 +62,8 @@ internal static class Dd1TrinketData
         }
         var external = new DataExternalBuffs(id, "buffs," + string.Join(",", buffIds) + ",\n"); external.Init(id);
         SingletonMonoBehaviour<Library<string, DataExternalBuffs>>.Instance.AddLibraryElement(external, overrideCSV: true);
-        var item = new ItemDefinition(id, "m_type,trinket,\nm_possessionLimit,1,\nm_maxQty,1,\nm_combinable,False,\nm_isConsumable,False,\nsub_type," + (t.Rarity == "ancestral" ? "epic" : "rare") + ",\n", 0);
+        var item = new ItemDefinition(id, "m_type,trinket,\nm_possessionLimit,1,\nm_maxQty,1,\nm_combinable,False,\nm_isConsumable,False,\nsub_type," + (t.Rarity == "ancestral" ? "epic" : "rare") + ",\n"
+            + (t.Set == null ? "" : "m_tags," + Dd1TrinketEffect.SetTag(t.Set) + ",\n"), 0);
         items.AddLibraryElement(item, overrideCSV: true);
         Plugin.Log.LogInfo($"[DD1 trinket] registered {id}: {buffIds.Count} native modifiers");
         return true;

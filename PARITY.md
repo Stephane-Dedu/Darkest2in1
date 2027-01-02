@@ -304,7 +304,9 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] Survivalist: camping skill purchase grid (`camping_trainer.building.json`). Four of the learned skills come along, chosen here or on the hero's page, as in DD1 (`CampingKit`, 2 Jan 2027).
 - [?] Hero's page: the whole hero stands in the niche before the stained glass, as in DD1 (2 Jan 2027: fifteen photographed from DD2's models, private; the Shieldbreaker as DD1 draws her; Sir Vilhelm his bust). The Shieldbreaker's page shows her life, speed and resistances.
 - [?] The classes of DD1's expansions (Flagellant, Runaway, Duelist, Shieldbreaker) show their weapon, armour and camping skills and have their own skill with traps (2 Jan 2027).
-- [ ] The Runaway's own camping skills (Kindle, Cauterize, Play with Fire, Pickpocket). She has the Arbalest's. MODLOG of 2 January says what stands in the way.
+- [?] The Runaway's own camping skills (Kindle, Cauterize, Play with Fire, Pickpocket), also for one hired before. Kindle sets her companions' blows on fire for two battles instead of giving three Piles of Ash, which are used up (2 Jan 2027, tried with DD2's rules).
+- [?] DD1's words for the classes of its expansions: the buildings' texts, the names of their weapons and armour (2 Jan 2027).
+- [?] DD1's own trinkets for the Shieldbreaker (seven, two of them a set) and the Flagellant (five) can be found. Her nightmares, which bring them in DD1, are not here (2 Jan 2027).
 - [x] Nomad Wagon: stock count from `number_of_trinkets_upgrades` (base 2; seen in game round 26). Rarity: DD1 `rarity_generation_table` weights 6/5/4/2/1 (very rare 1 in 18). Was: a fixed list giving very rare and rare 1 in 7 each. Now Buildings.WagonRarities + Hamlet.WagonRarity (HamletTests.TheWagonOffersRaritiesWithDd1sWeights; the weights can't be watched in one visit).
 - [?] Graveyard (round 47): graveyard.layout.darkest list_area_size height 600 and entry_spacing 20; runtime dead_hero_backdrop 600x118 and 0_1/2..6 tombstones. The window now has clipped scrolling rows with DD2 portraits, DD1 resolve titles, name, class, cause and week. Null death causes use DD1's unknown-peril text. Release build and 155 tests pass. In game: an estate with many deaths must scroll to every record; check portraits/tombstones, long causes and empty state fit.
 - [?] Memorial (statue): native video categories/replays, collected journals and independent boss/Darkest narration now have a distinct scrolling page (rounds 48, 120-121). Native playback/scroll/art remain to verify when launch is allowed.
@@ -428,7 +430,7 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 ## Camping
 - [?] Camp with firewood: respite points (`camp_start_camping_points`), DD1 camping skills per class, meal, torch restore (`camp_restore_torch`).
 - [?] Newcomers know three camping skills (one that all can learn, two of their class), Reynauld and Dismas those of DD1's starting save; the skills are told in DD1's words, by whom they are for (2 Jan 2027).
-- [ ] Play with Fire, Way of the Serpent and Way of the Sway have no effect; the Runaway has the Arbalest's camping skills, although DD1's Fire's Edge has her own.
+- [?] Play with Fire sets on fire whoever is struck, Way of the Serpent does 30 % more damage against Block, Way of the Sway keeps DD1's monsters from marking a hero (2 Jan 2027, tried with DD2's rules).
 - [?] Night ambush (`ambush_camping_base_chance` 0.33, less the camp skills' reductions).
 - [?] Ambush in the dark: DD1 `ambush_torch_reduction` -100 — a camp ambush snuffs the torch, the fight starts in darkness. Was: relit to 100, fought in full light. Now Crawl.BreakCamp applies it (CampingTests). In game: after "The camp is ambushed in the night!" the fight's torch reads 0.
 

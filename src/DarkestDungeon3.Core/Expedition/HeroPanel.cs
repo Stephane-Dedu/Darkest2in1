@@ -78,7 +78,7 @@ public static class HeroPanel
     }
 
     // More is worse for these.
-    private static bool IsGood(Dd1Buff b) => b.Amount > 0f
+    private static bool IsGood(Dd1Buff b) => b.Burn > 0 || b.Amount > 0f
         != b.Stat is "stress_dmg_received_percent" or "party_surprise_chance" or "damage_received_percent";
 
     private static string Line(Dd1TrinketEffect effect, int battles) =>

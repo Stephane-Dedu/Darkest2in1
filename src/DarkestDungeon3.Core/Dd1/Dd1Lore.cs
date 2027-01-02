@@ -40,19 +40,20 @@ public sealed class Dd1Lore
                 if (!lore.HeroNames.Contains(m.Groups[1].Value)) lore.HeroNames.Add(m.Groups[1].Value);
         }
 
-        // Every English string of DD1's string tables (their English block), and the monster and skill names.
+        // Every English string of DD1's string tables (their English block), and the monster and skill names. The expansions
+        // have tables of their own (what a building says of their classes, what those wear): they only add to DD1's.
         string localization = dd1.PathOf("localization");
-        if (Directory.Exists(localization))
-            foreach (var file in Directory.GetFiles(localization, "*.string_table.xml"))
-            {
-                string xml = File.ReadAllText(file);
-                int english = xml.IndexOf("<language id=\"english\"", System.StringComparison.Ordinal);
-                int end = english >= 0 ? xml.IndexOf("</language>", english, System.StringComparison.Ordinal) : -1;
-                if (english < 0 || end < 0) continue;
-                string block = xml.Substring(english, end - english);
-                foreach (Match m in Regex.Matches(block, @"<entry id=""([^""]+)""><!\[CDATA\[(.*?)\]\]>", RegexOptions.Singleline))
-                    lore.Strings[m.Groups[1].Value] = m.Groups[2].Value;
-            }
+        var own = Directory.Exists(localization) ? Directory.GetFiles(localization, "*.string_table.xml") : new string[0];
+        foreach (var (file, adds) in own.Select(f => (f, false)).Concat(dd1.ExpansionTexts().Select(f => (f, true))))
+        {
+            string xml = File.ReadAllText(file);
+            int english = xml.IndexOf("<language id=\"english\"", System.StringComparison.Ordinal);
+            int end = english >= 0 ? xml.IndexOf("</language>", english, System.StringComparison.Ordinal) : -1;
+            if (english < 0 || end < 0) continue;
+            string block = xml.Substring(english, end - english);
+            foreach (Match m in Regex.Matches(block, @"<entry id=""([^""]+)""><!\[CDATA\[(.*?)\]\]>", RegexOptions.Singleline))
+                if (!adds || !lore.Strings.ContainsKey(m.Groups[1].Value)) lore.Strings[m.Groups[1].Value] = m.Groups[2].Value;
+        }
         foreach (var kv in lore.Strings)
         {
             if (kv.Key.StartsWith("str_monstername_", System.StringComparison.Ordinal)) lore.MonsterNames[kv.Key.Substring(16)] = kv.Value;

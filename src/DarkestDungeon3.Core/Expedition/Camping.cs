@@ -45,7 +45,7 @@ public sealed class CampSkill
 /// <summary>DD1 camping skills (<c>raid/camping/*.camping_skills.json</c>, including DLC classes).</summary>
 public sealed class CampingSkills
 {
-    /// <summary>DD2 classes with no DD1 namesake borrow a DD1 class's camp skills.</summary>
+    /// <summary>DD2 classes with no DD1 namesake borrow a DD1 class's camp skills. The Runaway has her own where DD1's expansion with her is installed.</summary>
     public static readonly Dictionary<string, string> Dd1ClassFor = new()
     {
         ["runaway"] = "arbalest",
@@ -85,7 +85,7 @@ public sealed class CampingSkills
                         Type = (string)e["type"], SubType = (string)e["sub_type"], Amount = ((float?)e["amount"])
                         .GetValueOrDefault(), Chance = ((float?)e["chance"]?["amount"]) ?? 1f,
                         Needs = e["requirements"] is JArray { Count: > 0 } jArray ? jArray.Select(n => (string)n).ToList()
-                        : null }).ToList() };
+                        : null }).Select(e => e.Type == "loot" && e.SubType == Ashes ? Embers : e).ToList() };
                     ShareRolls(skill.Effects);
                     lib.Skills[id] = skill;
                 }
@@ -102,6 +102,10 @@ public sealed class CampingSkills
         }
         return lib;
     }
+
+    // DD1's three Piles of Ash are for the three others: <see cref="Dd1Buffs.Embers"/>.
+    private const string Ashes = "RW_KINDLE_ASH";
+    private static CampEffect Embers => new() { Selection = "party_other", Type = "buff", SubType = Dd1Buffs.Embers };
 
     private static void ShareRolls(List<CampEffect> effects)
     {
@@ -133,12 +137,13 @@ public sealed class CampingSkills
     private static string Signed(float f) => (f >= 0f ? "+" : "") + Num(f);
 
     private static string Say(float amount, string what) =>
-        what.EndsWith(Idle) ? what : (what.StartsWith("SPD") ? Signed(amount) : Pct(amount)) + " " + what;
+        float.IsNaN(amount) || what.EndsWith(Idle) ? what : (what.StartsWith("SPD") ? Signed(amount) : Pct(amount)) + " " + what;
 
     private (float Amount, string What)? Bonus(CampEffect e)
     {
         var b = _buffs?.Get(e.BuffId);
         if (b == null) return null;
+        if (Dd1TrinketEffect.Adapt(b) is { Plain: true } plain) return (float.NaN, plain.Label);
         (float Amount, string What) bonus = (b.Stat, b.Sub) switch
         {
             ("combat_stat_add", "attack_rating") => (b.Amount / 3f, "CRIT"),
@@ -156,6 +161,7 @@ public sealed class CampingSkills
             ("party_surprise_chance", _) => (b.Amount, "Chance Party Surprised"),
             ("monsters_surprise_chance", _) => (b.Amount, "Chance Monsters Surprised"),
             ("poison_chance", _) => (b.Amount, "Blight Skill Chance"),
+            ("ignore_protection", _) when Dd1TrinketEffect.Adapt(b) is { Idle: false } through => (through.Amount, through.Label + through.When),
             _ => (b.Amount, b.Stat.Replace('_', ' ') + " " + Idle),
         };
         bonus.What += b.Rule switch
@@ -190,6 +196,7 @@ public sealed class CampingSkills
             "refresh_camp_skill_uses" => "Camping skills can be used again",
             "reduce_ambush_chance" => "Prevents nighttime ambush",
             "reduce_torch" => "Reduce torchlight by " + Num(e.Amount),
+            "loot" when e.SubType == "KEYONLY" => "Finds a skeleton key",
             "loot" => e.SubType?.StartsWith("T") == true ? "Produces a random trinket" : "Produces a random supply item",
             _ => e.Type.Replace('_', ' '),
         };
@@ -232,13 +239,33 @@ public sealed class CampingSkills
 
     public CampSkill Get(string id) => id != null && Skills.TryGetValue(id, out var s) ? s : null;
 
+    private bool Shared(CampSkill skill) => skill.Classes.Count >= SharedThreshold;
+    private bool HasOwn(string classId) => Skills.Values.Any(s => !Shared(s) && s.Classes.Contains(classId));
+
     /// <summary>The camp skills a DD2 class can learn, via its DD1 namesake.</summary>
     public List<string> ForClass(string dd2ClassId)
     {
-        string dd1Class = Dd1ClassFor.TryGetValue(dd2ClassId, out var mapped) ? mapped : dd2ClassId;
+        string dd1Class = Dd1ClassFor.TryGetValue(dd2ClassId, out var mapped) && !HasOwn(dd2ClassId) ? mapped : dd2ClassId;
         return Skills.Values
-            .Where(s => s.Classes.Contains(dd1Class) || s.Classes.Count >= SharedThreshold)
+            .Where(s => s.Classes.Contains(dd1Class) || Shared(s))
             .Select(s => s.Id).ToList();
+    }
+
+    // What the Runaway borrowed from the Arbalest, and what she has of her own that is nearest to it.
+    private static readonly Dictionary<string, string> HerOwn = new()
+    {
+        ["field_dressing"] = "cauterize", ["triage"] = "kindle", ["restring_crossbow"] = "play_with_fire", ["marching_plan"] = "pickpocket",
+    };
+
+    /// <summary>Until January 2027 a Runaway learned the Arbalest's skills. Whoever did has as many of her own now.</summary>
+    /// <returns>Whether that changed anything.</returns>
+    public bool GiveOwn(Campaign.HeroRecord hero)
+    {
+        if (hero.ClassId != "runaway" || !HasOwn(hero.ClassId) || !hero.CampingSkills.Any(HerOwn.ContainsKey)) return false;
+        List<string> Own(List<string> skills) => skills?.Select(id => HerOwn.TryGetValue(id, out string own) ? own : id).Distinct().ToList();
+        hero.CampingSkills = Own(hero.CampingSkills);
+        hero.CampingBrought = Own(hero.CampingBrought);
+        return true;
     }
 
     /// <summary>A newcomer knows one of the skills that everybody can learn and two of their class's own (DD1's <c>generation</c>, the same in
@@ -247,7 +274,7 @@ public sealed class CampingSkills
     {
         var all = ForClass(dd2ClassId);
         rng.Shuffle(all);
-        bool Shared(string id) => Skills[id].Classes.Count >= SharedThreshold;
+        bool Shared(string id) => this.Shared(Skills[id]);
         var known = (given ?? new List<string>()).Where(all.Contains).ToList();
         void Add(IEnumerable<string> ids, int most) => known.AddRange(ids.Except(known).Take(most - known.Count).ToList());
         if (known.Count == 0) known.AddRange(all.Where(Shared).Take(1).Concat(all.Where(id => !Shared(id)).Take(2)));

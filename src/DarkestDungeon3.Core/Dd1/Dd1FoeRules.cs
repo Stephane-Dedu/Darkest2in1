@@ -344,7 +344,10 @@ public sealed class Dd1FoeRules
     private string MarkIt(float chance)
     {
         TheMark();
-        return Effect("dd3_mark", chance, "m_TokenAddId," + Mark, "m_TokenAddAmount,1", "m_ShowValue,False");
+        const string may = "dd3_can_be_marked";
+        Add("Condition", may, "m_ConditionType,buff_tag_amount", "m_ConditionActorType,TARGET", "m_ConditionString," + Dd1TrinketEffect.Unmarkable,
+            "m_IsVisible,False", "m_ConditionNumber,0", "m_ConditionNumberType,EQUAL");
+        return Effect("dd3_mark", chance, "m_TokenAddId," + Mark, "m_TokenAddAmount,1", "m_ShowValue,False", "all_conditions," + may);
     }
 
     private void TheMark()

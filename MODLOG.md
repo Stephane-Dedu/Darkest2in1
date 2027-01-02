@@ -14662,7 +14662,7 @@ The owner, 13:53, after a fight with the Prophet in the real game: **"to fix : a
 
 - DD1's newcomers know three of their seven camping skills: one that everybody can learn, two of their class's own. Here they knew four. Reynauld and Dismas have the ones of DD1's starting save. Who was hired before keeps what they know.
 - **Four come along.** DD1 lets a hero take four of those they know, chosen on the hero's page or at the Survivalist's; here all came along. `CampingKit` (Core) has the rule, `HeroRecord.CampingBrought` the choice (empty in an older save: the first four they learned). A newly learned one comes along while there is room.
-- The skills are told in DD1's words, line by line, grouped by whom they are for. Three say that they have no effect here: Play with Fire, Way of the Serpent, Way of the Sway.
+- The skills are told in DD1's words, line by line, grouped by whom they are for. Three said that they have no effect here: Play with Fire, Way of the Serpent, Way of the Sway (they have one since the evening, next entry but one).
 
 ## 2 January 2027 · The hero's page, and DD1's expansions (branch claude/refactor)
 
@@ -14672,5 +14672,21 @@ The owner, 13:53, after a fight with the Prophet in the real game: **"to fix : a
   ahead use it. `PathOf` stays as it was: it is for rules, and those come from an expansion only where the mod says so.
 - **Their skill with traps** was the 40 % of somebody unknown. It is their own now: Flagellant 0 %, Duelist 10 %, Shieldbreaker 20 %, Runaway 30 % (`Dd1Install.EveryHeroFolder`).
 - The Shieldbreaker's page showed neither life and speed nor resistances: DD2's tables have no such class. They are made the way her fight's are (`Dd1HeroKit.Stats`, `Dd1HeroClasses.Stats`); Sir Vilhelm shows his donor's, which are his.
-- The Runaway still has the Arbalest's camping skills. Her own four lie in the expansion "Fire's Edge": Kindle gives three Piles of Ash (a trinket that burns whoever is struck and is used up, which this mod cannot do; DD2's trinket of that name is another one), Play with Fire sets on fire whoever a companion strikes. Both need an answer first.
+- The Runaway had the Arbalest's camping skills; her own came the same evening, next entry.
 - The robot did not know that a hero who cannot resist a curio needs no help and gave the quest up: five of eight quests in two runs. It waits now: two campaigns of six weeks each, 12 quests, 97 fights, 18 camps, 138 curios, no stop, no failure.
+
+## 2 January 2027 · What DD1's expansions made for their four classes (branch claude/refactor)
+
+- **The Runaway's own camping skills** (Fire's Edge): Kindle, Cauterize, Play with Fire, Pickpocket, with DD1's times, pictures and words. DD1 gives a class its skills in several files; who has any of their own does not get the Arbalest's any more (`CampingLibrary.HasOwn`). A Runaway hired before gets hers one for one
+  (Field Dressing → Cauterize, Triage → Kindle, Restring Crossbow → Play with Fire, Marching Plan → Pickpocket, also among those she brings along): `CampingLibrary.GiveOwn`, called by `Hamlet.RepairEstate`, a line in the log for each. An expedition on its way keeps what it set out with.
+  - *Play with Fire* lets a companion's blows set fire. DD1's buff names the effect that goes along with a blow, and its strength stands in the expansion's effects file (`Dd1Buff.Burn`). DD2 has the same thing: a buff's `on_hit_as_performer_to_target_effects` with one of its own fires that nobody resists (`dot_very_small_burn_nr` … `dot_massive_burn_nr`, 1 to 6 a turn).
+  - *Kindle* gives three Piles of Ash in DD1: trinkets that set fire for eight blows and then crumble. A trinket that is used up does not exist here, and DD2's trinket of that name is another one. Her three companions' blows set fire for the next two battles instead (`Dd1Buffs.Embers`, 2 a turn).
+- **The Shieldbreaker's two** that did nothing: *Way of the Sway* keeps DD1's monsters from marking her companion (`dd3_unmarkable`, a word on a hidden buff; the mark's effect asks for it with DD2's `buff_tag_amount`). DD2's own Combo from DD2's enemies is not touched. *Way of the Serpent* ignores 15 % of an enemy's protection in DD1;
+  protection is Block here, so blows against Block do 30 % more damage.
+- Tried with DD2's real rules (`CAMPED=` in the bench, README): 17 rounds against the Swine Prince with Wilbur, who marked ten times: nobody marked, 8 of 27 without it. With Play with Fire the Prince burned in 8 of 13 rounds.
+- **Their words and names.** What the Blacksmith, the Guild and the Survivalist say of a class and how its weapons and armour are called stand in the expansions' own tables of texts, which nobody read: the box was empty and the Shieldbreaker carried "Shieldbreaker Weapon 1". 2,147 texts more; DD1's own are never replaced (two differ). Their colours are read the same way.
+- **Their trinkets.** The Shieldbreaker had none at all: DD2 does not know her. DD1 made seven for her, one for each of her nightmares, and five for the Flagellant. They are found among those of their rarity when an estate can have such a hero (`Dd1Trinkets.Load`); what DD1 never sells costs what others of its rarity do; the pieces of her set count as very rare and keep their golden
+  border. The Obsidian Dagger and the Severed Hand are a set: both worn add 15 % life and 10 % protection (DD2 counts worn pieces by a word on the item, `item_equipped_tag`; what is bound to a *buff's* word does not work for trinkets, their buffs are not in the hero's list). DD1's third part, that nobody can guard her, has no counterpart.
+  Left out, because they do more than lend numbers: the trinkets of the Runaway and the Duelist that burn down, change or answer a blow. DD2 has trinkets for both.
+- "Stress above 85" works for damage too (DD2's condition `stress`, in its tenths). Trinkets name their rarity as DD1 does: the Collector's are "Very Rare", the Shrieker's "Shrieker".
+- The stand-in: `store=<trinkets>` puts them into the estate's store; in the bench `DRESS=<pair>;<pair>` and `STRESS=` before `bench=dress`, `CAMPED=<DD1's buffs, with :strength>` before a fight, and the lines of a round name what burns and bleeds.

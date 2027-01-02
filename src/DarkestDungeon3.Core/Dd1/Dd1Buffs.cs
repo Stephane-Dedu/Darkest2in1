@@ -20,6 +20,8 @@ public sealed class Dd1Buff
     public string Rule = "always", RuleString = "";
     public float RuleNumber;
     public bool Unless;
+    /// <summary>Whoever this hero strikes burns for so much on each of their next turns.</summary>
+    public int Burn;
 
     public Dd1Buff Always()
     {
@@ -51,13 +53,18 @@ public sealed class Dd1Buffs
 
     public int Count => _buffs.Count;
 
+    /// <summary>What the Runaway's Kindle leaves her companions with. In DD1 these are three Piles of Ash, trinkets that set on fire whoever is struck
+    /// and are used up after eight blows. Here nobody has to put one on, and it lasts as many battles as eight blows do.</summary>
+    public const string Embers = "dd3_embers";
+
     public static Dd1Buffs Load(Dd1Install dd1)
     {
         var lib = new Dd1Buffs();
+        lib._buffs[Embers] = new Dd1Buff { Id = Embers, Stat = "tag_blocked", Sub = "", DurationType = "combat_end", Duration = 2, Burn = 2 };
         // The base game's buffs first, then campaign DLCs' own (the Shieldbreaker's); the first id read wins.
-        foreach (var item in new string[] { dd1.Root }.Concat(dd1.DlcFolders()).Concat(dd1.DlcFeatures())
-            .Select(d => Path.Combine(d, "shared", "buffs")).Where(Directory.Exists)
-            .SelectMany(d => Directory.GetFiles(d, "*.json").OrderBy(f => f, StringComparer.Ordinal)))
+        foreach (var (folder, item) in dd1.Expansions.Prepend(dd1.Root)
+            .Select(d => (Folder: d, Buffs: Path.Combine(d, "shared", "buffs"))).Where(d => Directory.Exists(d.Buffs))
+            .SelectMany(d => Directory.GetFiles(d.Buffs, "*.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => (d.Folder, f))))
         {
             foreach (var b in (IEnumerable<JToken>)(JToken.Parse(File.ReadAllText(item))["buffs"] ?? new JArray()))
             {
@@ -70,11 +77,20 @@ public sealed class Dd1Buffs
                         Rule = ((string)b["rule_type"]) ?? "always",
                         RuleString = ((string)b["rule_data"]?["string"]) ?? "",
                         RuleNumber = ((float?)b["rule_data"]?["float"]).GetValueOrDefault(),
-                        Unless = (bool?)b["is_false_rule"] == true };
+                        Unless = (bool?)b["is_false_rule"] == true,
+                        Burn = b["attack_additional_effect_ids"] is JArray { Count: > 0 } onHit ? Burning(folder, onHit) : 0 };
                 }
             }
         }
         return lib;
+    }
+
+    /// <summary>The fire these effects set, which lie in the same part of DD1 as the buff that names them.</summary>
+    private static int Burning(string folder, JArray effects)
+    {
+        string files = Path.Combine(folder, "effects");
+        return !Directory.Exists(files) ? 0 : Directory.GetFiles(files, "*.effects.darkest").SelectMany(DarkestFile.Load)
+            .Where(e => e.Type == "effect" && effects.Any(id => (string)id == e.Str("name"))).Sum(e => e.Int("dotBurn"));
     }
 
     public Dd1Buff Get(string id)

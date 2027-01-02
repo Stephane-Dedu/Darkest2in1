@@ -782,6 +782,8 @@ public sealed class Hamlet
         if (LairLine.Migrate(Estate, Dd1)) log.Add("the regions' bosses follow the altars; " + (Estate.MountainOpen ? "the Darkest Dungeon stays open" : "the Darkest Dungeon waits for trophies"));
         if (QuestBoard.NameTrinkets(Estate.Quests, AnyTrinket) is > 0 and var named) log.Add($"{named} story quests say which trinket they pay");
         NameTheNameless(log);
+        if (Camping != null)
+            foreach (var hero in Estate.Roster.Concat(Estate.Recruits).Where(Camping.GiveOwn)) log.Add(hero.Name + " has the Runaway's own camping skills");
         Rng rng = null;
         Rng RepairRng() => rng ??= Estate.NextRng();
         if (!Estate.QuirksRepaired)

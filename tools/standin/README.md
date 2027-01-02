@@ -69,6 +69,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - the Shrieker: `nest=rare:6,very_rare:3` (so many trinkets of these rarities lie in its nest, and a new board is out), `letter=<part of a quest's plot id,
   type or region>` (the quest map with that letter open), `quest=perch,x` before `go` (the party sets out for its perch)
 - packs: `readall=<file with lines pack/name.gltf>` (the mod's loader reads each place), `lightall` (reads and lights every object); both print times
+- trinkets for the estate's store: `store=dd3_dd1_sb_5,dd3_dd1_flag_1` (DD1's with `dd3_dd1_` before their name, DD2's by their own ids)
 - the Hamlet's pages: `page=<building>|hero[,<class or place in the roster>[,<skill>:<level>…]]` opens one with that hero on it, trained so far (`page=guild,vestal`)
 - on the road: `sheet=<place in the party>` opens that hero's page. `SLOWUI=<ms>` before a run tells of every pass of a page that takes longer
 - the stagecoach: `coach=<class>,…` before `page=stage_coach` (first a newcomer, then recruits of level 1, 2, 3 …, with the steel, skills and quirks the coach's upgrade gives them)
@@ -122,8 +123,9 @@ hold: here all of them do, also those `patches.sh` cannot try.
   48 fights of one region and level take 90 s; three run at once.
 - `./fights.sh tell <level> <seed> "<monsters>" ...`: these groups turn by turn (`tell 1 3 "maggot_A maggot_A cultist_witch_A"`).
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
+  `CAMPED=dd3_embers,sb_camping_prevent_mark:1` before a fight: what camping skills leave on a hero (DD1's buffs, with their strength), on all four; with `TELL=1` a round's line names what burns and bleeds beside the tokens.
   `bench=traits[,n]`: fights of heroes with each affliction and virtue; `bench=kits[,class…]`: a player clicks through every hero's skills; `bench=levels[,class…]`: every skill at each of the Guild's levels, and whether
-  the town, the fight and DD2's own sums say the same; `bench=comfort`: what DD1's trinkets for stress healing make of ten points. `bench=dress`: life and speed of a hurt hero who changes trinkets on the road. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
+  the town, the fight and DD2's own sums say the same; `bench=comfort`: what DD1's trinkets for stress healing make of ten points. `bench=dress`: life and speed of a hurt hero who changes trinkets on the road. `DRESS=<trinket>,<trinket>;<the next pair>` and `STRESS=<DD1's points>` before it: with these. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=mission,<region>,<level>,<fights>,<parties>,<seed>[,<camps>]`: whole missions. The same four heroes go from fight to fight with the
   life and stress they have left, a third of the fights against DD2's own groups; food, hunger, a camp's rest and three stress a fight in between. The last line says how many parties
   came back and how much life and stress they brought to each fight. `SKILLS=2 WEAR=dd3_dd1_snake_oil,dd3_dd1_warriors_bracer` before it: heroes a player would send at level 3 (4 and better trinkets

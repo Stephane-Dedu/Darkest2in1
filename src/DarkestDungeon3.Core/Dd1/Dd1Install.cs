@@ -53,12 +53,19 @@ public sealed class Dd1Install
 
     private string[] _expansions;
 
+    /// <summary>The expansions and their parts, each laid out as DD1 itself is.</summary>
+    public IReadOnlyList<string> Expansions => _expansions ??= DlcFolders().Concat(DlcFeatures()).ToArray();
+
+    /// <summary>The expansions' files of one kind, from the folder where DD1 keeps its own.</summary>
+    public IEnumerable<string> ExpansionFiles(string folder, string pattern) =>
+        Expansions.Select(part => Path.Combine(part, folder)).Where(Directory.Exists)
+            .SelectMany(place => Directory.GetFiles(place, pattern).OrderBy(p => p, StringComparer.Ordinal));
+
     private string Laid(string path)
     {
         if (File.Exists(path)) return path;
-        _expansions ??= DlcFolders().Concat(DlcFeatures()).ToArray();
         string place = path.Substring(Root.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return _expansions.Select(part => Path.Combine(part, place)).FirstOrDefault(File.Exists) ?? path;
+        return Expansions.Select(part => Path.Combine(part, place)).FirstOrDefault(File.Exists) ?? path;
     }
 
     private sealed class Branch
@@ -94,7 +101,7 @@ public sealed class Dd1Install
 
     /// <summary>What has a folder for each of its classes: DD1 itself, then the expansions.</summary>
     private IEnumerable<string> HeroRoots() =>
-        DlcFolders().Concat(DlcFeatures()).Select(part => Path.Combine(part, "heroes")).Prepend(PathOf("heroes"));
+        Expansions.Select(part => Path.Combine(part, "heroes")).Prepend(PathOf("heroes"));
 
     /// <summary>Where one of DD1's classes may lie.</summary>
     public IEnumerable<string> HeroFolders(string classId) => HeroRoots().Select(root => Path.Combine(root, classId));
@@ -102,6 +109,9 @@ public sealed class Dd1Install
     /// <summary>The folder of every class there is, DD1's own before those of the expansions.</summary>
     public IEnumerable<string> EveryHeroFolder() =>
         HeroRoots().Where(Directory.Exists).SelectMany(root => Directory.GetDirectories(root).OrderBy(p => p, StringComparer.Ordinal));
+
+    /// <summary>The expansions' tables of texts.</summary>
+    public IEnumerable<string> ExpansionTexts() => ExpansionFiles("localization", "*.string_table.xml");
 
     public string MapGenerator => PathOf("scripts", "map_generator.darkest");
 

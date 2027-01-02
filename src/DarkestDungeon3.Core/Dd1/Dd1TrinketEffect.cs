@@ -13,7 +13,15 @@ namespace DarkestDungeon3.Core.Dd1;
 public sealed class Dd1TrinketEffect
 {
     public string Stats, Condition;
+    /// <summary>DD2's effect on whoever is struck, and the word DD2's conditions find the hero by; null for none.</summary>
+    public string OnHit, Tag;
     public float Stress;
+
+    /// <summary>The word of whoever DD1's monsters cannot mark.</summary>
+    public const string Unmarkable = "dd3_unmarkable";
+
+    // DD2's fires, from one point a turn to six, those that nobody resists.
+    private static readonly string[] Fires = { "very_small", "small", "medium", "large", "very_large", "massive" };
 
     public string Key;
     public float Amount;
@@ -89,14 +97,35 @@ public sealed class Dd1TrinketEffect
     /// <summary>What it changes, and under which circumstances (empty for always). <see cref="Flat"/> is a plain number.</summary>
     public string Label = "", When = "";
     public bool Flat;
+    /// <summary>There is no number to it.</summary>
+    public bool Plain;
 
     public string Text => Say(Amount);
 
     private string Say(float amount)
     {
+        if (Plain) return Label + When;
         string number = Flat ? Signed(amount, "R") : Signed(amount * 100, "0.##") + "%";
         return number + " " + Label + When + (Idle ? " (no effect here)" : "");
     }
+
+    /// <summary>What a whole set adds, while each of its <paramref name="pieces"/> is worn; null for what has no place in DD2's fights.</summary>
+    public static Dd1TrinketEffect WithSet(Dd1Buff buff, string set, int pieces)
+    {
+        if (Adapt(buff) is not { Idle: false, Stats: not null, Condition: null } effect) return null;
+        effect.Condition = Ask("item_equipped_tag", "PERFORMER", SetTag(set), pieces, "GREATER_THAN_OR_EQUAL");
+        return effect;
+    }
+
+    /// <summary>The word by which DD2 counts the worn pieces of a set.</summary>
+    public static string SetTag(string set) => "dd3_set_" + set;
+
+    private static string Number(float n) => n.ToString("R", CultureInfo.InvariantCulture);
+
+    /// <summary>DD2's question whether something works just now.</summary>
+    private static string Ask(string type, string actor, string value, float n, string comparison) =>
+        "m_ConditionType," + type + ",\nm_ConditionActorType," + actor + ",\nm_ConditionString," + value
+        + ",\nm_ConditionNumber," + Number(n) + ",\nm_ConditionNumberType," + comparison + ",\n";
 
     private static string Signed(float n, string format) => (n >= 0 ? "+" : "") + n.ToString(format, CultureInfo.InvariantCulture);
 
@@ -124,7 +153,7 @@ public sealed class Dd1TrinketEffect
     {
         if (b == null || IsUpperBound(b)) return null;
         var result = new Dd1TrinketEffect { Amount = b.Amount, _buff = b };
-        string number(float n) => n.ToString("R", CultureInfo.InvariantCulture);
+        string number(float n) => Number(n);
         void stat(string key, float amount, string label, bool multiply = false)
         {
             result.Stats = "key_map," + key + ",\n" + (multiply ? "multiply_stats," : "add_stats,") + number(amount) + ",\n";
@@ -172,17 +201,20 @@ public sealed class Dd1TrinketEffect
             case ("party_surprise_chance", _): result.Label = "Party Surprise Chance"; break;
             case ("monsters_surprise_chance", _): result.Label = "Enemy Surprise Chance"; break;
             case ("scouting_chance", _): result.Label = "Scouting Chance"; break;
+            case (_, _) when b.Burn > 0:
+                result.OnHit = "dot_" + Fires[Math.Min(b.Burn, Fires.Length) - 1] + "_burn_nr";
+                result.Plain = true; result.Label = "Blows set fire: " + b.Burn + " Burn"; break;
+            case ("tag_blocked", _): result.Tag = Unmarkable; result.Plain = true; result.Label = "Cannot be marked"; break;
+            // DD1's protection is DD2's Block, which halves a blow: a tenth of it less lets through a fifth more.
+            case ("ignore_protection", _) when b.Rule == "always": stat("health_damage_dealt_percent", b.Amount * 2f, "DMG"); break;
             case ("upgrade_discount", var what): result.Amount = -b.Amount; result.Label = (what == "weapon" ? "Weapon" : "Armour") + " Upgrade Cost"; break;
             default:
                 result.Idle = true;
                 result.Label = (b.Stat + (b.Sub == "" ? "" : " " + b.Sub)).Replace('_', ' ').Replace(" percent", ""); return result;
         }
-        string condition(string type, string actor, string value, float n, string comparison) =>
-            "m_ConditionType," + type + ",\nm_ConditionActorType," + actor + ",\nm_ConditionString," + value
-            + ",\nm_ConditionNumber," + number(n) + ",\nm_ConditionNumberType," + comparison + ",\n";
         void when(string said, string type, string actor, string value, float n, string comparison)
         {
-            result.Condition = condition(type, actor, value, n, comparison);
+            result.Condition = Ask(type, actor, value, n, comparison);
             result.When = " (" + said + ")";
         }
         void idle(string rule)
@@ -193,6 +225,7 @@ public sealed class Dd1TrinketEffect
         bool below = b.Rule.EndsWith("below");
         switch (b.Rule)
         {
+            case "always" when b.Stat == "ignore_protection": when("vs Block", "token_tag_amount", "TARGET", "block", 1, "GREATER_THAN_OR_EQUAL"); break;
             case "always" when !b.Unless: break;
             // "Not in front" keeps DD2's own comparison with rank 1; every other "unless" has no DD2 condition.
             case "in_rank" when b.Unless && b.RuleNumber == 0: when("not in Rank 1", "rank", "PERFORMER", "", 1, "EQUAL"); break;
@@ -222,6 +255,7 @@ public sealed class Dd1TrinketEffect
                 result.Stats = null; result.When = " (while camping)"; break;
             // What works outside DD2's numbers may ask for more than DD2 can tell.
             case "stress_above" when result.Stats == null: result.When = " (Stress above " + number(b.RuleNumber) + ")"; break;
+            case "stress_above": when("Stress above " + number(b.RuleNumber), "stress", "PERFORMER", "", Expedition.ResolveStress.Units(b.RuleNumber), "GREATER_THAN"); break;
             case "in_dungeon" when result.Stats == null && Places.TryGetValue(b.RuleString, out string places): result.When = " (in " + places + ")"; break;
             case "in_corridor" when result.Stats == null: result.When = " (in hallways)"; break;
             case "walking_backwards" when result.Stats == null: result.When = " (walking back)"; break;

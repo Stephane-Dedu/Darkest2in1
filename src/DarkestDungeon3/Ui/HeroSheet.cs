@@ -344,7 +344,7 @@ internal static class HeroSheet
     /// <summary>DD1's border for a trinket. DD2 has three steps where DD1 has five: its finest take DD1's orange one.</summary>
     private static string Frame(string id)
     {
-        if (Dd2.Dd1TrinketData.Get(id) is { } memory) return memory.Rarity;
+        if (Dd2.Dd1TrinketData.Get(id) is { } memory) return memory.Look;
         return (Dd2.Dd2Catalog.Tables.Trinkets.TryGetValue(id, out var t) ? t.Rarity : null) switch
         {
             "rare" => "rare", "epic" => "very_rare", "ancestral" => "ancestral", "cultist" => "darkest_dungeon", _ => "common",
@@ -395,7 +395,7 @@ internal static class HeroSheet
         if (Dd2.Dd1TrinketData.Get(id) is { } memory)
         {
             // DD1 calls these trophies; here that word belongs to what the regions' masters leave.
-            return new TrinketDescription { Name = TrinketName(id), Rarity = memory.Rarity == "trophy" ? "Boss Relic" : HamletUi.Pretty(memory.Rarity),
+            return new TrinketDescription { Name = TrinketName(id), Rarity = memory.Look == "trophy" ? "Boss Relic" : Session.Current.Lore.Text("trinket_rarity_" + memory.Look) ?? HamletUi.Pretty(memory.Look),
                 RarityColour = RarityColour(id),
                 Requirement = memory.HeroClasses.Count == 0 ? null : string.Join(", ", memory.HeroClasses.Select(HamletUi.Pretty)) + " only",
                 Effects = Dd2.Dd1TrinketData.Description(id), Note = Dd2.Dd1TrinketData.Note(id) };

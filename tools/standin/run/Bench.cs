@@ -555,6 +555,9 @@ namespace Run
             // HUNTS=unholy: every hero strikes that kind of monster ten times as hard, which shows whether DD2 knows it for one
             if (Environment.GetEnvironmentVariable("HUNTS") is { } hunted)
                 FightBuffs.Apply(heroes.Select(g => (g, new DarkestDungeon3.Core.Dd1.Dd1Buff { Id = "hunts_" + hunted, Stat = "combat_stat_multiply", Sub = "damage_low", Amount = 9f, Rule = "monsterType", RuleString = hunted })));
+            // CAMPED=dd3_embers,sb_camping_prevent_mark:1: what a camping skill leaves on a hero (DD1's buffs, with their strength), on all four
+            if (Environment.GetEnvironmentVariable("CAMPED") is { Length: > 0 } named && named.Split(',') is var camped)
+                FightBuffs.Apply(heroes.SelectMany(g => camped.Select(id => (g, Session.Current.Content.Buffs.Get(id)))));
             string end = "no end";
             int rounds = 0;
             try
@@ -654,10 +657,15 @@ namespace Run
             var hero = LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor("man_at_arms"));
             var record = new DarkestDungeon3.Core.Campaign.HeroRecord { Id = "m", Name = "Barristan", ClassId = "man_at_arms" };
             Dd1Stress.Bind(hero, record, null); hero.m_Hp = hero.GetHpMax(true, true) * .5f;
-            foreach (var worn in new[] { new string[0], new[] { "trinket_tiered_hale_draught_minor" }, new[] { "trinket_tiered_hale_draught_minor", "dd3_dd1_speed_stone" }, new[] { null, "dd3_dd1_speed_stone" }, new string[0] })
+            // DRESS=dd3_dd1_sb_set_1;dd3_dd1_sb_set_1,dd3_dd1_sb_set_2: these instead, one pair after the other. STRESS=90: with so much stress, in DD1's points.
+            var pairs = Environment.GetEnvironmentVariable("DRESS") is { Length: > 0 } asked ? asked.Split(';').Select(pair => pair.Split(',')).ToArray()
+                : new[] { new string[0], new[] { "trinket_tiered_hale_draught_minor" }, new[] { "trinket_tiered_hale_draught_minor", "dd3_dd1_speed_stone" }, new[] { null, "dd3_dd1_speed_stone" }, new string[0] };
+            if (float.TryParse(Environment.GetEnvironmentVariable("STRESS"), out float stress)) Dd1Stress.Raw(hero, DarkestDungeon3.Core.Expedition.ResolveStress.Units(stress));
+            foreach (var worn in pairs)
             {
                 record.Trinkets = worn.ToList(); Dd2Heroes.Dress(record, hero);
-                Console.WriteLine($"bench: wears {string.Join(" and ", hero.GetTrinketInventory().GetItemIds().DefaultIfEmpty("nothing"))}: life {hero.HpRaw:0.##} of {hero.CurrentHpMax:0.##}, speed {hero.GetClampedStatValue(Assets.Code.Actor.ActorStatType.SPEED):0.##}, crit {hero.GetClampedStatValue(Assets.Code.Actor.ActorStatType.CRIT_CHANCE) * 100:0.#} %");
+                float Now(Assets.Code.Actor.ActorStatType stat) => hero.GetClampedStatValue(stat);
+                Console.WriteLine($"bench: wears {string.Join(" and ", hero.GetTrinketInventory().GetItemIds().DefaultIfEmpty("nothing"))}: life {hero.HpRaw:0.##} of {hero.CurrentHpMax:0.##}, speed {Now(Assets.Code.Actor.ActorStatType.SPEED):0.##}, crit {Now(Assets.Code.Actor.ActorStatType.CRIT_CHANCE) * 100:0.#} %, damage dealt {Now(Assets.Code.Actor.ActorStatType.HEALTH_DAMAGE_DEALT_PERCENT) * 100:0.#} %, damage taken {Now(Assets.Code.Actor.ActorStatType.HEALTH_DAMAGE_RECEIVED_PERCENT) * 100:0.#} %");
             }
         }
 
@@ -720,7 +728,7 @@ namespace Run
         {
             var words = new List<string>();
             foreach (var team in battle.m_BattleTeams.m_Teams)
-                words.Add(string.Join(" ", team.Actors.Select(a => $"{Name(a.ActorGuid)} {a.HpRaw:0}/{a.GetHpMax(true, true):0}{(a.Stress > 0 ? $" s{a.Stress * 10:0}" : "")}[{string.Join(",", a.TokenContainer.GetInstances().GroupBy(t => t.Definition.Id).Select(g => g.Key + (g.Count() > 1 ? "x" + g.Count() : "")))}]")));
+                words.Add(string.Join(" ", team.Actors.Select(a => $"{Name(a.ActorGuid)} {a.HpRaw:0}/{a.GetHpMax(true, true):0}{(a.Stress > 0 ? $" s{a.Stress * 10:0}" : "")}[{string.Join(",", a.TokenContainer.GetInstances().Select(t => t.Definition.Id).Concat(a.DotContainer.GetInstances().Select(d => d.Definition.Id)).GroupBy(t => t).Select(g => g.Key + (g.Count() > 1 ? "x" + g.Count() : "")))}]")));
             return string.Join("  |  ", words);
         }
 

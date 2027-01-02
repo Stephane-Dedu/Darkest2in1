@@ -85,7 +85,7 @@ internal sealed class Session
                     Stage(2, "Reading expeditions and provisions");
                     session.Content = CrawlContent.Load(dd1Install);
                     Stage(3, "Reading trinkets");
-                    session.MemoryTrinkets = Dd1Trinkets.LoadBase(dd1Install);
+                    session.MemoryTrinkets = Dd1Trinkets.Load(dd1Install);
                     Stage(4, "Reading dungeon rules");
                     session.Rules = CrawlRules.FromDd1(session.Campaign.Rules);
                     session.ResolveRules = ResolveStress.Load(dd1Install, session.Campaign.Rules);

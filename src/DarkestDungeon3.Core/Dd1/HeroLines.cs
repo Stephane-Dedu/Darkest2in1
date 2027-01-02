@@ -37,10 +37,7 @@ public sealed class HeroLines
     public static HeroLines Load(Dd1Install dd1, string dd2Texts = null)
     {
         var lines = new HeroLines();
-        var tables = new List<string> { dd1.PathOf("localization", "dialogue.string_table.xml") };
-        foreach (var folder in dd1.DlcFolders().Concat(dd1.DlcFeatures()).Select(d => Path.Combine(d, "localization")).Where(Directory.Exists))
-            tables.AddRange(Directory.GetFiles(folder, "*.string_table.xml").OrderBy(p => p, StringComparer.Ordinal));
-        foreach (string table in tables.Where(File.Exists)) lines.Read(File.ReadAllText(table));
+        foreach (string table in dd1.ExpansionTexts().Prepend(dd1.PathOf("localization", "dialogue.string_table.xml")).Where(File.Exists)) lines.Read(File.ReadAllText(table));
         VilhelmLines.AddTo(lines);
         if (dd2Texts != null && Directory.Exists(dd2Texts))
             foreach (string file in Directory.GetFiles(dd2Texts, CombatLines, SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))

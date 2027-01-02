@@ -11,7 +11,7 @@ internal static class Dd1Palette
     {
         if (_colours == null && Session.Current != null)
         {
-            try { _colours = Dd1Colours.Load(Session.Current.Dd1.PathOf("colours", "base.colours.darkest")); }
+            try { _colours = Dd1Colours.Load(Session.Current.Dd1); }
             catch (Exception e) { Plugin.Log.LogWarning("[art] DD1 palette: " + e.Message); _colours = Dd1Colours.Parse(""); }
         }
         if (_colours?.Rgba(id) is not uint rgba) return fallback;
