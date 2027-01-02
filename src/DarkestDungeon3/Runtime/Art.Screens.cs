@@ -58,12 +58,14 @@ internal static partial class Art
         });
     }
 
-    // Whom this quest shows in DD1's own drawings: the Shrieker on its perch, and whoever an altar of the past calls back.
+    // Whom this quest shows in DD1's own drawings or in a figure of his own: the Shrieker on its perch, and of those whom an
+    // altar of the past calls back whoever does not wear a body of DD2's.
     private static IEnumerable<string> AsDd1DrewThem(Session session, ExpeditionState expedition)
     {
         if (Shrieker.IsPerch(expedition.Quest?.PlotId)) return Shrieker.Monsters;
-        return Altar.Boss(expedition.Quest) is { } old && expedition.Map is { } map && session.Content?.Battles is { } groups
-            ? Dd1FoeClasses.AndWhomTheyCall(groups.OnMap(map, expedition.Quest.Dungeon, expedition.Quest.Difficulty, old.Monster)) : Enumerable.Empty<string>();
+        if (Altar.Boss(expedition.Quest) is not { } old || expedition.Map is not { } map || session.Content?.Battles is not { } groups) return Enumerable.Empty<string>();
+        bool asItWas = DrawnFoes.AsItWas(old);
+        return Dd1FoeClasses.AndWhomTheyCall(groups.OnMap(map, expedition.Quest.Dungeon, expedition.Quest.Difficulty, old.Monster)).Where(monster => DrawnFoes.Stands(monster, asItWas));
     }
 
     private static void List(object place, int week, string name, Func<IEnumerable<string>> files)

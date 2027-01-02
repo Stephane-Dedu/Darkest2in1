@@ -14538,3 +14538,8 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
   Scouting, traps and surprise now also heed trinkets with a rule (light, place in the line, life); before, only those that always hold.
 - DD1's `actorStatus poisoned` is DD2's `dot_tag_amount … TARGET … blight`. What still has no meaning here is the Abomination's other shape (the Restraining Padlock).
 - The stand-in: `happens=<event>` lets a town event happen with all it brings.
+- **Altar fights in DD2's design.** Until now an altar showed a painted 3D boss among DD1's flat, bright drawings, and the Brigand Pounder as a drawing although DD2 has Red Hook's own 3D model of it (`shared_pillager_artillery`), which ordinary fights used all along. Now `Altar.AsItWas(boss, bodies, figure)` decides
+  for the whole fight: DD1's drawings stand there only for a boss who has neither a finished figure on this PC nor a body of his own in DD2 (`"itself": true` in `foes.json`, for the cannon). The same answer goes to the warm-up (`CombatAssetPrewarm`) and to the pictures read ahead (`Art.PrepareExpeditionScreens`).
+  They still come out of the dark with the altar's light (`Dd1FoeLooks.Lit`). Check any new DD1 monster against DD2's own models first: a figure of the cannon was modelled before anybody noticed this one.
+- The cannon stands at 1.18 of DD2's size: DD1 draws it 1.38 times as high as a hero, DD2's own is 1.08.
+- `tools/figure3d/garments.py`: `slab` cuts a board with holes and edges of its own paper out of a drawing (wheels, shields, planks), `filled` makes its mask from corners.

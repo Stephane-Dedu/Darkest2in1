@@ -906,12 +906,10 @@ internal sealed partial class Driver : MonoBehaviour
             Phase = Phase.Fighting;
             _trial = _calling;
             _lair = kind == FightKind.Boss && _calling == null;
-            bool old = _calling?.Boss.Altar ?? _lair && Altar.Boss(quest) != null;
-            if (old)
-            {
-                Dd1FoeLooks.FromTheDark();
-                DrawnFoes.AsTheyWere();
-            }
+            var boss = _calling?.Boss ?? (_lair ? Altar.Boss(quest) : null);
+            bool old = boss is { Altar: true };
+            if (old) Dd1FoeLooks.FromTheDark();
+            if (DrawnFoes.AsItWas(boss)) DrawnFoes.AsTheyWere();
             if (!memory && !old && _calling == null) Ancestor.Fight(quest, _lair, visitor, _lair ? plan.Enemies?.Select(c => Dd1FoeClasses.Of(c)?.Monster).FirstOrDefault(m => m != null) : null);      // of an old boss he spoke when the altar was touched
             S.Persist();
         }

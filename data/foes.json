@@ -8,7 +8,8 @@
     "'skills': DD1 skill -> the DD2 skill that lends its gesture, camera and sounds.",
     "'drawn': DD2 has nothing like it: DD1's own drawing stands there and the body moves unseen and unheard;",
     "'voice': it cries out as in DD1 when it comes, strikes hard, is struck and falls; its blows keep the body's sounds;",
-    "whoever an altar of the past calls stands there as DD1 drew it anyway: 'scale', 'tint' and 'voice' are for when that fails;",
+    "'itself': DD2's figure is this very monster, so DD1's drawing never takes its place. Whom an altar of the past calls stands there",
+    "as DD1 drew it only as long as its boss has neither such a body nor a finished figure of his own (Altar.AsItWas);",
     "'life', 'harm': how much of DD1's life and damage it keeps, where DD2's heroes would find it too much (1: all of it);",
     "'back': how far behind its place such a drawing stands, in DD2's units (DD1 drew some wider than DD2's ranks);",
     "'as': DD2 has this very monster, so its own enemy is used unchanged; 'same': another name DD1's groups use for a family.",
@@ -55,7 +56,7 @@
       "hag_grab": "custode_add_herbs", "hag_tenderize": "custode_melee_2", "hag_season": "custode_add_herbs", "hag_taste": "custode_momentum" } },
     "cauldron_empty": { "body": "coven_cauldron", "scale": 1.7, "corpse": "" },
     "cauldron_full": { "body": "coven_cauldron", "scale": 1.7, "corpse": "" },
-    "brigand_cannon": { "body": "shared_pillager_artillery", "voice": true, "life": 0.88, "corpse": "", "skills": {
+    "brigand_cannon": { "body": "shared_pillager_artillery", "itself": true, "voice": true, "scale": 1.18, "life": 0.88, "corpse": "", "skills": {
       "cannon_boom": "pillager_artillery_boom", "cannon_misfire": "pillager_artillery_misfire", "cannon_summon": "pillager_artillery_loading" } },
     "brigand_fuseman": { "body": "shared_pillager_melee", "voice": true, "life": 0.6, "scale": 0.92, "tint": [1.1, 0.96, 0.8], "skills": {
       "light_fuse": "pillager_melee_low_blow", "hot_shot": "pillager_melee_wild_swing" } },

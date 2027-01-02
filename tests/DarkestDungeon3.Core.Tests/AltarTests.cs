@@ -75,6 +75,24 @@ public class AltarTests
         Assert.DoesNotContain(crawl.WakeAltar("b"), e => e.Type == CrawlEventType.Battle);
     }
 
+    /// <summary>DD2's design is how DD1's bosses look everywhere: DD1's drawings are for those who have no other look of their own.</summary>
+    [Fact]
+    public void DD1sDrawingsStandThereOnlyForABossWithoutAnyOtherLook()
+    {
+        var bodies = Dd1FoeBodies.Load(Path.GetFullPath(Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", "..", "..", "data", "foes.json")));
+        var altars = new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" }.SelectMany(ZoneBase.BossesOf).Where(boss => boss.Altar).ToList();
+        Assert.Equal(8, altars.Count);
+        foreach (var boss in altars)
+        {
+            Assert.NotNull(bodies.Of(bodies.Family(boss.Monster)));
+            Assert.False(Altar.AsItWas(boss, bodies, figure: true));
+            Assert.Equal(boss.Key != "brigand_cannon", Altar.AsItWas(boss, bodies, figure: false));      // DD2 has this cannon itself
+        }
+        Assert.False(Altar.AsItWas(null, bodies, figure: false));
+        Assert.False(Altar.AsItWas(new LairBoss("librarian", null), bodies, figure: false));
+        Assert.True(Altar.AsItWas(new LairBoss("hag", null, altar: true), null, figure: false));
+    }
+
     [Fact]
     public void WhoRunsFromHimFindsTheAltarAsItWas()
     {

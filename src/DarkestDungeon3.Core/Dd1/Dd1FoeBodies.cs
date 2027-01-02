@@ -29,6 +29,8 @@ public sealed class Dd1FoeBody
     public float Harm { get; private set; }
     /// <summary>DD2's enemy is the monster already: it is used as it is, with DD2's numbers.</summary>
     public bool AsItIs { get; private set; }
+    /// <summary>DD2's figure is this very monster, and not only one that suits it: nothing of DD1's has to take its place.</summary>
+    public bool Itself { get; private set; }
     /// <summary>DD1 skill → the DD2 skill whose gesture, camera and sounds it has.</summary>
     public IReadOnlyDictionary<string, string> Skills { get; private set; }
 
@@ -39,6 +41,7 @@ public sealed class Dd1FoeBody
         {
             Of = own ?? (string)entry["body"],
             AsItIs = own != null,
+            Itself = own != null || ((bool?)entry["itself"] ?? false),
             Drawn = (bool?)entry["drawn"] ?? false,
             Voice = (bool?)entry["voice"] ?? false,
             Back = (float?)entry["back"] ?? 0f,

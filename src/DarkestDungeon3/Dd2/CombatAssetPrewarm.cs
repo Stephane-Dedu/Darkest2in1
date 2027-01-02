@@ -121,7 +121,10 @@ internal static class CombatAssetPrewarm
             {
                 foreach (string monster in groups.Everyone(quest.Dungeon, quest.Difficulty)) Foes.Enqueue((monster, false));
                 if (old != null && expedition.Map is { } its)
-                    foreach (string monster in groups.OnMap(its, quest.Dungeon, quest.Difficulty, old.Monster)) Foes.Enqueue((monster, true));
+                {
+                    bool asItWas = DrawnFoes.AsItWas(old);
+                    foreach (string monster in groups.OnMap(its, quest.Dungeon, quest.Difficulty, old.Monster)) Foes.Enqueue((monster, asItWas));
+                }
             }
             else if (quest.Dungeon == Core.Campaign.QuestBoard.DarkestDungeon && expedition.Map is { } map && Session.Current?.Content?.Battles is { } set)
                 foreach (string monster in set.OnMap(map, quest.Dungeon, quest.Difficulty, confession != null ? null : quest.BossId)) Foes.Enqueue((monster, false));

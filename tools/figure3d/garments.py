@@ -380,6 +380,98 @@ def pillow(name, sheet_, thick, dot, soft_=.42, at=None, least=14., grid=3.2):
     return p
 
 
+def slab(name, mask, per, near, far, origin=(0., 0.), least=14., grid=7., eps=.3, faces=True, sharp=30, line=1.2, long_=150.):
+    """A board cut out of a drawing, or out of `filled` corners. mask: True inside, its rows go down; per: its dots for one unit; origin: the unit at which its first
+    dot lies (x, y; y up). near, far: where its two faces lie across, numbers or functions of (x, y). Holes stay holes. Each face has a paper of its own,
+    and so have its edges, along the cut, so that wood and iron run on over them. faces: False leaves only the edges."""
+    import cv2
+    from scipy.spatial import Delaunay
+    m = np.pad(np.asarray(mask).astype(np.uint8), 1)
+    per_ = float(per)
+    rims = []
+    for c in cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)[0]:
+        c = c[:, 0].astype(np.float32)
+        if len(c) < 3 or np.linalg.norm(np.diff(np.r_[c, c[:1]], axis=0), axis=1).sum() / per_ < least:
+            continue
+        k = cv2.approxPolyDP(c[:, None], eps * per_, True)[:, 0] / per_
+        out = []
+        for a, b in zip(k, np.roll(k, -1, 0)):                                               # long straight ones get points on the way
+            n = max(1, int(np.linalg.norm(b - a) / (grid * .86)))
+            out += [a + (b - a) * j / n for j in range(n)]
+        rims.append(np.array(out))
+    rim = np.concatenate(rims)
+    h, w = m.shape
+    deep = cv2.distanceTransform(m, cv2.DIST_L2, 5) / per_
+    look = lambda q: deep[(q[..., 1] * per_).astype(int).clip(0, h - 1), (q[..., 0] * per_).astype(int).clip(0, w - 1)]  # noqa: E731
+    gx, gy = np.meshgrid(np.arange(grid * .43, w / per_, grid), np.arange(grid * .43, h / per_, grid))
+    g = np.column_stack([gx.reshape(-1), gy.reshape(-1)])
+    P = np.concatenate([rim, g[look(g) > grid * .36]])
+    F = Delaunay(P).simplices
+    F = F[(look(np.einsum('kj,njd->nkd', np.array([[.34, .33, .33], [.6, .2, .2], [.2, .6, .2], [.2, .2, .6]]), P[F])) > .05).mean(1) > .7]
+    a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]
+    turn = (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0] > 0                  # rows go down: seen from the near side they run the other way round
+    F[turn] = F[turn][:, ::-1]
+    X, Y = P[:, 0] - 1 / per_ + origin[0], origin[1] - (P[:, 1] - 1 / per_)
+    get = lambda f: np.asarray(f(X, Y) if callable(f) else np.full(len(X), float(f)), float)  # noqa: E731
+    Zn, Zf = get(near), get(far)
+    n = len(P)
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    there = set(map(tuple, e))
+    after = {}
+    for x, y in e:
+        if (y, x) not in there:
+            after.setdefault(x, []).append(y)
+    Ps, Fs, Ss, Cs, at, chart, beside = [], [], [], [], 0, 0, 0.
+    if faces:
+        wide = X.max() - X.min() + 2.
+        beside = X.max() + wide + 2.
+        Ps += [np.column_stack([X, Y, Zn]), np.column_stack([X, Y, Zf])]
+        Ss += [np.column_stack([X, Y]), np.column_stack([X + wide, Y])]
+        Fs += [F, F[:, ::-1] + n]
+        Cs += [np.zeros(len(F), int), np.ones(len(F), int)]
+        at, chart = 2 * n, 2
+    while after:                                                                             # its edges, loop by loop, in lengths that find room on the page
+        k = next(iter(after))
+        loop = [k]
+        while loop[-1] in after:
+            q = after[loop[-1]].pop()
+            if not after[loop[-1]]:
+                del after[loop[-1]]
+            loop.append(q)
+        far_ = np.r_[0, np.cumsum(np.hypot(np.diff(X[loop]), np.diff(Y[loop])))]
+        i = 0
+        while i < len(loop) - 1:
+            j = i + 1
+            while j < len(loop) - 1 and far_[j + 1] - far_[i] < long_:
+                j += 1
+            v, t, r = np.array(loop[i:j + 1]), far_[i:j + 1], j - i + 1
+            Ps.append(np.concatenate([np.column_stack([X[v], Y[v], Zn[v]]), np.column_stack([X[v], Y[v], Zf[v]])]))
+            q = np.concatenate([np.column_stack([Zn[v], t]), np.column_stack([Zf[v], t])])
+            Ss.append(q - q.min(0) + [beside, Y.min() if faces else 0.])                     # each beside the one before it: the page of a part is no larger than it has to be
+            beside += np.ptp(q[:, 0]) + 1.5
+            o = np.arange(r - 1)
+            f = np.concatenate([np.column_stack([o + 1, o, o + r]), np.column_stack([o + 1, o + r, o + 1 + r])]) + at
+            Fs.append(f)
+            Cs.append(np.full(len(f), chart))
+            at, chart, i = at + 2 * r, chart + 1, j
+    p = Piece(name, np.concatenate(Ps), np.concatenate(Fs), np.concatenate(Ss), None, sharp, line=line)
+    p.extra['charts'] = np.concatenate(Cs)
+    return p
+
+
+def filled(corners, per=8., holes=()):
+    """Corners (y up) as the mask of a slab: mask, per, origin."""
+    import cv2
+    q = np.asarray(corners, float)
+    low, high = q.min(0) - 1, q.max(0) + 1
+    m = np.zeros(np.ceil((high - low)[::-1] * per).astype(int) + 1, np.uint8)
+    dots = lambda c: np.round((np.asarray(c, float) * [1, -1] + [-low[0], high[1]]) * per * 16).astype(np.int32)  # noqa: E731
+    cv2.fillPoly(m, [dots(q)], 1, cv2.LINE_8, 4)
+    for c in holes:
+        cv2.fillPoly(m, [dots(c)], 0, cv2.LINE_8, 4)
+    return dict(mask=m > 0, per=per, origin=(low[0], high[1]))
+
+
 def facing(out, up=(0, 1., 0)):
     """Columns: to the right of who looks at it, up, towards who looks: for a pillow or a plate that looks along `out`."""
     z = unit(np.asarray(out, float))

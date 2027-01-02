@@ -85,12 +85,19 @@ internal static class DrawnFoes
     private static bool _listens, _failed, _stumbled, _asTheyWere;
     private static bool? _witchInstalled;
 
-    /// <summary>An altar of the past calls the ones of the next fight. They come as DD1 drew them, and so does whoever they call.</summary>
+    /// <summary>Whom the altar calls to the next fight comes as DD1 drew them, and so does whoever they call.</summary>
     internal static void AsTheyWere() => _asTheyWere = true;
 
-    /// <summary>Whether DD1's own drawing stands in the fight for this foe.</summary>
+    /// <summary>Whether whom this altar calls comes as DD1 drew them (<see cref="Core.Expedition.Altar.AsItWas"/>).</summary>
+    internal static bool AsItWas(LairBoss boss) => boss != null && Core.Expedition.Altar.AsItWas(boss, Session.Current?.FoeBodies, BossFigure.Stands(boss.Monster));
+
+    /// <summary>Whether DD1's own drawing or a figure of its own stands in the fight for this foe, and not the body DD2 lends it.</summary>
     /// <remarks>A boss whose figure is finished stands in every fight: DD2's painting is how they look everywhere (the owner, 31 December 2026).</remarks>
     internal static bool Stands(Dd1Foe foe) => foe != null && Stands(foe.Family, foe.Body, _asTheyWere);
+
+    /// <summary>The same for one of DD1's monsters that is not there yet.</summary>
+    internal static bool Stands(string monster, bool asItWas) =>
+        Dd1FoeClasses.Body(monster) is { } body && Stands(Core.Expedition.Dd1Bestiary.Split(monster).Family, body, asItWas);
 
     private static bool Stands(string family, Dd1FoeBody body, bool asItWas) => !_failed && (body.Drawn || asItWas || BossFigure.Stands(family) ||
         family == WitchModel.Family && (_witchInstalled ??= WitchModel.Installed(Plugin.HeroModelPath?.Value)));
@@ -543,7 +550,7 @@ internal static class DrawnFoes
     private static void Draw(One one, Camera camera, int layer)
     {
         if (one.Actor != null && (!one.Falls || one.Rests)) one.Feet = one.Actor.transform.position;
-        float age = one.Age, lit = _asTheyWere ? Dd1FoeLooks.Lit * ByTheAltar : one.Boss is { HasBones: true } ? ByTheAltar : 1f;     // measured beside DD2's heroes in all four regions: a finished figure wants the same everywhere
+        float age = one.Age, lit = Dd1FoeLooks.Lit * (_asTheyWere || one.Boss is { HasBones: true } ? ByTheAltar : 1f);     // measured beside DD2's heroes in all four regions: a finished figure wants the same everywhere
         if (one.Flies && !one.Falls && age > CrySeconds + FlightSeconds + 3f) one.Flies = false;      // DD2 has kept it: it is back
         if (!one.Falls && !one.Flies && !one.Loop && age > Over(one)) Show(one, "combat", loop: true);
         if (one.Flies && age > CrySeconds + FlightSeconds) return;
