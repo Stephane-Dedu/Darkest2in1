@@ -1,0 +1,7 @@
+{
+  "model": "drowned_captain.gltf", "tall": 3.71, "size": 0.89, "turn": 55, "back": 0.35, "idle": "drowned_captain_idle", "death": "drowned_captain_death", "falls": 2.9,
+  "hurt": { "clip": "drowned_captain_hurt", "wind": 0, "hit": 0.1, "hold": 0.62 },
+  "deeds": { "attack_hook": { "clip": "drowned_captain_hook", "wind": 0.56, "hit": 0.64, "hold": 1.35 },
+              "attack_shout": { "clip": "drowned_captain_shout", "wind": 0.56, "hit": 0.64, "hold": 1.5 },
+              "attack_drink": { "clip": "drowned_captain_drink", "wind": 0.6, "hit": 0.64, "hold": 1.35 } }
+}

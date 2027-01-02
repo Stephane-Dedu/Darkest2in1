@@ -28,6 +28,7 @@ internal sealed class SpeedReport : MonoBehaviour
     private string _activity, _earlier;
     private float _since, _savedAt;
     private int _collections;
+    private static int _remade;
     /// <summary>What was left in the scripts' memory straight after its first clean-up and after the last one, in megabytes. In between it only fills: that figure says little.</summary>
     private long _keptFirst, _keptLast;
     private bool _switched = true, _timesGpu;
@@ -53,6 +54,7 @@ internal sealed class SpeedReport : MonoBehaviour
     {
         const string Made = "Reallocated ";
         if (!text.StartsWith("RTHandleAccessWrapper", StringComparison.Ordinal) || text.IndexOf(Made, StringComparison.Ordinal) is not (>= 0 and var at)) return;
+        _remade++;
         string name = text.Substring(at + Made.Length);
         int end = name.IndexOfAny(new[] { ' ', '!' });
         FrameTally.Note("Unity made a picture anew, " + (end > 0 ? name.Substring(0, end) : name));
@@ -73,12 +75,13 @@ internal sealed class SpeedReport : MonoBehaviour
         if (_activity != null && !_switched)
         {
             if (!_times.TryGetValue(_activity, out var times)) _times[_activity] = times = new FrameTimes();
-            times.Add(took, FrameParts.Waited(times), cleanups);
+            times.Add(took, FrameParts.Waited(times), cleanups, _remade);
             FrameTally.Into(times);
             if (_timesGpu && FrameTimingManager.GetLatestTimings(1, _gpu) > 0 && _gpu[0].gpuFrameTime > 0)
                 times.Spent("graphics card", _gpu[0].gpuFrameTime);
             if (took >= Hitch * 1000) Remember(took);
         }
+        _remade = 0;
         string now = Application.isFocused ? Activity() : null;
         if (now != _activity || _switched)
         {

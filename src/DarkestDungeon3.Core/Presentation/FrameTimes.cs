@@ -14,18 +14,20 @@ public sealed class FrameTimes
     private readonly Dictionary<string, double> _parts = new();
     private readonly Dictionary<string, int> _slow = new();
     private double _total, _waiting, _worst;
-    private int _cleanups;
+    private int _cleanups, _remade;
 
     public int Frames { get; private set; }
 
-    /// <summary>One frame: how long it took, how much of that only waited for the screen, the memory clean-ups in it.</summary>
-    public void Add(double milliseconds, double waiting, int cleanups)
+    /// <summary>One frame: how long it took, how much of that only waited for the screen, the memory clean-ups in it, and how many of the
+    /// pictures cameras draw on were made anew.</summary>
+    public void Add(double milliseconds, double waiting, int cleanups, int remade = 0)
     {
         Frames++;
         _total += milliseconds;
         _waiting += waiting;
         _worst = Math.Max(_worst, milliseconds);
         _cleanups += cleanups;
+        _remade += remade;
         _counts[Math.Max(0, Math.Min(_counts.Length - 1, (int)(milliseconds / Step)))]++;
     }
 
@@ -61,6 +63,7 @@ public sealed class FrameTimes
         double each = _total / Frames;
         string told = FormattableString.Invariant(
             $"{activity}: {Frames} frames, {each:0.0} ms each ({1000 / Math.Max(each, .001):0} a second), {_waiting / Frames:0.0} of it waiting for the screen; one in a hundred over {Under(.99):0}, worst {_worst:0}; {_cleanups} memory clean-ups");
+        if (_remade > 0) told += FormattableString.Invariant($", {_remade} camera pictures made anew");
         var parts = _parts.Select(p => (p.Key, Each: p.Value / Frames)).Where(p => p.Each >= .05)
             .OrderByDescending(p => p.Each).ThenBy(p => p.Key, StringComparer.Ordinal).Take(12)
             .Select(p => p.Key + " " + p.Each.ToString("0.0#", CultureInfo.InvariantCulture)).ToList();

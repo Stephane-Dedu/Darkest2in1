@@ -76,8 +76,11 @@ internal static class HiddenWorld
             if (baseCamera == null) return true;
             if (baseCamera.targetTexture != null || !Covered)
             {
-                Drawn.Add(NameOf(baseCamera));
+                string name = NameOf(baseCamera);
+                Drawn.Add(name);
                 __state = CameraSteps.Begin();
+                if (name.StartsWith("DD3", StringComparison.Ordinal)) CameraSets.Lend(baseCamera);
+                else CameraSets.GiveBack();
                 return true;
             }
             Spared.Add(NameOf(baseCamera));
@@ -89,6 +92,7 @@ internal static class HiddenWorld
         private static void Postfix(Camera baseCamera, long __state)
         {
             if (__state == 0) return;
+            CameraSets.GiveBack();
             long took = Stopwatch.GetTimestamp() - __state;
             FrameTally.Add(NameOf(baseCamera), took);
             if (took >= Stopwatch.Frequency / 50) CameraSteps.Tell();

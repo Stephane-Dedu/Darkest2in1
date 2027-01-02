@@ -30,6 +30,16 @@ public sealed class FrameTimesTests
     }
 
     [Fact]
+    public void TellsHowManyPicturesOfCamerasWereMadeAnew()
+    {
+        var times = new FrameTimes();
+        times.Add(8, 1, 0, 6);
+        times.Add(8, 1, 1);
+        times.Add(8, 1, 0, 3);
+        Assert.Equal("dd2_city, fight: 3 frames, 8.0 ms each (125 a second), 1.0 of it waiting for the screen; one in a hundred over 8, worst 8; 1 memory clean-ups, 9 camera pictures made anew", times.Tell("dd2_city, fight"));
+    }
+
+    [Fact]
     public void KeepsTheLastSessionsNewestLast()
     {
         string file = null;
