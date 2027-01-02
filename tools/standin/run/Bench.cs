@@ -63,7 +63,7 @@ namespace Run
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
             else if (what == "levels") Levels(a.Skip(1).ToArray());
             else if (what == "kits") Kits(a.Skip(1).ToArray());
-            else if (what == "comfort") Comforts();
+            else if (what == "comfort") Comforts(); else if (what == "dress") Dresses();
             else if (what == "mission") Missions(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), a.Length > 5 ? int.Parse(a[5]) : 1, a.Length > 6 ? int.Parse(a[6]) : 0);
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
             Say("done", watch);
@@ -644,6 +644,20 @@ namespace Run
                 var giver = Hero("jester", gives); var taker = Hero("leper", takes);
                 float sum = Assets.Code.Effect.EffectCalculation.GetStressHeal(giver, taker, new Assets.Code.Effect.EffectInstance(calm, Assets.Code.Source.SourceType.COMBAT, calm.m_Id, giver, taker, 0f, 1f, false, false, false, false, false));
                 Console.WriteLine($"bench: the giver wears {gives ?? "nothing"}, who takes it {takes ?? "nothing"}: {sum * 10:0.#} stress less");
+            }
+        }
+
+        /// <summary>A hurt hero changes trinkets on the road (Dd2Heroes.Dress): what DD2 reckons of them then.</summary>
+        private static void Dresses()
+        {
+            Troupe.Hosting = true;
+            var hero = LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor("man_at_arms"));
+            var record = new DarkestDungeon3.Core.Campaign.HeroRecord { Id = "m", Name = "Barristan", ClassId = "man_at_arms" };
+            Dd1Stress.Bind(hero, record, null); hero.m_Hp = hero.GetHpMax(true, true) * .5f;
+            foreach (var worn in new[] { new string[0], new[] { "trinket_tiered_hale_draught_minor" }, new[] { "trinket_tiered_hale_draught_minor", "dd3_dd1_speed_stone" }, new[] { null, "dd3_dd1_speed_stone" }, new string[0] })
+            {
+                record.Trinkets = worn.ToList(); Dd2Heroes.Dress(record, hero);
+                Console.WriteLine($"bench: wears {string.Join(" and ", hero.GetTrinketInventory().GetItemIds().DefaultIfEmpty("nothing"))}: life {hero.HpRaw:0.##} of {hero.CurrentHpMax:0.##}, speed {hero.GetClampedStatValue(Assets.Code.Actor.ActorStatType.SPEED):0.##}, crit {hero.GetClampedStatValue(Assets.Code.Actor.ActorStatType.CRIT_CHANCE) * 100:0.#} %");
             }
         }
 

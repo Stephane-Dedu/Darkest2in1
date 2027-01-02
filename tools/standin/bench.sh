@@ -5,7 +5,7 @@
 # at the start of every method it patches (switches/Switches.cs): the first run writes down which those are.
 set -e; mkdir -p /home/user/sim/bench; ln -sfn "$(readlink -f /home/user/sim/lib/data)" /home/user/sim/bench/data
 cd /home/user/sim; R=/home/user/refs; P=${P:-/home/user/darkest2in1/src/DarkestDungeon3/bin/Release/net472}; H=fetchharmony/bin/Release/net8.0
-export KEEP=Assets_Code_Actor_ActorInstance,Assets_Code_Combat_CombatBhv,DarkestDungeon3_Dd2_Dd2Api::Actor,DarkestDungeon3_Dd2_SoulsHeroClasses,DarkestDungeon3_Dd2_HeroSkills,DarkestDungeon3_Dd2_Dd1FoeClasses,HarmonyLib_Harmony,HarmonyLib_PatchClassProcessor
+export KEEP=Assets_Code_Actor_ActorInstance,Assets_Code_Combat_CombatBhv,DarkestDungeon3_Dd2_Dd2Api::Actor,DarkestDungeon3_Dd2_Dd2Heroes::Dress,DarkestDungeon3_Dd2_SoulsHeroClasses,DarkestDungeon3_Dd2_HeroSkills,DarkestDungeon3_Dd2_Dd1FoeClasses,DarkestDungeon3_Dd2_Dd1Stress,HarmonyLib_Harmony,HarmonyLib_PatchClassProcessor
 join(){ dotnet patch/bin/Release/net8.0/patch.dll wire native/bin/Release/net8.0/SimNative.dll,game/bin/Release/net8.0/SimGame.dll bench $R/managed "$@" extra $P/DarkestDungeon3.dll $P/DarkestDungeon3.Core.dll > /tmp/wire-bench.txt; head -1 /tmp/wire-bench.txt; }
 if [ -f $H/0Harmony.dll ]; then
   export KEEP=$KEEP,HarmonyLib_AccessTools   # the mod's own looks for something at its start that .NET 8 has no more

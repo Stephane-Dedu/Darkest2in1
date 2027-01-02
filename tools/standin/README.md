@@ -59,7 +59,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - an altar of the past: `boss=necromancer zone=dd2_city go stand=boss camefrom foes=necromancer_A wait=9 use=hand film=6` (touched, opened, fought; `camefrom`: the
   party has a hall to run into), `flee`, `quit[=where]` (to the menu and back at once), `lut=name` (what DD2's colour table makes of every colour, for `tools/artkit/grade.py`).
   What waits for a camera's picture, as the altar does, needs `film` or `live`: with `wait` no camera runs
-- a hero at work: `live[=0]` (the cameras run during clicks and steps, as in the game), `bag=holy_water:2,torch` (what the party carries besides),
+- a hero at work: `live[=0]` (the cameras run during clicks and steps, as in the game), `bag=holy_water:2,torch,trinket:dd3_dd1_speed_stone` (what the party carries besides),
   `hands=hand|<item>|clear|shovel|disarm` (the page's own way of doing it, with the close-up), `gesture=<animator state>` (everybody on the road)
 - places: `look=<part of a room's or hall's file name>[,*]` (the party stands there now, `*` turned round), `nogate`, `raw=name` (the place's own picture,
   without party and pages), `loading[=0]` (the loading page over everything)
@@ -91,6 +91,10 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   sends it straight to the goal, `TRACE=1` prints its way. Ten seconds a week; no more
   than two at once (memory). Its estates are never the same twice: keep the log of a run that stopped.
 
+- does every button get its click? `reach[=name]` (`run/Reach.cs`) tries five points of every button of the page that is open and says who else would take the press
+  (`TELL=1`: lists them all). Slow with `live`; the quest map wants `live film=1.2 live=0` first.
+- playing by hand, the short way: `hand.sh start <orders…>`, `hand.sh do <orders…>`, `hand.sh end`; `FROM=<folder with saved estates>` before the start takes up an earlier run
+  (then `resume`), `sheet.py` puts its pictures side by side. In a hall one walks with `hold=1 … hold=0`, as with the mouse held down; `drag=` with a fifth number keeps the button down until the next `click=`.
 - playing by hand: `listen=<file>` takes the next orders from that file, line by line as somebody writes them, until `end`: look at a picture,
   then decide, as a player does. `auto=fight|curio|trap|spoils|hunger|camp|room|complete|end` lets the pretend player lead on until then, `resume` opens the estate that
   lies in the save folder (`home` starts a new one), `harm=<x>` says how hard the pretended fights are. 3D things need `live` before a click and `live=0` after it.
@@ -113,7 +117,7 @@ hold: here all of them do, also those `patches.sh` cannot try.
 - `./fights.sh tell <level> <seed> "<monsters>" ...`: these groups turn by turn (`tell 1 3 "maggot_A maggot_A cultist_witch_A"`).
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
   `bench=traits[,n]`: fights of heroes with each affliction and virtue; `bench=kits[,class…]`: a player clicks through every hero's skills; `bench=levels[,class…]`: every skill at each of the Guild's levels, and whether
-  the town, the fight and DD2's own sums say the same; `bench=comfort`: what DD1's trinkets for stress healing make of ten points. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
+  the town, the fight and DD2's own sums say the same; `bench=comfort`: what DD1's trinkets for stress healing make of ten points. `bench=dress`: life and speed of a hurt hero who changes trinkets on the road. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=mission,<region>,<level>,<fights>,<parties>,<seed>[,<camps>]`: whole missions. The same four heroes go from fight to fight with the
   life and stress they have left, a third of the fights against DD2's own groups; food, hunger, a camp's rest and three stress a fight in between. The last line says how many parties
   came back and how much life and stress they brought to each fight. `SKILLS=2 WEAR=dd3_dd1_snake_oil,dd3_dd1_warriors_bracer` before it: heroes a player would send at level 3 (4 and better trinkets

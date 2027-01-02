@@ -86,6 +86,17 @@ internal static class Dd2Heroes
                     actor.QuirkContainer.Add(q, SourceType.ROSTER, "dd3", 0u);
         }
 
+        Wear(hero, actor);
+        ApplyEquipment(hero, actor, fillHealth: condition == null);
+        HeroSkills.Apply(hero, actor);
+        HeroPathExpedition.Restore(actor, condition?.MonarchOath);
+        if (condition != null) ExpeditionActorRestore.Apply(actor, condition);
+        else Dd1Stress.Raw(actor,hero.Stress);
+        Dd1Stress.CompleteRestore(actor);
+    }
+
+    private static void Wear(HeroRecord hero, ActorInstance actor)
+    {
         var trinkets = actor.GetTrinketInventory();
         var items = SingletonMonoBehaviour<Library<string, ItemDefinition>>.Instance;
         // A new actor may spawn with trinkets of its own (DD2's hired Bounty Hunter); the record says what is worn.
@@ -97,13 +108,17 @@ internal static class Dd2Heroes
                 if (items.TryGetLibraryElement(id, out var t))
                     trinkets.AddItems(t, 1, false);
             }
+    }
 
-        ApplyEquipment(hero, actor, fillHealth: condition == null);
-        HeroSkills.Apply(hero, actor);
-        HeroPathExpedition.Restore(actor, condition?.MonarchOath);
-        if (condition != null) ExpeditionActorRestore.Apply(actor, condition);
-        else Dd1Stress.Raw(actor,hero.Stress);
-        Dd1Stress.CompleteRestore(actor);
+    /// <summary>A hero of the party has changed trinkets on the way. DD2 reckons their strength anew once all pieces are in place: with every
+    /// single one it would round the life they have once more.</summary>
+    public static void Dress(HeroRecord hero, ActorInstance actor)
+    {
+        if (actor == null) return;
+        actor.PauseRefreshStats();
+        try { Wear(hero, actor); }
+        finally { actor.UnpauseRefreshStats(refreshStats: true); }
+        Plugin.Log.LogInfo($"[party] {hero.Name} wears {string.Join(" and ", hero.WornTrinkets.DefaultIfEmpty("no trinket"))}; hp {actor.HpRaw}/{actor.CurrentHpMax}");
     }
 
     // DD1's Blacksmith ranks as DD2's own permanent buffs, distinct ids stacked per rank (the same id doesn't stack).

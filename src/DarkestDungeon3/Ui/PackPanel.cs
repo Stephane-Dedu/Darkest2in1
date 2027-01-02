@@ -1,4 +1,6 @@
 using System;
+using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
@@ -32,7 +34,8 @@ internal sealed class PackPanel
             var r = Cell(i);
             int slot = i + _page * Inventory.Slots;
             var stack = stacks.Find(st => st.Slot == slot);
-            if (Drag.Hovering<PackStack>(r)) Gui.Fill(new Rect(r.x, r.yMax + 2, r.width, 4), Gui.Gold);
+            if (Drag.Hovering<PackStack>(r) || Drag.Hovering<TrinketDrag>(r)) Gui.Fill(new Rect(r.x, r.yMax + 2, r.width, 4), Gui.Gold);
+            if (Drag.Drop<TrinketDrag>(r, out var off)) { PartyPanel.Tell(D.TakeOffTrinket(off.FromHero, off.FromSlot, slot)); continue; }
             if (Drag.Drop<PackStack>(r, out var moved) && moved.Pack == exp.Pack) { exp.Pack.Move(moved.Slot, slot); continue; }
             if (stack == null) continue;
             string key = stack.Key;
@@ -59,6 +62,8 @@ internal sealed class PackPanel
     private static string Hint(Crawl crawl, string key, RoadScrolls scrolls)
     {
         if (key.StartsWith("quest_item+", StringComparison.Ordinal)) return null;
+        if (TrinketEquipment.Packed(key) is { } trinket && D.MayChangeTrinkets)
+            return (Fits(trinket, S.Save.Estate.Hero(D.SelectedHeroId)) is { } name ? $"Click for {name} to wear it, or drag it onto another" : "Drag it onto a hero to wear it") + "\nShift+click to drop it";
         bool supply = S.Content.Items.Get(key)?.Type is "supply" or "provision";
         if (supply && scrolls.CurioOpenHere(crawl))
             return "Right-click to use it here, or drag it into the slot";
@@ -69,15 +74,41 @@ internal sealed class PackPanel
         return use == null ? "Shift+click to drop one" : use + "\nShift+click to drop one";
     }
 
-    /// <summary>A supply dropped on a hero: select them and use it on them.</summary>
+    /// <summary>A supply or a trinket dropped on a hero: select them, and it is for them.</summary>
     public static void UseItemOn(string heroId, string key, Crawl crawl)
     {
         D.SelectedHeroId = heroId;
         UseItem(key, crawl);
     }
 
+    /// <summary>A trinket one hero wore, dropped on another.</summary>
+    public static void Give(TrinketDrag worn, string heroId)
+    {
+        D.SelectedHeroId = heroId;
+        if (worn.FromHero != heroId && FreeSlot(heroId) is var slot && slot >= 0) PartyPanel.Tell(D.PassTrinket(worn.FromHero, worn.FromSlot, heroId, slot));
+    }
+
+    /// <summary>The hero's name, if a click puts the trinket on them.</summary>
+    private static string Fits(string trinket, HeroRecord hero) =>
+        hero != null && TrinketEquipment.FreeSlot(hero) is var slot && slot >= 0 && TrinketEquipment.PackRefusal(S.Catalog, D.Expedition.Pack, trinket, hero, slot) == null ? hero.Name : null;
+
+    /// <summary>Where the hero has room for another trinket. Without any, says so.</summary>
+    private static int FreeSlot(string heroId)
+    {
+        if (S.Save.Estate.Hero(heroId) is not { } hero) return -1;
+        int slot = TrinketEquipment.FreeSlot(hero);
+        if (slot < 0) Gui.Announce($"{hero.Name} wears two already. Drag it onto the one to change.");
+        return slot;
+    }
+
     private static void UseItem(string key, Crawl crawl)
     {
+        if (TrinketEquipment.Packed(key) is { } trinket)
+        {
+            if (D.MayChangeTrinkets && FreeSlot(D.SelectedHeroId) is var slot && slot >= 0)
+                PartyPanel.Tell(D.WearTrinket(D.SelectedHeroId, trinket, D.Expedition.Pack.Layout.IndexOf(key), slot));
+            return;
+        }
         string done = D.UseSupply(D.SelectedHeroId, key);
         if (done != null) { Gui.Announce(done); return; }
         if (key == Supply.Food && crawl.IsFull(D.SelectedHeroId)) { Gui.Announce("This hero is full."); return; }

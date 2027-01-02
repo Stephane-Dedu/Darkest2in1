@@ -111,7 +111,7 @@ namespace Run
                 if (file.Contains("/kingdom/")) continue; bool instead = file.Contains("/expedition/"); string id = null, word = null; var lines = new System.Text.StringBuilder();
                 foreach (var line in File.ReadLines(file))
                 {
-                    if (line.StartsWith("element_start,", StringComparison.Ordinal)) { var p = line.Split(','); (id, word) = (p[1].Trim(), p[2].Trim()); lines.Clear(); }
+                    if (line.StartsWith("element_start,", StringComparison.Ordinal)) { var p = line.Split(','); (id, word) = (p[1].Trim(), p[2].Trim()); if (word == "ActorDataExternalBuffs") word = "DataExternalBuffs"; lines.Clear(); } // what trinkets, quirks, the torch and the heroes themselves bring is written under an older name
                     else if (line.StartsWith("element_end", StringComparison.Ordinal)) { if (id != null) { if (!all.TryGetValue(word, out var of)) all[word] = of = new(); if (instead) of.RemoveAll(t => t.Item1 == id); of.Add((id, lines.ToString())); } id = null; }
                     else if (id != null) lines.Append(line.TrimEnd(',', ' ', '\r')).Append('\n');
                 }

@@ -2,7 +2,7 @@ using System; using System.Collections; using System.Collections.Generic; using 
 namespace Sim
 {
     /// <summary>A hero of the pretended run: what the mod reads from the game's own actor.</summary>
-    public class Hero { public uint guid; public string cls, name; public float hp, hpMax = 30, stress, stressMax = 10; public bool dead; public ActorInstance actor; public string mode; public List<string> skills = new(), quirks = new(), trinkets = new(); }
+    public class Hero { public uint guid; public string cls, name; public float hp, hpMax = 30, stress, stressMax = 20; public bool dead; public ActorInstance actor; public string mode; public List<string> skills = new(), quirks = new(), trinkets = new(); }
     public static class Troupe
     {
         public static readonly Dictionary<uint, Hero> All = new(); public static readonly List<uint> Party = new(); static readonly ConditionalWeakTable<ActorInstance, Hero> of = new(); static uint next = 100; public static float Torch = 100; public static bool Driving, Hosting; public static readonly Dictionary<string, int> Health = new() { ["highwayman"] = 32, ["man_at_arms"] = 44, ["plague_doctor"] = 28, ["vestal"] = 31, ["hellion"] = 38, ["leper"] = 48, ["grave_robber"] = 28, ["occultist"] = 27, ["jester"] = 28, ["runaway"] = 30, ["flagellant"] = 34, ["bounty_hunter"] = 38, ["crusader"] = 42, ["duelist"] = 30, ["abomination"] = 33, ["shieldbreaker"] = 32 };
@@ -82,6 +82,7 @@ namespace N
         {
             var map = new Dictionary<string, uint>(); Troupe.Party.Clear(); foreach (var h in heroes) { ExpeditionHeroState c = null; states?.TryGetValue(h.Id, out c); if (c?.Outcome?.Died == true) continue; var a = Troupe.Make(h.ClassId, h.Name); a.stress = h.Stress; a.quirks.AddRange(h.Quirks); a.skills.AddRange(DarkestDungeon3.Dd2.HeroSkills.Loadout(h)); a.trinkets.AddRange(h.WornTrinkets); if (c != null) { a.hpMax = c.HpMax > 0 ? c.HpMax : a.hpMax; a.hp = c.Hp; a.stress = c.Stress; } try { Dd1Stress.Bind(a.actor, h, c?.Resolve ?? h.Resolve); } catch (Exception e) { Missing.Hit("resolve state: " + e.Message); } Troupe.Party.Add(a.guid); map[h.Id] = a.guid; Plugin.Log.LogInfo($"[party] {h.Name} ({h.ClassId}) → actor {a.guid}, hp {a.hp}/{a.hpMax}, stress {a.stress}/{a.stressMax}"); } return map;
         }
+        public static void Dress(HeroRecord h, ActorInstance a) { var t = Troupe.Of(a); t.trinkets.Clear(); t.trinkets.AddRange(h.WornTrinkets); Plugin.Log.LogInfo($"[party] {h.Name} wears {string.Join(" and ", h.WornTrinkets.DefaultIfEmpty("no trinket"))}"); }
         static HeroOutcome End(HeroRecord h, Hero a) => new() { HeroId = h.Id, Died = a == null || a.dead, CauseOfDeath = a is { dead: false } ? null : "fell in the dungeon", Stress = a?.stress ?? h.Stress, Quirks = a?.quirks.ToList(), Trinkets = a?.trinkets.ToList(), Resolve = a == null ? null : Dd1Stress.Capture(a.actor) };
         public static HeroOutcome ReadBack(HeroRecord h, uint g) => End(h, Troupe.Get(g)); public static bool TryCapture(HeroRecord h, uint g, ExpeditionHeroState before, out ExpeditionHeroState s) { var a = Troupe.Get(g); s = null; if (a == null) return false; s = new ExpeditionHeroState { Hp = a.dead ? 0 : a.hp, HpMax = a.hpMax, Stress = a.stress, Resolve = Dd1Stress.Capture(a.actor), Outcome = End(h, a) }; return true; }
     }
@@ -90,10 +91,26 @@ namespace N
         // the library of states (death's door and so on) is not loaded here: a hero only has health and stress
         public static void ApplyHealthHeal(ActorInstance a, float heal, bool crit, Assets.Code.Source.SourceType s, bool shown) { var h = H(a); h.hp = Math.Min(h.hpMax, h.hp + heal); }
         public static void ApplyHealthDamage(ActorInstance a, float damage, bool crit, bool riposte, ActorInstance by, Assets.Code.Actor.DeathType d, Assets.Code.Source.SourceType s, string id, bool shown) { var h = H(a); if (h.hp <= 0 && damage > 0) h.dead = true; h.hp = Math.Max(0, h.hp - damage); }
-        public static void ApplyStressDamage(ActorInstance a, float damage, bool resist, Assets.Code.Source.SourceType s, string id, uint by) { var h = H(a); h.stress = Math.Min(h.stressMax, h.stress + damage); }
-        public static void ApplyStressHeal(ActorInstance a, float heal, Assets.Code.Source.SourceType s) { var h = H(a); h.stress = Math.Max(0, h.stress - heal); }
+        // What the mod puts around these two in the real game: what a hero's affliction and the quest's level make of a strain, and the test of their resolve.
+        public static void ApplyStressDamage(ActorInstance a, float damage, bool resist, Assets.Code.Source.SourceType s, string id, uint by) { var h = H(a); if (Dd1Stress.Owns(a)) damage = (float)Math.Round(damage * DarkestDungeon3_Dd2_Dd1Stress.StressModifier(a) * 10, MidpointRounding.AwayFromZero) / 10; h.stress = Math.Min(h.stressMax, h.stress + damage); Felt(a); }
+        public static void ApplyStressHeal(ActorInstance a, float heal, Assets.Code.Source.SourceType s) { var h = H(a); h.stress = Math.Max(0, h.stress - heal); Felt(a); }
+        static void Felt(ActorInstance a) { try { Dd1Stress.Changed(a); } catch (Exception e) { Missing.Hit("the test of a hero's resolve: " + e.GetType().Name + " " + e.Message); } }
+        public static void Kill(ActorInstance a, Assets.Code.Actor.DeathType d, Assets.Code.Source.SourceType s, string id, float at, uint by) { var h = H(a); h.hp = 0; h.dead = true; }
         static Hero H(ActorInstance a) => Troupe.Of(a) ?? throw new Exception("an actor of the game itself"); public static uint get_ActorGuid(ActorInstance a) => H(a).guid; public static float get_HpRaw(ActorInstance a) => H(a).hp; public static float get_HpRounded(ActorInstance a) => Mathf.CeilToInt(H(a).hp); public static float get_CurrentHpMax(ActorInstance a) => H(a).hpMax; public static float get_Stress(ActorInstance a) => H(a).stress; public static float get_StressMax(ActorInstance a) => H(a).stressMax; public static bool get_IsLiving(ActorInstance a) => !H(a).dead; public static string get_ActorDataId(ActorInstance a) => H(a).cls; public static string get_ActorName(ActorInstance a) => H(a).name; static readonly Dictionary<string, Assets.Code.Skill.SkillInstance> skillOf = new(); public static Assets.Code.Skill.SkillInstance GetCombatSkillInstance(ActorInstance a, string id) => skillOf.TryGetValue(id, out var s) ? s : skillOf[id] = (Assets.Code.Skill.SkillInstance)RuntimeHelpers.GetUninitializedObject(typeof(Assets.Code.Skill.SkillInstance)); public static string GetCombatBaseSkillId(ActorInstance a, Assets.Code.Skill.SkillInstance s) => skillOf.First(x => ReferenceEquals(x.Value, s)).Key; public static IReadOnlyList<string> GetEquippedCombatSkillIds(ActorInstance a) => H(a).skills; public static IReadOnlyList<string> GetEquippedCombatSkillIds(ActorInstance a, Predicate<Assets.Code.Skill.SkillInstance> ok, bool a1, bool a2, bool a3, bool a4, bool a5, bool a6) => H(a).skills;
         static float Stat(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => t == Assets.Code.Actor.ActorStatType.CRIT_CHANCE ? .05f : t == Assets.Code.Actor.ActorStatType.SPEED ? 3 : t == Assets.Code.Actor.ActorStatType.RESISTANCE ? sub == "death" ? .75f : .2f : t == Assets.Code.Actor.ActorStatType.HEALTH_DAMAGE_DEALT_PERCENT || t == Assets.Code.Actor.ActorStatType.HEALTH_DAMAGE_RECEIVED_PERCENT ? 1 : 0; public static float GetClampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t) => Stat(a, t, null); public static float GetClampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => Stat(a, t, sub); public static float GetUnclampedStatValue(ActorInstance a, Assets.Code.Actor.ActorStatType t, string sub) => Stat(a, t, sub); public static bool GetIsStatusActive(ActorInstance a, Assets.Code.Actor.ActorStatusType t) => false;
+    }
+    /// <summary>A hero of the walking stand-in has neither buffs nor tokens: what an affliction does to their numbers is left out. Their stress, its test and the moment that follows are the mod's.</summary>
+    public static class DarkestDungeon3_Dd2_Dd1Stress
+    {
+        public static void Raw(ActorInstance a, float units) { if (Troupe.Of(a) is { } h) h.stress = Mathf.Clamp(units, 0, h.stressMax); }
+        public static void RestoreEffects(ActorInstance a) { }
+        public static float StressModifier(ActorInstance a)
+        {
+            var session = DarkestDungeon3.Runtime.Session.Current; var x = DarkestDungeon3.Runtime.Driver.Instance?.Expedition; var h = Troupe.Of(a);
+            var hero = h == null ? null : session?.Save.Estate.Roster.FirstOrDefault(r => x?.Party.Contains(r.Id) == true && Dd2Api.Actor(DarkestDungeon3.Runtime.Driver.Instance.Party?.Guid(r.Id) ?? 0) == a);
+            float burden = hero == null || x?.Quest == null ? 0 : session.ResolveRules.Burden(session.Campaign.LevelOf(hero), x.Quest.Difficulty);
+            return Math.Max(0, 1 + Dd1Stress.TraitBuffs(a).Where(b => b.Stat == "stress_dmg_received_percent").Sum(b => b.Amount)) * (1 + burden);
+        }
     }
     public static class DarkestDungeon3_Dd2_Dd2Party
     {

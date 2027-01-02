@@ -183,7 +183,7 @@ namespace Run
                     case "loading": { var was = UnityEngine.Object.FindObjectOfType<LoadingOver>(); if (v == "0") { if (was != null) UnityEngine.Object.Destroy(was.gameObject); } else if (was == null) new GameObject("loading over").AddComponent<LoadingOver>(); break; }
                     case "nogate": foreach (var name in new[] { "_gateMeshes", "_postMeshes", "_boardMeshes" }) ((System.Collections.IList)typeof(ExpeditionViewStage).GetField(name, (System.Reflection.BindingFlags)60).GetValue(ExpeditionViewStage.Instance)).Clear(); break;   // the places without their gates
                     // bag=holy_water:2,torch: what the party carries besides
-                    case "bag": foreach (var w in a) { var q = w.Split(':'); D.Expedition.Pack.Add(q[0], q.Length > 1 ? I(q[1]) : 1); } break;
+                    case "bag": foreach (var w in a) { int at = w.LastIndexOf(':'); bool many = at > 0 && int.TryParse(w.Substring(at + 1), out _); D.Expedition.Pack.Add(many ? w.Substring(0, at) : w, many ? I(w.Substring(at + 1)) : 1); } break;
                     // hands=hand|<item>|clear|shovel|disarm: the page's own way of doing it, with the camera on the hero
                     case "hands":
                     {

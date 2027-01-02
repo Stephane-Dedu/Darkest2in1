@@ -285,8 +285,9 @@ internal sealed partial class CrawlUi : IHands
 
             var hit = new Rect(x - 80, feet - 240, 160, 290);
             if (RightClicked(hit)) _sheetHeroId = id;   // DD1: right-click a hero for their sheet
-            if (Drag.Hovering<PackStack>(hit)) Gui.Fill(new Rect(x - 60, feet + 40, 120, 4), Gui.Gold);
+            if (Drag.Hovering<PackStack>(hit) || Drag.Hovering<TrinketDrag>(hit)) Gui.Fill(new Rect(x - 60, feet + 40, 120, 4), Gui.Gold);
             if (Drag.Drop<PackStack>(hit, out var supply)) PackPanel.UseItemOn(id, supply.Key, D.Crawl);
+            if (Drag.Drop<TrinketDrag>(hit, out var worn)) PackPanel.Give(worn, id);
             if (aim && hit.Contains(Event.current.mousePosition))
                 Gui.Fill(new Rect(x - 60f, feet + 40f, 120f, 4f), new Color(0.35f, 0.85f, 0.2f));
             if (Gui.Hotspot(hit))

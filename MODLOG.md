@@ -14595,3 +14595,18 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - New in the log: who is still missing, a region's new level, and what the party brought home in one paler line instead of one entry for each kind of thing. The heroes who only rested share one entry, and so do an old raid's lines that name nobody.
 - `chronicle=<an estate's file>` on the stand-in shows that estate's log and week.
 - Debug: **Ctrl+Shift+F4** (estate 2 only) lets the brigands attack this week, with their quest on the map; Shift+F4 first gives the roster the level for it.
+
+## 2 January 2027 · Ten minutes in the real game, then played by hand in the cloud (branch claude/refactor)
+
+- Installed on the owner's PC at 09:33: `1.0.0+548475b1`, full edition, with the lighter figures, the Drowned Crew, Vvulf and his keg. In estate 2: starts without errors, 128 patch classes, the Hamlet at 8.4 ms a frame, the loading page 183 ms at its worst. Not seen there: expeditions, fights, camps.
+  **The owner, 09:45, while an agent had his screen: "can you play in your own cloud like the other agent?"** So play on the stand-in; his PC only when he asks for it.
+- How it is played: `tools/standin/hand.sh` (README, "playing by hand, the short way"). One order, one picture, one decision, as a player does. `reach` asks every button of a page whether it gets its click: 14 pages of the town and 7 of the road had none that did not.
+- **A curio took the click of a page's button.** In Unity's old interface the button that is drawn *first* gets the press, the one drawn last is the one seen. `HallThings` comes before the pages, so a wide curio (the tent, the sarcophagus) under "Investigate" or "Fight" was clicked instead. Things in the hall take no click now while a page is over them.
+- **A help card stopped the walk through a gate** and the party stood in the wall. No card comes while the party walks by itself (`Driver.OnItsWay`).
+- The numbers over a hero (`HeroNumbers`, `ExpeditionSkin.Rimmed`) are DD1's: its letters with a dark rim.
+- **Trinkets can be changed on the road.** DD1's own help says so ("drag the trinket from your inventory to the selected hero's trinket slot"), and its sounds for it are the dungeon's (`ui/dungeon/trink_equip`, `trink_unequip`); here a trinket stayed in the pack until the party was home. Now: from the pack into a slot or onto a hero's figure, back
+  into the pack, from hero to hero, between a hero's two slots; what was worn takes the other's place. A click on one in the pack gives it to the chosen hero (ours, DD1 only drags). Not while a fight waits, and not in a fight. `TrinketEquipment` (Core) has the rules, `Driver.Trinkets.cs` the deed, `Dd2Heroes.Dress` tells DD2: several changes in an
+  actor's trinket inventory count once (`PauseRefreshStats`, `UnpauseRefreshStats`), and DD2 keeps the *share* of life when the most changes (21 of 42 become 23 of 46 with the Minor Hale Draught and 21 of 42 again without: `bench=dress`).
+- **The stand-in's bench read DD2's tables without 639 of its 793 lists of buffs.** `LibraryDataExternalBuffs` is filled from two words in the tables, `DataExternalBuffs` and the older `ActorDataExternalBuffs`; the bench knew the first only. So DD2's own trinkets, quirks, torch levels, death's door and the heroes' own lists (the Leper's first blindness) did nothing there.
+  Numbers measured on the bench before today are without them. (The game itself always read both.)
+- The stand-in's walking hero now bears stress by DD1's rules (`Dd1Stress.Raw` and its test of resolve), as in the game; before, the 20 points of a quest above one's level did not arrive there.

@@ -1,6 +1,7 @@
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Campaign.Town;
+using DarkestDungeon3.Core.Expedition;
 using Newtonsoft.Json;
 using Xunit;
 
@@ -80,5 +81,65 @@ public class TrinketEquipmentTests
         Assert.Equal(new[] { "ring" }, TrinketEquipment.RestoreSlots(new[] { "ring", "ring" }, new[] { "ring" }));
         Assert.Equal(new[] { "ring", "ring" }, TrinketEquipment.RestoreSlots(new[] { "ring" }, new[] { "ring", "ring" }));
         Assert.Empty(TrinketEquipment.RestoreSlots(new string[] { null, "charm" }, new string[0]));
+    }
+
+    // ---- On the road ----
+
+    private static Inventory Pack(params string[] keys)
+    {
+        var pack = new Inventory(); foreach (var k in keys) pack.Add(k, 1);
+        pack.Arrange(Items); return pack;
+    }
+    private static readonly ItemCatalog Items = new();
+
+    [Fact]
+    public void ATrinketFromThePackChangesPlacesWithTheWornOne()
+    {
+        var h = Hero("a", "highwayman", "ring"); var pack = Pack("food", "trinket:belt", "trinket:charm");
+        int place = pack.Layout.IndexOf("trinket:belt");
+        Assert.True(TrinketEquipment.PutOn(C, pack, "belt", place, h, 0));
+        Assert.Equal("belt", h.TrinketAt(0)); Assert.Equal("trinket:ring", pack.At(place)); Assert.Equal(0, pack.Count("trinket:belt"));
+        Assert.Equal(TrinketEquipment.FreeSlot(h), 1);
+        int other = pack.Layout.IndexOf("trinket:charm");
+        Assert.True(TrinketEquipment.PutOn(C, pack, "charm", other, h, 1)); Assert.Null(pack.At(other));
+        Assert.Equal(new[] { "belt", "charm" }, h.Trinkets); Assert.Equal(-1, TrinketEquipment.FreeSlot(h));
+        Assert.Equal(new[] { "trinket:ring" }, pack.Arrange(Items).Where(x => x.Key != "food").Select(x => x.Key));
+    }
+    [Fact]
+    public void AFullPackStillLetsThemChangePlacesButHasNoRoomForOneMore()
+    {
+        var h = Hero("a", "highwayman", "ring");
+        var pack = Pack(Enumerable.Range(0, Inventory.Slots).Select(i => "trinket:t" + i).ToArray());
+        Assert.False(TrinketEquipment.TakeOff(pack, Items, h, 0)); Assert.Equal("ring", h.TrinketAt(0));
+        Assert.True(TrinketEquipment.PutOn(C, pack, "t3", pack.Layout.IndexOf("trinket:t3"), h, 0));
+        Assert.Equal(Inventory.Slots, pack.SlotsUsed(Items)); Assert.Equal(1, pack.Count("trinket:ring"));
+    }
+    [Fact]
+    public void OneOfTwoAlikeIsPutOnAndTheOtherStaysWhereItLies()
+    {
+        var h = Hero("a"); var pack = Pack("trinket:unlimited"); pack.Add("trinket:unlimited", 1); pack.Arrange(Items);
+        int second = pack.Layout.LastIndexOf("trinket:unlimited"), first = pack.Layout.IndexOf("trinket:unlimited");
+        Assert.NotEqual(first, second);
+        Assert.True(TrinketEquipment.PutOn(C, pack, "unlimited", first, h, 0));
+        var left = Assert.Single(pack.Arrange(Items)); Assert.Equal(second, left.Slot); Assert.Equal(1, left.Count);
+    }
+    [Fact]
+    public void ATrinketTakenOffLiesWhereItWasPutDown()
+    {
+        var h = Hero("a", "highwayman", "ring", "charm"); var pack = Pack("food");
+        Assert.True(TrinketEquipment.TakeOff(pack, Items, h, 0, place: 9)); Assert.Equal("trinket:ring", pack.At(9));
+        Assert.Null(h.TrinketAt(0)); Assert.Equal("charm", h.TrinketAt(1));
+        Assert.True(TrinketEquipment.TakeOff(pack, Items, h, 1, place: pack.Layout.IndexOf("food")));   // not onto the bread
+        Assert.Equal(new[] { "food", "trinket:charm", "trinket:ring" }, pack.Arrange(Items).Select(x => x.Key).OrderBy(x => x, System.StringComparer.Ordinal));
+        Assert.Empty(h.WornTrinkets); Assert.False(TrinketEquipment.TakeOff(pack, Items, h, 1));
+    }
+    [Fact]
+    public void WhatCannotBeWornStaysInThePack()
+    {
+        var h = Hero("a", "highwayman", "ring"); var pack = Pack("trinket:jester_only", "trinket:ring", "trinket:very_common", "food");
+        foreach (var id in new[] { "jester_only", "ring", "gone" }) Assert.False(TrinketEquipment.PutOn(C, pack, id, -1, h, 1));
+        Assert.Equal(4, pack.Items.Count); Assert.Single(h.WornTrinkets);
+        Assert.Null(TrinketEquipment.Packed("trinket:very_common")); Assert.Null(TrinketEquipment.Packed("food")); Assert.Equal("ring", TrinketEquipment.Packed("trinket:ring"));
+        h.IsDead = true; pack.Add("trinket:belt", 1); Assert.False(TrinketEquipment.PutOn(C, pack, "belt", -1, h, 0));
     }
 }

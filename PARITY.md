@@ -1584,3 +1584,11 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] The Hamlet-only build (`-p:HamletOnly=true`): DD2's main menu shows "The Hamlet" and no confessions, kingdoms or mods' switch; settings, profile, films and the way out stay; pad and keyboard land on "The Hamlet"; coming back from a page of DD2's keeps it so.
 - [?] Trinkets wear DD1's rarity border on a hero's page, in the inventory and on the wagon (owner, 29 December: "colors border for trinkets rarity"), and the rarity's word has its colour. Seen in the stand-in.
 - [?] The Ancestor's image (the Darkest Dungeon's fourth quest) and an ambush's spikes show DD1's picture, not a blue map mark, where DD1's own paintings stand. Seen in the stand-in.
+
+### 2 January 2027, the owner: "play the game to catch bad or lacking features bugs etc" and "can you play in your own cloud like the other agent?"
+Played by hand in the stand-in, one picture at a time; `[?]` until it is seen in the game itself.
+- [?] A page's button gets its click also where a wide curio stands behind it (the tent's "Investigate", "Fight" over a sarcophagus).
+- [?] A help card no longer stops the party in the middle of a gate.
+- [?] The numbers over the heroes in DD1's letters.
+- [?] Trinkets can be changed on the road: pack to hero and back, hero to hero, slot to slot; a click in the pack gives it to the chosen hero (ours). DD2 reckons with it at once (life keeps its share). Not in a fight.
+- [?] The Hamlet: right click on a hero in the roster opens their page also at the edge of the card; the buildings' names stand free of their signs; the Shieldbreaker's portrait has its frame.

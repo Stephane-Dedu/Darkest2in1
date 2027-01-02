@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.Actor;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Dd2;
 using DarkestDungeon3.Runtime;
@@ -114,17 +115,29 @@ internal sealed class PartyPanel
             Gui.Tip($"Weapon rank {hero.WeaponRank + 1}\n{Dd2Heroes.EquipmentText("weapon", hero.WeaponRank)}");
         if (armour.Contains(Event.current.mousePosition))
             Gui.Tip($"Armour rank {hero.ArmorRank + 1}\n{Dd2Heroes.EquipmentText("armour", hero.ArmorRank)}");
-        for (int i = 0; i < 2 && i < hero.Trinkets.Count; i++)
-        {
-            var r2 = new Rect(718 + i * 92, 906f, 72f, 144f);
-            if (hero.TrinketAt(i) != null)
-            {
-                HeroSheet.TrinketSlot(r2, hero.Trinkets[i]);
-                if (r2.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(hero.Trinkets[i]);
-            }
-        }
+        for (int i = 0; i < 2; i++) DrawTrinket(hero, i, new Rect(718 + i * 92, 906f, 72f, 144f));
         return asked;
     }
+
+    /// <summary>One of the chosen hero's two trinkets. As in DD1 it comes out of the pack and goes back there by dragging, also on the road.</summary>
+    private static void DrawTrinket(Core.Campaign.HeroRecord hero, int slot, Rect r)
+    {
+        string worn = hero.TrinketAt(slot), refusal = null;
+        string offered = Drag.Payload is PackStack stack && Drag.Hovering<PackStack>(r) ? TrinketEquipment.Packed(stack.Key) : null;
+        if (offered != null) refusal = TrinketEquipment.PackRefusal(S.Catalog, D.Expedition.Pack, offered, hero, slot);
+        if (offered != null || Drag.Hovering<TrinketDrag>(r)) Gui.Fill(new Rect(r.x, r.yMax + 2, r.width, 4), refusal == null ? Gui.Gold : Gui.Blood);
+        if (offered != null && Drag.Drop<PackStack>(r, out var put)) { Tell(D.WearTrinket(hero.Id, offered, put.Slot, slot)); return; }
+        if (Drag.Drop<TrinketDrag>(r, out var passed)) { Tell(D.PassTrinket(passed.FromHero, passed.FromSlot, hero.Id, slot)); return; }
+        if (worn == null) return;
+        bool free = D.MayChangeTrinkets;
+        if (free) Drag.Source(r, new TrinketDrag(worn, hero.Id, slot), rect => HeroSheet.TrinketSlot(rect, worn));
+        if (Drag.Payload is TrinketDrag t && t.FromHero == hero.Id && t.FromSlot == slot) return;
+        HeroSheet.TrinketSlot(r, worn);
+        if (!Drag.Active && r.Contains(Event.current.mousePosition)) HeroSheet.TrinketTip(worn, free ? "Drag it into the pack to take it off, or onto another hero" : null);
+    }
+
+    /// <summary>Says why something could not be done, if it could not.</summary>
+    internal static void Tell(string refusal) { if (refusal != null) Gui.Announce(refusal); }
 
     /// <summary>The selected hero's equipped DD2 combat skills in DD1's five banner slots with their levels.</summary>
     private void DrawSkillRow(Core.Campaign.HeroRecord hero, Assets.Code.Actor.ActorInstance actor)
