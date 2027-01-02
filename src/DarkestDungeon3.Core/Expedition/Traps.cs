@@ -54,6 +54,9 @@ public sealed class TrapLibrary
         return lib;
     }
 
+    /// <summary>Where DD1 keeps its picture, below its own files. An ambush's spikes are the ordinary ones.</summary>
+    public string FolderOf(string id) => id != null && _traps.TryGetValue(id, out var trap) ? ObstacleLibrary.FolderOf((string)trap["default_data"]?["graphics_file"]) : null;
+
     /// <summary>The trap a region sets (DD1 gives each of them one), or null.</summary>
     public string OfZone(string dungeon) => dungeon != null && _ofZone.TryGetValue(ZoneBase.Of(dungeon), out var trap) ? trap : null;
 

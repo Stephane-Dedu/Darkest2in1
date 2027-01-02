@@ -529,8 +529,13 @@ internal sealed partial class CrawlUi
             GUI.color = colour;
             return;
         }
-        string spriteId = kind == "curios" ? S.Content.Curios.SpriteOf(id) : id;
-        string folder = S.Dd1.PathOf("props", "shared", kind, spriteId ?? "");
+        string folder = kind switch
+        {
+            "curios" => "props/shared/curios/" + S.Content.Curios.SpriteOf(id),
+            "obstacles" => S.Content.Obstacles?.Get(id)?.Folder,
+            _ => S.Content.Traps?.FolderOf(id),
+        };
+        if (folder != null) folder = S.Dd1.PathOf(folder.Split('/'));
         SpineArt.Picture pic;
         bool highlight = false;
         if (kind == "curios")
@@ -571,7 +576,7 @@ internal sealed partial class CrawlUi
             GUI.color = colour;
             return;
         }
-        if (used || kind == "curios") return; // A pending painting is never a blue minimap icon in the world.
+        if (used || kind == "curios" || SpineArt.IsComing(folder, "idle")) return; // A pending painting is never a blue minimap icon in the world.
         string icon = kind switch { "curios" => "marker_curio", "obstacles" => "marker_obstacle", _ => "marker_trap" };
         var tex = Art.MapIcon(icon);
         if (tex == null) return;

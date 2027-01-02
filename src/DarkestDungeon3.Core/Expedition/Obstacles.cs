@@ -39,7 +39,7 @@ public sealed class ObstacleLibrary
             lib._obstacles[id] = new ObstacleDef
             {
                 Id = id,
-                Folder = string.IsNullOrEmpty(picture) ? null : Path.GetDirectoryName(picture)?.Replace('\\', '/'),
+                Folder = FolderOf(picture),
                 Stem = Path.GetFileNameWithoutExtension(picture),
                 HealthFraction = (float?)data["health"] ?? 0f,
                 TorchChange = (float?)data["torchlight"] ?? 0f,
@@ -49,6 +49,8 @@ public sealed class ObstacleLibrary
         }
         return lib;
     }
+
+    internal static string FolderOf(string picture) => string.IsNullOrEmpty(picture) ? null : Path.GetDirectoryName(picture)?.Replace('\\', '/');
 
     public ObstacleDef Get(string id) => id != null && _obstacles.TryGetValue(id, out var d) ? d : null;
 }

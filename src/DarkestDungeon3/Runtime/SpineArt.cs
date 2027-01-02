@@ -92,7 +92,7 @@ internal static class SpineArt
     public static Picture Get(string folder, string variant, Func<SpineSkeleton.Slot, bool> include, float pixelsPerUnit = 1f)
     {
         if (folder == null) return null;
-        string key = $"{folder}|{variant}|{pixelsPerUnit:0.00}";
+        string key = Key(folder, variant, pixelsPerUnit);
         if (Cache.TryGetValue(key, out var pic)) return pic;
         if (!Pending.ContainsKey(key))
             Pending[key] = new Job
@@ -102,6 +102,11 @@ internal static class SpineArt
             };
         return null;
     }
+
+    private static string Key(string folder, string variant, float pixelsPerUnit) => $"{folder}|{variant}|{pixelsPerUnit:0.00}";
+
+    /// <summary>It has been asked for and is not there yet.</summary>
+    public static bool IsComing(string folder, string variant, float pixelsPerUnit = 1f) => folder != null && Pending.ContainsKey(Key(folder, variant, pixelsPerUnit));
 
     /// <summary>A DD1 hero's combat figure; skeleton and outfit pages live in different directories.</summary>
     public static Picture GetHero(Dd1HeroArt art)
