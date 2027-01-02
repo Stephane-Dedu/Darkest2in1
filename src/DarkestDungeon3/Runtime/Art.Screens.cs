@@ -33,11 +33,13 @@ internal static partial class Art
         object place = ((object)estate) ?? ((object)session?.Dd1);
         int week = estate?.Week ?? 0;
         if (session == null || _listing != null || place == _place && week == _week) return;
+        var heroes = OwnPictures(estate?.Roster);
         List(place, week, "the Hamlet's screens", () => estate != null
             ? ScreenPictures.Hamlet(session.Dd1, estate.TownEventId,
             estate.Trinkets.Concat(estate.Roster.SelectMany(hero => hero.WornTrinkets))
             .Select(id => Dd1TrinketData.Get(id)?.Id).Where(id => id != null),
             estate.Roster.Select(hero => session.Campaign.HeroUpgrades.Dd1Class(hero.ClassId)))
+            .Concat(heroes)
             : ScreenPictures.Hamlet(session.Dd1));
     }
 
@@ -48,15 +50,21 @@ internal static partial class Art
         var drawn = AsDd1DrewThem(session, expedition).ToArray();
         // Whoever has a figure is not drawn as DD1 drew him: only what bursts out of him is.
         var figures = new HashSet<string>(drawn.Select(monster => Dd1Bestiary.Split(monster).Family).Where(BossFigure.Stands));
+        var heroes = OwnPictures(expedition.Party.Select(estate.Hero));
         List(expedition, estate.Week, "the expedition's screens", delegate
         {
             var source = expedition.Party.Select(estate.Hero).Where(hero => hero != null).ToList();
             return ScreenPictures.Expedition(session.Dd1,
                 source.Select(hero => (session.Campaign.HeroUpgrades.Dd1Class(hero.ClassId), WeaponRank: hero.WeaponRank,
                 ArmorRank: hero.ArmorRank)), source.SelectMany(hero => hero.CampingSkills))
+                .Concat(heroes)
                 .Concat(Dd1MonsterArt.Pictures(session.Dd1, figures.Contains, drawn)).Concat(BodyMarks.Files);
         });
     }
+
+    // DD1's pictures of the classes that DD2 does not know.
+    private static List<string> OwnPictures(IEnumerable<HeroRecord> heroes) =>
+        (heroes ?? Enumerable.Empty<HeroRecord>()).Where(hero => hero != null).Select(hero => hero.ClassId).Distinct().SelectMany(Dd1HeroClasses.Files).ToList();
 
     // Whom this quest shows in DD1's own drawings or in a figure of his own: the Shrieker on its perch, and of those whom an
     // altar of the past calls back whoever does not wear a body of DD2's.

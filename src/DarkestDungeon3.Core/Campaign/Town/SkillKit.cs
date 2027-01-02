@@ -10,6 +10,14 @@ public enum SkillPick { Added, TakenOut, NotLearned, AlwaysThere, Full, LastOne 
 /// <summary>Which of their skills a hero brings. As in DD1 a click on a skill adds it, and another takes it out.</summary>
 public static class SkillKit
 {
+    // DD2 gives every class five skills to begin with, and the Abomination two: his story teaches him the rest there, his other shape too.
+    // Nobody tells it here, so he comes as DD1 knows him, with five as well: three as a man, two as the beast, and the change between them.
+    private static readonly HashSet<string> Besides = new(StringComparer.Ordinal) { "abm_beasts_bile", "abm_transform", "abm_revert", "abm_rake", "abm_rage" };
+
+    /// <summary>Whether every hero of its class knows a skill from the start.</summary>
+    /// <param name="inDd2">DD2 counts it among those.</param>
+    public static bool FromTheStart(string skillId, bool inDd2) => inDd2 || Besides.Contains(skillId);
+
     /// <param name="chosen">What the hero brings now. A hero who was never given a choice of their own has the class's.</param>
     /// <param name="fits">Those of a list that DD2 has room for.</param>
     public static SkillPick Click(HeroRecord hero, string skillId, bool known, bool alwaysThere, IEnumerable<string> chosen,

@@ -97,14 +97,13 @@ namespace Run
 
         private sealed class Runner : MonoBehaviour { }
 
-        private static List<string> AllLabels()
+        internal static List<string> AllLabels()
         {
             // The labels of the catalogue that name a part of the game, the base game and each add-on.
             var labels = new List<string>();
             foreach (var locator in Depot.Locators)
                 foreach (var key in locator.Keys.OfType<string>())
                     if (key.Length < 24 && (key == "BaseGame" || key.StartsWith("DLC", StringComparison.OrdinalIgnoreCase)) && !labels.Contains(key)) labels.Add(key);
-            Console.WriteLine("bench: labels " + string.Join(", ", labels));
             return labels;
         }
 
@@ -361,7 +360,8 @@ namespace Run
 
         // ---- Fights ----
 
-        private static readonly string[] Party = { "man_at_arms", "highwayman", "plague_doctor", "vestal" };   // from the front
+        // From the front. PARTY=abomination,crusader,duelist,vestal: these instead.
+        private static readonly string[] Party = Environment.GetEnvironmentVariable("PARTY")?.Split(',') ?? new[] { "man_at_arms", "highwayman", "plague_doctor", "vestal" };
         private static readonly Dictionary<string, int> Deeds = new();
         private static bool _tell;
 
@@ -524,6 +524,11 @@ namespace Run
                 if (_trait != null) hero.m_Stress = _trait.Virtuous ? 4.5f : 12f;
                 string only = Only.FirstOrDefault(id => HeroSkills.ForClass(hero.ActorDataId).Any(skill => skill.Id == id));
                 if (Taught > 0 || only != null) Trained(hero, Math.Max(1, Taught), only);
+                else if (Newcomers)
+                {
+                    HeroSkills.Apply(Session.Current.Hamlet.MakeHero(hero.ActorDataId, new Rng((int)g)), hero);
+                    if (_tell) Console.WriteLine($"bench: {hero.ActorDataId} comes with {string.Join(" ", hero.GetEquippedCombatSkillIds())}");
+                }
                 Dd1Stress.CompleteRestore(hero);
                 Grown(hero, level);
                 if (_carry != null) { hero.m_Hp = Math.Max(1f, _carry[worn].Life * hero.GetHpMax(true, true)); hero.m_Stress = _carry[worn].Stress / 10f; }
@@ -605,9 +610,10 @@ namespace Run
             return (group, rounds, 100f * (1f - left / all), party.Except(dead).Sum(h => h.Stress * 10) / 4f, dead.Count, end);
         }
 
-        // SKILLS=<level>: the heroes' skills as the Guild teaches them (DD2's own first version without it).
+        // SKILLS=<level>: the heroes' skills as the Guild teaches them (DD2's own first version without it). SKILLS=new: what they know when they are hired.
         // ONLY=pd_blinding_gas: whoever knows this skill uses nothing else
         private static readonly string[] Only = Environment.GetEnvironmentVariable("ONLY")?.Split(',') ?? Array.Empty<string>();
+        private static readonly bool Newcomers = Environment.GetEnvironmentVariable("SKILLS") == "new";
         private static readonly int Taught = int.TryParse(Environment.GetEnvironmentVariable("SKILLS"), out int taught) ? taught : 0;
 
         /// <summary>LIFE=.75: with so much of their life the heroes come to the fight (the second part of one that has two).</summary>

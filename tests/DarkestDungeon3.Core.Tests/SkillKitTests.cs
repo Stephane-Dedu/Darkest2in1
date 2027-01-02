@@ -13,6 +13,16 @@ public class SkillKitTests
     private static SkillPick Click(HeroRecord hero, string skill, bool known = true, bool always = false) =>
         SkillKit.Click(hero, skill, known, always, hero.EquippedSkills.Count > 0 ? hero.EquippedSkills : Class, kit => kit.Take(5));
 
+    [Theory]
+    [InlineData("abm_manacles", true, true)]       // DD2 gives him this one
+    [InlineData("abm_transform", false, true)]
+    [InlineData("abm_revert", false, true)]        // who can change can change back
+    [InlineData("abm_rake", false, true)]
+    [InlineData("abm_maul", false, false)]
+    [InlineData("lep_hew", false, false)]
+    public void TheAbominationKnowsHisOtherShapeFromTheStart(string skill, bool inDd2, bool known) =>
+        Assert.Equal(known, SkillKit.FromTheStart(skill, inDd2));
+
     [Fact]
     public void AClickTakesASkillOutAndAnotherBringsItBack()
     {

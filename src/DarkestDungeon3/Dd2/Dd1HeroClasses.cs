@@ -95,6 +95,10 @@ internal static class Dd1HeroClasses
         return kit.SkillIds.Select(id => (Dd1SkillToDd2.GeneratedId(BaseSkill(kit.Shape(id)), classId, id), id)).ToList();
     }
 
+    /// <summary>The pictures its pages show: of itself and of its skills.</summary>
+    internal static IEnumerable<string> Files(string classId) => Kit(classId) is { } kit
+        ? kit.SkillIds.Select(kit.IconFile).Append(kit.PortraitFile).Where(System.IO.File.Exists) : Enumerable.Empty<string>();
+
     /// <summary>Their skills for the pages of the town: DD2 itself learns them only when an expedition begins.</summary>
     internal static void Tell(Core.Dd2Data.TrinketDescriptions dd2)
     {

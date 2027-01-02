@@ -45,6 +45,7 @@ internal static class ActorResources
             }
             catch (System.Exception e) { Plugin.Log.LogWarning($"[actors] {classId}: {e.Message}"); }
         }
+        if (Core.Campaign.Town.RecruitClasses.IsDd1Only(classId)) return null;      // DD2 has none of theirs outside a run
         if (Loaded.TryGetValue(classId, out var actor) && actor != null) return actor;
         if (NativeAssets.Owned<ResourceActor>() is not { } all) return null;
         if (Loading.Add(classId))

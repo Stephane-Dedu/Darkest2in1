@@ -65,7 +65,7 @@ internal static class HeroSkills
                 if (string.IsNullOrEmpty(id) || list.Any(x => x.Id == id) || IsMoveOrPass(id)) continue;
                 Core.Dd2Data.HeroPathCatalog.SkillDefinition metadata = null;
                 HeroPathBridge.Catalog?.Skills.TryGetValue(id, out metadata);
-                list.Add(new Skill { Id = id, Icon = s.m_SkillSprite, Starting = starting,
+                list.Add(new Skill { Id = id, Icon = s.m_SkillSprite, Starting = Core.Campaign.Town.SkillKit.FromTheStart(id, starting),
                     MasteredByDefault = mastered || HeroPathBridge.Catalog?.CanMaster(id) == false,
                     AlwaysEquipped = metadata?.AlwaysEquipped == true, ModeId = metadata?.ModeId });
             }

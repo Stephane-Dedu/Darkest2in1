@@ -59,6 +59,7 @@ independent. Do not move contracts into a separate strip below the map.
   done, you can do end to end tests and play the game to catch bad or lacking features bugs etc"; this replaces "don't launch the game from
   now on" of 2026-12-26 for that work). First the Core and Ui suites, the mod's own code against stand-ins, and drawn previews. Use estate 2
   only (9 and 10 are test estates too); never touch protected estates. Deploy only while DD2 is stopped. Mark unobserved game-facing changes `[?]`.
+  A cloud session plays in the stand-in, not on the owner's screen (owner, 2027-01-02, 09:45: "can you play in your own cloud like the other agent?"): `tools/standin/README.md`.
 - Decide and act on the project without asking (this machine and this repo only). Commit and push to the working branch
   after each change.
 - DD1 data and the Unity port define expedition systems; DD2 data defines the default regions and native combat.
