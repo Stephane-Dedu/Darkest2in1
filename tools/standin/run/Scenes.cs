@@ -14,7 +14,13 @@ namespace Run
         public static void Resume() { CampaignAssets.Begin(); Stage.Until(() => CampaignAssets.Status.Ready, 30, "the menu's preparation"); D.EnterHamlet(2); Skip(); Stage.Step(3); Stage.Until(() => D.Phase is Phase.Hamlet or Phase.Fighting || D.Phase == Phase.Crawling && !D.Arriving, 40, "the estate"); Skip(); Console.WriteLine($"resumed: week {S.Save.Estate.Week}, {D.Phase}"); }
         /// <summary>How experienced the four are (resolve).</summary>
         public static int Resolve;
-        public static List<HeroRecord> Four(params string[] cls) { var rng = new DarkestDungeon3.Core.Rng(11); var l = new List<HeroRecord>(); foreach (var c in cls) { var h = S.Hamlet.MakeHero(c, rng, level: Resolve); S.Save.Estate.Roster.Add(h); l.Add(h); } return l; }
+        /// <summary>A hero of this resolve with a newcomer's steel and training, as the tours have always had them.</summary>
+        public static HeroRecord OfLevel(string cls, DarkestDungeon3.Core.Rng rng, int level)
+        {
+            var h = S.Hamlet.MakeHero(cls, rng, new DarkestDungeon3.Core.Campaign.Town.ExperiencedRecruit { Level = level, Positives = level / 2, Negatives = level / 3 });
+            h.WeaponRank = h.ArmorRank = 0; h.SkillsToTell = null; return h;
+        }
+        public static List<HeroRecord> Four(params string[] cls) { var rng = new DarkestDungeon3.Core.Rng(11); var l = new List<HeroRecord>(); foreach (var c in cls) { var h = OfLevel(c, rng, Resolve); S.Save.Estate.Roster.Add(h); l.Add(h); } return l; }
         static readonly string[] Party = { "highwayman", "man_at_arms", "plague_doctor", "vestal" };
         static void Out(string zone, int length = 1, int seed = 7)
         {

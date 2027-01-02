@@ -330,7 +330,7 @@ namespace Run
         /// <summary>A hero of ours for this actor, with one skill (or all of them) at a level of the Guild's.</summary>
         private static DarkestDungeon3.Core.Campaign.HeroRecord Trained(ActorInstance actor, int level, string only = null)
         {
-            var hero = Session.Current.Hamlet.MakeHero(actor.ActorDataId, new Rng((int)actor.ActorGuid), 0);
+            var hero = Session.Current.Hamlet.MakeHero(actor.ActorDataId, new Rng((int)actor.ActorGuid));
             hero.PathId = null;
             foreach (var skill in HeroSkills.ForClass(hero.ClassId).Where(s => only == null || s.Id == only))
             {
@@ -504,7 +504,7 @@ namespace Run
                 var hero = library.GetLibraryElement(g);
                 hero.m_IsInParty = true;
                 game.m_RosterManager.m_Entries.Add(new Assets.Code.Roster.RosterEntry(hero.ActorDataId, g) { m_RosterStatus = Assets.Code.Roster.RosterStatusType.PARTY });
-                Dd1Stress.Bind(hero, Session.Current.Hamlet.MakeHero(hero.ActorDataId, new Rng((int)g), 0),
+                Dd1Stress.Bind(hero, Session.Current.Hamlet.MakeHero(hero.ActorDataId, new Rng((int)g)),
                     _trait == null ? null : new() { TraitId = _trait.Id, Virtuous = _trait.Virtuous });
                 if (_trait != null) hero.m_Stress = _trait.Virtuous ? 4.5f : 12f;
                 string only = Only.FirstOrDefault(id => HeroSkills.ForClass(hero.ActorDataId).Any(skill => skill.Id == id));

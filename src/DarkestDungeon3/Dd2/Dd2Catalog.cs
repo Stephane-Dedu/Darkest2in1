@@ -70,9 +70,18 @@ internal sealed class Dd2Catalog : IHeroCatalog
         var pos = AllQuirks.Where(q => q.CanGenerate(classId) && q.IsPositive && !q.IsDisease && q.IsStarting).OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
         var neg = AllQuirks.Where(q => q.CanGenerate(classId) && q.IsNegative && !q.IsDisease && q.IsStarting).OrderBy(q => q.Id, StringComparer.Ordinal).ToList();
         var result = new List<string>();
-        for (int i = 0; i < positives && pos.Count > 0; i++) result.Add(rng.Pick(pos).Id);
-        for (int i = 0; i < negatives && neg.Count > 0; i++) result.Add(rng.Pick(neg).Id);
-        return result.Distinct().ToList();
+        void Draw(List<Core.Dd2Data.Dd2Quirk> from, int count)
+        {
+            for (; count > 0 && from.Count > 0; count--)
+            {
+                var quirk = rng.Pick(from);
+                from.Remove(quirk);
+                result.Add(quirk.Id);
+            }
+        }
+        Draw(pos, positives);
+        Draw(neg, negatives);
+        return result;
     }
 
     /// <summary>The DD2 quirk standing in for a DD1 quirk: same id if DD2 has it, else one of the same kind.</summary>

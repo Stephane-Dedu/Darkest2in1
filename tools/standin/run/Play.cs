@@ -62,6 +62,9 @@ namespace Run
                     case "click": Click(F(a[0]), F(a[1])); break; case "hover": Mouse(F(a[0]), F(a[1])); Stage.Step(2); break;
                     case "scout": { var x = D.Expedition; Console.WriteLine("scouted " + x.Map.ScoutFrom(x.InRoom ? x.RoomId : x.Map.Corridor(x.CorridorId).RoomA, I(a[0]), revealSecrets: true)); break; }
                     case "valley": Valley(a); break;
+                    // coach=<class>,…: the coach brings these, the first a newcomer, the others DD1's experienced recruits of level 1, 2, 3
+                    case "coach": { var h = Session.Current.Hamlet; var town = h.Estate; foreach (char c in "abc") town.Upgrades.Add("stage_coach.upgraded_recruits:" + c); var steps = h.Buildings.ExperiencedRecruits(town).ToList();
+                        town.Recruits = v.Split(',').Select((c, i) => h.MakeHero(c, town.NextRng(), i == 0 ? null : steps[Math.Min(i, steps.Count) - 1])).ToList(); break; }
                     case "gold": { var purse = Session.Current.Save.Estate; purse.Add(DarkestDungeon3.Core.Campaign.Currency.Gold, I(v) - purse.Get(DarkestDungeon3.Core.Campaign.Currency.Gold)); break; }
                     case "calm": Session.Current.Save.Estate.TownEventId = null; break; case "drag": Mouse(F(a[0]), F(a[1])); Stage.Step(1); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDown }); Stage.Step(1); Mouse(F(a[2]), F(a[3])); Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseDrag }); Stage.Step(2); if (a.Length < 5) { Loop.Inputs.Enqueue(new Loop.Input { type = EventType.MouseUp }); Stage.Step(2); } break; case "rich": Rich(string.IsNullOrEmpty(v) ? 8 : I(a[0]), a.Length > 1 ? I(a[1]) : 8); break; case "raw": Stage.Film(1); foreach (var (n, t) in new[] { ("scene", ExpeditionViewStage.Instance.TextureFor(D.Expedition)), ("party", ExpeditionViewStage.Instance.PartyTextureFor(D.Expedition)) }) if (t != null) Stage.Shot(v + "-" + n, Reg.Need<STex>(t)); break;
                     case "results": Results(v); break;
@@ -162,7 +165,7 @@ namespace Run
                     case "page": {
                         var flags = (System.Reflection.BindingFlags)52; var estate = Session.Current.Save.Estate; var town = typeof(DarkestDungeon3.Ui.UiRoot).GetField("_hamlet", flags)!.GetValue(UnityEngine.Object.FindObjectsOfType<DarkestDungeon3.Ui.UiRoot>()[0])!;
                         var who = a.Length < 2 ? null : int.TryParse(a[1], out int at) ? estate.Roster[at] : estate.Roster.FirstOrDefault(h => h.ClassId == a[1]);
-                        if (a.Length > 1 && who == null) { who = Session.Current.Hamlet.MakeHero(a[1], new DarkestDungeon3.Core.Rng(5), 3); estate.Roster.Add(who); }
+                        if (a.Length > 1 && who == null) { who = Scenes.OfLevel(a[1], new DarkestDungeon3.Core.Rng(5), 3); estate.Roster.Add(who); }
                         foreach (var part in a.Skip(2).Select(w => w.Split(':'))) { int to = I(part[1]); if (to > 0 && !who.LearnedSkills.Contains(part[0])) who.LearnedSkills.Add(part[0]); who.SkillRanks[part[0]] = to; if (to >= 3 && !who.MasteredSkills.Contains(part[0])) who.MasteredSkills.Add(part[0]); }
                         if (a[0] == "hero") town.GetType().GetField("_panel", flags)!.SetValue(town, Enum.Parse(town.GetType().GetNestedType("Panel", flags)!, "Hero"));
                         else town.GetType().GetMethod("Open", flags)!.Invoke(town, new object[] { a[0] });
@@ -245,9 +248,9 @@ namespace Run
         static void Rich(int weeks, int regionXp)
         {
             var s = Session.Current; var e = s.Save.Estate; var rng = new DarkestDungeon3.Core.Rng(23); e.QuestsCompleted = 14; foreach (var u in new[] { "stage_coach.rostersize:a", "stage_coach.rostersize:b", "stage_coach.numrecruits:a", "blacksmith.weapon:a", "blacksmith.armour:a", "guild.skill_levels:a", "tavern.bar.slots:a" }) e.Upgrades.Add(u);
-            int n = 0; foreach (var c in new[] { "grave_robber", "hellion", "jester", "leper", "occultist", "plague_doctor", "vestal", "runaway", "flagellant" }.Concat(Sim.Flags.Vilhelm ? new[] { "sir_vilhelm" } : new string[0])) { var h = s.Hamlet.MakeHero(c, rng, level: n % 4); h.Stress = n * 3 % 14; h.WeaponRank = Math.Min(4, h.ResolveLevel); h.ArmorRank = Math.Min(4, h.ResolveLevel / 2); e.Roster.Add(h); n++; }
+            int n = 0; foreach (var c in new[] { "grave_robber", "hellion", "jester", "leper", "occultist", "plague_doctor", "vestal", "runaway", "flagellant" }.Concat(Sim.Flags.Vilhelm ? new[] { "sir_vilhelm" } : new string[0])) { var h = Scenes.OfLevel(c, rng, n % 4); h.Stress = n * 3 % 14; h.WeaponRank = Math.Min(4, h.ResolveLevel); h.ArmorRank = Math.Min(4, h.ResolveLevel / 2); e.Roster.Add(h); n++; }
             foreach (var z in new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast", "crypts", "warrens", "weald", "cove" }) e.ZoneXp[z] = regionXp; for (int w = 0; w < weeks; w++) { s.Hamlet.EndWeek(); s.Hamlet.RefreshWeek(); }
-            var dead = s.Hamlet.MakeHero("highwayman", rng, 2); dead.IsDead = true; dead.CauseOfDeath = "a swine skiver in the Foetor"; dead.WeekDied = 3; e.Graveyard.Add(dead); foreach (var t in e.WagonStock.Take(5).ToArray()) e.Trinkets.Add(t); e.Add(Currency.Gold, 24500); foreach (var c in Currency.Heirlooms) e.Add(c, 60); e.Quests = QuestBoard.Generate(e, s.Campaign, s.Hamlet.ToggledZones(), s.Hamlet.AnyTrinket);
+            var dead = Scenes.OfLevel("highwayman", rng, 2); dead.IsDead = true; dead.CauseOfDeath = "a swine skiver in the Foetor"; dead.WeekDied = 3; e.Graveyard.Add(dead); foreach (var t in e.WagonStock.Take(5).ToArray()) e.Trinkets.Add(t); e.Add(Currency.Gold, 24500); foreach (var c in Currency.Heirlooms) e.Add(c, 60); e.Quests = QuestBoard.Generate(e, s.Campaign, s.Hamlet.ToggledZones(), s.Hamlet.AnyTrinket);
             Console.WriteLine($"week {e.Week}, {e.Roster.Count} heroes, {e.Recruits.Count} recruits, {e.Quests.Count} quests: " + string.Join(", ", e.Quests.Select(q => q.Dungeon + " " + q.Type + " " + q.Length + (q.IsPlot ? " plot" : ""))) + "; event " + e.TownEventId);
         }
         static void Mouse(float x, float y) => Sim.Gui.Mouse = new Vector2(x * Gpu.Width / 1920f, y * Gpu.Height / 1080f);
