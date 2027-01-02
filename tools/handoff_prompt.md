@@ -11,24 +11,30 @@ His orders of 1 January, newest first:
   architectural ways to work / also, once done, make a new build that only allows to play the hamlet version of the game".
 
 **Branch `claude/refactor`** (on `claude/bosses-3d`, `828df3b`) has all of it; `main` is older.
-1. **The refactor is done** as far as it pays: MODLOG, "Refactor, first half" and "second half", ADR 0005. Every step was compared with the build before it on 33 recorded tours (pictures dot for dot, saves, sounds, log). `Driver` stays one class on purpose.
-2. **The Hamlet-only build** is written: `dotnet build -p:HamletOnly=true` (ADR 0006). It can only be seen in the real game's main menu. What he means by "only allows to play the hamlet version" was read as: DD2's own campaigns leave the main menu, everything else stays.
-3. **Installed in his game: `1.0.0+00ce3af`**, the refactor's first half; way back `<file>.343199c-rollback`. The DLL's ProductVersion says whether anything newer is there. He started it once (1 January, 21:16, 17 seconds, no error in the log; asked whether it froze, no answer).
-4. **Next: play it**, the branch's build, on estate 2, by `PLAYTEST_RUNBOOK.md` (`python tools/qa/run.py status`); then what is missing.
+1. **The refactor is done** as far as it pays (MODLOG "Refactor, first half" and "second half", ADR 0005). `Driver` stays one class on purpose.
+2. **The Hamlet-only build** is written: `dotnet build -p:HamletOnly=true` (ADR 0006). It can only be seen in the real game's main menu. "Only allows to play the hamlet version" was read as: DD2's own campaigns leave the main menu, everything else stays. He has not said whether he means that.
+3. **Installed in his game: `1.0.0+00ce3af`**, the refactor's first half. Everything after it waits in the project's files, `mod-recovery/build-da95f4be/` (`full`, `hamlet-only`, `way-back-00ce3af`, `SHA256SUMS`): four plugin files, `data/foes.json`, `data/zones.json`.
+   The bosses' lighter figures and the Drowned Crew lie beside it (`mod-recovery/figures/`, with their way back and the sources of the Crew and the cannon); they go into `game\PrivateHeroModels\<family>\figure`.
+4. He started `00ce3af` once (1 January, 21:16): the log ends after 17 seconds without an error. Asked whether he closed it or it froze; no answer yet. If it froze, that comes first.
+5. **Next: play it** on estate 2, by `PLAYTEST_RUNBOOK.md` (`python tools/qa/run.py status`), then mend what shows.
 
 ## What to look at in the game first
-Nothing of the work list of 31 December nor of the refactor has been seen in the running game.
-1. The main menu: does DD2 stand up, is "The Hamlet" there (in the Hamlet-only build: is it the only campaign, do the other buttons stand well without the three, does the gamepad go to it).
-2. The log: `[patch] .. not applied`, `[hitch]`, `[assets]`, exceptions of ours. `scenery-check\speed.txt` beside the estates: frame times against MODLOG's of 14:40 (coast fight 13.5 ms, city fight 11.0, road 8.5, Hamlet 8.4) and the memory after each fight (100 MB more each time then; not explained).
+Nothing since 31 December has been seen in the running game. In this order:
+1. The main menu: does DD2 stand up, is "The Hamlet" there. In the Hamlet-only build: is it the only campaign, do the other buttons stand well without the three, does the gamepad go to it.
+2. The log: `[patch] .. not applied`, `[hitch]`, `[cameras]`, `[assets]`, `[resolve]`, `[art] .. was read on the spot`, exceptions of ours. `scenery-check\speed.txt` beside the estates: frame times against those of 31 December (coast fight 13.5 ms, city fight 11.0, road 8.5, Hamlet 8.4), the memory kept, and
+   **"camera pictures made anew": a handful in a fight, not thousands.** That was the cause of the freezes of .15 to .58 s (`Dd2/CameraSets.cs`).
 3. Hits: the Cultist Brawler's own bones, heroes under a monster's blow, whoever is missed. Curios as bodies in the halls. Sir Vilhelm, who is one body now.
-4. An altar's boss: does it stand in its place, is it as hard as it should be. The Mountain's confession bosses (`[confession]`).
-5. Trinkets' rarity borders on a hero's page, in the inventory, on the wagon. The coach's experienced recruits: gear and skills above the first level.
+4. An altar's boss with DD2's design all round him. The Mountain's confession bosses (Ctrl+Alt+1 to 5), and whether the last one lets the player name who faces their failure.
+5. Trinkets' rarity borders and pictures. The coach's experienced recruits. The caretaker's log after a week. Newcomers' stress at the first quest's gate.
+6. The brigands' attack: Shift+F4, then Ctrl+Shift+F4 on estate 2; its place on the quest map, the burning streets, Vvulf and his keg.
 
 ## Where things stand
 - Darkest Dungeon 1's game loop runs inside Darkest Dungeon II. The owner plays it and sends what they find.
-- `[?]` in PARITY means built and checked on drawn pictures or on the bench, not yet confirmed in the game. Most of December is `[?]`.
+- `[?]` in PARITY means built and checked on drawn pictures or on the bench, not yet confirmed in the game. Most of December and all of January is `[?]`.
+- Done since the last handoff, each with its entry in MODLOG: DD1's trinkets for food, hunger and comfort; trinkets that came home empty; altar fights in DD2's design (the Brigand Pounder is DD2's own model, `"itself"` in `foes.json`); the Drowned Crew in 3D; the Mountain's five bosses measured in whole fights; the town's attack with Brigand Vvulf;
+  DD1's stress for heroes sent above their level; the caretaker's log in DD1's sentences.
 - **On the PC** the source is the `dd3-codex` worktree. The old `mod` checkout and its local changes stay as they are.
-- **In the cloud** the mod runs without Unity in the stand-in (`tools/standin/README.md`): pictures, whole campaigns by a robot, comparisons of two builds.
+- **In the cloud** the mod runs without Unity in the stand-in (`tools/standin/README.md`): pictures, whole campaigns by a robot, whole fights by DD2's rules, comparisons of two builds.
 
 ## The owner's words that rule now
 Newest wins.
@@ -40,7 +46,7 @@ Newest wins.
 - 31 Dec, 13:00, an idea, not an order: "maybe some missions would be double missions, like in the foetor, there would be a path that leads into warrens of some sort". It would need new places, which "no new rooms for now" forbids until he says so.
 - 30 Dec, 22:02: "too dark for this biome, feels like night and there is no fog, i meant darkest dungeon 1 for most thing, but darkest dungeon 2 is as well as good as a reference". A region's own weather and hour come first.
 - 30 Dec, 19:16: "improve the new backgrounds you previously made not make new ones for now".
-- 29 Dec: "colors border for trinkets rarity" (built on 2 January for the three pages that lacked it).
+- 29 Dec: "colors border for trinkets rarity" (built on 2 January).
 - 26 Dec, 00:10: the goal is "an immersive end to end loop, from textures, models, characters animation, transitions, game sense". "for all
   textures fixing, add, 3D models etc you can make your own decisions". Questions only for directions that need a choice, all at once.
 - 26 Dec, 22:00: a long list after playing, word by word with its state in PARITY, "The owner's list of 26 December 2026". Decided
@@ -62,22 +68,19 @@ Newest wins.
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **What playing shows**, on the real game and in the robot's long campaigns.
-3. **The last two of DD1's bosses in 3D**: the Brigand Pounder and the Drowned Crew, still DD1's flat drawings at their altars ("then you can do the other bosses too till all is done"). The way is that of the others
-   (`tools/figure3d`, `tools/dd3studio`), with the DD2 painting (`finish.py`) from the start.
-4. **Freezes in a fight.** His log of 31 December: five of 175 to 292 ms in one short quest, up to 442 ms on the loading page. `[hitch]` names who takes the time.
-5. **The brigands' attack on the town** (`plot_town_invasion_0`; DD1's map is read already, `town` has no zone in the mod, so the event never comes).
-6. **DD1's rules still missing**: trinkets for food or stress healing (`Core/Dd1/Dd1TrinketEffect.cs`; how DD1 rounds a hero's share of a meal is in the code map, not in the data).
-7. **The Mountain's fifth quest** borrows the first one's map, turned round. Its confession bosses were never measured in whole fights.
-8. **The Sluice**: the swine's sewer lost its 3D places on 25 December.
-9. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY). Then more halls.
+2. **What playing shows.**
+3. **Brigand Vvulf and his keg in 3D**, the last of DD1's bosses without a figure of his own ("then you can do the other bosses too till all is done"). Until then he wears the body of DD2's pillager and the keg that of a barricade. The way is that of the others (`tools/figure3d`), with the DD2 painting (`finish.py`) from the start. Look among DD2's own models first.
+4. **The stops that are left**: single frames of .2 to .3 s when a skill's timeline begins (`ActorBhv.PlayTimelineAssetAndYield`), .14 to .33 s when a fight begins, up to .54 s on the loading page. `[hitch]` names who takes the time.
+5. **The Mountain's fifth quest** borrows the first one's map, turned round.
+6. **The Sluice**: the swine's sewer lost its 3D places on 25 December.
+7. Coarse paints that are left: the Foetor's lane, the Sprawl's street (figures in PARITY). Then more halls. The Prophet's pews would deserve benches.
 
-**His to decide** (told him on 1 January): DD2's bodies for whom an altar's boss calls (Wilbur, the Necromancer's skeletons; "I'd give them DD2's bodies unless you object"); the twenty rooms of 30 December (`tools/artkit/lairs.py`,
-`rooms.py`, `harsh.py`; shown, not installed); Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`); DD2's close-up cuts off tall bosses' heads; double missions; the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face"); later ideas: Haunting
-Memories, Faded Memory, DD2's shop supplies on curios, inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant, Vilhelm in DD2's style.
+**To tell him when he looks at it, each easily turned back:** whoever an altar's boss calls wears DD2's body now; the town's attack is fought in the Sprawl's burning streets, and which three upgrades burn when nobody goes is our reading; newcomers of resolve 0 set out on apprentice quests with 20 stress, as in his copy of DD1; Vvulf has a fifth more life than DD1 gives him.
 
-Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrificial Host" show their name instead of a picture; plot quests' "trinket of rarity" rewards show "?"; the lit beacon's flame
-stands still; black shapes in front hide heroes at rest in some halls; `academy.town_button.png` is read on the spot (16 ms, once).
+**His to decide** (told him on 1 January): the twenty rooms of 30 December (`tools/artkit/lairs.py`, `rooms.py`, `harsh.py`; shown, not installed); Sir Vilhelm's lighter file (`sir_vilhelm_light.gltf` and `.bin`); DD2's close-up cuts off tall bosses' heads; double missions; the mod's own ending (`tools/overhaul_roadmap.md`, "The last thing to face");
+later ideas: Haunting Memories, Faded Memory, DD2's shop supplies on curios, inn items at camp, Hamlet buildings that change, Death as a visitor for a party with the Flagellant, Vilhelm in DD2's style.
+
+Small open points: "Laden Lantern", "Minor Anchoring Charm" and "Minor Sacrificial Host" show their name instead of a picture on the stand-in (look in the game); the lit beacon's flame stands still; black shapes in front hide heroes at rest in some halls; the Guild describes "Consecration of Fortitude" only by its own name.
 
 ## Traps
 - **The original checkout on the PC is old.** `C:\Users\Piral\DarkestDungeon3\mod` stands at `b453e9d` with local changes and private art. A build from there would overwrite the installed mod. Leave it, `dd3-codex` and `witch-motion` intact.
