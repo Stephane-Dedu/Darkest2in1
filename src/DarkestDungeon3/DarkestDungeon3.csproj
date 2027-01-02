@@ -13,6 +13,14 @@
     <NoWarn>$(NoWarn);MSB3277;CS0436</NoWarn>
   </PropertyGroup>
 
+  <!-- dotnet build -p:HamletOnly=true: the build in which only the Hamlet can be played (docs/adr/0006). It has folders of its own, so that the two never mix. -->
+  <PropertyGroup Condition="'$(HamletOnly)' == 'true'">
+    <DefineConstants>$(DefineConstants);HAMLET_ONLY</DefineConstants>
+    <InformationalVersion>1.0.0-hamlet</InformationalVersion>
+    <OutputPath>bin/HamletOnly/</OutputPath>
+    <IntermediateOutputPath>obj/HamletOnly/</IntermediateOutputPath>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>

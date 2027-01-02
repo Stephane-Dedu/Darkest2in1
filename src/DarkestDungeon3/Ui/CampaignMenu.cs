@@ -75,6 +75,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
             _nextFind = Time.unscaledTime + 1f;
             try { Attach(); } catch (Exception e) { Plugin.Log.LogError("[campaign menu] " + e); }
         }
+        if (Edition.HamletOnly) KeepAway();
         if (!IsOpen) return;
         if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) { Back(); return; }
         if (_view != View.Loading) return;
@@ -128,7 +129,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
         var confession = AccessTools.Field(typeof(MainMenuUiScreenBhv), "m_confessionsButton")?.GetValue(_screen) as GameObject;
         float spacing = confession != null ? Mathf.Abs(source.localPosition.y - confession.transform.localPosition.y) : 80;
         if (spacing < 20 || spacing > 200) spacing = 80;
-        ((RectTransform)_entry.transform).anchoredPosition = source.anchoredPosition + new Vector2(0, spacing * 2);
+        ((RectTransform)_entry.transform).anchoredPosition = source.anchoredPosition + new Vector2(0, spacing * (Edition.HamletOnly ? 1 : 2));
         _entry.transform.SetAsFirstSibling();
         if (AccessTools.Field(typeof(MainMenuUiScreenBhv), "m_mainMenuSelectables")?.GetValue(_screen) is List<Selectable> selectables) selectables.Add(_entry);
         var first = confession?.GetComponent<Selectable>();
@@ -141,6 +142,7 @@ internal sealed partial class CampaignMenu : MonoBehaviour
             _entry.navigation = navigation;
             navigation = first.navigation; navigation.selectOnUp = _entry; first.navigation = navigation;
         }
+        if (Edition.HamletOnly) PutDd2sCampaignsAway();
         if (_canvasRoot != null) UnityEngine.Object.Destroy(_canvasRoot);
         BuildScreens();
         Plugin.Log.LogInfo($"[campaign menu] attached native Hamlet button; font {_headingFont.name}, spacing {spacing:0}");

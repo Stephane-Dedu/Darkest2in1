@@ -143,7 +143,7 @@ public class Plugin : BaseUnityPlugin
         }
 
         Session.BeginLoad(Dd1Path.Value, Path.GetDirectoryName(Info.Location), Application.streamingAssetsPath);
-        Log.LogInfo($"{Name} {Version} loaded");
+        Log.LogInfo($"{Name} {Version} loaded{(Edition.HamletOnly ? ", the Hamlet only" : "")}");
     }
 }
 
