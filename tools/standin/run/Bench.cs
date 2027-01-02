@@ -63,6 +63,7 @@ namespace Run
             else if (what == "traits") Traits(a.Length > 1 ? int.Parse(a[1]) : 2);
             else if (what == "levels") Levels(a.Skip(1).ToArray());
             else if (what == "kits") Kits(a.Skip(1).ToArray());
+            else if (what == "comfort") Comforts();
             else if (what == "mission") Missions(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), a.Length > 5 ? int.Parse(a[5]) : 1, a.Length > 6 ? int.Parse(a[6]) : 0);
             else Fights(what, int.Parse(a[1]), a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? int.Parse(a[3]) : 1);
             Say("done", watch);
@@ -599,6 +600,28 @@ namespace Run
                 else Console.WriteLine("bench: there is no trinket " + id);
             }
             if (_tell) Console.WriteLine($"bench: {hero.ActorDataId} wears {string.Join(" ", hero.GetTrinketInventory().GetItemIds())}: {string.Join(" ", hero.BuffContainer.GetInstances().Select(b => b.Definition.Id).Where(b => b.StartsWith("dd3")))}");
+        }
+
+        /// <summary>What DD2 reckons of a comfort of ten of DD1's points when its giver and the one who takes it wear DD1's trinkets for it.</summary>
+        private static void Comforts()
+        {
+            Troupe.Hosting = true;
+            ActorInstance Hero(string cls, string trinket)
+            {
+                var hero = LibraryActors.LibraryActorsInstance.GetLibraryElement(LibraryActors.LibraryActorsInstance.CreateActor(cls));
+                hero.m_Hp = hero.GetHpMax(true, true); Dd1Stress.Bind(hero, new DarkestDungeon3.Core.Campaign.HeroRecord { Id = cls, ClassId = cls }, null);
+                if (trinket == null) return hero;
+                Dd1TrinketData.Register("dd3_dd1_" + trinket);
+                hero.GetTrinketInventory().AddItems(SingletonMonoBehaviour<Library<string, Assets.Code.Item.ItemDefinition>>.Instance.GetLibraryElement("dd3_dd1_" + trinket), 1, false);
+                return hero;
+            }
+            var calm = SingletonMonoBehaviour<Library<string, Assets.Code.Effect.EffectDefinition>>.Instance.GetLibraryElements().First(e => e.m_StressHeal == 1f && e.m_Chance == 1f);
+            foreach (var (gives, takes) in new (string, string)[] { (null, null), ("ancestors_scroll", null), ("bright_tambourine", null), (null, "commanders_orders"), (null, "drifters_buckle"), (null, "campers_helmet"), ("ancestors_scroll", "commanders_orders") })
+            {
+                var giver = Hero("jester", gives); var taker = Hero("leper", takes);
+                float sum = Assets.Code.Effect.EffectCalculation.GetStressHeal(giver, taker, new Assets.Code.Effect.EffectInstance(calm, Assets.Code.Source.SourceType.COMBAT, calm.m_Id, giver, taker, 0f, 1f, false, false, false, false, false));
+                Console.WriteLine($"bench: the giver wears {gives ?? "nothing"}, who takes it {takes ?? "nothing"}: {sum * 10:0.#} stress less");
+            }
         }
 
         /// <summary>The weapon and the armour of a hero who goes to a region of this level.</summary>

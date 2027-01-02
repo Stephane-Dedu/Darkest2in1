@@ -113,7 +113,7 @@ hold: here all of them do, also those `patches.sh` cannot try.
 - `./fights.sh tell <level> <seed> "<monsters>" ...`: these groups turn by turn (`tell 1 3 "maggot_A maggot_A cultist_witch_A"`).
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=teach[,monster...]`: every DD1 monster is taught to DD2, with DD2's own complaints;
   `bench=traits[,n]`: fights of heroes with each affliction and virtue; `bench=kits[,class…]`: a player clicks through every hero's skills; `bench=levels[,class…]`: every skill at each of the Guild's levels, and whether
-  the town, the fight and DD2's own sums say the same. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
+  the town, the fight and DD2's own sums say the same; `bench=comfort`: what DD1's trinkets for stress healing make of ten points. `SKILLS=<1 to 5>` before `fights.sh` sends heroes with trained skills. `ONLY=pd_blinding_gas`: whoever knows this skill uses nothing else.
 - `SIMLIB=/home/user/sim/bench/ ./go.sh play bench=mission,<region>,<level>,<fights>,<parties>,<seed>[,<camps>]`: whole missions. The same four heroes go from fight to fight with the
   life and stress they have left, a third of the fights against DD2's own groups; food, hunger, a camp's rest and three stress a fight in between. The last line says how many parties
   came back and how much life and stress they brought to each fight. `SKILLS=2 WEAR=dd3_dd1_snake_oil,dd3_dd1_warriors_bracer` before it: heroes a player would send at level 3 (4 and better trinkets
