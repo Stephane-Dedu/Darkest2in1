@@ -31,6 +31,7 @@ internal static class Pictures
 
     private static Texture2D Fill(Texture2D texture, IntPtr from, int bytes)
     {
+        using var _ = FrameTally.Time("pictures handed to the card");
         try
         {
             texture.LoadRawTextureData(from, bytes);

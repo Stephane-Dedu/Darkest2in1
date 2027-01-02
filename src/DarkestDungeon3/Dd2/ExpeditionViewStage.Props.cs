@@ -179,7 +179,7 @@ internal sealed partial class ExpeditionViewStage
             else if (!handed || hurry && _propSlice.Elapsed.TotalMilliseconds < HurryMs)
             {
                 handed = true;
-                Hand(stand, prop);
+                using (FrameTally.Time("a thing of the place")) Hand(stand, prop);
             }
         }
     }

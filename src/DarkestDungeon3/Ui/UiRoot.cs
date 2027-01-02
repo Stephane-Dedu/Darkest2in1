@@ -20,8 +20,12 @@ internal sealed class UiRoot : MonoBehaviour
     private readonly CrawlUi _crawl = new();
     private bool _embarking;
 
+    private const string TheWayHome = "the way to the Hamlet";
     private static readonly PageTurn PageTurn = new();
     private string _page;
+
+    /// <summary>The town is still being made, or its loading page is still up.</summary>
+    internal static bool TownLoads { get; private set; } = true;
 
     /// <summary>For the speed report: which of the town's pages is open.</summary>
     internal static string TownPage { get; private set; }
@@ -41,7 +45,17 @@ internal sealed class UiRoot : MonoBehaviour
     private void Update()
     {
         PageTurn.Advance(Time.unscaledDeltaTime);
+        LetLoadingPagesGo();
         PauseMenu.Update(free: !_crawl.EscapeTaken && !AskBox.Open && !HelpPage.Open && !Drag.Active && !PageTurn.Leaving && !CinematicPlayer.Active);
+    }
+
+    /// <summary>Once all is there, a loading page darkens like every page that is left; the next one comes up out of that.</summary>
+    private void LetLoadingPagesGo()
+    {
+        if (HamletStage.Instance?.Ready != true) TownLoads = true;
+        else if (TownLoads && _page != TheWayHome) TownLoads = false;
+        else if (TownLoads) Turn(() => TownLoads = false);
+        if (Driver.Instance is { MayArrive: true } d) Turn(d.Arrive);
     }
 
     /// <summary>The page on screen. The dungeon and its battles are one: a battle begins and ends where the party stands,
@@ -51,7 +65,7 @@ internal sealed class UiRoot : MonoBehaviour
         Phase.Hamlet when d.OpeningDue => "the old road",
         _ when SettingOut(d) => d.Expedition?.Quest?.MapName == "@opening" ? "the old road" : "the way out",
         Phase.Hamlet when _embarking => "the quest map",
-        Phase.Hamlet => HamletStage.Instance?.Ready == true ? "the Hamlet" : "the way to the Hamlet",
+        Phase.Hamlet => TownLoads ? TheWayHome : "the Hamlet",
         Phase.Crawling or Phase.Fighting => "the dungeon",
         _ => d.Phase.ToString(),
     };
@@ -162,6 +176,11 @@ internal sealed class UiRoot : MonoBehaviour
                     break;
                 case Phase.Embarking:
                 case Phase.Crawling when d.Arriving:
+                    if (d.Phase == Phase.Crawling && d.Rehearsing && Event.current.type == EventType.Repaint)
+                    {
+                        _crawl.Rehearse();
+                        d.Rehearsed();
+                    }
                     LoadingPage.SettingOut(d.Expedition?.Quest);
                     _embarking = false;
                     break;
@@ -246,7 +265,7 @@ internal sealed class UiRoot : MonoBehaviour
         if (d.Phase == Phase.Hamlet && !d.OpeningDue)
         {
             if (_embarking) HelpPage.Offer(new[] { _embark.Provisioning ? "supplies" : "questparty" });
-            else if (HamletStage.Instance?.Ready == true) HelpPage.Offer(HelpCards.InTown(Session.Current.Save.Estate, _hamlet.OpenHouse));
+            else if (!TownLoads) HelpPage.Offer(HelpCards.InTown(Session.Current.Save.Estate, _hamlet.OpenHouse));
             HelpPage.Leaf(_embarking ? HelpCards.Quest : HelpCards.Town);
         }
         else if (d.Phase == Phase.Crawling && !d.Arriving && d.Crawl != null && d.Expedition is { } exp && !d.FightComing && !_crawl.IsBusy)

@@ -98,6 +98,7 @@ internal sealed partial class ExpeditionViewStage
         bool late = here != null && here.Painted && _shelf.Get(here) == null || next != null && next.Painted
             && _shelf.Get(next) == null;
         if (!late && Time.unscaledTime < _shelfRests) return;
+        using var _ = FrameTally.Time("the next places built");
         _slice.Restart();
         float most = late ? 12f : SliceMs;
         try

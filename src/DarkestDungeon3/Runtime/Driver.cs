@@ -92,7 +92,11 @@ internal sealed partial class Driver : MonoBehaviour
         {
             if (S?.Save?.Estate is { } estate) Art.PrepareHamletScreens(estate);
         }
-        else if (Phase is Phase.Embarking or Phase.Crawling) Art.PrepareExpeditionScreens(S?.Save?.Estate, Expedition);
+        else if (Phase is Phase.Embarking or Phase.Crawling)
+        {
+            Art.PrepareExpeditionScreens(S?.Save?.Estate, Expedition);
+            ExpeditionMapEffects.Prepare();
+        }
         Ui.CinematicCache.Update();
         ItemText.Prime();
         string region = Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? PaintedPacks.Scenery(Expedition?.Quest) : null;
@@ -130,7 +134,10 @@ internal sealed partial class Driver : MonoBehaviour
         if (Arriving)
         {
             float waited = Time.unscaledTime - _enteredAt;
-            Arriving = waited < FirstSightSeconds && (ExpeditionViewStage.Instance?.SceneComing(this) == true || HeroStage.Coming);
+            bool allThere = ExpeditionViewStage.Instance?.SceneComing(this) != true && !HeroStage.Coming;
+            if (allThere && !Rehearsing) _allThereAt = Time.unscaledTime;
+            Rehearsing = allThere;
+            Arriving = waited < FirstSightSeconds && !(Rehearsing && _dark);
             if (Arriving)   // nobody walks and nothing attacks before the player can see it
             {
                 if (FightComing) Gui.HoldAnnouncement();
@@ -415,6 +422,25 @@ internal sealed partial class Driver : MonoBehaviour
     /// stays up until both can be seen, so nothing appears bit by bit.</summary>
     public bool Arriving { get; private set; }
 
+    // A page's first picture takes longest: its letters, its pictures and the party's own come to the graphics card.
+    private const int Rehearsals = 3;
+    private const float NobodyLooks = 1f;   // a window that is not drawn rehearses nothing, and nobody is to wait for it
+    private int _rehearsed;
+    private float _allThereAt;
+    private bool _dark;
+
+    /// <summary>All is there. The road's page is drawn under the loading page some times before that goes.</summary>
+    internal bool Rehearsing { get; private set; }
+
+    internal void Rehearsed() => _rehearsed++;
+
+    /// <summary>The loading page has nothing left to cover.</summary>
+    internal bool MayArrive => Arriving && Rehearsing && !_dark
+        && (_rehearsed >= Rehearsals || Time.unscaledTime - _allThereAt > NobodyLooks);
+
+    /// <summary>It has gone dark: the road is the next that is seen.</summary>
+    internal void Arrive() => _dark = true;
+
     private int _roadArtCallback;
     private void OnRoadReady()
     {
@@ -468,6 +494,8 @@ internal sealed partial class Driver : MonoBehaviour
         Dd2Api.Torch = Expedition.Light;
         Phase = Phase.Crawling;
         Arriving = true;
+        Rehearsing = _dark = false;
+        _rehearsed = 0;
         _enteredAt = Time.unscaledTime;
         Say($"{(resuming ? "Returned to" : "Entered")} {S.Zones.ZoneName(Expedition.Quest.Dungeon)}.");
         if (FadedMemory.Active(Expedition)) { StartFight(FightKind.Room, false); return; }

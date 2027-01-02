@@ -39,8 +39,8 @@ namespace Run
                 {
                     case "zone": zone = a[0]; if (a.Length > 1) length = I(a[1]); if (a.Length > 2) seed = I(a[2]); break; case "quest": type = a[0]; goal = a[1]; break; case "boss": boss = a[0]; if (a.Length > 1) tier = I(a[1]); break; case "plot": plot = v; zone = S.Campaign.Goals.Plot.Single(p => p.Id == plot).Dungeon; Scenes.Resolve = 6; break; case "party": party = a; break; case "light": light = F(v); if (D.Expedition != null && D.Phase == Phase.Crawling) { D.Expedition.Light = light; Dd2Api.Torch = light; } break;
                     case "home": Scenes.Home(v == "town"); home = true; break;
-                    case "go": if (!home) Scenes.Home(false); Embark(); break;
-                    case "opening": if (!home) Scenes.Home(false); Session.Current.Save.Estate.OpeningRaidPending = true; Stage.Step(3); if (!string.IsNullOrEmpty(v)) Stage.Shot(v); Stage.Until(() => D.Phase == Phase.Crawling && !D.Arriving, 30, "the Old Road"); Console.WriteLine($"old road in {D.Expedition?.Quest?.Dungeon}: " + string.Join(" ", D.Expedition?.Map.Corridors[0].Tiles.Select(t => t.Content + ":" + (t.MashName ?? t.ContentId)) ?? Array.Empty<string>())); break;
+                    case "go": if (!home) Scenes.Home(false); Embark(); break; case "away": if (!home) Scenes.Home(false); Embark(wait: false); break;
+                    case "opening": if (!home) Scenes.Home(false); Session.Current.Save.Estate.OpeningRaidPending = true; Stage.Step(3); if (v == "away") break; if (!string.IsNullOrEmpty(v)) Stage.Shot(v); Stage.Until(() => D.Phase == Phase.Crawling && !D.Arriving, 30, "the Old Road"); Console.WriteLine($"old road in {D.Expedition?.Quest?.Dungeon}: " + string.Join(" ", D.Expedition?.Map.Corridors[0].Tiles.Select(t => t.Content + ":" + (t.MashName ?? t.ContentId)) ?? Array.Empty<string>())); break;
                     case "wait": Stage.Step((int)(F(v) * 30)); break; case "film": Stage.Film(Math.Max(1, (int)(F(v) * 30))); break; case "flat": Stage.Step(1); Stage.Shot(v); break; case "shot": Stage.Film(1); Stage.Shot(v); break;
                     case "strip": { var p = new Page(a.Length > 3 ? I(a[3]) : 3); int n = I(a[1]); int gap = Math.Max(1, (int)Math.Round(F(a[2]) * 30)); for (int i = 0; i < n; i++) { if (gap > 1) Stage.Step(gap - 1); Stage.Film(1); p.Add(); } p.Save(a[0]); break; }
                     case "ui": { var p = new Page(a.Length > 3 ? I(a[3]) : 3); int n = I(a[1]); int gap = I(a[2]); for (int i = 0; i < n; i++) { Stage.Step(gap); p.Add(); } p.Save(a[0]); break; }
@@ -296,10 +296,10 @@ namespace Run
             int at = his.Second ? 4 : Math.Max(tier, his.Tiers[0]); for (int t = 1; t < at; t++) e.CompletedPlotQuests.Add($"region_{zone}_boss_{t}");   // the line up to it is won
             return QuestBoard.PlotOffers(e, S.Campaign, new[] { zone }).Single(q => q.BossId == boss);
         }
-        static void Embark()
+        static void Embark(bool wait = true)
         {
             var e = S.Save.Estate; var q = (type == "perch" ? e.Quests.FirstOrDefault(o => o.Stolen.Count > 0) : null) ?? (boss == null ? null : Lair(e)) ?? (plot == null ? null : QuestBoard.PlotOffer(e, S.Campaign, S.Campaign.Goals.Plot.Single(p => p.Id == plot))) ?? e.Quests.FirstOrDefault(o => o.Dungeon == zone && !o.IsPlot && o.Length == length && type == "explore") ?? new QuestOffer { Id = "sim-" + zone, Dungeon = zone, Type = type, Length = length, Difficulty = 1, MapSeed = seed, GoalId = goal }; q.MapSeed = seed; var bag = new Inventory(); bag.Add("food", 8); bag.Add("torch", 6); bag.Add("shovel", 2); bag.Add("firewood", 2); e.Add(Currency.Gold, 9000);
-            var why = D.Embark(q, Scenes.Four(party), bag); if (why != null) throw new Exception("embark: " + why); if (way != null) { Stage.Step(40); Stage.Shot(way); way = null; } Stage.Until(() => D.Phase != Phase.Embarking, 25, "the road"); if (light >= 0) { D.Expedition.Light = light; Dd2Api.Torch = light; } Console.WriteLine($"phase {D.Phase} {D.RecoveryMessage}"); Stage.Until(() => !D.Arriving, 12, "first sight"); Stage.Step(18); Say();
+            var why = D.Embark(q, Scenes.Four(party), bag); if (why != null) throw new Exception("embark: " + why); if (!wait) return; if (way != null) { Stage.Step(40); Stage.Shot(way); way = null; } Stage.Until(() => D.Phase != Phase.Embarking, 25, "the road"); if (light >= 0) { D.Expedition.Light = light; Dd2Api.Torch = light; } Console.WriteLine($"phase {D.Phase} {D.RecoveryMessage}"); Stage.Until(() => !D.Arriving, 12, "first sight"); Stage.Step(18); Say();
         }
     }
 }

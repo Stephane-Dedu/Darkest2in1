@@ -45,7 +45,7 @@ internal sealed partial class HamletUi
     {
         var stage = Dd2.HamletStage.Instance;
         stage?.Request();
-        if (stage?.Ready != true)
+        if (UiRoot.TownLoads)
         {
             Dd1Audio.StopNarration();
             DrawTownLoading(stage);

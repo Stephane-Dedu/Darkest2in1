@@ -13,12 +13,13 @@ namespace DarkestDungeon3.Runtime;
 /// <summary>Prepares campaign assets without opening or changing an estate.</summary>
 internal static class CampaignAssets
 {
-    private static bool _requested, _queued;
+    private static bool _requested, _queued, _wayAsked;
     private static float _since;
     private static string _error;
     private static Estate _selected;
     private static ExpeditionState _expedition;
     private static readonly List<string> Heroes = new();
+    private static readonly QuestOffer OldRoad = new() { MapName = Core.Dungeon.PlotMap.Opening };
 
     public static void Begin(Estate estate = null, ExpeditionState expedition = null)
     {
@@ -27,6 +28,7 @@ internal static class CampaignAssets
         _error = null;
         _selected = estate;
         _expedition = expedition;
+        _wayAsked = false;
         ActorResources.RetryFailures();
     }
 
@@ -52,6 +54,11 @@ internal static class CampaignAssets
                 CampaignPanelSkin.Prepare();
                 Art.PrepareTown(session.Dd1);
                 _queued = true;
+            }
+            if (!_wayAsked)
+            {
+                _wayAsked = true;
+                LoadingPage.Expect(_expedition != null ? _expedition.Quest : _selected?.OpeningRaidPending != false ? OldRoad : null);
             }
             if (_expedition != null) Art.PrepareExpeditionScreens(_selected, _expedition);
             else Art.PrepareHamletScreens(_selected);

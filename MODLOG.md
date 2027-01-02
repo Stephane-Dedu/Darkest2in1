@@ -14709,3 +14709,17 @@ the boss's larder, loot, results, the crier. No error, no exception. What it sho
 - While the crier had the floor, a click on the activity log, a building's sign, a hero or the trinkets opened that page *behind* him, and the next click closed it again. Who asks for another page has heard the crier now.
 - The Academy's sign is the mod's own and was the one sign not read ahead (15 ms on arrival).
 - Trinkets left lying in a loot scroll go to the Shrieker, DD1's rule; the results say so in red. That was no fault, though it looks like one on a won quest.
+
+## 2 January 2027 · The owner's log of 15:36 and its short stops (branch claude/refactor)
+
+- His test fight with the Necromancer (build `a0a67b68`): road 9.3 ms a frame, fight 9.5, loading page 15. What stood longer: up to 525 ms on the loading page (DD2 building its own databases, behind a still picture), 175 ms just after the first sight of the road, twice 130 to 176 ms in the first second of the fight.
+- **The first sight of the road.** The page's first picture took 120 ms in our own pages, 24 in the stage and 168 on the card: letters, pictures and the party's camera all come for the first time there. Now the loading page covers that: as soon as place and party are there, the road's page is drawn three times underneath it
+  (`Driver.Rehearsing`, `CrawlUi.Rehearse`, with `GUI.enabled` off, so that no button is heard or pressed). Then the loading page darkens like every page that is left (`PageTurn`), and the road comes up out of that. Until now it was cut off. The town's loading page goes the same way (`UiRoot.TownLoads`).
+- **Mist, smoke, fire, gas and sparks** were unpacked by Unity's own thread, one a frame, right after that first sight (five pictures of 1024 by 1024). `PictureReader` does it now beside the game, from the moment the party sets out (`ExpeditionMapEffects`).
+- **The start of a boss's fight**: 33 of the 176 ms were DD1's old drawing of him (mended in the entry above), 16 its bones. A quest reads the bones ahead; a test fight (Ctrl+1 to 8) cannot. The log names a drawing whose bones are read on the spot. About 90 ms are DD2's own.
+- Mono's compiler is not to blame: all 4,986 methods of the plugin take .9 s together (measured with Mono 6.8 and DD2's libraries), those of the road's page 9 ms. Compiling them ahead would gain little.
+- New names in `[hitch]` lines: "pictures handed to the card", "the next places built", "a thing of the place".
+- The stand-in: `away` sets out like `go`, but does not wait for the road, so the way there can be filmed (`away frames=way,48,15,8`).
+- A window that is not drawn rehearses nothing: after a second the road is shown all the same (`Driver.NobodyLooks`). The Old Road's painting, and that of the quest a saved estate goes on with, are read ahead too, while the player still looks at his estates (`CampaignAssets`, `LoadingPage.Expect`).
+- **Nothing stays behind in memory.** Left for the main menu and came back fifteen times: 831 pictures of 905 MB after the third time and after the last, and the same 50 MB of the mod's own. The stand-in's own process grew all the same, by 400 MB each time: that was Linux's allocator, `go.sh` tells it to give memory back.
+- The robot left and came back 85 times in the middle of quests, 22 of them in a fight: no failure, and every time the party was where it had been.

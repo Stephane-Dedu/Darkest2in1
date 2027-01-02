@@ -35,6 +35,9 @@ Compare a page with the owner's `scenery-check` pictures first. On 27 December 2
 that a frame of the Hamlet took ten seconds, now under one. Unpacked they need four times the memory: `LEAN=1` (what `runs.sh` sets) leaves
 out the finest size of pictures over 2048 a side, which keeps a place, a fight and the quest map within 6 GB. `LEAN=0` shows the paint as sharp
 as the game does: for one place at a time on a machine with 8 GB.
+To see whether the mod leaves something behind: the same thing many times (`peace film=1 live quit wait=.3 quit wait=.3 …`) with `memory=3 census=6` after
+the third and after the last. The process itself may grow without that: Linux keeps what it was given back, unless told otherwise as in `go.sh`.
+A run that draws nothing waits ten seconds of the game's time for each first sight of the road, because nobody has seen the party; `live` before the order avoids that.
 
 ## Running it
 `. runs.sh` then `run <name> <orders…>`; the log goes to `/tmp/tour-<name>.txt`, pictures to `/home/user/look/sim/`.
@@ -44,7 +47,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 
 - set up: `zone=dd2_city[,length number[,seed]]`, `quest=type,goal`, `boss=<key>[,tier]` (the quest that leads to this boss of the region; `stand=boss` then puts the party before it), `plot=<id>` (one of DD1's story quests, `plot_darkest_dungeon_2`; the four are seasoned then), `party=` (rank 1 first), `light=`, `home[=town]`,
   `rich[=weeks[,experience of every region]]`, `event=<town event>` (`happens=` also does what the event does when the week begins: a quest, a recruit, a theft), `chronicle=<an estate's file>` (that estate's week and activity log), `vilhelm`, `go`
-  (or `opening[=picture]`: a new estate's Old Road, through its own pages)
+  (or `away`: the same without waiting for the road, to film the way there; or `opening[=picture]`: a new estate's Old Road, through its own pages; `opening=away` does not wait either)
 - once it stands: `calm` (the Hamlet has no event), `peace`, `clear`, `done` (the quest's goal is met),
   `put=Content[,id[,scouted]]`, `furnish=[#hall,]crate,-,b:rubble,t:spikes*,room:id` (what stands on a hall's squares: `b:`
   blocks the way, `t:` a seen trap, `*` after use, `room:` the curio of the room at its end)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Presentation;
 using HarmonyLib;
@@ -8,71 +9,66 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Runtime;
 
-/// <summary>Owned, bounded private effect textures. Read off-thread, upload one per frame, release after leaving the map.</summary>
+/// <summary>DD2's mist, smoke, fire, sparks and gas for the road and the quest map. Read and unpacked beside the game, handed to the graphics card
+/// one at a time, and let go of once no page has asked for them for some frames.</summary>
 internal static class ExpeditionMapEffects
 {
-    private sealed class Prepared
+    private const long LargestManifest = 256 * 1024, LargestPicture = 8 * 1024 * 1024;
+
+    private sealed class Found
     {
         public ExpeditionMapVfx Pack;
-        public readonly Queue<(string file, byte[] png)> Images = new();
+        public readonly Dictionary<string, string> Files = new(StringComparer.Ordinal);      // where each of the clips' pictures lies
         public string Error;
     }
-    private static readonly Dictionary<string, Texture2D> Images = new();
-    private static Task<Prepared> _reading;
-    private static Prepared _prepared;
-    private static ExpeditionMapVfx _pack;
-    private static string _folder;
-    private static int _usedFrame = -1, _uploadFrame = -1;
-    private static bool _started;
-    internal static int TextureCount => Images.Count;
-    internal static int ReadyCount
-    {
-        get
-        {
-            int count = 0;
-            if (_pack != null) foreach (var clip in _pack.Clips.Values) if (Images.ContainsKey(clip.File)) count++;
-            return count;
-        }
-    }
 
+    private static readonly Dictionary<string, Texture2D> Images = new(StringComparer.Ordinal);
+    private static readonly PictureReader Reader = new(workers: 1, Pictures.Show, Arrived);
+    private static Task<Found> _looking;
+    private static Found _found;
+    private static string _folder;
+    private static int _usedFrame = -1, _handedFrame = -1;
+    private static bool _started;
+
+    internal static int TextureCount => Images.Count;
+    internal static int ReadyCount => _found?.Pack?.Clips.Values.Count(clip => Images.ContainsKey(clip.File)) ?? 0;
+
+    /// <summary>Every frame in which they are wanted, or soon will be.</summary>
     public static void Prepare()
     {
-        _usedFrame = Time.frameCount;
         string folder = Plugin.ExpeditionArtPath?.Value;
-        if (_folder != folder) { Clear(); _folder = folder; _usedFrame = Time.frameCount; }
+        if (_folder != folder) { Clear(); _folder = folder; }
+        _usedFrame = Time.frameCount;
         if (!_started)
         {
             _started = true;
-            _reading = Task.Run(() => Read(folder));
+            _looking = Task.Run(() => Look(folder));
         }
-        if (_reading?.IsCompleted == true)
+        if (_looking?.IsCompleted == true)
         {
-            _prepared = _reading.GetAwaiter().GetResult(); _reading = null; _pack = _prepared.Pack;
-            if (_prepared.Error != null) Plugin.Log.LogWarning("[expedition vfx] " + _prepared.Error);
+            _found = _looking.GetAwaiter().GetResult();
+            _looking = null;
+            if (_found.Error != null) Plugin.Log.LogWarning("[expedition vfx] " + _found.Error);
+            foreach (string path in _found.Files.Keys) Reader.Ask(path, LargestPicture);
         }
-        if (_prepared == null || _prepared.Images.Count == 0 || _uploadFrame == Time.frameCount) return;
-        _uploadFrame = Time.frameCount;
-        var image = _prepared.Images.Dequeue();
-        Texture2D texture = null;
-        try
-        {
-            texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
-                { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            if (!texture.LoadImage(image.png, markNonReadable: true)) throw new InvalidDataException("PNG decode failed");
-            Images.Add(image.file, texture);
-            Plugin.Log.LogInfo($"[expedition vfx] {image.file}: {texture.width}x{texture.height}; {ReadyCount}/{_pack.Clips.Count} effects ready");
-        }
-        catch (Exception e)
-        {
-            if (texture != null) UnityEngine.Object.Destroy(texture);
-            Plugin.Log.LogWarning($"[expedition vfx] {image.file}: {e.Message}; skipping effect");
-        }
+        if (_handedFrame == Time.frameCount) return;
+        _handedFrame = Time.frameCount;
+        Reader.Tick(1);
+    }
+
+    private static void Arrived(string path, Texture2D texture, string error)
+    {
+        if (texture == null) { Plugin.Log.LogWarning($"[expedition vfx] {Path.GetFileName(path)}: {error}; skipping effect"); return; }
+        // It was on its way when the page closed, or when the folder was changed.
+        if (_found == null || !_found.Files.TryGetValue(path, out string file) || Images.ContainsKey(file)) { UnityEngine.Object.Destroy(texture); return; }
+        Images.Add(file, texture);
+        if (Images.Count == _found.Files.Count) Plugin.Log.LogInfo($"[expedition vfx] {ReadyCount} of {_found.Pack.Clips.Count} effects ready");
     }
 
     public static bool TryGet(string id, out ExpeditionMapVfx.Clip clip, out Texture2D texture)
     {
         clip = null; texture = null;
-        return _pack != null && _pack.Clips.TryGetValue(id, out clip) && Images.TryGetValue(clip.File, out texture);
+        return _found?.Pack != null && _found.Pack.Clips.TryGetValue(id, out clip) && Images.TryGetValue(clip.File, out texture);
     }
 
     public static void ReleaseUnused()
@@ -83,35 +79,37 @@ internal static class ExpeditionMapEffects
     public static void Clear()
     {
         foreach (var texture in Images.Values) if (texture != null) UnityEngine.Object.Destroy(texture);
-        Images.Clear(); _reading = null; _prepared = null; _pack = null; _folder = null;
-        _started = false; _uploadFrame = -1;
+        Images.Clear();
+        _looking = null; _found = null; _folder = null;
+        _started = false; _handedFrame = -1;
     }
 
-    private static Prepared Read(string folder)
+    private static Found Look(string folder)
     {
-        var result = new Prepared();
+        var found = new Found();
         try
         {
-            if (string.IsNullOrWhiteSpace(folder)) return result;
+            if (string.IsNullOrWhiteSpace(folder)) return found;
             string root = Path.Combine(folder, "vfx"), manifest = Path.Combine(root, "vfx-manifest.json");
-            if (!File.Exists(manifest)) return result;
-            if (new FileInfo(manifest).Length > 256 * 1024) throw new InvalidDataException("manifest exceeds 256 KB");
-            result.Pack = ExpeditionMapVfx.Parse(File.ReadAllText(manifest));
-            if (result.Pack == null) throw new InvalidDataException("no valid native effect clips");
-            var files = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var clip in result.Pack.Clips.Values)
+            if (!File.Exists(manifest)) return found;
+            if (new FileInfo(manifest).Length > LargestManifest) throw new InvalidDataException("manifest exceeds 256 KB");
+            found.Pack = ExpeditionMapVfx.Parse(File.ReadAllText(manifest)) ?? throw new InvalidDataException("no valid native effect clips");
+            foreach (string file in found.Pack.Clips.Values.Select(clip => clip.File).Distinct())
             {
-                if (!files.Add(clip.File)) continue;
-                string path = Path.Combine(root, clip.File);
-                if (!File.Exists(path) || new FileInfo(path).Length > 8 * 1024 * 1024) continue;
-                byte[] bytes = File.ReadAllBytes(path);
-                // Inspect dimensions before Unity allocates the image; all accepted files are bounded RGBA PNGs.
-                if (PngImage.Head(bytes) is not (>= 16 and <= 2048, >= 16 and <= 2048, 8, PngImage.RgbAndClear)) continue;
-                result.Images.Enqueue((clip.File, bytes));
+                string path = Path.Combine(root, file);
+                if (File.Exists(path) && new FileInfo(path).Length <= LargestPicture && Fits(path)) found.Files.Add(path, file);
             }
         }
-        catch (Exception e) { result.Error = e.Message; }
-        return result;
+        catch (Exception e) { found.Error = e.Message; }
+        return found;
+    }
+
+    /// <summary>A picture of a sane size with a transparent ground, told from its first bytes.</summary>
+    private static bool Fits(string path)
+    {
+        var head = new byte[64];
+        using (var file = File.OpenRead(path)) _ = file.Read(head, 0, head.Length);
+        return PngImage.Head(head) is (>= 16 and <= 2048, >= 16 and <= 2048, 8, PngImage.RgbAndClear);
     }
 }
 

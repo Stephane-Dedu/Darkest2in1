@@ -137,7 +137,12 @@ internal sealed class SpineFigure
                 using var _ = FrameTally.Time("a drawing's bones waited for");
                 film = asked.GetAwaiter().GetResult();
             }
-            else using (FrameTally.Time("a drawing's bones read on the spot")) film = Film.Read(path);
+            else
+            {
+                using var _ = FrameTally.Time("a drawing's bones read on the spot");
+                film = Film.Read(path);
+                Plugin.Log.LogInfo($"[drawn] {stem} was read on the spot");
+            }
         }
         catch (Exception e) { Plugin.Log.LogWarning($"[drawn] {stem}: {e.Message}"); }
         return Films[path] = film;

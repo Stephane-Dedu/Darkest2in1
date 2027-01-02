@@ -139,6 +139,21 @@ internal sealed partial class CrawlUi : IHands
         if (ResolveMoments.Next != null) UiRoot.ModalOpen = true;   // the party stops for whoever breaks
     }
 
+    /// <summary>The page as the player will see it first, for a loading page to cover: no button of it can be pressed or heard.</summary>
+    public void Rehearse()
+    {
+        if (D.Crawl is not { } crawl || D.Expedition is not { } exp) return;
+        bool enabled = GUI.enabled;
+        GUI.enabled = false;
+        SelectWhoStands();
+        var party = ExpeditionViewStage.Instance?.PartyTextureFor(exp);
+        RoadScene.Draw(crawl, exp, Core.Dungeon.ZoneBase.Of(exp.Quest.Dungeon), input: false, partyScene: party);
+        DrawHeroes(exp, partyInScene: party != null);
+        DrawFrame(crawl, exp);
+        Gui.ForgetTip();
+        GUI.enabled = enabled;
+    }
+
     /// <summary>Nothing lies over the scene that a curio's sign would be in the way of.</summary>
     private bool SignsFree => !_scrolls.CurioOpen && !_pageBusy && !_quest.Asking && _sheetHeroId == null;
 

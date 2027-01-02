@@ -1416,6 +1416,7 @@ pictures of the mod's own code (`tools/standin`) and by tests.
   takes every click and hides the tooltips under it; both choices have a wider area.
 - [?] From the log: a DD1 monster killed by blight or bleeding falls at once, and its kind's corpses go after three rounds.
 - [ ] From the log: single frames of 0.2 to 0.48 s on the loading pages, 0.28 and 0.38 s on the results page. 2 Jan 2027: the page's own painting (.07 to .15 s) is read before the page opens; what else stops there is still to be found.
+  - [?] The same day's log: .17 s just after the first sight of the road. That happens behind the loading page now, and loading pages darken instead of being cut off.
   - [?] Every page of paint once on the graphics card instead of seven times (271 MB less in the Sprawl), no depth copy for our own cameras; the next
     log names whose coroutine held a long frame up (28 Dec, MODLOG "Every page of paint once").
 
