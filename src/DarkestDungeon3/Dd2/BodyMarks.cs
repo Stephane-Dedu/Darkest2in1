@@ -155,7 +155,9 @@ internal static class BodyMarks
             if (!mark.Body.enabled || mark.Body.forceRenderingOff || !mark.Body.gameObject.activeInHierarchy || !Follow(mark, eye)) continue;
             float there = Dead.TryGetValue(mark.On, out float died) ? Mathf.Clamp01(1f - (Time.time - died - Dying) / Fades) : 1f;
             _own.SetColor(Colour, mark.Ember ? Glow(mark, picture, there) : Lit(mark, picture, there));
-            Graphics.DrawMesh(mark.Sheet, Matrix4x4.identity, mark.Paint, layer, camera, 0, _own, ShadowCastingMode.Off, receiveShadows: false);
+            // In DD2's close-up a camera of their own draws the fighters over everything else, and what lies on their skin belongs to them.
+            bool near = FightCloseUp.Lens != null && mark.Body.gameObject.layer == FightCloseUp.Layer;
+            Graphics.DrawMesh(mark.Sheet, Matrix4x4.identity, mark.Paint, near ? FightCloseUp.Layer : layer, near ? FightCloseUp.Lens : camera, 0, _own, ShadowCastingMode.Off, receiveShadows: false);
         }
     }
 

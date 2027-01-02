@@ -36,9 +36,9 @@ public class ExperiencedRecruitTests
         h.MakeHero("highwayman", h.Estate.NextRng(), B.ExperiencedRecruits(h.Estate).FirstOrDefault(s => s.Level == level));
 
     [Theory]
-    [InlineData(1, 1, 2, 0, 5, 1)]
-    [InlineData(2, 2, 3, 1, 5, 2)]
-    [InlineData(3, 3, 4, 2, 6, 3)]
+    [InlineData(1, 1, 2, 0, 4, 1)]
+    [InlineData(2, 2, 3, 1, 4, 2)]
+    [InlineData(3, 3, 4, 2, 5, 3)]
     public void TheyComeWithWhatTheirResolveAllows(int level, int steel, int training, int more, int camping, int quirks)
     {
         var h = NewHamlet(5, "abc");
@@ -79,7 +79,7 @@ public class ExperiencedRecruitTests
         h.Estate.Recruits.Add(hero);
         h.WriteDownTraining(Skills);
         Assert.Equal((0, 0, 0, 0), (hero.ResolveLevel, hero.WeaponRank, hero.ArmorRank, hero.SkillRanks.Count + hero.LearnedSkills.Count + hero.MasteredSkills.Count));
-        Assert.Equal(4, hero.CampingSkills.Count);
+        Assert.Equal(3, hero.CampingSkills.Count);
     }
 
     [Fact]

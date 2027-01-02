@@ -1,0 +1,32 @@
+using System;
+
+namespace DarkestDungeon3.Core.Presentation;
+
+/// <summary>
+/// DD2 films whoever strikes and whoever is struck from so near that a man just fits into the picture. A boss stands half as high again: his
+/// head was cut off, and his belly filled the screen. The camera goes back along its own line of sight until all of him is seen, and up by as
+/// much as the ground needs to stay where DD2 had it.
+/// </summary>
+public static class CloseUpFrame
+{
+    /// <summary>What stays free above a head, and between the ground under the feet and the lower edge. Both in parts of half the picture.</summary>
+    public const float Above = .12f, Below = .13f;
+    private const float Farthest = 14f;
+
+    /// <summary>How far the camera goes, in the arena's units. Nothing where all of the figure is seen already.</summary>
+    /// <param name="slope">How high half the picture is at a distance of one: the tangent of half the angle of view.</param>
+    /// <param name="feetUp">How far the feet are above the line of sight (less than 0: below it), and how far ahead of the camera.</param>
+    /// <param name="headUp">The same for the top of the head.</param>
+    public static (float Back, float Up) Room(float slope, float feetUp, float feetAhead, float headUp, float headAhead)
+    {
+        if (!(slope > 0f) || !(feetAhead > 0f) || !(headAhead > 0f) || !(headUp > feetUp)) return default;
+        const float head = 1f - Above;
+        float Back(float ground) => ((headUp - feetUp) / slope - head * headAhead + ground * feetAhead) / (head - ground);
+        float feet = feetUp / (slope * feetAhead);
+        if (!(feet < head) || !(Back(feet) is > 0f and var back)) return default;
+        // DD2 has the ground almost at the picture's edge. The farther back the camera is, the more of it may be seen.
+        float ground = Math.Max(feet, feet + (Below - 1f - feet) * Math.Min(1f, back));
+        back = Math.Min(Farthest, Back(ground));
+        return (back, feetUp - ground * slope * (feetAhead + back));
+    }
+}

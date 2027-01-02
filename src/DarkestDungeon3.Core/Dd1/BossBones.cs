@@ -61,6 +61,12 @@ public sealed class BossBones : IBossLife
     public BossScore Score => _score;
     /// <summary>All its corners come out moved by this.</summary>
     public (float X, float Y, float Z) Moved { get; set; }
+    /// <summary>DD2's camera looks at whoever dies for a second. By then it lies on the ground, however long its clip takes to get there.</summary>
+    public const float DownBy = .95f;
+    private const float Lies = 1.15f;
+    private readonly float _falls = 1f;                     // so many times as fast as its clip it falls
+    /// <summary>For how long its fall is shown.</summary>
+    public float Falls { get; }
     /// <summary>How long it takes to come out of what it was before, and to go into what it will be.</summary>
     public float ComesFor => _comes?.Duration ?? 0f;
     public float LeavesFor => _leaves?.Duration ?? 0f;
@@ -102,7 +108,48 @@ public sealed class BossBones : IBossLife
         (_rx, _rz, _dx, _dz) = ((float)Math.Cos(turn), -(float)Math.Sin(turn), (float)Math.Sin(turn), (float)Math.Cos(turn));
         Triangles = (int[])_skin.Triangles.Clone();
         for (int i = 0; i + 2 < Triangles.Length; i += 3) (Triangles[i + 1], Triangles[i + 2]) = (Triangles[i + 2], Triangles[i + 1]);
+        float down = Down();
+        _falls = Math.Max(1f, down / DownBy);
+        Falls = Math.Min(score.Falls, down / _falls + Lies);
         Reset();
+    }
+
+    // When it lies on the ground in the clip of its death: from then on its joints, taken together, come down no farther.
+    private float Down()
+    {
+        const float every = 1f / 30f;
+        int moments = (int)(_death.Duration / every) + 1;
+        var high = new float[moments + 1];
+        for (int i = 0; i <= moments; i++)
+        {
+            Sample(_death, Math.Min(i * every, _death.Duration), _now);
+            Turn();
+            foreach (int joint in _joints) high[i] += _world[joint * 12 + 7] / _joints.Length;
+        }
+        float last = high[moments], still = Math.Abs(high[0] - last) * .08f;
+        int at = moments;
+        while (at > 0 && Math.Abs(high[at - 1] - last) <= still) at--;
+        return at * every;
+    }
+
+    /// <summary>How far it reaches towards whoever stands before it, and how high, at a moment of what it does, in the arena's units. All that it did before is forgotten.</summary>
+    public unsafe (float Reach, float High) Extent(string action, string pose, float at)
+    {
+        Reset();
+        Act("idle", null, 0f);
+        Step(0f);
+        Act(action, pose, 0f);
+        Step(at);
+        float[] places = new float[Corners * 3], normals = new float[Corners * 3], contour = new float[Corners * 3];
+        fixed (float* p = places, n = normals, c = contour) Shape(0, Corners, p, n, c);
+        float before = float.MaxValue, top = float.MinValue;
+        for (int i = 0; i < places.Length; i += 3)
+        {
+            before = Math.Min(before, places[i]);
+            top = Math.Max(top, places[i + 1]);
+        }
+        Reset();
+        return ((Moved.X - before) * _score.Size, (top - Moved.Y) * _score.Size);
     }
 
     private void Hold(int corner)
@@ -228,7 +275,7 @@ public sealed class BossBones : IBossLife
     private void Pose(float now)
     {
         float t = Math.Max(0f, now - _since);
-        if (_action is "death" or "comes" or "leaves") Sample(_action == "death" ? _death : _action == "comes" ? _comes : _leaves, t, _now);
+        if (_action is "death" or "comes" or "leaves") Sample(_action == "death" ? _death : _action == "comes" ? _comes : _leaves, _action == "death" ? t * _falls : t, _now);
         else if (Deed is { } deed) Sample(_clips[deed.Clip], Moment(deed, now, t), _now);
         else
         {

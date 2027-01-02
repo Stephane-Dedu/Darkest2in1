@@ -1,4 +1,5 @@
 using System;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Dd2;
@@ -145,6 +146,7 @@ internal sealed partial class CrawlUi : IHands
     private void DrawHeroSheet(Core.Campaign.HeroRecord hero) =>
         HeroSheet.Draw(hero, id => _sheetHeroId = id, () => _sheetHeroId = null, readOnly: true, cycle: D.Standing, repicked: changed =>
         {
+            if (D.Expedition is { } exp) exp.CampSkills[changed.Id] = CampingKit.Brought(changed);
             if (Dd2Api.Actor(D.Party?.Guid(changed.Id) ?? 0) is { } actor) HeroSkills.Equip(changed, actor);
         });
 

@@ -24,7 +24,7 @@ namespace Run
             else {
             foreach (var g in D.Party.Guids.Where(g => g != 0)) { var a = Figures.Make(g, team, 10, null); a.transform.localPosition = new Vector3(0, 0, Ranks[Math.Min(n++, 3)]); a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = g; shown.Add(a); }
             Oppose(); }
-            scene.AddComponent<Director>().film = cam; Director.Goal = null;
+            scene.AddComponent<Director>().film = cam; Director.Goal = null; CloseUp.Set(scene, cam);
             Dd2Combat._revealedAt = Time.unscaledTime; Plugin.Log.LogInfo("[sim] DD2 entered its fight");
         }
         /// <summary>Who stands against them (foes=…), front rank first: DD1's monsters on the bodies the mod gives them, or DD2's own by their ids.</summary>
@@ -43,11 +43,14 @@ namespace Run
                 string family = Dd1Bestiary.Split(id).Family; var body = Session.Current.FoeBodies.Of(family);
                 int size = SizeOf(id);
                 var a = Figures.Foe(body?.Of ?? id, ++guid, team, 10); if (a == null) { System.Console.WriteLine("no such foe: " + id); continue; }
-                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; Sizes[a] = size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
+                a.transform.localPosition = new Vector3(0, 0, (Ranks[Math.Min(rank, 3)] + Ranks[Math.Min(rank + size - 1, 3)]) / 2); rank += size; Sizes[a] = size; a.gameObject.AddComponent<CombatActorBhv>().m_ActorGuid = guid; shown.Add(a); against.Add(a); bodies[a] = body?.Of ?? id; if (body != null) Troupe.Foe(guid, Dd1FoeClasses.ClassOf(id));
                 if (body is { AsItIs: false } && Dd1FoeClasses.Of(Dd1FoeClasses.ClassOf(id)) is { } made) looks.Add((a, new Dd1FoeLooks.Look(a, made)));
             }
         }
-        static readonly List<ActorBhv> against = new(); static readonly Dictionary<ActorBhv, int> Sizes = new();
+        static readonly List<ActorBhv> against = new(); static readonly Dictionary<ActorBhv, int> Sizes = new(); static readonly Dictionary<ActorBhv, string> bodies = new();
+        public static bool Foe(ActorBhv a) => against.Contains(a);
+        public static string BodyOf(ActorBhv a) => bodies.TryGetValue(a, out var its) ? its : null;
+        public static int SizeOf(ActorBhv a) => Sizes.TryGetValue(a, out int its) ? its : 1;
         static int SizeOf(string id)
         {
             string info = Session.Current.Dd1.PathOf("monsters", Dd1Bestiary.Split(id).Family, id, id + ".info.darkest");
@@ -59,6 +62,7 @@ namespace Run
         public static void Does(int foe, string skill, int hero)
         {
             var self = Fighter(against[One(foe)]); var known = Dd1FoeClasses.Of(self.ActorInstance.ActorDataId); if (known == null || known.Skills.Count == 0) { System.Console.WriteLine("nobody there who does anything"); return; } var id = (int.TryParse(skill, out int nth) ? known.Skills[nth % known.Skills.Count] : known.Skills.First(s => s.Dd1.Id == skill)).Ways[0].Id;
+            if (CloseUp.On) CloseUp.Take(hero >= 0 ? "basic" : "buff", against[One(foe)], hero >= 0 ? new[] { shown[hero] } : new ActorBhv[0]);
             Assets.Code.Combat.Events.EventCombatSkillPresentation.Trigger(new Assets.Code.Combat.Presentation.SkillPresentationData(self, 0, id, null, default));
             if (hero >= 0) Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(self.GetActorGuid(), Fighter(shown[hero]), default);
         }
@@ -101,14 +105,22 @@ namespace Run
         }
         /// <summary>foehurt=index: a hero strikes it. foedies=index: it falls.</summary>
         public static void Hurt(int foe) => Assets.Code.Combat.Events.EventCombatPresentationSkillTarget.Trigger(Fighter(shown[0]).GetActorGuid(), Fighter(against[One(foe)]), default);
-        public static void Falls(int foe) { var f = Fighter(against[One(foe)]); Assets.Code.Combat.Events.EventCombatActorDeath.Trigger(f, default, f.ActorInstance.ActorDataId); }
+        public static void Falls(int foe) { if (CloseUp.On) { CloseUp.Take("death", against[One(foe)]); CloseUp.Dies(against[One(foe)]); } Falls(Fighter(against[One(foe)])); }
+        /// <summary>DD2 takes the dead off the field, or makes a corpse of them.</summary>
+        public static void Gone(ActorBhv a)
+        {
+            var f = Fighter(a); if (Dd1FoeClasses.Of(f.ActorInstance.ActorDataId)?.CorpseId != null) { Lies(against.IndexOf(a)); return; }
+            System.Console.WriteLine($"{f.ActorInstance.ActorDataId} is off the field"); UnityEngine.Object.Destroy(a.gameObject);
+        }
+        public static void Falls(CombatActorBhv f) => Assets.Code.Combat.Events.EventCombatActorDeath.Trigger(f, default, f.ActorInstance.ActorDataId);
         static readonly List<ActorBhv> shown = new(); static readonly HashSet<ActorBhv> awake = new();
-        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); against.Clear(); awake.Clear(); looks.Clear(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
+        static void Leave() { Host.Fighting = false; Ring.Running = false; if (scene != null) UnityEngine.Object.Destroy(scene); scene = null; shown.Clear(); against.Clear(); awake.Clear(); looks.Clear(); bodies.Clear(); CloseUp.Forget(); var cam = menu.GetComponent<Camera>(); menu.transform.position = eye.p; cam.fieldOfView = eye.f; cam.cullingMask = eye.m; }
         static void Tick()
         {
             if (entersAt >= 0 && Time.unscaledTime >= entersAt) { entersAt = -1; Enter(); }
             foreach (var a in shown) if (a != null && a.IsInitialized && awake.Add(a)) a.Show();
             foreach (var (a, look) in looks) if (a != null) look.Keep(a);
+            CloseUp.Tick();
             if (runsAt >= 0 && Time.unscaledTime >= runsAt && entersAt < 0) { runsAt = -1; Ring.Running = true; }
             if (scene != null && Dd2Combat.InFight) Talk.Holds(BattleState.AFTER_TURN);   // every step of DD2's has been shown: the heroes may speak
         }
@@ -125,7 +137,7 @@ namespace Run
         void LateUpdate()
         {
             var to = Goal ?? new[] { 0, .74f, -8.3f, 0, 38 }; float t = Mathf.Clamp01(Time.unscaledDeltaTime / (to.Length > 5 ? Math.Max(.01f, to[5]) : .3f) * 2f); for (int i = 0; i < 5; i++) now[i] += (to[i] - now[i]) * t;
-            film.transform.SetPositionAndRotation(new Vector3(now[0], now[1], now[2]), Quaternion.Euler(0, now[3], 0)); film.fieldOfView = now[4];
+            var eye = new Vector3(now[0], now[1], now[2]); var gaze = Quaternion.Euler(0, now[3], 0); float view = now[4]; CloseUp.Film(ref eye, ref gaze, ref view); film.transform.SetPositionAndRotation(eye, gaze); film.fieldOfView = view;
         }
     }
 }

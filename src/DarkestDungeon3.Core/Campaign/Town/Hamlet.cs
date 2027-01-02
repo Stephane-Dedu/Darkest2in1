@@ -91,7 +91,7 @@ public sealed class Hamlet
             WeekRecruited = Estate.Week,
         };
         foreach (var q in h.Quirks.Select(q => Catalog.MapDd1Quirk(q, cls)).Where(q => q != null).Distinct()) hero.Quirks.Add(q);
-        if (Camping != null) hero.CampingSkills = Camping.Starting(cls, rng);
+        if (Camping != null) hero.CampingSkills = Camping.Starting(cls, rng, given: h.CampingSkills);
         return hero;
     }
 
@@ -366,7 +366,7 @@ public sealed class Hamlet
         return true;
     }
 
-    // ---- Survivalist: teach the camping skills a hero doesn't know yet (DD1 starts heroes with four) ----
+    // ---- Survivalist: teach the camping skills a hero doesn't know yet (DD1 starts heroes with three) ----
 
     public int CampSkillCost(CampSkill skill)
     {
@@ -391,7 +391,7 @@ public sealed class Hamlet
         var hero = Estate.Hero(heroId);
         if (hero == null || WhyCantLearnCampSkill(hero, skillId) != null) return false;
         Estate.Add(Currency.Gold, -CampSkillCost(Camping.Get(skillId)));
-        hero.CampingSkills.Add(skillId);
+        CampingKit.Learn(hero, skillId);
         CampaignJournal.Town(Estate, $"The Survivalist teaches {hero.Name} a new camping skill.", hero);
         return true;
     }

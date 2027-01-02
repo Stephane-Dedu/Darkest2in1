@@ -39,6 +39,7 @@ public sealed class HeroRecord
         while (Trinkets.Count > 0 && string.IsNullOrEmpty(Trinkets[Trinkets.Count - 1])) Trinkets.RemoveAt(Trinkets.Count - 1);
     }
     public List<string> CampingSkills = new();             // DD1-style camp skills (ours)
+    public List<string> CampingBrought;                    // the ones they take along (CampingKit); null = the first they learned
     public List<string> LearnedSkills = new();             // DD2 combat skills learned at the Guild (were locked)
     public List<string> MasteredSkills = new();            // DD2 combat skills upgraded at the Guild (base ids)
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -250,17 +251,25 @@ internal static class HeroSheet
                 if (pick && Gui.Hotspot(r) && SkillPicks.Click(h, s)) repicked?.Invoke(h);
             }
         }
+        DrawCampingSkills(h, pick && Driver.Instance?.Expedition?.Camp == null, repicked);
+    }
+
+    /// <summary>All the class can learn. As in DD1 four of those the hero knows come along, and a click turns one on or off.</summary>
+    private static void DrawCampingSkills(HeroRecord h, bool pick, Action<HeroRecord> repicked)
+    {
         Title(1060, 346, "Camping skills");
-        for (int i = 0; i < h.CampingSkills.Count && i < 7; i++)
+        var brought = CampingKit.Brought(h);
+        if (pick) SkillPicks.CampCount(At(1170, 348, 170, 32), h, TextAnchor.MiddleRight);
+        var all = S.Content.Camping.ForClass(h.ClassId).OrderByDescending(h.CampingSkills.Contains).ToList();
+        for (int i = 0; i < all.Count && i < 7; i++)
         {
-            var r = At(790 + i * 80, 384, 72, 72);
-            ExpeditionSkin.Slot(r);
-            if (Art.Dd1("raid", "camping", "skill_icons", $"camp_skill_{h.CampingSkills[i]}.png") is { } icon) GUI.DrawTexture(r, icon);
+            if (S.Content.Camping.Get(all[i]) is not { } skill) continue;
+            var r = At(790 + i * 80, 386, 68, 68);
+            bool known = h.CampingSkills.Contains(skill.Id), along = brought.Contains(skill.Id);
+            SkillPicks.CampPicture(r, skill.Id, known, along);
             if (r.Contains(Event.current.mousePosition))
-            {
-                var cs = S.Content.Camping.Get(h.CampingSkills[i]);
-                Tip($"{Dd1Text.CampSkillName(h.CampingSkills[i])} ({cs?.Cost} respite)\n" + string.Join("\n", S.Content.Camping.DescribeAll(cs)));
-            }
+                Gui.CampSkillTip(skill, !known ? "Learn it at the Survivalist" : !pick ? null : along ? "Click to take it out" : "Click to add it", At(784, 342, 572, 118));
+            if (pick && Gui.Hotspot(r) && SkillPicks.Click(h, skill)) repicked?.Invoke(h);
         }
     }
 

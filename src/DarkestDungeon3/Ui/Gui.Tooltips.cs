@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Assets.Code.UI.Managers;
 using Assets.Code.Utils;
+using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
 
@@ -57,6 +58,11 @@ internal static partial class Gui
         AddTipLines(story, TooltipBodySize * .85f, new Color(.56f, .52f, .46f));
         if (_tip.Count > from) _tip[from].Gap = 14;
     }
+
+    /// <summary>What a camping skill costs and does, as DD1 says it: whom it is for in gold, and under that what it does for them.</summary>
+    internal static void CampSkillTip(CampSkill skill, string state = null, Rect? anchor = null) =>
+        EquipmentTip(Runtime.Dd1Text.CampSkillName(skill.Id), "Time Cost: " + skill.Cost, Dd2Palette.Get("item_discardline", Dim), null,
+            string.Join("\n", Session.Current.Content.Camping.DescribeAll(skill)), state, anchor);
 
     /// <param name="anchor">What it stands beside, so that none of it is covered. Without one it hangs at the pointer.</param>
     public static void Tip(string text, Color? title = null, Rect? anchor = null)

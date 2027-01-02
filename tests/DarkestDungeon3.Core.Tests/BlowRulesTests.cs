@@ -130,6 +130,23 @@ public class BlowRulesTests
     }
 
     [Fact]
+    public void ABossIsSeenToTakeABlowThatIsATenthOfHisLife()
+    {
+        const float tall = 2.85f;
+        var hit = BlowRules.ThrowBoss(BlowKind.Cut, .1f, crit: false, blocked: false, tall);
+        Assert.InRange(hit.Heights * tall, .2f, .3f);          // as far as a hand is long, in a picture four men wide
+        Assert.InRange(hit.Degrees, 4f, 7f);
+        var crit = BlowRules.ThrowBoss(BlowKind.Cut, .2f, crit: true, blocked: false, tall);
+        Assert.True(crit.Heights > hit.Heights * 1.4f && crit.Degrees > hit.Degrees * 1.4f);
+        foreach (BlowKind kind in System.Enum.GetValues(typeof(BlowKind)))
+        {
+            var hardest = BlowRules.ThrowBoss(kind, 1f, crit: true, blocked: false, tall);
+            Assert.True(hardest.Heights <= .2f && hardest.Degrees <= 12f);      // he is thrown, not thrown over
+            Assert.True(BlowRules.ThrowBoss(kind, .1f, false, blocked: true, tall).Heights <= BlowRules.ThrowBoss(kind, .1f, false, blocked: false, tall).Heights);
+        }
+    }
+
+    [Fact]
     public void ABladeRestsInTheBodyAndGoesThrough()
     {
         const float arrives = .06f, stands = .07f;

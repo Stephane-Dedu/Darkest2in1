@@ -11,7 +11,7 @@ namespace Run
     {
         static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
         static readonly System.Reflection.BindingFlags Any = (System.Reflection.BindingFlags)60;
-        static ActorBhv Who(string s) { var p = s.Split(':'); var all = (List<ActorBhv>)typeof(Battle).GetField(p[0] == "foe" ? "against" : "shown", Any).GetValue(null); return all[Math.Min(p.Length > 1 ? int.Parse(p[1]) : 0, all.Count - 1)]; }
+        public static ActorBhv Who(string s) { var p = s.Split(':'); var all = (List<ActorBhv>)typeof(Battle).GetField(p[0] == "foe" ? "against" : "shown", Any).GetValue(null); return all[Math.Min(p.Length > 1 ? int.Parse(p[1]) : 0, all.Count - 1)]; }
         static Player Of(ActorBhv a) => Player.Of(Figures.Of(a).Now);
         static string Bundle(ActorBhv a) { var f = Figures.Of(a); return Figures.Art(f.cls) is { } at ? at.Bundle : Figures.Bundle(f.cls); }
         public static void States(string who) { var p = Of(Who(who)); foreach (var s in p.g.states) Console.WriteLine($"   {s.label}: {s.clip?.name} {s.clip?.length:0.00}s"); }
@@ -32,6 +32,7 @@ namespace Run
         {
             var by = Who(a[1]); var on = Who(a[2]); var how = a[3].Split('+'); float share = a.Length > 4 && a[4] != "" ? F(a[4]) : .25f; bool hit = !how.Contains("miss");
             Blows.Braces(on.GetComponent<CombatActorBhv>());
+            if (CloseUp.On) { CloseUp.Take(how.Contains("kill") ? "death" : how.Contains("crit") ? "crit" : hit ? "basic" : "dodge", by, on); if (how.Contains("kill")) { CloseUp.Dies(on); Battle.Falls(on.GetComponent<CombatActorBhv>()); } }   // DD2 tells of the death first
             Blows.Strike(by.GetComponent<CombatActorBhv>(), on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share, how.Contains("burn"), how.Contains("blight"));
             DrawnFoes.Strike(on.GetComponent<CombatActorBhv>(), a[0], hit, how.Contains("crit"), how.Contains("kill"), how.Contains("block"), share);   // DD2 tells both of them
             if (a.Length > 6 && a[6] != "") Move(on, a[6]); else { var p = Of(on); foreach (var name in hit ? new[] { "hit_reaction", "hit", "impact" } : new[] { "miss", "dodge" }) { int i = p.g.states.FindIndex(s => s.label != null && s.label.Contains(name)); if (i >= 0) { p.Play((int)p.g.states[i].name, 0); break; } } }

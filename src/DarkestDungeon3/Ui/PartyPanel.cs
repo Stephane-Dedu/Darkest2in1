@@ -76,8 +76,8 @@ internal sealed class PartyPanel
         var bagTab = new Rect(960 + 672, 720 + 252, 48, 90);
         if (Gui.Hotspot(mapTab)) corner.Choose(pack: false);
         if (Gui.Hotspot(bagTab)) corner.Choose(pack: true);
-        if (mapTab.Contains(Event.current.mousePosition)) Gui.Text(new Rect(mapTab.x - 120, mapTab.y - 26, 160, 24), "Map (Tab)", 17, Gui.Dd1Text, TextAnchor.MiddleRight);
-        if (bagTab.Contains(Event.current.mousePosition)) Gui.Text(new Rect(bagTab.x - 160, bagTab.y - 26, 200, 24), "Inventory (Tab)", 17, Gui.Dd1Text, TextAnchor.MiddleRight);
+        if (mapTab.Contains(Event.current.mousePosition)) Gui.Tip("Map (Tab)", anchor: mapTab);
+        if (bagTab.Contains(Event.current.mousePosition)) Gui.Tip("Inventory (Tab)", anchor: bagTab);
 
         var hero = S.Save.Estate.Hero(D.SelectedHeroId);
         var actor = Dd2Api.Actor(D.Party.Guid(D.SelectedHeroId ?? ""));

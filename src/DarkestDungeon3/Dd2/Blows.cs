@@ -355,7 +355,11 @@ internal static class Blows
     private static int Nearest(Swing swing, Vector3 to) => swing.Kind == BlowKind.Stab ? swing.Path.Count - 2
         : Enumerable.Range(1, swing.Path.Count - 2).OrderBy(i => (swing.Path[i] - to).sqrMagnitude).First();
 
-    private static float Half(CombatActorBhv actor) => SeenBody.BodiesOf(actor).Select(body => body.bounds.extents.x).DefaultIfEmpty(.35f).Max();
+    // A figure of our own stands there, and DD2's body in it is not seen.
+    private static (Vector3 At, float Half)? Drawn(CombatActorBhv actor) =>
+        Camera.main is { } camera ? DrawnFoes.Chest(actor, Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized) : null;
+
+    private static float Half(CombatActorBhv actor) => Drawn(actor)?.Half / .55f ?? SeenBody.BodiesOf(actor).Select(body => body.bounds.extents.x).DefaultIfEmpty(.35f).Max();
 
     // The pistol points at them now: it fires. Or the arm is stretched out: the hand lets go.
     private static void Shoot(Swing swing, Camera camera)
@@ -408,6 +412,7 @@ internal static class Blows
 
     private static Vector3 Chest(CombatActorBhv actor)
     {
+        if (Drawn(actor) is { } drawn) return drawn.At;
         var bodies = SeenBody.BodiesOf(actor).ToList();
         if (bodies.Count == 0) return actor.transform.position + Vector3.up * 1.15f;
         var box = bodies[0].bounds;
@@ -632,7 +637,8 @@ internal static class Blows
             if (!Air.Any) return;
             var light = ExpeditionViewStage.Instance is { } place && Swings.Count > 0 ? place.LightOnFigure(FightLight.ScreenX(Swings[Swings.Count - 1].By.Actor.transform.position)) : HeroLight.None;
             var (r, g, b) = light.Even(1f, 0f, .25f, 1.4f);
-            Air.Draw(camera, layer, new Color(r, g, b));
+            bool near = FightCloseUp.Lens != null;           // whoever strikes and whoever is struck are drawn by that one, over everything else
+            Air.Draw(camera, near ? FightCloseUp.Layer : layer, new Color(r, g, b), FightCloseUp.Lens);
         }
         catch (Exception e) { Fail(e); }
     }

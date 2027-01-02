@@ -224,6 +224,20 @@ public static class BlowRules
         return ((.09f + .20f * hard) * weight, (3.5f + 8.5f * hard) * weight);
     }
 
+    private const float Man = 1.9f;
+
+    /// <summary>The same for a boss. A good blow takes a tenth of his life and no more: measured like a man he hardly stirred, while DD2's camera had gone in to show
+    /// just that. He leans less than a man does, for there is more of him to lean, and not even the hardest blow throws him over.</summary>
+    /// <param name="tall">How tall he is, in units.</param>
+    /// <returns>How far he is thrown, in parts of his own height, and how far he leans.</returns>
+    public static (float Heights, float Degrees) ThrowBoss(BlowKind kind, float share, bool crit, bool blocked, float tall)
+    {
+        const float farthest = .2f, steepest = 12f;
+        var (units, degrees) = Throw(kind, Math.Min(.5f, share * 3f), crit, blocked);
+        float large = Math.Max(0f, Math.Min(1f, (tall / Man - 1f) / .35f));
+        return (farthest * (float)Math.Tanh(units * 1.2f / Math.Max(1f, tall) / farthest), steepest * (float)Math.Tanh(degrees * (.85f - .2f * large) / steepest));
+    }
+
     /// <summary>How much of the throw is seen this long after the touch: at once out, then home, a little past it, and still.</summary>
     public static float Thrown(float since)
     {

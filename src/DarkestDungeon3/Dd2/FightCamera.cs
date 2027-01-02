@@ -22,6 +22,7 @@ internal static class FightCamera
     private static Quaternion _gaze;
     private static float _angle, _own;
     private static Vector2 _size;
+    private static Vector3 _dd2s, _ours;            // where DD2 had its camera in the last frame, and where it went from there
 
     /// <summary>The camera is back where the fight began.</summary>
     internal static bool Rests => _camera == null || _own <= 0f;
@@ -47,10 +48,37 @@ internal static class FightCamera
     {
         _camera = null;
         _size = Vector2.zero;
+        _dd2s = _ours = Vector3.zero;
+        FightCloseUp.End();
     }
 
     /// <summary>Once DD2 has moved its camera, and before anything follows it.</summary>
     internal static void Settle()
+    {
+        if (Dd2Combat.InFight) FightCloseUp.Tick();
+        Rest();
+        if (Dd2Combat.InFight) StepBack(_camera != null ? _camera : Camera.main);
+    }
+
+    // DD2's close-up has room for a man. For a boss the camera goes back until all of him is seen.
+    private static void StepBack(Camera camera)
+    {
+        if (camera == null) return;
+        var view = camera.transform;
+        if (view.position == _ours) view.position = _dd2s;          // DD2 has left it alone since
+        _dd2s = view.position;
+        float back = 0f, up = 0f, slope = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
+        foreach (var (feet, high) in DrawnFoes.InCloseUp())
+        {
+            Vector3 low = feet - view.position, top = low + Vector3.up * high;
+            var room = CloseUpFrame.Room(slope, Vector3.Dot(low, view.up), Vector3.Dot(low, view.forward), Vector3.Dot(top, view.up), Vector3.Dot(top, view.forward));
+            if (room.Back > back) (back, up) = room;
+        }
+        if (back > 0f) view.position += view.up * up - view.forward * back;
+        _ours = view.position;
+    }
+
+    private static void Rest()
     {
         if (_camera == null) return;
         bool runs = Dd2Combat.InFight && Dd2Combat.CoverAlpha <= 0f && SingletonMonoBehaviour<CombatBhv>.Instance is { IsBattleRunning: true };

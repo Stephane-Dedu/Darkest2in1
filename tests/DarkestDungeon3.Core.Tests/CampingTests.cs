@@ -25,7 +25,13 @@ public class CampingTests
             var skills = Content.Camping.ForClass(cls);
             _out.WriteLine($"{cls}: {string.Join(", ", skills)}");
             Assert.True(skills.Count >= 6, cls + " has too few camp skills");
-            Assert.Equal(4, Content.Camping.Starting(cls, new Rng(1)).Count);
+            // DD1's newcomers: one that everybody can learn, two of their class's own.
+            for (int seed = 1; seed < 20; seed++)
+            {
+                var known = Content.Camping.Starting(cls, new Rng(seed));
+                Assert.Equal((3, 1), (known.Distinct().Count(), known.Count(id => Content.Camping.Get(id).Classes.Count >= Content.Camping.SharedThreshold)));
+                Assert.Equal(5, Content.Camping.Starting(cls, new Rng(seed), more: 2).Distinct().Count());
+            }
         }
     }
 

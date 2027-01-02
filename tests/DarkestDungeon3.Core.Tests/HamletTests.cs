@@ -429,9 +429,9 @@ public class HamletTests
         var damageSkill = camping.ForClass("highwayman").Select(camping.Get)
             .First(sk => sk.Effects.Any(e => e.Type == "buff" && e.SubType != null && e.SubType.Contains("DMGLow")));
         var finesse = camping.DescribeAll(damageSkill);
-        Assert.Contains(finesse, l => l.Contains("damage") && l.Contains("(self)"));
+        Assert.Contains(finesse, l => l.StartsWith("Self Only: ") && l.Contains("DMG"));
         Assert.Equal(finesse.Count, finesse.Distinct().Count());
-        Assert.Contains("-15 stress (ally)", camping.DescribeAll(camping.Get("encourage")));
+        Assert.Contains("One Companion: -15 Stress", camping.DescribeAll(camping.Get("encourage")));
     }
     [Fact]
     public void Guild_prices_dd2_skills_like_their_dd1_trees()

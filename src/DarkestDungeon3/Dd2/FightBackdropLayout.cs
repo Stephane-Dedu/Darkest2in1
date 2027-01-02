@@ -7,6 +7,25 @@ internal static class FightBackdropLayout
 {
     public const float CanvasWidth = 1920f, CanvasHeight = 1080f, SceneHeight = 720f;
 
+    /// <summary>So much of the place above the scene DD2's close-ups may look at, in virtual pixels.</summary>
+    public const float Over = 360f;
+
+    /// <summary>With this before its projection the scene's camera sees that as well.</summary>
+    public static Matrix4x4 Higher
+    {
+        get
+        {
+            const float whole = Over + SceneHeight;
+            var higher = Matrix4x4.identity;
+            higher.m11 = SceneHeight / whole;
+            higher.m13 = -Over / whole;
+            return higher;
+        }
+    }
+
+    /// <summary>Where what lies above the scene is in such a picture, in texture coordinates.</summary>
+    public static Rect AboveScene => new(0f, SceneHeight / (Over + SceneHeight), 1f, Over / (Over + SceneHeight));
+
     /// <summary>The scene strip (full width, virtual y 0..720) of a <paramref name="width"/>x<paramref name="height"/>
     /// snapshot, in texture coordinates (origin bottom-left).</summary>
     public static Rect SceneStrip(float width, float height) => Part(width, height, SceneHeight);

@@ -83,7 +83,8 @@ internal sealed class Flecks
             }
     }
 
-    internal void Draw(Camera camera, int layer, Color light)
+    /// <param name="by">The camera that draws them, where that is another one than the one they are turned to.</param>
+    internal void Draw(Camera camera, int layer, Color light, Camera by = null)
     {
         if (!Any) return;
         var view = camera.transform;
@@ -128,7 +129,7 @@ internal sealed class Flecks
             sheet.Mesh.vertices = sheet.Corners;
             sheet.Mesh.colors = sheet.Colours;
             sheet.Mesh.bounds = new Bounds(eye + ahead * 3f, Vector3.one * 60f);
-            Graphics.DrawMesh(sheet.Mesh, Matrix4x4.identity, sheet.Paint, layer, camera, 0, _shine, ShadowCastingMode.Off, receiveShadows: false);
+            Graphics.DrawMesh(sheet.Mesh, Matrix4x4.identity, sheet.Paint, layer, by != null ? by : camera, 0, _shine, ShadowCastingMode.Off, receiveShadows: false);
         }
     }
 

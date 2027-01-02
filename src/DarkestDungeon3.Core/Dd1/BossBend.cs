@@ -23,7 +23,7 @@ public sealed class BossBend
 
     private readonly List<Hit> _hits = new();
     private readonly float _own;
-    private float _bent;
+    private float _bent, _back;
 
     /// <summary>How far each height is moved across and into the picture, and what the blow leaves of its width and height.</summary>
     public readonly float[] Across = new float[Heights], Deep = new float[Heights];
@@ -40,7 +40,7 @@ public sealed class BossBend
     public void Reset()
     {
         _hits.Clear();
-        _bent = 0f;
+        _bent = _back = 0f;
     }
 
     /// <param name="kind">What struck it. With None it is thrown as one piece.</param>
@@ -172,9 +172,10 @@ public sealed class BossBend
         }
         bool falls = action == "death";
         float winds = action.StartsWith("ready", StringComparison.Ordinal) ? Math.Min(1f, Math.Max(0f, now - since - .2f) / .4f) : 0f;
-        // Whoever is hurt stays a little bent for as long as DD2 looks at them.
-        float bent = action == "hurt" && !let && _hits.Count > 0 && now - since > .1f ? .42f * _hits[_hits.Count - 1].Lean : 0f;
+        // Whoever is hurt stays a little bent, and a little way back, for as long as DD2 looks at them.
+        var (bent, back) = action == "hurt" && !let && _hits.Count > 0 && now - since > .1f ? (.42f * _hits[_hits.Count - 1].Lean, .4f * _hits[_hits.Count - 1].Units) : (0f, 0f);
         _bent += (bent - _bent) * (1f - (float)Math.Exp((bent > _bent ? -11f : -6f) * passed));
+        _back += (back - _back) * (1f - (float)Math.Exp((back > _back ? -11f : -6f) * passed));
         // For as long as DD2 holds them hurt they do not stand quite still.
         float sways = 0f;
         if (_hits.Count > 0 && _hits[_hits.Count - 1] is { Kind: not BlowKind.None } last)
@@ -190,7 +191,7 @@ public sealed class BossBend
                 across += Wave(hit.Lean) * Gives(hit.Kind, high, gone);
                 turn += hit.Round * hit.Lean * Twists(hit.Kind, high, gone);
             }
-            across += _bent * high * (1f + sways);
+            across += _back + _bent * high * (1f + sways);
             Turn[row] = Math.Max(-MostTurn, Math.Min(MostTurn, turn));
             if (!falls)
             {

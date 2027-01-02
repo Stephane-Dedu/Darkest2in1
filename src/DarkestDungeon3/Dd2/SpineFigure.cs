@@ -160,8 +160,9 @@ internal sealed class SpineFigure
     /// <param name="seen">1 is all of it, 0 nothing.</param>
     /// <param name="nearer">Which is over which where two meet: the higher number.</param>
     /// <param name="paint">Its picture drawn otherwise, and not in a fight of DD2's, whose exposure is made up for.</param>
+    /// <param name="by">The camera that draws it, where that is another one than the one it is turned to.</param>
     /// <param name="stays">DD1 hides some figures while its camera is on whom they strike (the Prophet's stones). Here they stay in sight, as they are when the clip ends.</param>
-    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false, Material paint = null, bool witchCast = false)
+    internal void Draw(Film film, string clip, float seconds, bool loop, Vector3 feet, float size, HeroLight light, float seen, Camera camera, int layer, int nearer = 0, bool stays = false, Material paint = null, bool witchCast = false, Camera by = null)
     {
         if (film?.Paint == null || seen <= .004f) return;
         var posed = film.At(clip, seconds, loop, witchCast);
@@ -176,7 +177,7 @@ internal sealed class SpineFigure
         _shine.SetColor("_Color", new Color(bright, bright, bright, seen));
         var ahead = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
         if (ahead.sqrMagnitude < 1e-4f) ahead = camera.transform.forward;
-        Graphics.DrawMesh(_sheet, Matrix4x4.TRS(feet, Quaternion.LookRotation(ahead), Vector3.one * size), paint ?? film.Paint, layer, camera, 0, _shine,
+        Graphics.DrawMesh(_sheet, Matrix4x4.TRS(feet, Quaternion.LookRotation(ahead), Vector3.one * size), paint ?? film.Paint, layer, by != null ? by : camera, 0, _shine,
             ShadowCastingMode.Off, receiveShadows: false);
     }
 

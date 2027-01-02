@@ -107,7 +107,7 @@ public class BossLifeTests
         Assert.True(hit.X(Body) - calm.X(Body) > .08f);
         Assert.True(hit.X(Foot) - calm.X(Foot) < hit.X(Body) - calm.X(Body));
         hit.Play(1f); calm.Play(1f);
-        Assert.InRange(hit.X(Body) - calm.X(Body), .02f, .08f);
+        Assert.InRange(hit.X(Body) - calm.X(Body), .05f, .12f);         // and has not come back to where it stood
         hit.Life.LetGo(hit.Now);
         hit.Play(1.5f);
         Assert.InRange(hit.X(Body), -.02f, .03f);
@@ -198,15 +198,16 @@ public class BossLifeTests
     }
 
     [Theory]
-    [InlineData(BlowKind.Cut)]
-    [InlineData(BlowKind.Blunt)]
-    [InlineData(BlowKind.Stab)]
-    public void Not_even_the_hardest_blow_draws_it_out(BlowKind kind)
+    [InlineData(BlowKind.Cut, 1.9f)]
+    [InlineData(BlowKind.Blunt, 1.9f)]
+    [InlineData(BlowKind.Stab, 1.9f)]
+    [InlineData(BlowKind.Blunt, 3.3f)]
+    public void Not_even_the_hardest_blow_draws_it_out(BlowKind kind, float tall)
     {
-        // A critical blow that takes half of a man's life, as BossFigure hands it on.
-        var (units, degrees) = BlowRules.Throw(kind, .5f, crit: true, blocked: false);
+        // A critical blow that takes half of his life, as BossFigure hands it on.
+        var (heights, degrees) = BlowRules.ThrowBoss(kind, .5f, crit: true, blocked: false, tall);
         var bend = new BossBend(0f);
-        bend.Struck(0f, units * .72f / 1.9f, degrees * .6f, .07f, kind);
+        bend.Struck(0f, heights, degrees, .07f, kind);
         float most = 0f;
         for (float t = 0f; t <= 1.5f; t += 1f / 120f)
         {

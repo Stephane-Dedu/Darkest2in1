@@ -130,10 +130,10 @@ public sealed class CampingSkills
 
     private static string Pct(float f) => (f >= 0 ? "+" : "") + (f * 100f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
     private static string Num(float f) => f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Signed(float f) => (f >= 0f ? "+" : "") + Num(f);
 
     private static string Say(float amount, string what) =>
-        what.EndsWith(Idle) ? what : (what.StartsWith("speed") ? ((amount >= 0f ? "+" : "") + Num(amount)) : Pct(amount))
-            + " " + what;
+        what.EndsWith(Idle) ? what : (what.StartsWith("SPD") ? Signed(amount) : Pct(amount)) + " " + what;
 
     private (float Amount, string What)? Bonus(CampEffect e)
     {
@@ -141,76 +141,69 @@ public sealed class CampingSkills
         if (b == null) return null;
         (float Amount, string What) bonus = (b.Stat, b.Sub) switch
         {
-            ("combat_stat_add", "attack_rating") => (b.Amount / 3f, "crit"),
-            ("combat_stat_add", "crit_chance") => (b.Amount, "crit"),
-            ("combat_stat_add", "defense_rating" or "protection_rating") => (-b.Amount, "damage taken"),
-            ("combat_stat_add", "speed_rating") => (b.Amount, "speed"),
-            ("combat_stat_multiply", "damage_low" or "damage_high") => (b.Amount, "damage"),
-            ("combat_stat_multiply", "max_hp") => (b.Amount, "max HP"),
-            ("resistance", "poison") => (b.Amount, "blight resist"),
-            ("resistance", _) => (b.Amount, b.Sub + " resist"),
-            ("damage_received_percent", _) => (b.Amount, "damage taken"),
-            ("stress_dmg_received_percent", _) => (b.Amount, "stress taken"),
-            ("hp_heal_received_percent", _) => (b.Amount, "healing received"),
-            ("scouting_chance", _) => (b.Amount, "scouting"),
-            ("party_surprise_chance", _) => (b.Amount, "chance the party is surprised"),
-            ("monsters_surprise_chance", _) => (b.Amount, "chance to surprise monsters"),
-            ("poison_chance", _) => (b.Amount, "blight resist piercing"),
+            ("combat_stat_add", "attack_rating") => (b.Amount / 3f, "CRIT"),
+            ("combat_stat_add", "crit_chance") => (b.Amount, "CRIT"),
+            ("combat_stat_add", "defense_rating" or "protection_rating") => (-b.Amount, "DMG Taken"),
+            ("combat_stat_add", "speed_rating") => (b.Amount, "SPD"),
+            ("combat_stat_multiply", "damage_low" or "damage_high") => (b.Amount, "DMG"),
+            ("combat_stat_multiply", "max_hp") => (b.Amount, "MAX HP"),
+            ("resistance", "poison") => (b.Amount, "Blight Resist"),
+            ("resistance", _) => (b.Amount, char.ToUpperInvariant(b.Sub[0]) + b.Sub.Substring(1) + " Resist"),
+            ("damage_received_percent", _) => (b.Amount, "DMG Taken"),
+            ("stress_dmg_received_percent", _) => (b.Amount, "Stress"),
+            ("hp_heal_received_percent", _) => (b.Amount, "Healing Received"),
+            ("scouting_chance", _) => (b.Amount, "Scouting Chance"),
+            ("party_surprise_chance", _) => (b.Amount, "Chance Party Surprised"),
+            ("monsters_surprise_chance", _) => (b.Amount, "Chance Monsters Surprised"),
+            ("poison_chance", _) => (b.Amount, "Blight Skill Chance"),
             _ => (b.Amount, b.Stat.Replace('_', ' ') + " " + Idle),
         };
         bonus.What += b.Rule switch
         {
             "monsterSize" => " vs large foes",
-            "in_rank" when b.RuleNumber == 0 => b.Unless ? " if not in front" : " in the front rank",
-            "rangedonly" => " (ranged)",
-            "meleeonly" => " (melee)",
-            "firstroundonly" => " in the first round",
+            "in_rank" when b.RuleNumber == 0 => b.Unless ? " if not in the front rank" : " in the front rank",
+            "rangedonly" => " Ranged Skills",
+            "meleeonly" => " Melee Skills",
+            "firstroundonly" => " on First Round",
             "has_buff" => " while riposting",
             _ => "",
         };
         return bonus;
     }
 
-    /// <summary>One effect in words: "-15 stress (ally)", "+20% damage (self)". Stress counts as in DD1, to 200.</summary>
+    /// <summary>One effect in DD1's words: whom it is for, then what it does. "One Companion: -15 Stress". Stress counts as in DD1, to 200.</summary>
     public string Describe(CampEffect e) => Describe(e, Bonus(e) is { } b ? Say(b.Amount, b.What) : null);
 
-    private static string Describe(CampEffect e, string buff)
+    private string Describe(CampEffect e, string buff)
     {
-        string text;
-        switch (e.Type)
+        string what = e.Type switch
         {
-            case "stress_heal_amount": text = "-" + Num(e.Amount) + " stress"; break;
-            case "stress_damage_amount": text = "+" + Num(e.Amount) + " stress"; break;
-            case "health_heal_max_health_percent": text = "heal " + Num(e.Amount * 100f) + "% HP"; break;
-            case "health_damage_max_health_percent": text = "lose " + Num(e.Amount * 100f) + "% HP"; break;
-            case "buff": text = buff ?? e.SubType; break;
-            case "remove_bleed":
-            case "remove_bleeding":
-                text = "cure bleeding";
-                break;
-            case "remove_poison": text = "cure blight"; break;
-            case "remove_disease": text = "cure a disease"; break;
-            case "remove_deaths_door_recovery_buffs": text = null; break;
-            case "refresh_camp_skill_uses": text = "camp skills can be used again"; break;
-            case "reduce_ambush_chance": text = "no ambush tonight"; break;
-            case "reduce_torch": text = "the torch burns down"; break;
-            case "loot": text = "find supplies"; break;
-            default: text = e.Type.Replace('_', ' '); break;
-        }
-        string what = text;
+            "stress_heal_amount" => "-" + Num(e.Amount) + " Stress",
+            "stress_damage_amount" => "+" + Num(e.Amount) + " Stress",
+            "health_heal_max_health_percent" => "Heal " + Num(e.Amount * 100f) + "% HP",
+            "health_damage_max_health_percent" => "Suffer " + Num(e.Amount * 100f) + "% HP DMG",
+            "buff" => buff ?? e.SubType,
+            "remove_bleed" or "remove_bleeding" => "Remove Bleeding",
+            "remove_poison" => "Remove Blight",
+            "remove_disease" => "Remove Disease",
+            "remove_deaths_door_recovery_buffs" => null,
+            "refresh_camp_skill_uses" => "Camping skills can be used again",
+            "reduce_ambush_chance" => "Prevents nighttime ambush",
+            "reduce_torch" => "Reduce torchlight by " + Num(e.Amount),
+            "loot" => e.SubType?.StartsWith("T") == true ? "Produces a random trinket" : "Produces a random supply item",
+            _ => e.Type.Replace('_', ' '),
+        };
         if (what == null) return null;
-        string who = e.Selection switch { "self" => "self", "individual" => "ally", "party" => "party",
-            "party_other" => "others", _ => e.Selection };
-        foreach (var need in e.Needs ?? new List<string>())
-        {
-            text = who;
-            who = text + need switch { "religious" => ", if religious", "not_religious" => ", if not religious",
-                "afflicted" => ", if afflicted", AtDeathsDoor => ", if at Death's Door", _ => "" };
-        }
-        return (e.Chance < 1f ? (Num(e.Chance * 100f) + "%: ") : "") + what + " (" + who + ")";
+        if (e.BuffId != null && _buffs?.Get(e.BuffId)?.Battles is > 0 and var battles) what += $" ({battles} Battles)";
+        foreach (var need in Enumerable.Reverse(e.Needs ?? new List<string>()))
+            what = need switch { "religious" => "If religious: ", "not_religious" => "If not religious: ",
+                "afflicted" => "If afflicted: ", AtDeathsDoor => "If at Death's Door: ", _ => "" } + what;
+        string who = e.Selection switch { "self" => "Self Only", "individual" => "One Companion", "party" => "Party",
+            "party_other" => "All Companions", _ => e.Selection };
+        return who + ": " + (e.Chance < 1f ? "(" + Num(e.Chance * 100f) + "% chance) " : "") + what;
     }
 
-    /// <summary>All of a skill's effects in words, paired damage-low/high buffs merged, plus how long buffs last.</summary>
+    /// <summary>All of a skill's effects in words, one person's or group's after the other's, paired damage-low/high buffs merged.</summary>
     public List<string> DescribeAll(CampSkill skill)
     {
         var lines = new List<string>();
@@ -221,7 +214,7 @@ public sealed class CampingSkills
             return dd1Buff != null && dd1Buff.Sub != "damage_high";
         }).Select(e2 => (Whose: For(e2), Bonus: Bonus(e2).Value)).ToList();
         var said = new HashSet<string>();
-        foreach (var e in skill.Effects)
+        foreach (var e in skill.Effects.GroupBy(campEffect => campEffect.Selection).SelectMany(whose => whose))
         {
             string sum = null;
             if (Bonus(e) is { } b)
@@ -232,9 +225,6 @@ public sealed class CampingSkills
             string line = Describe(e, sum);
             if (line != null && !lines.Contains(line)) lines.Add(line);
         }
-        int battles = skill.Effects.Select(campEffect => (_buffs?.Get(campEffect.BuffId)?.Battles).GetValueOrDefault())
-            .DefaultIfEmpty(0).Max();
-        if (battles > 0) lines.Add($"(buffs last {battles} battles)");
         return lines;
         static string For(CampEffect campEffect) =>
             campEffect.Selection + campEffect.Chance + string.Join(",", campEffect.Needs ?? new List<string>());
@@ -251,12 +241,19 @@ public sealed class CampingSkills
             .Select(s => s.Id).ToList();
     }
 
-    /// <summary>DD1 heroes start knowing four of their class's camp skills, and an experienced one <paramref name="more"/>.</summary>
-    public List<string> Starting(string dd2ClassId, Rng rng, int more = 0)
+    /// <summary>A newcomer knows one of the skills that everybody can learn and two of their class's own (DD1's <c>generation</c>, the same in
+    /// every hero's file), and an experienced one <paramref name="more"/>. DD1's first two heroes have theirs <paramref name="given"/>.</summary>
+    public List<string> Starting(string dd2ClassId, Rng rng, int more = 0, IReadOnlyList<string> given = null)
     {
         var all = ForClass(dd2ClassId);
         rng.Shuffle(all);
-        return all.Take(4 + more).ToList();
+        bool Shared(string id) => Skills[id].Classes.Count >= SharedThreshold;
+        var known = (given ?? new List<string>()).Where(all.Contains).ToList();
+        void Add(IEnumerable<string> ids, int most) => known.AddRange(ids.Except(known).Take(most - known.Count).ToList());
+        if (known.Count == 0) known.AddRange(all.Where(Shared).Take(1).Concat(all.Where(id => !Shared(id)).Take(2)));
+        Add(all.Where(id => !Shared(id)), 3);
+        Add(all, 3 + more);
+        return known;
     }
 }
 

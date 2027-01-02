@@ -51,6 +51,10 @@ internal static class DrawnFoes
         public float WindsSince, WindsUntil;
         public bool Missed;
         public bool Lies, Rests;             // DD2 has made a corpse of it; DD1's picture of that is shown
+        // In DD2's close-up: its two places, how much of the way home is left, whether it lays hands on somebody there, and how far it stands aside for them.
+        public FightCloseUp.Way Way;
+        public float Near, Aside, Tall;      // Tall: the highest he has been since the cut, or the camera would bob with every pose
+        public bool Touches;
 
         public float Age => Time.unscaledTime - Since;
     }
@@ -62,6 +66,7 @@ internal static class DrawnFoes
         public string Clip;
         public readonly SpineFigure Sheet = new();
         public CombatActorBhv On;
+        public One By;                       // whose it is: it goes where they go
         public Vector3 At;
         public float Since, Length, Height, Size, Back;     // Back: as far behind the place as whoever it comes from
     }
@@ -410,6 +415,63 @@ internal static class DrawnFoes
         (at, size) = (eye + from * nearer, size * nearer);
     }
 
+    // The same the other way round: behind whoever stands there, so that they are seen before it.
+    private static void Behind(Camera camera, ref Vector3 at, ref float size)
+    {
+        const float behind = 1.8f;
+        Vector3 eye = camera.transform.position, from = at - eye;
+        float deep = Mathf.Max(.1f, Vector3.Dot(from, camera.transform.forward)), farther = (deep + behind) / deep;
+        (at, size) = (eye + from * farther, size * farther);
+    }
+
+    // Where it stands. In the close-up that is where DD2 puts it, also while it falls. DD2 takes the body of the dead off the field in the middle of that:
+    // the figure goes home with the others then, and lies down in its own place.
+    private static void Stand(One one)
+    {
+        bool near = FightCloseUp.Holds(one.Actor);
+        if (one.Actor != null && (!one.Falls || one.Rests || near))
+        {
+            one.Feet = one.Actor.transform.position;
+            one.Way = FightCloseUp.Of(one.Actor);
+            float was = one.Near;
+            one.Near = near && one.Way is { Goes: true } ? FightCloseUp.Share : 0f;
+            if (one.Near > 0f) one.Aside = was > 0f ? Mathf.MoveTowards(one.Aside, Away(one), Time.unscaledDeltaTime * 3f) : Away(one);
+        }
+        else if (one.Near > 0f)
+        {
+            one.Near = Mathf.Min(one.Near, FightCloseUp.Share);
+            one.Feet = Vector3.Lerp(one.Way.Row, one.Way.Near, one.Near);
+        }
+    }
+
+    // DD2's close-up has room for one rank on either side. Whoever holds his arms out before him would have them in the face of whoever strikes him, and a claw
+    // that is meant for a breast would go over the shoulder: he stands as much farther away as he reaches too far.
+    private static float Away(One one) => one.Boss is not { Lives: true, HasBones: true } boss ? 0f
+        : Mathf.Clamp(boss.Reach(one.Pose) - FightCloseUp.Room(one.Actor) - (one.Touches ? .15f : -.25f), 0f, one.Touches ? 1.1f : .8f);
+
+    private static float High(One one) => Lives(one) ? one.Boss.Top(one.Pose, one.Falls) : one.Film == null ? 0f : Mathf.Min(Tallest, one.Film.High * one.Size);
+
+    /// <summary>Who of them DD2's camera has gone in on: where they stand, and how high they have been since.</summary>
+    internal static IEnumerable<(Vector3 Feet, float High)> InCloseUp()
+    {
+        foreach (var one in Standing.Values)
+        {
+            bool near = FightCloseUp.Holds(one.Actor);
+            one.Tall = near || one.Near > 0f ? Mathf.Max(one.Tall, High(one)) : 0f;
+            if (near) yield return (one.Actor.transform.position, one.Tall);
+            else if (one.Near > 0f) yield return (Vector3.Lerp(one.Way.Row, one.Way.Near, Mathf.Min(one.Near, FightCloseUp.Share)), one.Tall);
+        }
+    }
+
+    /// <summary>Where a blow meets one of them, and how far its body reaches from there to either side.</summary>
+    internal static (Vector3 At, float Half)? Chest(CombatActorBhv actor, Vector3 right)
+    {
+        if (Of(actor) is not { } one) return null;
+        Stand(one);
+        float high = High(one);
+        return (actor.transform.position + Vector3.up * Mathf.Clamp(high * .45f, .4f, 1.4f) + right * (one.Foe.Body.Back + (one.Boss?.Back ?? 0f) + one.Aside * one.Near), Mathf.Clamp(high * .17f, .25f, .5f));
+    }
+
     /// <summary>The middle of a figure's upper edge, or null where DD1's drawing does not stand.</summary>
     internal static Vector3? Top(uint guid) => Standing.TryGetValue(guid, out var one) && one.Film != null ? one.Feet + Vector3.up * (one.Film.High * one.Size) : null;
 
@@ -424,12 +486,13 @@ internal static class DrawnFoes
         if (skill == null || one.Skill == skill.Dd1.Id && one.Let == null && one.Age < (Lives(one) ? BossLife.Longest : StrikeSeconds)) return;       // DD2 tells some of them twice
         var deed = one.Art.Of(skill.Dd1.Id);
         one.Skill = skill.Dd1.Id;
-        one.Reach = skill.Dd1.Ranged || skill.Dd1.Friendly ? 0f : Lunge;
+        one.Touches = !skill.Dd1.Ranged && !skill.Dd1.Friendly;
+        one.Reach = one.Touches ? Lunge : 0f;
         Show(one, deed?.Pose ?? "combat", loop: false);
         one.Flies = skill.Dd1.Id == "escape";
         bool missed = data.SkillResults is { Count: > 0 } results && results.All(result => result is { IsHit: false });
         Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, missed ? one.Skill + "_miss" : one.Skill));
-        Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet, one.Size, caster: one.Boss, back: one.Boss?.Back ?? 0f);
+        Blow(one.Foe.Family, deed?.Burst, one.Actor, one.Feet, one.Size, caster: one.Boss, back: one.Boss?.Back ?? 0f, by: one);
     }
 
     private static void OnStruck(EventCombatPresentationSkillTarget e)
@@ -446,13 +509,19 @@ internal static class DrawnFoes
     /// <param name="share">The part of its whole life the blow took.</param>
     internal static void Strike(CombatActorBhv on, string skill, bool hit, bool crit, bool kill, bool blocked, float share)
     {
-        if (Of(on) is not { Falls: false, Flies: false } struck) return;
-        Show(struck, "defend", loop: false);
-        struck.Missed = !hit;
+        if (Of(on) is not { Flies: false } struck) return;
+        // DD2 tells of a death before it tells of the blow: that one still throws them.
+        bool dies = struck.Falls && !struck.Rests && struck.Age < .1f;
+        if (struck.Falls && !dies) return;
+        if (!dies)
+        {
+            Show(struck, "defend", loop: false);
+            (struck.Missed, struck.Touches) = (!hit, false);
+        }
         if (!hit) return;
         var kind = BlowRules.Of(skill).Kind;
         struck.Boss?.Struck(Time.unscaledTime + BlowRules.Reaches(kind), kind == BlowKind.None ? BlowKind.Force : kind, share, crit, blocked, kill);
-        Dd1Audio.Play(Dd1Cries.Event(struck.Foe.Family, "vo_hurt"));
+        if (!dies) Dd1Audio.Play(Dd1Cries.Event(struck.Foe.Family, "vo_hurt"));
     }
 
     private static void OnDeath(EventCombatActorDeath e)
@@ -467,6 +536,7 @@ internal static class DrawnFoes
         if (one.Falls) return;
         one.Falls = true;
         if (one.Flies) return;                                    // it is not dead, it has had enough
+        one.Touches = false;
         if (one.Foe.Empty != null)
         {
             bool both = Pose(one.Foe.Family, "release") is { Skeleton: { } bones } && bones.Animations.Any(clip => clip.Name == "death");
@@ -476,7 +546,7 @@ internal static class DrawnFoes
         }
         Show(one, "defend", loop: false, clip: "death");
         Dd1Audio.Play(Dd1Cries.Event(one.Foe.Family, "vo_death"));
-        Blow(one.Foe.Family, one.Art.Death, null, one.Feet, one.Size, back: one.Boss?.Back ?? 0f);
+        Blow(one.Foe.Family, one.Art.Death, null, one.Feet, one.Size, back: one.Boss?.Back ?? 0f, by: one);
     }
 
     // A corpse is struck once more, or lies there no longer.
@@ -495,11 +565,11 @@ internal static class DrawnFoes
         return true;
     }
 
-    private static void Blow(string family, string burst, CombatActorBhv on, Vector3 at, float size, float height = 0f, BossFigure caster = null, float back = 0f)
+    private static void Blow(string family, string burst, CombatActorBhv on, Vector3 at, float size, float height = 0f, BossFigure caster = null, float back = 0f, One by = null)
     {
         if (Session.Current?.Dd1 is not { } dd1 || Dd1MonsterArt.Burst(dd1, family, burst) is not { } file
             || SpineFigure.Of(file.Folder, file.Stem) is not { Skeleton: { } skeleton } film || skeleton.Animations.FirstOrDefault() is not { } clip) return;
-        Bursts.Add(new Burst { Film = film, Clip = clip.Name, Length = clip.Duration, On = on, At = at, Since = Time.unscaledTime, Height = height, Size = size, Back = back,
+        Bursts.Add(new Burst { Film = film, Clip = clip.Name, Length = clip.Duration, On = on, By = by, At = at, Since = Time.unscaledTime, Height = height, Size = size, Back = back,
             Caster = WitchModel.CasterEffect(family, burst) ? caster : null });
     }
 
@@ -520,6 +590,8 @@ internal static class DrawnFoes
         {
             foreach (var one in Standing.Values) Draw(one, camera, layer);
             uint? free = null;
+            // What belongs to somebody in the close-up is drawn by their own camera, or it would lie behind them.
+            (Camera, int) Lens(bool near) => near && FightCloseUp.Lens is { } lens ? (lens, FightCloseUp.Layer) : (camera, layer);
             foreach (var one in Holding)
             {
                 var hold = one.Value;
@@ -529,7 +601,8 @@ internal static class DrawnFoes
                 var at = hold.At;
                 Before(camera, ref at, ref size);
                 var (clip, seconds) = hold.Left != null ? (hold.Goes.Name, gone) : age < hold.Comes.Length ? (hold.Comes.Name, age) : (hold.Stays.Name, age - hold.Comes.Length);
-                if (clip != null) hold.Sheet.Draw(hold.Film, clip, seconds, loop: clip == hold.Stays.Name, at, size, HeroLight.None, 1f, camera, layer, nearer: 2);
+                var (by, on) = Lens(FightCloseUp.Of(hold.On) is { Goes: true });
+                if (clip != null) hold.Sheet.Draw(hold.Film, clip, seconds, loop: clip == hold.Stays.Name, at, size, HeroLight.None, 1f, camera, on, nearer: 2, by: by);
             }
             if (free is { } let) { Holding[let].Sheet.Release(); Holding.Remove(let); }
             for (int i = Bursts.Count - 1; i >= 0; i--)
@@ -537,11 +610,17 @@ internal static class DrawnFoes
                 var burst = Bursts[i];
                 float age = Time.unscaledTime - burst.Since;
                 if (age > burst.Length) { burst.Sheet.Release(); Bursts.RemoveAt(i); continue; }
-                if (burst.On != null) burst.At = burst.On.transform.position;
-                var (at, size) = (burst.At + Vector3.up * burst.Height + Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized * burst.Back, burst.Size);
-                Before(camera, ref at, ref size);
-                burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, at, size, HeroLight.None, 1f, camera, layer, nearer: 2,
-                    witchCast: burst.Caster is { Lives: true });
+                if (burst.By != null) burst.At = burst.By.Feet;
+                else if (burst.On != null) burst.At = burst.On.transform.position;
+                float beside = burst.Back + (burst.By == null ? 0f : burst.By.Aside * burst.By.Near);
+                var (at, size) = (burst.At + Vector3.up * burst.Height + Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized * beside, burst.Size);
+                // DD1's skull covered whoever died, for they were gone behind it. A figure that falls is seen falling, and the skull stands over it.
+                bool behind = burst.By is { Falls: true, Boss: { Lives: true, HasBones: true } };
+                if (behind) Behind(camera, ref at, ref size);
+                else Before(camera, ref at, ref size);
+                var (by, on) = Lens(burst.By != null ? burst.By.Near > 0f : FightCloseUp.Of(burst.On) is { Goes: true });
+                burst.Sheet.Draw(burst.Film, burst.Clip, age, loop: false, at, size, HeroLight.None, 1f, camera, on, nearer: behind ? 0 : 2,
+                    witchCast: burst.Caster is { Lives: true }, by: by);
             }
         }
         catch (Exception e) { Fail(e); }
@@ -549,8 +628,9 @@ internal static class DrawnFoes
 
     private static void Draw(One one, Camera camera, int layer)
     {
-        if (one.Actor != null && (!one.Falls || one.Rests)) one.Feet = one.Actor.transform.position;
-        float age = one.Age, lit = Dd1FoeLooks.Lit * (_asTheyWere || one.Boss is { HasBones: true } ? ByTheAltar : 1f);     // measured beside DD2's heroes in all four regions: a finished figure wants the same everywhere
+        Stand(one);
+        float age = one.Age, lit = Dd1FoeLooks.Lit * (_asTheyWere || one.Boss is { HasBones: true } ? ByTheAltar : 1f) * FightCloseUp.Light(one.Near > 0f);     // measured beside DD2's heroes in all four regions: a finished figure wants the same everywhere
+        var (by, on) = one.Near > 0f && FightCloseUp.Lens is { } lens ? (lens, FightCloseUp.Layer) : (camera, layer);
         if (one.Flies && !one.Falls && age > CrySeconds + FlightSeconds + 3f) one.Flies = false;      // DD2 has kept it: it is back
         if (!one.Falls && !one.Flies && !one.Loop && age > Over(one)) Show(one, "combat", loop: true);
         if (one.Flies && age > CrySeconds + FlightSeconds) return;
@@ -563,11 +643,11 @@ internal static class DrawnFoes
             one.Light = HeroLight.Mix(one.Light, place.LightOnFigure(FightLight.ScreenX(one.Feet)), Mathf.Min(1f, Time.unscaledDeltaTime * 6f));
         var way = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
         float size = one.Pose == "mutate" && one.From > 0f ? Mathf.Lerp(one.From, one.Size, Mathf.SmoothStep(0f, 1f, one.Age / Mathf.Max(.1f, one.Turns))) : one.Size;
-        var feet = one.Feet + way * (one.Foe.Body.Back + (one.Boss?.Back ?? 0f)) + Stirs(one, way);
+        var feet = one.Feet + way * (one.Foe.Body.Back + (one.Boss?.Back ?? 0f) + one.Aside * one.Near) + Stirs(one, way);
         if (one.Old != null)
         {
             if (one.Pose == "mutate" && (age < one.Old.LeavesFor || !one.Boss.Warm())
-                && one.Old.Draw("leaves", one.Pose, one.Since, feet, one.Light, lit, one.Seen, camera, layer)) return;
+                && one.Old.Draw("leaves", one.Pose, one.Since, feet, one.Light, lit, one.Seen, by, on)) return;
             Wardrobe.Give(one.Was, one.Old);
             one.Old = null;
             if (one.Pose == "mutate") (one.Pose, one.Clip, one.Since, one.Turns) = ("arrives", "combat", Time.unscaledTime, one.Boss.ComesFor);
@@ -576,10 +656,10 @@ internal static class DrawnFoes
         {
             var (action, pose, since) = Does(one);
             float seen = one.Falls ? one.Seen * Mathf.Clamp01((Falls(one) - one.Age) / (one.Boss.HasBones ? .5f : .2f)) : one.Seen;
-            if (one.Boss.Draw(action, pose, since, feet, one.Light, lit, seen, camera, layer)) return;
+            if (one.Boss.Draw(action, pose, since, feet, one.Light, lit, seen, by, on)) return;
         }
-        one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, layer,
-            nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies);
+        one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, on,
+            nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies, by: by);
     }
 
     // What a figure does now: the pose DD1 has for it, or what it winds up for.

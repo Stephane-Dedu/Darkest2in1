@@ -195,7 +195,7 @@ internal sealed class CampPage
             Gui.Text(r, skill.Cost.ToString(), 21f, why == null ? Gui.Gold
                 : Gui.Dim, TextAnchor.MiddleCenter, heading: true);
             if (pending) Frame(Grown(slot, 1.06f), Gui.Gold);
-            if (hover && !UiRoot.ModalOpen) Gui.Tip(SkillTip(exp, hero, skill, why));
+            if (hover && !UiRoot.ModalOpen) Gui.CampSkillTip(skill, State(exp, hero, skill, why));
             if (!UiRoot.ModalOpen && Gui.Hotspot(slot))
             {
                 if (why != null) Dd1Audio.Play("/ui/shared/button_invalid");
@@ -216,15 +216,11 @@ internal sealed class CampPage
         return true;
     }
 
-    private static string SkillTip(ExpeditionState exp, string hero, CampSkill skill, string why)
+    /// <summary>Why the hero can't use the skill, or how often they still may where that is more than once.</summary>
+    private static string State(ExpeditionState exp, string hero, CampSkill skill, string why)
     {
         exp.Camp.Uses.TryGetValue(hero + ":" + skill.Id, out var used);
-        var lines = new List<string> { Dd1Text.CampSkillName(skill.Id),
-            $"Costs {skill.Cost} respite" + (skill.UseLimit > 1 ? $", {skill.UseLimit - used} of {skill.UseLimit} uses left"
-            : "") };
-        lines.AddRange(S.Content.Camping.DescribeAll(skill));
-        if (why != null) lines.Add(why);
-        return string.Join("\n", lines);
+        return why ?? (skill.UseLimit > 1 ? "Uses Remaining: " + (skill.UseLimit - used) : null);
     }
 
     private static bool RestButton(Rect r, string label, bool enabled)

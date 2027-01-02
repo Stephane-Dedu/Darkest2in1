@@ -304,6 +304,7 @@ internal static class Dd1Backdrop
             int count = Camera.allCamerasCount;
             if (_cameras.Length < count) _cameras = new Camera[count];
             count = Camera.GetAllCameras(_cameras);
+            FightCloseUp.Look(_cameras, count);
             for (int i = 0; i < count; i++)
             {
                 var cam = _cameras[i];
@@ -348,11 +349,12 @@ internal static class Dd1Backdrop
             RenderTexture.active = _texture;
             GL.Clear(true, true, Color.black);
             GL.PushMatrix(); pushed = true;
-            GL.LoadPixelMatrix(0,1920,1080,0);
-            Graphics.DrawTexture(new Rect(0,0,1920,720),_snapshot,
+            GL.LoadPixelMatrix(0, 1920, 1080 + _over, 0);
+            Graphics.DrawTexture(new Rect(0, _over, 1920, 720), _snapshot,
                 FightBackdropLayout.SceneStrip(_snapshot.width,_snapshot.height),0,0,0,0);
             GUI.color = Color.white;
-            Ui.DungeonAtmosphereUi.DrawFrozen(graphics: true);
+            Ui.DungeonAtmosphereUi.DrawFrozen(graphics: true, yOffset: _over);
+            PageEdges.Lay(_snapshot, _over, FightCloseUp.Share);
         }
         finally
         {
@@ -361,6 +363,8 @@ internal static class Dd1Backdrop
             GUI.color = colour;
         }
     }
+
+    private static float _over;                        // so many rows of the page's picture lie above the scene (PageEdges)
 
     private static float _nextScan;
     private static readonly HashSet<int> Seen = new();
@@ -568,14 +572,15 @@ internal static class Dd1Backdrop
         string zone = Core.Dungeon.ZoneBase.Of(memory ? exp.FadedMemory.Dungeon : exp.Quest.Dungeon);
         var size = FightBackdropLayout.PageSize(Screen.width, Screen.height, PaintedPacks.Detail);
         // A camera that leans aside looks past the picture's edge: it goes on mirrored there.
-        var rt = new RenderTexture(size.X, size.Y, 0, RenderTextureFormat.ARGB32)
+        _over = _snapshot != null && !memory ? FightBackdropLayout.Over : 0f;
+        var rt = new RenderTexture(size.X, (int)(size.Y * (1f + _over / FightBackdropLayout.CanvasHeight) + .5f), 0, RenderTextureFormat.ARGB32)
             { name = "DD3Backdrop", wrapMode = TextureWrapMode.Mirror };
         rt.Create();
         var prev = RenderTexture.active;
         RenderTexture.active = rt;
         GL.Clear(true, true, Color.black);
         GL.PushMatrix();
-        GL.LoadPixelMatrix(0, 1920, 1080, 0);
+        GL.LoadPixelMatrix(0, 1920, 1080 + _over, 0);
         float top = feetY - 680f;
         // The party's own scene stays exactly where it was on screen; DD2's heroes stand within a few pixels of
         // the corridor's floor line, and the stage heroes step onto them (HeroStage.SetBattleBlend).
@@ -590,7 +595,7 @@ internal static class Dd1Backdrop
         {
             // The scene exactly as the crawl showed it, its floor at the heroes' feet like DD1's own art.
             var strip = FightBackdropLayout.SceneStrip(_snapshot.width, _snapshot.height);
-            Graphics.DrawTexture(new Rect(0, top, 1920, 720), _snapshot, strip, 0, 0, 0, 0);
+            Graphics.DrawTexture(new Rect(0, _over, 1920, 720), _snapshot, strip, 0, 0, 0, 0);
             Plugin.Log.LogInfo($"[backdrop] {(exp.InRoom ? "room " + exp.RoomId : "corridor " + crawl.CurrentCorridor.Id)} where the fight started ({_snapshot.width}x{_snapshot.height} snapshot)");
         }
         else if (memory || exp.InRoom)
@@ -634,7 +639,13 @@ internal static class Dd1Backdrop
     private static Mesh QuadMesh() => _mesh != null ? _mesh : _mesh = Flat("DD3BackdropQuad", 0f);
 
     /// <summary>The scene's page with a third of it more on every side.</summary>
-    private static Mesh Curtain() => _curtain != null ? _curtain : _curtain = Flat("DD3BackdropCurtain", Margin);
+    private static Mesh Curtain()
+    {
+        if (_curtain == null) _curtain = Flat("DD3BackdropCurtain", Margin);
+        float page = FightBackdropLayout.CanvasHeight / (FightBackdropLayout.CanvasHeight + _over), from = -Margin, to = 1f + Margin;
+        _curtain.uv = new[] { new Vector2(from, from * page), new Vector2(from, to * page), new Vector2(to, to * page), new Vector2(to, from * page) };
+        return _curtain;
+    }
 
     private static Mesh Flat(string name, float margin)
     {

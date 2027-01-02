@@ -30,3 +30,33 @@ public static class SkillKit
         return had ? SkillPick.TakenOut : SkillPick.Added;
     }
 }
+
+/// <summary>Which of their camping skills a hero takes along. DD1 lets four be active at a time, and a click turns one on or off.</summary>
+public static class CampingKit
+{
+    public const int Room = 4;
+
+    /// <summary>Whoever was never given a choice takes the first ones they learned.</summary>
+    public static List<string> Brought(HeroRecord hero) =>
+        (hero.CampingBrought ?? hero.CampingSkills).Where(hero.CampingSkills.Contains).Distinct().Take(Room).ToList();
+
+    public static SkillPick Click(HeroRecord hero, string skillId)
+    {
+        if (!hero.CampingSkills.Contains(skillId)) return SkillPick.NotLearned;
+        var kit = Brought(hero);
+        bool had = kit.Remove(skillId);
+        if (!had && kit.Count >= Room) return SkillPick.Full;
+        if (!had) kit.Add(skillId);
+        hero.CampingBrought = kit;
+        return had ? SkillPick.TakenOut : SkillPick.Added;
+    }
+
+    /// <summary>A skill just learned comes along where there is room for it.</summary>
+    public static void Learn(HeroRecord hero, string skillId)
+    {
+        var kit = Brought(hero);
+        hero.CampingSkills.Add(skillId);
+        if (kit.Count < Room) kit.Add(skillId);
+        hero.CampingBrought = kit;
+    }
+}

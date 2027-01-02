@@ -211,7 +211,7 @@ public static class Embark
         foreach (var h in party)
         {
             state.HeroClasses[h.Id] = h.ClassId;
-            state.CampSkills[h.Id] = new List<string>(h.CampingSkills);
+            state.CampSkills[h.Id] = CampingKit.Brought(h);
             if (h.PendingBuffs.Count > 0)
             {
                 state.PendingBuffs[h.Id] = new List<string>(h.PendingBuffs);

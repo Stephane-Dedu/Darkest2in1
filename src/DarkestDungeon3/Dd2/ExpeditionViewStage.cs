@@ -228,8 +228,9 @@ internal sealed partial class ExpeditionViewStage : MonoBehaviour
         }
         if (camera == _fightCamera && camera != null)
         {
-            _colours.Finish(_fightTarget);
-            FightPicture++;
+            _colours.Finish(camera.targetTexture);
+            if (camera.targetTexture == _higher) AboveFight = _higher;
+            else FightPicture++;
             return;
         }
         if (camera == PartyCamera && _geometry != null)

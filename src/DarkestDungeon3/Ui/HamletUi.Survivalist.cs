@@ -26,7 +26,8 @@ internal sealed partial class HamletUi
         var own = all.Where(id => S.Content.Camping.Get(id) is { } skill && skill.Classes.Count == 1 && skill.Classes.Contains(dd1Class)).ToList();
         float y = CampSkills(hamlet, hero, own, 140, Pretty(hero.ClassId) + " skills");
         CampSkills(hamlet, hero, all.Except(own).ToList(), y + 24, "Skills any hero can learn");
-        Help("Lit skills are known. Click a dark one to have it taught.");
+        SkillPicks.CampCount(W(1140, 140, 220, 34), hero, TextAnchor.MiddleRight);
+        Help("Click a dark skill to have it taught, and one the hero knows to take it along or leave it.");
     }
 
     /// <summary>One titled grid of camping skills; gives back where the next one may start.</summary>
@@ -36,17 +37,13 @@ internal sealed partial class HamletUi
         for (int i = 0; i < ids.Count; i++)
         {
             if (S.Content.Camping.Get(ids[i]) is not { } skill) continue;
-            bool known = hero.CampingSkills.Contains(skill.Id);
+            bool known = hero.CampingSkills.Contains(skill.Id), along = known && CampingKit.Brought(hero).Contains(skill.Id);
             var r = W(932 + i % CampSkillsInRow * 110, y + 46 + i / CampSkillsInRow * 112, 72, 72);
             string why = known ? null : hamlet.WhyCantLearnCampSkill(hero, skill.Id);
             bool hover = r.Contains(Event.current.mousePosition);
             if (!known && Art.Dd1("campaign", "town", "buildings", "blg_townupgrade_costframe.png") is { } frame)
                 GUI.DrawTexture(new Rect(r.x - 4, r.y - 5, 80, 108), frame);
-            var old = GUI.color;
-            if (!known) GUI.color = why == null ? Gui.Dimmed(.6f) : Gui.Dimmed(.35f);
-            if (Art.Dd1("raid", "camping", "skill_icons", $"camp_skill_{skill.Id}.png") is { } picture) GUI.DrawTexture(r, picture);
-            else Gui.Fill(r, new Color(.15f, .12f, .09f));
-            GUI.color = old;
+            SkillPicks.CampPicture(r, skill.Id, known, along);
             if (why != null) Gui.Fill(r, CannotPay);
             if (hover && UpgradeArt("requirement_highlight_overlay.png") is { } glow) GUI.DrawTexture(r, glow);
             if (!known)
@@ -54,10 +51,9 @@ internal sealed partial class HamletUi
                 if (Art.Dd1("shared", "estate", "currency.gold.icon.png") is { } coin) GUI.DrawTexture(new Rect(r.x, r.yMax + 4, 20, 20), coin);
                 Gui.Text(new Rect(r.x + 21, r.yMax + 2, 58, 24), Gui.Num(hamlet.CampSkillCost(skill), "#,0"), 17, why == null ? Gui.Gold : Gui.Dd1Health, TextAnchor.MiddleLeft);
             }
-            if (hover)
-                Gui.Tip($"{Dd1Text.CampSkillName(skill.Id)}\nCosts {skill.Cost} respite\n" + string.Join("\n", S.Content.Camping.DescribeAll(skill))
-                    + "\n" + (known ? "Known." : why ?? "Click to learn."));
-            if (known || why != null || !Gui.Hotspot(r)) continue;
+            if (hover) Gui.CampSkillTip(skill, !known ? why ?? "Click to learn" : along ? "Click to take it out" : "Click to add it");
+            if (why != null || !Gui.Hotspot(r)) continue;
+            if (known) { SkillPicks.Click(hero, skill); continue; }
             hamlet.LearnCampSkill(hero.Id, skill.Id);
             Dd1Audio.Play("/town/trainer_purchase_skill");
             S.Persist();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using DarkestDungeon3.Core.Dd1;
 using DarkestDungeon3.Core.Dungeon;
@@ -39,7 +40,7 @@ internal sealed class BossFigure
         public Stock(string folder, string model)
         {
             _folder = folder;
-            Model = Task.Run(() => GltfModel.Load(model));
+            Model = Task.Run(() => BossCloth.Calm(GltfModel.Load(model)));
             (_colourRead, _inkRead) = (Task.Run(() => PaintedPicture.Load(Path.Combine(folder, Colour))), Task.Run(() => PaintedPicture.Load(Path.Combine(folder, Ink))));
         }
 
@@ -127,6 +128,7 @@ internal sealed class BossFigure
         public Vector2[] Uv;
         public Color32[] Red;
         public int[] Inside;
+        public Dictionary<string, float> Highest, Reaches;
     }
 
     private Task<(BossMotion Motion, BossLife Life, byte[] Picture)> _reading;
@@ -224,6 +226,16 @@ internal sealed class BossFigure
         for (int i = 0; i < made.Uv.Length; i++) (made.Uv[i], made.Red[i]) = (new Vector2(bones.Uv[i * 2], bones.Uv[i * 2 + 1]), new Color32(255, 0, 0, 255));       // as DD2's own figures have it: red is their shading
         // What is seen of the line round it is its inside, wherever it stands out behind the figure.
         for (int i = 0; i + 2 < made.Inside.Length; i += 3) (made.Inside[i + 1], made.Inside[i + 2]) = (made.Inside[i + 2], made.Inside[i + 1]);
+        // What DD2's close-up needs to know of it: how far it reaches over whoever stands before it, and how high it is, in every pose.
+        var (reach, high) = bones.Extent("idle", null, .5f);
+        (made.Highest, made.Reaches) = (new Dictionary<string, float>(StringComparer.Ordinal) { [Rests] = high }, new Dictionary<string, float>(StringComparer.Ordinal) { [Rests] = reach });
+        float Top(string action, float soon, float late) => Mathf.Max(high, Mathf.Max(bones.Extent(action, "defend", soon).High, bones.Extent(action, "defend", late).High));
+        (made.Highest["defend"], made.Highest["death"]) = (Top("hurt", .15f, .5f), Top("death", .15f, .4f));
+        foreach (string deed in bones.Score.Deeds.Keys)
+        {
+            var (lands, later) = (bones.Extent("melee", deed, BossLife.Lands + .02f), bones.Extent("melee", deed, .5f));
+            (made.Highest[deed], made.Reaches[deed]) = (Mathf.Max(lands.High, later.High), Mathf.Max(lands.Reach, later.Reach));
+        }
         bones.Step(now);
         fixed (Vector3* points = made.Points, normals = made.Normals, around = made.Around) bones.Shape(0, bones.Corners, (float*)points, (float*)normals, (float*)around);
         return made;
@@ -263,6 +275,7 @@ internal sealed class BossFigure
         _contour.bounds = _mesh.bounds;
         _shaping = new SharedWork(Shares, Shape, Helpers);
         _life = _bones = bones;
+        (_highest, _reaches) = (made.Highest, made.Reaches);
         Plugin.Log.LogInfo($"[drawn] {_name} in 3D with {bones.Score.Deeds.Count + 3} moves of his own, {_points.Length} vertices and {bones.Triangles.Length / 3} triangles");
     }
 
@@ -367,21 +380,30 @@ internal sealed class BossFigure
     internal float Back => _bones?.Score.Back ?? 0f;
 
     /// <summary>How long its fall is seen, where that is longer than DD1's.</summary>
-    internal float? Falls => _bones?.Score.Falls;
+    internal float? Falls => _bones?.Falls;
+
+    private const string Rests = "";
+    private Dictionary<string, float> _highest, _reaches;
+
+    /// <summary>How high it is at the most in this pose of DD1's.</summary>
+    internal float Top(string pose, bool falls) => _highest == null ? _height * 1.04f : Of(_highest, falls ? "death" : pose);
+
+    /// <summary>How far before its place its arms and weapons are in this pose, or 0 where that is not known.</summary>
+    internal float Reach(string pose) => _reaches == null ? 0f : Of(_reaches, pose) - Back;
+
+    private static float Of(Dictionary<string, float> poses, string pose) => poses.TryGetValue(pose ?? Rests, out float much) ? much : poses[Rests];
 
     internal void LetGo(float at) => _life?.LetGo(at);
 
-    /// <summary>A blow meets it. What runs through its body comes on top of the throw, and large ones are moved less than a man.</summary>
+    /// <summary>A blow meets it. What runs through its body comes on top of the throw.</summary>
     /// <param name="at">When the weapon is there.</param>
     internal void Struck(float at, BlowKind kind, float share, bool crit, bool blocked, bool kill)
     {
-        var (units, degrees) = BlowRules.Throw(kind, share, crit, blocked);
-        float large = Mathf.InverseLerp(Man, Man * 1.35f, _height);
+        var (heights, degrees) = BlowRules.ThrowBoss(kind, share, crit, blocked, _height);
         _round = -_round;
-        _life?.Struck(at, units * .72f / _height, degrees * Mathf.Lerp(.6f, .45f, large), BlowRules.Stands(kind, crit, kill), kind, _round);
+        _life?.Struck(at, heights, degrees, BlowRules.Stands(kind, crit, kill), kind, _round);
     }
 
-    private const float Man = 1.9f;
     private int _round = 1;
 
     /// <summary>It waits for another turn in this fight, and comes back as if it had never moved.</summary>

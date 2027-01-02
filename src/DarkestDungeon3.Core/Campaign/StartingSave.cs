@@ -19,6 +19,7 @@ public sealed class StartingSave
         public int Stress;                 // DD1 scale (0-200)
         public int ResolveXp;
         public List<string> Quirks = new();
+        public List<string> CampingSkills = new();
     }
 
     public List<Hero> Heroes { get; } = new();
@@ -68,6 +69,7 @@ public sealed class StartingSave
                     Stress = (int?)h["stress"] ?? 0,
                     ResolveXp = (int?)h["resolveXp"] ?? 0,
                     Quirks = (h["quirks"] as JObject ?? new JObject()).Properties().Select(p => p.Name).ToList(),
+                    CampingSkills = (h["skills"]?["selected_camping_skills"] as JObject ?? new JObject()).Properties().Select(p => p.Name).ToList(),
                 });
             }
         string raidPath = Path.Combine(dir, "persist.raid.json");
