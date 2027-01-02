@@ -38,8 +38,7 @@ internal sealed partial class HamletUi
             bool hover = stocked && cell.Contains(Event.current.mousePosition) && GUI.enabled;
             ExpeditionSkin.StoreSlot(cell, selected, hover);
             if (!stocked) continue;
-            var icon = new Rect(cell.x + 7, cell.y + 6, cell.width - 14, cell.height - 12);
-            HeroSheet.TrinketIcon(icon, id);
+            HeroSheet.TrinketSlot(new Rect(cell.x + 6, cell.y + 6, cell.width - 12, cell.height - 12), id);
             int price = hamlet.WagonPrice(id);
             Gui.Text(layout.Price(i), Gui.Num(price, "#,0"), 22,
                 E.Get(Currency.Gold) >= price ? CampaignPanelSkin.Brass : CampaignPanelSkin.Red, TextAnchor.MiddleCenter);
@@ -65,7 +64,7 @@ internal sealed partial class HamletUi
         }
         var details = HeroSheet.DescribeTrinket(selectedId);
         var frame = layout.Details;
-        HeroSheet.TrinketIcon(new Rect(frame.x + 22, frame.y + 22, 76, 92), selectedId);
+        HeroSheet.TrinketSlot(new Rect(frame.x + 22, frame.y + 24, 88, 88), selectedId);
         Gui.Text(new Rect(frame.x + 116, frame.y + 20, frame.width - 136, 92), details.Name, 29,
             CampaignPanelSkin.Ivory, TextAnchor.MiddleLeft, heading: true);
         Gui.Text(new Rect(frame.x + 22, frame.y + 120, frame.width - 44, 30), details.Rarity, 24, details.RarityColour);

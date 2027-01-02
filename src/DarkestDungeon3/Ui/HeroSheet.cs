@@ -201,12 +201,12 @@ internal static class HeroSheet
             string tid = id;
             if (_readOnly)
             {
-                TrinketIcon(r, tid);
+                TrinketSlot(r, tid);
                 if (r.Contains(Event.current.mousePosition)) TrinketTip(tid);
                 continue;
             }
-            Drag.Source(r, new TrinketDrag(tid, h.Id, i), rect => TrinketIcon(rect, tid));
-            if (!(Drag.Payload is TrinketDrag c && c.FromHero == h.Id && c.TrinketId == tid && c.FromSlot == i)) TrinketIcon(r, tid);
+            Drag.Source(r, new TrinketDrag(tid, h.Id, i), rect => TrinketSlot(rect, tid));
+            if (!(Drag.Payload is TrinketDrag c && c.FromHero == h.Id && c.TrinketId == tid && c.FromSlot == i)) TrinketSlot(r, tid);
             if (r.Contains(Event.current.mousePosition) && !Drag.Active) TrinketTip(tid, "Click, or drag it to the Trinket Inventory, to unequip.", r);
             if (Gui.Hotspot(r) && !Drag.JustDropped)
             {
@@ -313,7 +313,11 @@ internal static class HeroSheet
     /// <summary>A trinket in DD1's slot: the dark ground, and the border that tells how rare it is.</summary>
     public static void TrinketSlot(Rect r, string id)
     {
-        if (Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + Frame(id) + ".png") is { } slot) GUI.DrawTexture(r, slot);
+        if (Art.Dd1("panels", "icons_equip", "trinket", "rarity_" + Frame(id) + ".png") is { } slot)
+        {
+            if (Mathf.Abs(r.height - 2f * r.width) < 2f) GUI.DrawTexture(r, slot);
+            else SlicedSpriteUi.Draw(r, slot, new Rect(0, 0, slot.width, slot.height), 12, 12, 12, 12, 1f);      // the wagon's are square
+        }
         TrinketIcon(r, id);
     }
 
@@ -372,7 +376,7 @@ internal static class HeroSheet
         {
             // DD1 calls these trophies; here that word belongs to what the regions' masters leave.
             return new TrinketDescription { Name = TrinketName(id), Rarity = memory.Rarity == "trophy" ? "Boss Relic" : HamletUi.Pretty(memory.Rarity),
-                RarityColour = Dd1Palette.Get(memory.Rarity, Gui.Dd1Class),
+                RarityColour = RarityColour(id),
                 Requirement = memory.HeroClasses.Count == 0 ? null : string.Join(", ", memory.HeroClasses.Select(HamletUi.Pretty)) + " only",
                 Effects = Dd2.Dd1TrinketData.Description(id), Note = Dd2.Dd1TrinketData.Note(id) };
         }
@@ -389,12 +393,8 @@ internal static class HeroSheet
     }
 
     /// <summary>DD2 rarity labels retain the installed palette; DD1 memories retain their own rarity tiers.</summary>
-    public static Color RarityColour(string id)
-    {
-        if (Dd2.Dd1TrinketData.Get(id) is { } memory) return Dd1Palette.Get(memory.Rarity, Gui.Dd1Class);
-        string rarity = Dd2.Dd2Catalog.Tables.Trinkets.TryGetValue(id, out var t) ? t.Rarity : null;
-        return Dd2Palette.Get("trinket_" + (rarity ?? "common"), Gui.Dim);
-    }
+    /// <summary>The colour of its border, for its words.</summary>
+    public static Color RarityColour(string id) => Dd1Palette.Get(Frame(id), Gui.Dd1Class);
 
     private static void Tip(string text) => Gui.Tip(text);
 }

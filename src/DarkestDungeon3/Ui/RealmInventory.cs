@@ -108,10 +108,10 @@ internal static class RealmInventory
             var r = new Rect((index % Columns) * Cell.x, (index / Columns) * Cell.y, 72, 144);
             bool fits = hero == null || Enumerable.Range(0, 2).Any(slot => Core.Campaign.Town.TrinketEquipment.Refusal(E, S.Catalog, id, null, index, hero, slot) == null);
             ExpeditionSkin.Slot(r, selected: insideGrid && r.Contains(Event.current.mousePosition));
-            if (!shift && insideGrid) Drag.Source(r, new TrinketDrag(id, null, index), rect => HeroSheet.TrinketIcon(rect, id));
+            if (!shift && insideGrid) Drag.Source(r, new TrinketDrag(id, null, index), rect => HeroSheet.TrinketSlot(rect, id));
             var old = GUI.color;
             if (!fits) GUI.color = Gui.Dimmed(0.45f);
-            if (!(Drag.Payload is TrinketDrag d && d.FromHero == null && d.FromSlot == index && Drag.Active)) HeroSheet.TrinketIcon(r, id);
+            if (!(Drag.Payload is TrinketDrag d && d.FromHero == null && d.FromSlot == index && Drag.Active)) HeroSheet.TrinketSlot(r, id);
             GUI.color = old;
             if (!insideGrid || !r.Contains(Event.current.mousePosition) || Drag.Active) continue;
             hovered = id;
