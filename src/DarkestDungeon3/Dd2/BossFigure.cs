@@ -162,6 +162,8 @@ internal sealed class BossFigure
             WitchModel.Family => (WitchModel.Stem, "Cultist Witch", 1.9f),
             "cauldron_empty" or "cauldron_full" => (null, "Cauldron", 0f),
             "drowned_captain" => (null, "Drowned Crew", 0f),
+            "brigand_sapper" => (null, "Brigand Vvulf", 0f),
+            "brigand_barrel" => (null, "Powder keg", 0f),
             _ => (null, null, 0f)
         };
 

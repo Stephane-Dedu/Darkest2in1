@@ -1,0 +1,7 @@
+{
+  "model": "brigand_sapper.gltf", "tall": 2.32, "size": 0.95, "turn": 55, "back": 0.2, "idle": "brigand_sapper_idle", "death": "brigand_sapper_death", "falls": 2.9,
+  "hurt": { "clip": "brigand_sapper_hurt", "wind": 0, "hit": 0.1, "hold": 0.62 },
+  "deeds": { "attack_ranged": { "clip": "brigand_sapper_throw", "wind": 0.4, "hit": 0.66, "hold": 1.3 },
+              "attack_shout": { "clip": "brigand_sapper_shout", "wind": 0.4, "hit": 0.56, "hold": 1.5 },
+              "attack_guard": { "clip": "brigand_sapper_guard", "wind": 0.2, "hit": 0.4, "hold": 1.62 } }
+}

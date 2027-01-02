@@ -1,0 +1,5 @@
+{
+  "model": "brigand_barrel.gltf", "tall": 1.32, "size": 0.95, "turn": 55, "back": 0, "idle": "brigand_barrel_idle", "death": "brigand_barrel_death", "falls": 2.3,
+  "hurt": { "clip": "brigand_barrel_hurt", "wind": 0, "hit": 0.08, "hold": 0.3 },
+  "deeds": { "attack_melee": { "clip": "brigand_barrel_burst", "wind": 0.22, "hit": 0.4, "hold": 0.8 } }
+}
