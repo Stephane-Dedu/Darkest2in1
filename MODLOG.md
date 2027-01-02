@@ -14497,3 +14497,10 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
   frames and the loading page's plates. All are in the two lists now, tested against DD1's own files. A film reads DD1's title art only when it shows it (32 ms at each first film).
 - What else holds a page up when it opens, measured: the translation of its code (20 to 39 ms the first time), DD2 making the party (45 to 200 ms, behind the loading page), glyphs. Translating it all beforehand was
   measured too (1.3 s of work for 30 ms at each of a dozen first pages, all of them behind a fade or a loading page) and left out.
+- **The dungeon's view is a stage and 19 classes** (`docs/adr/0005`). `ExpeditionViewStage` had 5,272 lines in 23 files, one class with 231 fields; it has 2,925 lines in 15 files now. Out of it came the
+  reading (`KitReader`, `PaintedReader`, `PaintedPacks`, `SceneBytes`), the building (`KitBuilder`, `PaintedBuilder`, `PaintShaders`, `SceneMesh`) and what lives by itself (`Starfield`, `BurningSheet`, `Halo`,
+  `AncestorImages`, `DustClouds`, `PassingShapeView`, `CloseUpShot`, `SceneCurios`, `WallScars`, `LastSight`, `LivingProp`). Nothing was meant to look or behave otherwise, and nothing does (next point).
+  For the stand-in: `_chips` is `_scars` with a list of its own, `PaintedRoot` is `PaintedPacks.Root`, `ReadPainted` is `PaintedReader.Place`.
+- **How it was compared.** The build reads 35 pictures more ahead than the yardstick, so its loading takes some frames more and every flame after it stands at another moment. A twin with the short lists
+  (`ScreenPictures.cs` of before `d3b49229`, no `BodyMarks.Files`) runs on the yardstick's clock: every tour the same, all pictures dot for dot, saves, sounds and log too. Two tours are new (orders in `same.sh` form): the Shambler called with a torch (`furnish=#0,shamblers_altar … use=torch`) and the Ancestor's image (`plot=plot_darkest_dungeon_4 … furnish=#0,b:ancestor`).
+- `compare.py` also leaves out how loud a step or a blow is when one of several takes plays: the take is chance and each has its own loudness (the same build twice differs there).

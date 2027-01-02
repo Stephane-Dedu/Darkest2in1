@@ -186,7 +186,7 @@ namespace Run
                     // readall=<file with lines pack/name.gltf>: the mod's own loader reads each of these places
                     case "readall":
                     {
-                        var stage = typeof(DarkestDungeon3.Dd2.ExpeditionViewStage); var flags = (System.Reflection.BindingFlags)60; var read = stage.GetMethod("ReadPainted", flags); var root = (string)(stage.GetProperty("PaintedRoot", flags)?.GetValue(null) ?? stage.GetField("PaintedRoot", flags)?.GetValue(null));
+                        var flags = (System.Reflection.BindingFlags)60; var read = typeof(DarkestDungeon3.Dd2.PaintedReader).GetMethod("Place", flags, null, new[] { typeof(string) }, null); var root = DarkestDungeon3.Dd2.PaintedPacks.Root;
                         foreach (var line in System.IO.File.ReadAllLines(v))   // pack/name.gltf
                             {
                                 string pack = line.Split('/')[0], name = line.Split('/')[1];
@@ -198,7 +198,7 @@ namespace Run
                     // lightall: every object of the pack is read and lit as in a place, with the time it takes
                     case "lightall":
                     {
-                        var stage = typeof(DarkestDungeon3.Dd2.ExpeditionViewStage); var root = System.IO.Path.Combine((string)stage.GetProperty("PaintedRoot", (System.Reflection.BindingFlags)60)!.GetValue(null)!, "props"); var names = Newtonsoft.Json.Linq.JObject.Parse(DarkestDungeon3.Core.Presentation.PackFiles.ReadAllText(System.IO.Path.Combine(root, "props.json")))["props"]!.Children<Newtonsoft.Json.Linq.JProperty>().Select(x => x.Name).ToList(); double all = 0, most = 0, read = 0; long bytes = 0, sum = 0, sums = 0;
+                        var root = System.IO.Path.Combine(DarkestDungeon3.Dd2.PaintedPacks.Root, "props"); var names = Newtonsoft.Json.Linq.JObject.Parse(DarkestDungeon3.Core.Presentation.PackFiles.ReadAllText(System.IO.Path.Combine(root, "props.json")))["props"]!.Children<Newtonsoft.Json.Linq.JProperty>().Select(x => x.Name).ToList(); double all = 0, most = 0, read = 0; long bytes = 0, sum = 0, sums = 0;
                         for (int pass = 0; pass < 2; pass++) { all = most = read = 0; bytes = 0; foreach (var name in names) foreach (var state in new[] { ".new.prop", ".used.prop" }) { var w = System.Diagnostics.Stopwatch.StartNew(); var one = DarkestDungeon3.Core.Presentation.SceneProp.Read(DarkestDungeon3.Core.Presentation.PackFiles.ReadAllBytes(System.IO.Path.Combine(root, name + state))); read += w.Elapsed.TotalMilliseconds; w.Restart(); var to = new byte[one.PictureBytes]; one.Light(DarkestDungeon3.Core.Dungeon.HeroLight.Seen, 1, 1, to); double t = w.Elapsed.TotalMilliseconds; all += t; most = Math.Max(most, t); bytes += to.Length; for (int q = 0; q < to.Length; q += 97) sum = sum * 31 + to[q]; sums += to.Sum(v => (long)v); } }
                         Console.WriteLine($"{names.Count * 2} objects: read {read / names.Count / 2:0.0} ms, lit {all / names.Count / 2:0.0} ms, at most {most:0.0} ms, {bytes / names.Count / 2 / 1e6:0.0} MB each, all bytes together {sums}"); break;
                     }

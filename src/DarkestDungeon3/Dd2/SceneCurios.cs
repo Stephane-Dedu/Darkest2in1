@@ -8,7 +8,9 @@ using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
-internal sealed partial class ExpeditionViewStage
+/// <summary>The curios that stand in the scene as paintings: those for which the region has no object of its own. Each is laid over a shallow relief, so that it stands
+/// on the ground as the place has it, in the place's own light; and only where it is painted the pointer finds it.</summary>
+internal sealed class SceneCurios
 {
     private sealed class CurioMesh
     {
@@ -85,55 +87,65 @@ internal sealed partial class ExpeditionViewStage
         { Id = id; Used = used; Art = art; Shape = shape; Clip = clip; }
     }
 
-    private readonly Dictionary<(NativeCurioPainting Art, float Width, float Anchor), CurioMesh> _curioMeshes = new();
-    private Dictionary<int, DrawnCurio> _drawnCurios = new(), _nextCurios = new();
-    private Material _curioMaterial;
-    private MaterialPropertyBlock _curioPaint;
+    private readonly Dictionary<(NativeCurioPainting Art, float Width, float Anchor), CurioMesh> _meshes = new();
+    private Dictionary<int, DrawnCurio> _shown = new(), _next = new();
+    private Material _material;
+    private MaterialPropertyBlock _tint;
     private int _hoveredTile, _hoveredFrame = -100;
 
-    private void DrawSceneCurios(ExpeditionState exp, ExpeditionViewPack.Scene scene, Matrix4x4 regionToParty)
+    /// <summary>The pointer is on the thing of this square, painted or a real object.</summary>
+    internal void Hover(int tile) => (_hoveredTile, _hoveredFrame) = (tile, Time.frameCount);
+
+    internal bool IsHovered(int tile) => tile == _hoveredTile && Time.frameCount - _hoveredFrame <= 1;
+
+    /// <summary>The picture with the curios asked for last is finished: the pointer may be tried on them.</summary>
+    internal void Finished() => (_shown, _next) = (_next, _shown);
+
+    /// <param name="apart">The place on show has none of the map's things.</param>
+    internal void Draw(ExpeditionViewStage stage, ExpeditionState exp, ExpeditionViewPack.Scene scene, Matrix4x4 regionToParty, bool apart, Shader shader)
     {
-        _nextCurios.Clear();
-        if (Apart) return;
+        _next.Clear();
+        if (apart) return;
+        var camera = stage.PartyCamera;
         var crawl = Driver.Instance.Crawl;
         var corridor = exp.InRoom ? null : crawl.CurrentCorridor;
         void Submit(string id, bool used, int tile)
         {
-            if (Shows(tile)) return;
+            if (stage.Shows(tile)) return;
             if (id != null && !(id == "faded_memory") && NativeCurioArt.TryGet(id, used, out var texture, out var art))
             {
                 (NativeCurioPainting, float, float) key = (art, scene.Width, scene.AnchorX);
-                if (!_curioMeshes.TryGetValue(key, out var shape))
-                    _curioMeshes.Add(key, shape = new CurioMesh(scene, art));
-                if (_curioMaterial == null)
+                if (!_meshes.TryGetValue(key, out var shape))
+                    _meshes.Add(key, shape = new CurioMesh(scene, art));
+                if (_material == null)
                 {
-                    _curioMaterial = new Material(_paintShader) { name = "Expedition curio paint" };
-                    _curioMaterial.SetFloat("_Surface", 1f);
-                    _curioMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                    _curioMaterial.SetFloat("_Cull", 0f);
-                    _curioMaterial.SetFloat("_SrcBlend", 5f);
-                    _curioMaterial.SetFloat("_DstBlend", 10f);
-                    _curioMaterial.SetFloat("_SrcBlendAlpha", 1f);
-                    _curioMaterial.SetFloat("_DstBlendAlpha", 10f);
-                    _curioMaterial.SetFloat("_ZWrite", 0f);
-                    _curioMaterial.renderQueue = 3000;
-                    _curioPaint = new MaterialPropertyBlock();
+                    _material = new Material(shader) { name = "Expedition curio paint" };
+                    _material.SetFloat("_Surface", 1f);
+                    _material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    _material.SetFloat("_Cull", 0f);
+                    _material.SetFloat("_SrcBlend", 5f);
+                    _material.SetFloat("_DstBlend", 10f);
+                    _material.SetFloat("_SrcBlendAlpha", 1f);
+                    _material.SetFloat("_DstBlendAlpha", 10f);
+                    _material.SetFloat("_ZWrite", 0f);
+                    _material.renderQueue = 3000;
+                    _tint = new MaterialPropertyBlock();
                 }
                 bool reverse = corridor != null && exp.HeadingRoomId != corridor.RoomB;
                 float tileX = scene.ViewX(tile, corridor?.Tiles.Count ?? 0, reverse, 0f);
                 var world = regionToParty * Matrix4x4.Translate(Vector3.right * tileX);
-                _curioPaint.SetTexture("_BaseMap", texture);
-                float px = scene.AnchorX + (tileX + shape.Mesh.bounds.center.x - _viewX) * 1920f / scene.Width;
-                var light = LightAt(px);
+                _tint.SetTexture("_BaseMap", texture);
+                float px = scene.AnchorX + (tileX + shape.Mesh.bounds.center.x - stage.ViewX) * 1920f / scene.Width;
+                var light = stage.LightAt(px);
                 var paint = new Color(Mathf.Clamp(light.R, 0.85f, 1.4f), Mathf.Clamp(light.G, 0.85f, 1.4f),
                     Mathf.Clamp(light.B, 0.85f, 1.4f), 1f).gamma;
-                paint.a = 1f - _void;   // the dark swallows it too
-                _curioPaint.SetColor("_BaseColor", !used && tile == _hoveredTile && Time.frameCount - _hoveredFrame <= 1
+                paint.a = 1f - stage.Void;   // the dark swallows it too
+                _tint.SetColor("_BaseColor", !used && IsHovered(tile)
                     ? (paint * new Color(1.15f, 1.11f, 1.03f, 1f)) : paint);
-                Graphics.DrawMesh(shape.Mesh, world, _curioMaterial, Layer, PartyCamera, 0, _curioPaint,
+                Graphics.DrawMesh(shape.Mesh, world, _material, ExpeditionViewStage.Layer, camera, 0, _tint,
                     ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
-                _nextCurios[tile] = new DrawnCurio(id, used, art, shape,
-                    PartyCamera.projectionMatrix * PartyCamera.worldToCameraMatrix * world);
+                _next[tile] = new DrawnCurio(id, used, art, shape,
+                    camera.projectionMatrix * camera.worldToCameraMatrix * world);
             }
         }
         if (exp.InRoom)
@@ -152,19 +164,21 @@ internal sealed partial class ExpeditionViewStage
         }
     }
 
-    internal bool CurioAt(int tile, string id, bool used, bool interactive, Vector2 mouse, out bool hit, out Rect area)
+    /// <summary>Whether the last picture shows this curio, and whether the pointer is on it.</summary>
+    internal bool At(int tile, string id, bool used, bool interactive, Vector2 mouse, out bool hit, out Rect area)
     {
         hit = false;
         area = default;
-        if (!_drawnCurios.TryGetValue(tile, out var prop) || prop.Id != id || prop.Used != used) return false;
+        if (!_shown.TryGetValue(tile, out var prop) || prop.Id != id || prop.Used != used) return false;
         if (!interactive || used) return true;
-        area = ProjectedArea(prop.Shape.Mesh.bounds, prop.Clip);
+        area = AreaOf(prop.Shape.Mesh.bounds, prop.Clip);
         hit = area.Contains(mouse) && prop.Shape.Hits(prop.Clip, prop.Art, mouse);
-        if (hit) { _hoveredTile = tile; _hoveredFrame = Time.frameCount; }
+        if (hit) Hover(tile);
         return true;
     }
 
-    private static Rect ProjectedArea(Bounds bounds, Matrix4x4 clip)
+    /// <summary>The square of the page a thing fills, for a camera that sees it through <paramref name="clip"/>.</summary>
+    internal static Rect AreaOf(Bounds bounds, Matrix4x4 clip)
     {
         Vector2 low = new(float.PositiveInfinity, float.PositiveInfinity), high = -low;
         for (int i = 0; i < 8; i++)
@@ -178,12 +192,15 @@ internal sealed partial class ExpeditionViewStage
         return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
     }
 
-    private void ClearCurios()
+    internal void Clear()
     {
-        foreach (var shape in _curioMeshes.Values) Destroy(shape.Mesh);
-        _curioMeshes.Clear(); _drawnCurios.Clear(); _nextCurios.Clear();
+        foreach (var shape in _meshes.Values) Object.Destroy(shape.Mesh);
+        _meshes.Clear();
+        _shown.Clear();
+        _next.Clear();
         _hoveredFrame = -100;
-        if (_curioMaterial != null) Destroy(_curioMaterial);
-        _curioMaterial = null; _curioPaint = null;
+        if (_material != null) Object.Destroy(_material);
+        _material = null;
+        _tint = null;
     }
 }

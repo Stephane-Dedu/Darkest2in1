@@ -266,7 +266,7 @@ internal sealed partial class HamletStage : MonoBehaviour
     }
     private void MatchNativeTarget()
     {
-        float detail = _painted ? ExpeditionViewStage.PictureDetail : 0f;
+        float detail = _painted ? PaintedPacks.Detail : 0f;
         if (_nativeTarget.Match(_camera, _texture, detail, 16, 9)) _rendered = false;
     }
     private static Mesh SourceMesh(Renderer renderer) => renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;

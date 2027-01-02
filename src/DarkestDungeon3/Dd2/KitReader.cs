@@ -1,22 +1,147 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
 using UnityEngine;
 
 namespace DarkestDungeon3.Dd2;
 
-internal sealed partial class ExpeditionViewStage
+/// <summary>Reads the scenes made of DD2's own rooms and roads (the kit): those of the scene pack, and what data/expedition* adds to them. It runs beside
+/// the game; <see cref="KitBuilder"/> makes Unity's objects of what comes out.</summary>
+internal static class KitReader
 {
+    private const string CrossingFolder = "expedition-crossings", ApproachFolder = "expedition-approaches";
+    private static readonly string Data = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".", "data");
+
+    /// <summary>What stands between two places of the region: its road, its trail, or a door with its leaves. Null when it has nothing.</summary>
+    /// <param name="folder">The scene pack's folder.</param>
+    internal static GateData Gates(string folder, string region)
+    {
+        string own = Path.Combine(folder, "Expedition3D", region);
+        if (HasRoad(region))
+        {
+            var bothWays = RegionArt(region, "travel.gltf", ApproachFolder);
+            if (bothWays != null) bothWays.TwoWay = true;
+            var crossing = new GateData
+            {
+                Trail = RegionArt(region, "entry.gltf", CrossingFolder), Road = bothWays ?? RegionArt(region, "travel.gltf", CrossingFolder),
+                Horizon = RegionArt(region, "skyline.gltf", ApproachFolder) ?? RegionArt(region, "skyline.gltf", CrossingFolder),
+            };
+            if (crossing.Trail != null && crossing.Road != null && crossing.Horizon != null) return crossing;
+        }
+        var gate = new GateData { Trail = RegionArt(region, "trail.gltf", "expedition-trails") };
+        if (gate.Trail != null) return gate;
+        gate.Threshold = RegionArt(region, "threshold.gltf", "expedition-detail");
+        if (gate.Threshold == null)
+        {
+            string leaf = Path.Combine(own, "passage", "leaf.gltf"), frame = Path.Combine(own, "passage", "frame.gltf");
+            if (!File.Exists(leaf) || !File.Exists(frame)) return null;
+            gate.Frame = ReadModel(frame, native: false);
+            gate.Leaf = ReadModel(leaf, native: false);
+        }
+        gate.Lanterns = RegionArt(region, "lanterns.gltf");
+        string horizon = Path.Combine(own, "horizon.gltf");
+        if (File.Exists(horizon)) gate.Horizon = ReadModel(horizon, native: false);
+        return gate;
+    }
+
+    private static bool HasRoad(string region)
+    {
+        if (region is not ("dd2_city" or "dd2_farm" or "dd2_forest" or "dd2_coast")) return false;
+        string folder = Path.Combine(Data, CrossingFolder, region);
+        return File.Exists(Path.Combine(folder, "travel.gltf")) &&
+            File.Exists(Path.Combine(folder, "entry.gltf")) && File.Exists(Path.Combine(folder, "skyline.gltf"));
+    }
+
     private static SceneBytes RegionArt(string region, string name, string collection = "expedition")
     {
         if (region is not ("dd2_city" or "dd2_farm" or "dd2_forest" or "dd2_coast")) return null;
-        var path = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".",
-            "data", collection, region, name);
+        var path = Path.Combine(Data, collection, region, name);
         if (!File.Exists(path)) return null;
         try { return ReadModel(path, collection is CrossingFolder or ApproachFolder); }
         catch (Exception e) { Plugin.Log.LogWarning($"[expedition3d] {name}: {e.Message}"); return null; }
     }
+
+    private static SceneBytes ReadModel(string file, bool native)
+    {
+        var model = GltfModel.Load(file);
+        CheckStatic(model);
+        var textures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        long total = 0;
+        foreach (var material in model.Materials)
+        {
+            if (material.BaseColor == null || textures.ContainsKey(material.BaseColor)) continue;
+            var info = new FileInfo(material.BaseColor);
+            if (!info.Exists || info.Length > PrivateRoomScenery.MaxFileBytes || (total += info.Length) > 64 * 1024 * 1024)
+                throw new InvalidDataException("3D texture missing or over budget");
+            var bytes = File.ReadAllBytes(info.FullName);
+            if (!TextureHeader(bytes)) throw new InvalidDataException("Expected a PNG texture no larger than 4096 pixels per side");
+            textures.Add(material.BaseColor, bytes);
+        }
+        var scene = new SceneBytes { Model = model, Textures = textures };
+        scene.Native = native;
+        if (!native) ReadHd(scene);
+        return scene;
+    }
+
+    /// <summary>A place is nothing but shapes, and not too many of them.</summary>
+    internal static void CheckStatic(GltfModel model)
+    {
+        if (model.Joints.Length != 0 || model.Animations.Count > 0 || model.Nodes.Count > 768 || model.Primitives.Count == 0
+            || model.Primitives.Count > 768 || ((IEnumerable<GltfModel.Primitive>)model.Primitives)
+            .Sum((Func<GltfModel.Primitive, long>)(part => part.VertexCount)) > 600000)
+            throw new InvalidDataException("3D expedition scene exceeds the static mesh budget");
+        foreach (var node in model.Nodes)
+        {
+            int count = 0;
+            for (int parent = node.Parent; parent >= 0; parent = model.Nodes[parent].Parent)
+            {
+                if (parent >= model.Nodes.Count || ++count > 64)
+                    throw new InvalidDataException("Invalid 3D scene hierarchy");
+            }
+        }
+    }
+
+    // Run on the scene reader thread. Keep the original kit and its safety limits intact.
+    private static void ReadHd(SceneBytes scene)
+    {
+        var folders = new[] { Path.Combine(Data, "expedition-detail"), Path.Combine(Data, "expedition-hd") }
+            .Where(Directory.Exists).ToArray();
+        if (folders.Length == 0) return;
+        long packed = 0, pixels = 0;
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        foreach (var pair in scene.Textures)
+        {
+            if (!Path.GetFileName(pair.Key).StartsWith("paint-", StringComparison.Ordinal)) continue;
+            var src = pair.Value;
+            string key = BitConverter.ToString(sha.ComputeHash(src)).Replace("-", "").ToLowerInvariant();
+            foreach (var folder in folders)
+            try
+            {
+                var file = new FileInfo(Path.Combine(folder, key + ".png"));
+                if (!file.Exists || file.Length < 33 || file.Length > 40L << 20 || packed + file.Length > 256L << 20) continue;
+                var bytes = File.ReadAllBytes(file.FullName);
+                var (w, h, _, _) = PngImage.Head(bytes);
+                var old = PngImage.Head(src);
+                if (!TextureHeader(bytes, 8192) || (long)w*h > 4096L*4096 ||
+                    pixels + (long)w*h > 240000000 ||
+                    !(w == 2*old.Width && h == 2*old.Height || w == 4*old.Width && h == 4*old.Height)) continue;
+                scene.Hd.Add(src, bytes);
+                packed += bytes.Length;
+                pixels += (long)w*h;
+                if (Path.GetFileName(folder) == "expedition-detail") scene.DetailCount++;
+                break;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Plugin.Log.LogWarning($"[expedition3d] HD {key}: {e.Message}");
+            }
+        }
+    }
+
+    private static bool TextureHeader(byte[] bytes, int limit = 4096) => PngImage.Head(bytes) is (> 0 and var width, var height, _, _) && width <= limit && height <= limit;
 
     private static void GroundLibraryPiers(float[] positions, int[] triangles)
     {
@@ -60,7 +185,8 @@ internal sealed partial class ExpeditionViewStage
         for (int i = 0; i < end; i++) positions[3 * i + 1] += 1.25f;
     }
 
-    private static SceneBytes ReadStage(string file)
+    /// <summary>A room or hall of a region, with what is put right about it: its ground, its far bank, what hangs or stands in the wrong place.</summary>
+    internal static SceneBytes Place(string file)
     {
         bool original = HasRoad(Path.GetFileName(Path.GetDirectoryName(file)));
         var scene = ReadModel(file, original);
@@ -196,51 +322,5 @@ internal sealed partial class ExpeditionViewStage
         else baseMesh.Triangles = baseMesh.Triangles.Skip(6).ToArray();
         scene.Landscape = landscape;
         return scene;
-    }
-
-    // The alpha ramps live in the mesh, so foreground props cut through each band
-    // of haze and neither the heroes nor the HUD take on a fullscreen colour wash.
-    private static void PaintVeil(Mesh mesh, Vector2[] uv)
-    {
-        if (uv == null) return;
-        var colors = new Color32[uv.Length];
-        for (int i = 0; i < uv.Length; i++)
-            colors[i] = new Color(1, 1, 1, Mathf.Clamp01(uv[i].x));
-        mesh.colors32 = colors;
-    }
-
-    private void PaintRelief(Mesh mesh, Vector3[] points, Transform node, bool floor)
-    {
-        mesh.RecalculateNormals();
-        var normals = mesh.normals;
-        var shades = new Color32[normals.Length];
-        var key = new Vector3(-.57f, .74f, -.36f).normalized;
-        var sky = _region switch
-        {
-            "dd2_city" => new Color(1f, .52f, .35f),
-            "dd2_farm" => new Color(1f, .81f, .46f),
-            "dd2_forest" => new Color(.56f, .91f, .98f),
-            _ => new Color(.59f, 1f, .88f)
-        };
-        var lightSpace = Matrix4x4.Rotate(node.rotation);
-        for (int i = 0; i < shades.Length; i++)
-        {
-            var n = lightSpace.MultiplyVector(normals[i]);
-            var p = points[i];
-            float lit = Vector3.Dot(n, key);
-            float tone = lit > .56f ? 1f : lit > .06f ? .87f : .69f;
-            float rim = Mathf.Clamp01(n.y * .6f + n.x * .58f + .2f);
-            if (floor)
-            {
-                float patch = .5f + .5f * Mathf.Sin(p.x * 1.57f + Mathf.Sin(.7f * p.z) + 1.7f * Mathf.Sin(.54f * p.x));
-                float path = Mathf.Clamp01(1 - Mathf.Abs(p.z - .6f) * .19f);
-                tone *= .54f + .26f * path + .20f * patch;
-                rim *= 1 - path;
-            }
-            Color shade = Color.Lerp(Color.white, sky, rim * .57f) * tone;
-            shade.a = 1;
-            shades[i] = shade;
-        }
-        mesh.colors32 = shades;
     }
 }

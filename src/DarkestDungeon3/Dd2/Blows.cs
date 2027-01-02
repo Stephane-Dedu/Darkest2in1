@@ -33,7 +33,7 @@ internal static class Blows
         public Reeling Reeling;
         public MarkKind[] Marks;
         public Vector3 Aim;
-        public ExpeditionViewStage.WallSpot? Wall;       // what a shot that misses flies into
+        public WallSpot? Wall;       // what a shot that misses flies into
         public int Tried, Round = 4;                     // places looked at; how much of the best one's surroundings is wall
     }
 
@@ -499,7 +499,7 @@ internal static class Blows
         if (!hit.Lands)
         {
             if (hit.Wall is not { } wall) return;
-            ExpeditionViewStage.Instance?.Scar(wall, BodyMarks.Paint("chip_" + UnityEngine.Random.Range(0, 2), ExpeditionViewStage.ScarsAt));
+            ExpeditionViewStage.Instance?.Scar(wall, BodyMarks.Paint("chip_" + UnityEngine.Random.Range(0, 2), WallScars.At));
             IntoTheWall(hit.Aim, swing.Way);
             return;
         }

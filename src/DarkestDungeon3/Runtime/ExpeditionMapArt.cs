@@ -33,7 +33,7 @@ internal static class ExpeditionMapArt
         if (Regions.TryGetValue(zone, out var picture)) return picture;
         try
         {
-            string file = Path.Combine(ExpeditionViewStage.PaintedRoot, "estate", "preview-" + zone + ".jpg");
+            string file = Path.Combine(PaintedPacks.Root, "estate", "preview-" + zone + ".jpg");
             long num = PackFiles.Length(file);
             if (num > 0 && num <= 4194304)
             {

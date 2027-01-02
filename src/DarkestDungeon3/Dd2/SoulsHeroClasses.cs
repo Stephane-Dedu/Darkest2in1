@@ -59,7 +59,7 @@ internal static class SoulsHeroClasses
     internal static Sprite Portrait(ResourceActor.PortraitIconType type=ResourceActor.PortraitIconType.Color)
     {
         if (Portraits.TryGetValue(type,out var known) && known!=null) return known;
-        string file=Path.Combine(ExpeditionViewStage.PaintedRoot,"sir_vilhelm","portrait."+type switch
+        string file=Path.Combine(PaintedPacks.Root,"sir_vilhelm","portrait."+type switch
         {
             ResourceActor.PortraitIconType.TurnOrder => "turn", ResourceActor.PortraitIconType.CombatBar => "bar",
             ResourceActor.PortraitIconType.BlackAndWhite => "bw", ResourceActor.PortraitIconType.Map => "map",

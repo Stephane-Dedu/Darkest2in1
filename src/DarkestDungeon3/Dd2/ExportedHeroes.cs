@@ -131,7 +131,7 @@ internal sealed class ExportedHeroes : MonoBehaviour
         if (_path != path) { _path = path; _reading = null; _pack = null; _failed = false; }
         if (_pack != null || _failed || _reading != null || !File.Exists(path)) return;
         string paint = SystemInfo.SupportsTextureFormat(TextureFormat.BC7)
-            ? Path.Combine(ExpeditionViewStage.PaintedRoot, "sir_vilhelm") : null;
+            ? Path.Combine(PaintedPacks.Root, "sir_vilhelm") : null;
         _reading = Task.Run(delegate 
         {
             var model = GltfModel.Load(path);

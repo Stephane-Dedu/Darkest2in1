@@ -95,8 +95,8 @@ internal sealed partial class Driver : MonoBehaviour
         else if (Phase is Phase.Embarking or Phase.Crawling) Art.PrepareExpeditionScreens(S?.Save?.Estate, Expedition);
         Ui.CinematicCache.Update();
         ItemText.Prime();
-        string region = Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? ExpeditionViewStage.Scenery(Expedition?.Quest) : null;
-        RegionSceneryArt.Prepare(region, ExpeditionViewStage.Paints(region));
+        string region = Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? PaintedPacks.Scenery(Expedition?.Quest) : null;
+        RegionSceneryArt.Prepare(region, PaintedPacks.Paints(region));
         NativeCurioArt.Prepare(Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition : null);
         var view = ExpeditionViewStage.Instance;
         Dd1Audio.Update(Phase, RegionalScenery.Of(Expedition?.Quest), view?.SceneName, Expedition?.Camp != null,
@@ -324,8 +324,8 @@ internal sealed partial class Driver : MonoBehaviour
         ExpeditionFight.RestoreParty(Expedition);
         _setsOut = false;
         Phase = Phase.Embarking;
-        string scenery = ExpeditionViewStage.Scenery(Expedition.Quest);
-        RegionSceneryArt.Prepare(scenery, ExpeditionViewStage.Paints(scenery));
+        string scenery = PaintedPacks.Scenery(Expedition.Quest);
+        RegionSceneryArt.Prepare(scenery, PaintedPacks.Paints(scenery));
         NativeCurioArt.Prepare(Expedition);
         Say("Returning to the saved expedition.");
         if (!Dd2Run.Start(OnRoadReady, () => RecoveryFailed("The dungeon could not open. Retry when the game is ready."), Confessions.Of(Expedition.Quest)?.Boss))
@@ -371,8 +371,8 @@ internal sealed partial class Driver : MonoBehaviour
         if (why != null) return why;
 
         Phase = Phase.Embarking;
-        string scenery = ExpeditionViewStage.Scenery(quest);
-        RegionSceneryArt.Prepare(scenery, ExpeditionViewStage.Paints(scenery));
+        string scenery = PaintedPacks.Scenery(quest);
+        RegionSceneryArt.Prepare(scenery, PaintedPacks.Paints(scenery));
         NativeCurioArt.Prepare(Expedition);
         Say($"The party sets out: {quest}.");
         _setsOut = true;

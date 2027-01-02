@@ -19,7 +19,7 @@ internal sealed partial class CrawlUi
         var crawl = D.Crawl;
         var exp = D.Expedition;
         if (crawl == null || exp == null || Event.current.type != EventType.Repaint) return null;
-        float fine = _finerFails ? 1f : FightBackdropLayout.Fineness(Screen.width, ExpeditionViewStage.PictureDetail);
+        float fine = _finerFails ? 1f : FightBackdropLayout.Fineness(Screen.width, PaintedPacks.Detail);
         var rt = again != null ? again : new RenderTexture(Mathf.RoundToInt(Screen.width * fine), Mathf.RoundToInt(Screen.height * fine), 0,
             RenderTextureFormat.ARGB32) { name = "DD3SceneSnapshot" };
         var mouse = Event.current.mousePosition;

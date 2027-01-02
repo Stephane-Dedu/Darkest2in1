@@ -566,7 +566,7 @@ internal static class Dd1Backdrop
         if (exp == null || crawl == null) return null;
         bool memory = Core.Expedition.FadedMemory.Active(exp);
         string zone = Core.Dungeon.ZoneBase.Of(memory ? exp.FadedMemory.Dungeon : exp.Quest.Dungeon);
-        var size = FightBackdropLayout.PageSize(Screen.width, Screen.height, ExpeditionViewStage.PictureDetail);
+        var size = FightBackdropLayout.PageSize(Screen.width, Screen.height, PaintedPacks.Detail);
         // A camera that leans aside looks past the picture's edge: it goes on mirrored there.
         var rt = new RenderTexture(size.X, size.Y, 0, RenderTextureFormat.ARGB32)
             { name = "DD3Backdrop", wrapMode = TextureWrapMode.Mirror };

@@ -63,7 +63,7 @@ print(f"saved files: {kept} of {len(set(sa) | set(sb))} the same, byte for byte"
 
 def lines(path, clean):
     if not os.path.exists(path): return []
-    return [clean(l.rstrip("\n")) for l in open(path, errors="replace") if clean(l)]
+    return [l for l in (clean(l.rstrip("\n")) for l in open(path, errors="replace")) if l]
 
 
 known = re.compile(os.environ["KNOWN"]) if os.environ.get("KNOWN") else None     # lines of the log that were changed on purpose
@@ -77,8 +77,14 @@ def told(l):
     return None if re.match(r"(\[sim\]|no match|speed|meter|\d+ kinds)", l) or known and known.search(l) else l
 
 
+takes = {}      # by channel: whether one of several takes plays there
+
+
 def heard(l):
-    # which take of a step or a blow is played is chance, and no take is as long as the other
+    # which take of a step or a blow is played is chance, and no take is as long or as loud as the other
+    part = l.split("\t")
+    if len(part) > 3 and part[1] == "play": takes[part[2]] = bool(re.search(r"_\d+$", part[3]))
+    if len(part) > 3 and part[1] == "vol" and takes.get(part[2]): return "\t".join(part[:3])
     return re.sub(r"^(\S+\tplay\t\d+\t.*?)(_\d+)?\t(\w+)\t\S+$", r"\1\t\3", l)
 
 

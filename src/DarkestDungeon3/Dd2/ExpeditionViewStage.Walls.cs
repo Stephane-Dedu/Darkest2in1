@@ -3,45 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Dungeon;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
-/// <summary>What a fight does to the place behind it: a shot that misses knocks a piece out of the wall it flies into. The scars are drawn with the
-/// place itself, on the wall's own surface, and are gone when the fight is over.</summary>
+/// <summary>The walls a shot can hit, and the scars it leaves there (<see cref="WallScars"/>).</summary>
 internal sealed partial class ExpeditionViewStage
 {
-    private const float FarthestWall = 1.75f, ChipSize = 1.2f;      // so many times as far as the party; so large in the place's units
-    private const int MostChips = 24;
-    internal const int ScarsAt = SeeThrough;                       // after the walls, before flames and light
+    private const float FarthestWall = 1.75f;      // so many times as far as the party
 
     private SceneSolids _solids, _gateSolids, _postSolids;
     private List<SceneSolids> _boardSolids;
-    private readonly List<(Matrix4x4 Stands, Material Paint, Color Light)> _chips = new();
-    private static Mesh _chipSheet;
-
-    /// <summary>A place on the wall that is seen at a point of the page.</summary>
-    internal readonly struct WallSpot
-    {
-        /// <summary>How far away it is, for the party's own distance.</summary>
-        public readonly float Away;
-        internal readonly Matrix4x4 Stands;
-        internal readonly float Across;
-
-        internal WallSpot(float away, Matrix4x4 stands, float across) => (Away, Stands, Across) = (away, stands, across);
-    }
-
-    private static SceneSolids SolidsOf(SceneBytes content) => content?.Model == null ? null : new SceneSolids(content.Model.Primitives
-        .Where(part => part.Material >= 0 && !content.Model.Materials[part.Material].Blend).Select(part => (part.Positions, part.Triangles)));
-
-    // Off the main thread, with the reading: a gate has tens of thousands of triangles.
-    private static GateData WithSolids(GateData data)
-    {
-        data.GateSolids = SolidsOf(data.Gate);
-        data.PostSolids = SolidsOf(data.Post);
-        data.BoardSolids = data.Board?.Model.Primitives.Select(part => new SceneSolids(new[] { (part.Positions, part.Triangles) })).ToList();
-        return data;
-    }
+    private readonly WallScars _scars = new();
 
     /// <summary>The wall behind a point of the page (0 to 1 from the left and from the bottom); null for the sky, the ground and what is far off.</summary>
     internal WallSpot? WallAt(Vector2 page)
@@ -83,27 +55,15 @@ internal sealed partial class ExpeditionViewStage
         var at = from + way * best - Origin;
         float away = Mathf.Max(party, Mathf.Abs(at.z - eye.z)) / party;
         var turn = Quaternion.LookRotation(-looks, Vector3.up) * Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
-        return new WallSpot(away, Matrix4x4.TRS(at + looks * .02f, turn, Vector3.one * (ChipSize * UnityEngine.Random.Range(.85f, 1.2f))), page.x * FightBackdropLayout.CanvasWidth);
+        return new WallSpot(away, Matrix4x4.TRS(at + looks * .02f, turn, Vector3.one * (WallScars.Size * UnityEngine.Random.Range(.85f, 1.2f))), page.x * FightBackdropLayout.CanvasWidth);
     }
 
-    /// <summary>Leaves a scar there.</summary>
+    /// <summary>Leaves a scar there, in the light that falls on the party below it.</summary>
     internal void Scar(in WallSpot spot, Material paint)
     {
-        if (paint == null) return;
-        if (_chips.Count >= MostChips) _chips.RemoveAt(0);
         var (r, g, b) = LightAt(spot.Across).Calm(.35f, .35f).Even(.55f, .3f, .12f, 1.1f);      // broken stone, not brown wood
-        _chips.Add((spot.Stands, paint, new Color(r, g, b)));
+        _scars.Add(spot.Stands, paint, new Color(r, g, b));
     }
 
-    internal void Heal() => _chips.Clear();
-
-    private void DrawChips(Matrix4x4 from, Camera cam)
-    {
-        if (_chips.Count == 0) return;
-        if (_chipSheet == null)
-            _chipSheet = new Mesh { name = "DD3 scar", hideFlags = HideFlags.HideAndDontSave, vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(-.5f, .5f), new Vector3(.5f, .5f), new Vector3(.5f, -.5f) },
-                uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }, triangles = new[] { 0, 1, 2, 0, 2, 3 } };
-        foreach (var (stands, paint, light) in _chips)
-            Graphics.DrawMesh(_chipSheet, from * stands, paint, Layer, cam, 0, Strength(light, 1f), ShadowCastingMode.Off, receiveShadows: false);
-    }
+    internal void Heal() => _scars.Clear();
 }

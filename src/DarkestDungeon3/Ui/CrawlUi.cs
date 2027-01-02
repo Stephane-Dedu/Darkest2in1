@@ -213,7 +213,7 @@ internal sealed partial class CrawlUi
     {
         Gui.Fill(new Rect(0f, 0f, 1920f, 720f), Color.black);
         float slide = D.SceneSlide;
-        var regional = RegionalScenery.For(ExpeditionViewStage.Scenery(exp.Quest));
+        var regional = RegionalScenery.For(PaintedPacks.Scenery(exp.Quest));
         var scenery = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         var stage = live != null ? live : scenery?.TextureFor(exp);
         if (stage == null && waitFor3D && scenery is not null && (scenery.SceneComing(D) || scenery.PlaceStands)) return false;
@@ -480,7 +480,7 @@ internal sealed partial class CrawlUi
 
     private static Texture2D CorridorPlate(ExpeditionState expedition, Corridor corridor)
     {
-        var plan = RegionalScenery.For(ExpeditionViewStage.Scenery(expedition.Quest));
+        var plan = RegionalScenery.For(PaintedPacks.Scenery(expedition.Quest));
         var choice = plan != null ? RegionSceneryArt.CorridorChoice(plan, expedition.Seed, corridor.Id) : null;
         return RegionSceneryArt.RoomAlpha(choice?.FileName) >= .999f ? RegionSceneryArt.RoomTextureFor(choice?.FileName) : null;
     }

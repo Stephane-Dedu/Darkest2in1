@@ -24,7 +24,7 @@ internal sealed partial class HamletStage
         _painted = false;
         _paintedWanted = Plugin.PaintedScenery?.Value ?? false;
         if (!_paintedWanted || _paintedRefused || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7)) return false;
-        string packs = ExpeditionViewStage.PaintedRoot;
+        string packs = PaintedPacks.Root;
         try
         {
             if (!PackFiles.Exists(Path.Combine(packs, PaintedTown.Folder, PaintedTown.Manifest))) return false;

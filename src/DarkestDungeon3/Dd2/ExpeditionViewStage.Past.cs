@@ -2,7 +2,6 @@ using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace DarkestDungeon3.Dd2;
 
@@ -21,17 +20,14 @@ internal sealed partial class ExpeditionViewStage
     private static readonly Color PastShade = new(.42f, .29f, .29f);
     private static readonly HeroLight PastLight = new(1f, .84f, .80f,
         new HeroLight.Lamp(1.55f, .56f, .34f, .62f, .3f, .55f), new HeroLight.Lamp(.52f, .30f, .44f, -.75f, .35f, .3f));
-    private static readonly Color HaloColour = new(1f, .22f, .08f);
+    internal static readonly Color HaloColour = new(1f, .22f, .08f);
     /// <summary>What falls on the altar itself then: its eyes and signs shine, its flesh is hardly there, and the old boss stands out before it.</summary>
     private static readonly HeroLight NightOnAltar = new(.21f, .14f, .15f,
         new HeroLight.Lamp(.42f, .13f, .08f, .62f, .3f, .55f), new HeroLight.Lamp(.20f, .10f, .16f, -.75f, .35f, .3f));
 
     private float _past, _wokenAt = -100f;
     private bool _pastWanted;
-    private Mesh _haloMesh;
-    private Material _haloPaint;
-    private Texture2D _haloPicture;
-    private MaterialPropertyBlock _haloTint;
+    private readonly Halo _halo = new();
 
     /// <summary>The dark round the altar has a light of its own: the torch darkens it no further.</summary>
     private static bool WantsPast(Driver driver) => driver is { Phase: Phase.Crawling or Phase.Fighting }
@@ -95,18 +91,12 @@ internal sealed partial class ExpeditionViewStage
         Shed(HaloColour * light, space * Matrix4x4.TRS(new Vector3(stand.X, HaloHeight, stand.Z + HaloBehind), Quaternion.identity, new Vector3(size, size, 1f)), cam);
     }
 
-    private void Shed(Color light, Matrix4x4 pose, Camera cam)
-    {
-        if (_haloMesh == null) MakeHalo();
-        _haloTint.SetColor("_BaseColor", light);
-        Graphics.DrawMesh(_haloMesh, pose, _haloPaint, Layer, cam, 0, _haloTint, ShadowCastingMode.Off, receiveShadows: false, null,
-            LightProbeUsage.Off, null);
-    }
+    private void Shed(Color light, Matrix4x4 pose, Camera cam) => _halo.Shed(_paints.Plain, light, pose, cam);
 
     /// <summary>A great fire on an object lights the air about it and the ground before it, never the same for long.</summary>
     private void DrawBlaze(in SceneStand stand, (float X, float Y, float Z, float Tall) fire, Matrix4x4 space, Camera cam)
     {
-        float now = Time.unscaledTime + stand.X, light = (.86f + .08f * Mathf.Sin(now * 7.3f) + .06f * Mathf.Sin(now * 13.1f + 1f)) * CloseLight * (1f - .8f * _past);
+        float now = Time.unscaledTime + stand.X, light = (.86f + .08f * Mathf.Sin(now * 7.3f) + .06f * Mathf.Sin(now * 13.1f + 1f)) * _shot.Light * (1f - .8f * _past);
         var at = new Vector3(stand.X + fire.X, fire.Y + fire.Tall * .34f, stand.Z + fire.Z - .3f);
         Shed(new Color(1f, .40f, .11f) * (.40f * light), Round(at, 3.7f * fire.Tall, 3.7f * fire.Tall, Quaternion.identity), cam);
         Shed(new Color(1f, .66f, .28f) * (.52f * light), Round(at, 1.35f * fire.Tall, 1.6f * fire.Tall, Quaternion.identity), cam);
@@ -115,44 +105,9 @@ internal sealed partial class ExpeditionViewStage
         Matrix4x4 Round(Vector3 middle, float wide, float high, Quaternion turned) => space * Matrix4x4.TRS(middle, turned, new Vector3(wide, high, 1f));
     }
 
-    private void MakeHalo()
-    {
-        const int Side = 64;
-        var dots = new Color32[Side * Side];
-        for (int y = 0; y < Side; y++)
-            for (int x = 0; x < Side; x++)
-            {
-                float dx = (x + .5f) / Side * 2f - 1f, dy = (y + .5f) / Side * 2f - 1f;
-                float light = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                byte v = (byte)(255f * light * light * (.45f + .55f * light));
-                dots[y * Side + x] = new Color32(v, v, v, 255);
-            }
-        _haloPicture = new Texture2D(Side, Side, TextureFormat.RGBA32, mipChain: false, linear: false)
-        {
-            name = "DD3 the altar's light", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
-        };
-        _haloPicture.SetPixels32(dots);
-        _haloPicture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        _haloPaint = Shine(_haloPicture);
-        _haloPaint.name = "DD3 the altar's light";
-        _haloPaint.renderQueue = SeeThrough + ExitsAfter - 2;
-        _haloTint = new MaterialPropertyBlock();
-        _haloMesh = new Mesh
-        {
-            name = "DD3 the altar's light",
-            vertices = new[] { new Vector3(-.5f, -.5f, 0f), new Vector3(.5f, -.5f, 0f), new Vector3(-.5f, .5f, 0f), new Vector3(.5f, .5f, 0f) },
-            uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one },
-            triangles = new[] { 0, 2, 1, 1, 2, 3 },
-        };
-        _haloMesh.RecalculateBounds();
-    }
-
     private void ReleaseHalo()
     {
-        foreach (var owned in new Object[] { _haloMesh, _haloPaint, _haloPicture }) if (owned != null) Destroy(owned);
-        _haloMesh = null;
-        _haloPaint = null;
-        _haloPicture = null;
+        _halo.Release();
         _past = 0f;
         _pastWanted = false;
     }

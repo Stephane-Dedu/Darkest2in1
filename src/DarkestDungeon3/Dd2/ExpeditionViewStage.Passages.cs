@@ -13,23 +13,6 @@ namespace DarkestDungeon3.Dd2;
 internal sealed partial class ExpeditionViewStage
 {
     private bool _painted, _paintedRoad;
-    private sealed class GateData
-    {
-        internal SceneBytes Frame, Leaf, Horizon, Lanterns, Threshold, Trail, Road, Gate, Post, Board, Passing;
-        internal SceneSolids GateSolids, PostSolids;
-        internal List<SceneSolids> BoardSolids;
-
-        /// <summary>Nobody builds it any more: the pages it was read for go back.</summary>
-        internal void GiveBack()
-        {
-            foreach (var part in new[] { Trail, Road, Gate, Post, Board, Passing })
-            {
-                if (part?.Pictures == null) continue;
-                foreach (var page in part.Pictures.Values) page.Release();
-                part.Pictures.Clear();
-            }
-        }
-    }
     private bool _doubleGate, _outdoors, _hasEntryLamp;
 
     // The four native entry models share this exact lamppost. Transform only
@@ -85,40 +68,15 @@ internal sealed partial class ExpeditionViewStage
 
     private void LoadGates(string folder, string region)
     {
-        string path = Path.Combine(folder, "Expedition3D", region, "passage");
         bool painted = _painted;
         _gateRead = Load(delegate 
         {
             if (painted)
             {
-                var gateData = ReadPaintedGates(region);
+                var gateData = PaintedReader.Gates(region);
                 if (gateData != null) return gateData;
             }
-            if (HasRoad(region))
-            {
-                var sceneBytes = RegionArt(region, "travel.gltf", ApproachFolder);
-                if (sceneBytes != null) sceneBytes.TwoWay = true;
-                var gateData2 = new GateData { Trail = RegionArt(region, "entry.gltf", CrossingFolder),
-                    Road = sceneBytes ?? RegionArt(region, "travel.gltf", CrossingFolder),
-                    Horizon = RegionArt(region, "skyline.gltf", ApproachFolder)
-                    ?? RegionArt(region, "skyline.gltf", CrossingFolder) };
-                if (gateData2.Trail != null && gateData2.Road != null && gateData2.Horizon != null) return gateData2;
-            }
-            var gateData3 = new GateData { Trail = RegionArt(region, "trail.gltf", "expedition-trails") };
-            if (gateData3.Trail != null) return gateData3;
-            gateData3.Threshold = RegionArt(region, "threshold.gltf", "expedition-detail");
-            if (gateData3.Threshold == null)
-            {
-                string text = Path.Combine(path, "leaf.gltf");
-                string text2 = Path.Combine(path, "frame.gltf");
-                if (!File.Exists(text) || !File.Exists(text2)) return (GateData)null;
-                gateData3.Frame = ReadScene(text2);
-                gateData3.Leaf = ReadScene(text);
-            }
-            gateData3.Lanterns = RegionArt(region, "lanterns.gltf");
-            string text3 = Path.Combine(folder, "Expedition3D", region, "horizon.gltf");
-            if (File.Exists(text3)) gateData3.Horizon = ReadScene(text3);
-            return gateData3;
+            return KitReader.Gates(folder, region);
         }, region + " doorway");
     }
 
@@ -129,7 +87,7 @@ internal sealed partial class ExpeditionViewStage
         bool more = false;
         try
         {
-            more = data?.Gate != null && !UploadPicture(data.Gate, _gateAssets);
+            more = data?.Gate != null && !PaintedBuilder.Upload(data.Gate, _gateAssets);
             if (more || data == null) return;
             if (data.Gate != null)
             {

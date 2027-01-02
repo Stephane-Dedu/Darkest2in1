@@ -42,7 +42,7 @@ internal sealed class EstateStage : MonoBehaviour
         {
             if (_refused || Plugin.PaintedScenery?.Value != true || !SystemInfo.SupportsTextureFormat(TextureFormat.BC7))
                 return false;
-            try { return _there ??= PackFiles.Exists(Path.Combine(ExpeditionViewStage.PaintedRoot, PaintedEstate.Folder, PaintedEstate.Manifest)); }
+            try { return _there ??= PackFiles.Exists(Path.Combine(PaintedPacks.Root, PaintedEstate.Folder, PaintedEstate.Manifest)); }
             catch (Exception ex) { Refuse(ex.Message); return false; }
         }
     }
@@ -140,7 +140,7 @@ internal sealed class EstateStage : MonoBehaviour
         _camera.depth = -21f;
         _camera.enabled = false;
         PaintRenderer.Use(cameraObject);
-        string packs = ExpeditionViewStage.PaintedRoot;
+        string packs = PaintedPacks.Root;
         var estate = _estate = PaintedEstate.Load(packs) ?? throw new FileNotFoundException("The painted estate has no manifest");
         _camera.fieldOfView = estate.FieldOfView;
         _camera.nearClipPlane = NearPlane;
@@ -192,7 +192,7 @@ internal sealed class EstateStage : MonoBehaviour
         catch (Exception ex) { Refuse(ex.Message); Clear(); }
     }
 
-    private bool MatchNativeTarget() => _nativeTarget.Match(_camera, _texture, ExpeditionViewStage.PictureDetail, 16, 9);
+    private bool MatchNativeTarget() => _nativeTarget.Match(_camera, _texture, PaintedPacks.Detail, 16, 9);
 
     private void Finish()
     {

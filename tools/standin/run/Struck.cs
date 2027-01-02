@@ -46,7 +46,7 @@ namespace Run
         public static void Scars()
         {
             var stage = ExpeditionViewStage.Instance; object G(string n) => typeof(ExpeditionViewStage).GetField(n, Any).GetValue(stage); var eye = (Camera)G("_camera"); var place = ((GameObject)G("_geometry")).transform; int n = 0;
-            foreach (var c in (System.Collections.IEnumerable)G("_chips")) { var stands = (Matrix4x4)c.GetType().GetField("Item1").GetValue(c); var light = (Color)c.GetType().GetField("Item3").GetValue(c); var at = eye.WorldToViewportPoint((Vector3)stands.GetColumn(3) + new Vector3(30000f, 30000f, 0)); Console.WriteLine($"   scar {n++} at {stands.GetColumn(3)} size {stands.lossyScale.x:0.00}, on the page {at.x * 1920:0} {(1 - at.y) * 720:0}, away {at.z:0.0}, light {light}"); }
+            foreach (var c in (System.Collections.IEnumerable)typeof(WallScars).GetField("_all", Any).GetValue(G("_scars"))) { var stands = (Matrix4x4)c.GetType().GetField("Item1").GetValue(c); var light = (Color)c.GetType().GetField("Item3").GetValue(c); var at = eye.WorldToViewportPoint((Vector3)stands.GetColumn(3) + new Vector3(30000f, 30000f, 0)); Console.WriteLine($"   scar {n++} at {stands.GetColumn(3)} size {stands.lossyScale.x:0.00}, on the page {at.x * 1920:0} {(1 - at.y) * 720:0}, away {at.z:0.0}, light {light}"); }
         }
         /// <summary>wall: what the mod takes for wall behind the page, as a map of 48 by 14 letters (its distance for the party's: 1 = a, half as far again = f).</summary>
         public static void Wall()

@@ -36,7 +36,7 @@ internal sealed partial class ExpeditionViewStage
         public SceneProp Data;
         public Mesh Body, Ground;
         public Texture2D Shade;
-        public Living Living;        // null for what only stands there
+        public LivingProp Living;    // null for what only stands there
         public (float X, float Y, float Z, float Tall)? Blaze;
     }
 
@@ -72,7 +72,7 @@ internal sealed partial class ExpeditionViewStage
         {
             _propIndexRead ??= Load(() =>
             {
-                var index = ScenePropIndex.Load(Path.Combine(PaintedRoot, PropFolder));
+                var index = ScenePropIndex.Load(Path.Combine(PaintedPacks.Root, PropFolder));
                 Plugin.Log.LogInfo("[props] " + (index == null ? "no objects here; curios keep their paintings" : index.Count + " objects"));
                 return index;
             }, PropFolder);
@@ -92,7 +92,7 @@ internal sealed partial class ExpeditionViewStage
         && _standing.All(stand => _props.TryGetValue(stand, out var prop) && (prop.Failed || prop.Picture != null)));
 
     /// <summary>Whether the place itself shows what stands on this square of the hall (-1: in this room), or is about to.</summary>
-    internal bool Shows(int spot) => ImageOn(spot) || TryStand(spot, out var stand) && !(_props.TryGetValue(stand, out var prop) && prop.Failed);
+    internal bool Shows(int spot) => _images.On(spot) || TryStand(spot, out var stand) && !(_props.TryGetValue(stand, out var prop) && prop.Failed);
 
     /// <summary>The name of the object the place shows on this square, or null.</summary>
     internal string NameAt(int spot) => Shows(spot) && TryStand(spot, out var stand) ? stand.Name : null;
@@ -115,7 +115,7 @@ internal sealed partial class ExpeditionViewStage
         area = default;
         if (_camera == null || !TryStand(spot, out var stand) || Painted(stand) is not { } prop) return false;
         var clip = _camera.projectionMatrix * _camera.worldToCameraMatrix * Matrix4x4.Translate(Origin) * Pose(stand);
-        area = ProjectedArea(prop.Shape.Body.bounds, clip);
+        area = SceneCurios.AreaOf(prop.Shape.Body.bounds, clip);
         if (!area.Contains(mouse)) return false;
         var back = clip.inverse;
         var ndc = new Vector3(mouse.x / 960f - 1f, 1f - mouse.y / 360f, -1f);
@@ -123,7 +123,7 @@ internal sealed partial class ExpeditionViewStage
         ndc.z = .5f;
         var way = (back.MultiplyPoint(ndc) - from).normalized;
         if (!prop.Shape.Data.Hit(from.x, from.y, from.z, way.x, way.y, way.z)) return false;
-        (_hoveredTile, _hoveredFrame) = (spot, Time.frameCount);
+        _curios.Hover(spot);
         return true;
     }
 
@@ -181,7 +181,7 @@ internal sealed partial class ExpeditionViewStage
         var light = stand.Alone ? NightOnAltar : stand.Light.Scaled(LightStrength).Calm(PropColour, 1f);
         return Load(() =>
         {
-            var prop = SceneProp.Read(PackFiles.ReadAllBytes(Path.Combine(PaintedRoot, PropFolder, file)), PropPage);
+            var prop = SceneProp.Read(PackFiles.ReadAllBytes(Path.Combine(PaintedPacks.Root, PropFolder, file)), PropPage);
             var picture = PropPage(prop.PictureBytes);
             prop.Light(light, PropSky, PropLamps, picture);
             PropPages.Add(prop.GiveBackPaint());
@@ -251,46 +251,46 @@ internal sealed partial class ExpeditionViewStage
         };
         shade.SetPixels32(Array.ConvertAll(prop.Shade, alpha => new Color32(0, 0, 0, alpha)));
         shade.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-        return new PropShape { Data = prop, Body = body, Ground = ground, Shade = shade, Living = lives ? new Living(prop, body, points) : null, Blaze = prop.Blaze };
+        return new PropShape { Data = prop, Body = body, Ground = ground, Shade = shade, Living = lives ? new LivingProp(prop, body, points) : null, Blaze = prop.Blaze };
     }
 
     /// <summary>The objects of the place on show, for a camera that sees it through <paramref name="space"/>.</summary>
     private void DrawProps(Matrix4x4 space, Camera cam)
     {
         if (Apart || _choice == null) return;
-        DrawImages(space, cam);
+        _images.Draw(_choice, _viewAt, space, cam, _halo, _paints.Plain);
         if (_standing.Count == 0) return;
         if (_propSolid == null)
         {
             var veil = Shader.Find("Sprites/Default");
-            _propSolid = new Material(_paintShader) { name = "Object" };
+            _propSolid = new Material(_paints.Plain) { name = "Object" };
             _propCut = new Material(veil) { name = "Object: cut-out parts", renderQueue = SeeThrough + ExitsAfter - 1 };
             _propShade = new Material(veil) { name = "Object: shadow", renderQueue = SeeThrough };
-            _propRim = new Material(_paintShader) { name = "Object: rim" };
+            _propRim = new Material(_paints.Plain) { name = "Object: rim" };
             _propNight = new Material(veil) { name = "Object: as the dark leaves it", renderQueue = SeeThrough };
             _propTint = new MaterialPropertyBlock();
             _propVeil = new MaterialPropertyBlock();
             _propLine = new MaterialPropertyBlock();
         }
-        var dark = Color.Lerp(Color.white, new Color(.4f, .33f, .62f), _void) * Color.Lerp(Color.white, PastShade, _past) * CloseLight;
+        var dark = Color.Lerp(Color.white, new Color(.4f, .33f, .62f), Void) * Color.Lerp(Color.white, PastShade, _past) * _shot.Light;
         dark.a = 1f;
         foreach (var stand in _standing)
         {
             if (stand.Place != _choice || Mathf.Abs(stand.X - _viewAt) > _choice.Width * .5f + 4f || Painted(stand) is not { } prop)
                 continue;
-            bool pointedAt = stand.Spot == _hoveredTile && !stand.Used && Time.frameCount - _hoveredFrame <= 1;
+            bool pointedAt = !stand.Used && _curios.IsHovered(stand.Spot);
             bool altar = IsAltar(stand);
             // An altar that waits has a picture for the dark, with nothing but its own light on it.
             var night = altar && !stand.Used && _past > 0f ? Painted(stand.InTheDark()) : null;
-            var tint = night != null ? Color.white * CloseLight : dark;
+            var tint = night != null ? Color.white * _shot.Light : dark;
             if (prop.Shape.Living != null) Stir(stand, prop.Shape, space, cam);
             tint.a = 1f;
             if (pointedAt) tint *= new Color(1.15f, 1.11f, 1.03f, 1f);
             var pose = space * Pose(stand);
-            if (IsAtHand(stand))
+            if (_shot.IsAtHand(stand))
             {
-                tint = new Color(_close.Lit, _close.Lit, _close.Lit, 1f);
-                pose *= Matrix4x4.Scale(new Vector3(1f - .5f * _close.Swell, 1f + _close.Swell, 1f - .5f * _close.Swell));
+                tint = new Color(_shot.View.Lit, _shot.View.Lit, _shot.View.Lit, 1f);
+                pose *= Matrix4x4.Scale(new Vector3(1f - .5f * _shot.View.Swell, 1f + _shot.View.Swell, 1f - .5f * _shot.View.Swell));
             }
             _propVeil.SetTexture("_MainTex", prop.Shape.Shade);
             _propVeil.SetColor("_Color", Color.white);
@@ -305,7 +305,7 @@ internal sealed partial class ExpeditionViewStage
             {
                 // The dark comes over it: the other picture on the same body, a hair nearer.
                 _propVeil.SetTexture("_MainTex", night.Picture);
-                _propVeil.SetColor("_Color", new Color(CloseLight, CloseLight, CloseLight, Mathf.SmoothStep(0f, 1f, _past)));
+                _propVeil.SetColor("_Color", new Color(_shot.Light, _shot.Light, _shot.Light, Mathf.SmoothStep(0f, 1f, _past)));
                 var (eye, still) = (cam.transform.position, pose);
                 pose = Matrix4x4.Translate(eye) * Matrix4x4.Scale(Vector3.one * .9992f) * Matrix4x4.Translate(-eye) * pose;
                 Draw(prop.Shape.Body, _propNight, 0, _propVeil);
@@ -319,7 +319,7 @@ internal sealed partial class ExpeditionViewStage
             }
             if (altar) DrawHalo(stand, space, cam);
             if (prop.Shape.Blaze is { } blaze) DrawBlaze(stand, blaze, space, cam);
-            if (cam == PartyCamera && !Closing)
+            if (cam == PartyCamera && !_shot.On)
             {
                 if (InReach(stand)) DrawRim(stand, prop.Shape, space, cam, pointedAt ? 1f : .62f + .22f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / RimBreath));
                 else if (InSight(stand)) DrawRim(stand, prop.Shape, space, cam, RimFarOff);
@@ -394,5 +394,36 @@ internal sealed partial class ExpeditionViewStage
         foreach (var paint in new[] { _propSolid, _propCut, _propShade, _propRim, _propNight }) if (paint != null) Destroy(paint);
         _propSolid = _propCut = _propShade = _propRim = _propNight = null;
         while (PropPages.TryTake(out _)) { }
+    }
+
+    /// <summary>Where the thing on this square (-1: in this room) stands on the road's strip, and how far it reaches from there
+    /// to the left (below 0), to the right and up. Null when the place does not show it.</summary>
+    internal (float X, float Left, float Right, float High)? ThingAt(int spot)
+    {
+        if (_choice == null || !Shows(spot) || !TryStand(spot, out var stand) || stand.Place != _choice
+            || PropIndex?.TryGet(stand.Name, out var size) != true) return null;
+        return (_choice.AnchorX + (stand.X - ViewX) * 1920f / _choice.Width, size.Left, size.Right, size.High);
+    }
+
+    private const float PointerCounts = 2.2f;                           // a living thing loses interest in a pointer that lies still
+    private Vector2 _pointer;
+    private float _pointerMoved = -100f;
+
+    /// <summary>Where the pointer is over the page.</summary>
+    internal void Notice(Vector2 pointer)
+    {
+        if ((pointer - _pointer).sqrMagnitude < 9f) return;
+        (_pointer, _pointerMoved) = (pointer, Time.unscaledTime);
+    }
+
+    private void Stir(SceneStand stand, PropShape shape, Matrix4x4 space, Camera cam)
+    {
+        var clip = cam.projectionMatrix * cam.worldToCameraMatrix * space * Pose(stand);
+        shape.Living.Live(_pastWanted, _wokenAt, eye =>
+        {
+            if (Time.unscaledTime - _pointerMoved > PointerCounts || _pointer.y > 720f) return null;
+            var at = clip.MultiplyPoint(shape.Living.Eyes[eye]);
+            return new Vector2(Mathf.Clamp((_pointer.x - (at.x + 1f) * 960f) / 15f, -34f, 34f), Mathf.Clamp(((1f - at.y) * 360f - _pointer.y) / 15f, -20f, 20f));
+        });
     }
 }

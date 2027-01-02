@@ -25,7 +25,7 @@ internal static class Lettering
         if (!_asked)
         {
             _asked = true;
-            try { Load(Path.Combine(ExpeditionViewStage.PaintedRoot, "letters.bundle")); }
+            try { Load(Path.Combine(PaintedPacks.Root, "letters.bundle")); }
             catch (Exception e) { Plugin.Log.LogWarning("[letters] " + e.Message + "; DD2's own are used"); }
         }
         return heading ? _heading : _body;

@@ -27,7 +27,7 @@ internal sealed partial class ExpeditionViewStage
             if (_fightFailed) return;
             var liveFightScenery = Plugin.LiveFightScenery;
             if (liveFightScenery == null || !liveFightScenery.Value || !_painted || _geometry == null || _camera == null
-                || _choice == null || exp == null || !Dd1Backdrop.ShowsPartyScene || Dd2Combat.Returning || ClosesInFight(driver)
+                || _choice == null || exp == null || !Dd1Backdrop.ShowsPartyScene || Dd2Combat.Returning || _shot.InFight(driver)
                 || Time.unscaledTime < _fightNext)
                 return;
             _fightNext = Time.unscaledTime + 1f / PicturesPerSecond;
@@ -55,10 +55,10 @@ internal sealed partial class ExpeditionViewStage
                 _fightCamera.projectionMatrix = _camera.projectionMatrix;
                 _fightCamera.backgroundColor = _camera.backgroundColor;
                 DrawPlace(Matrix4x4.Translate(Origin + Aside), _fightCamera);
-                DrawChips(Matrix4x4.Translate(Origin + Aside), _fightCamera);
+                _scars.Draw(Matrix4x4.Translate(Origin + Aside), _fightCamera);
                 DrawGates(exp, _choice, Matrix4x4.Translate(Origin + Aside), _fightCamera);
                 DrawProps(Matrix4x4.Translate(Origin + Aside), _fightCamera);
-                DrawStars(_choice, Matrix4x4.Translate(Origin + Aside), _viewAt, _fightCamera);
+                _stars.Draw(_choice, Matrix4x4.Translate(Origin + Aside), _viewAt, _fightCamera);
                 _fightCamera.enabled = true;
             }
             catch (Exception ex) { StopFight(ex.Message); }

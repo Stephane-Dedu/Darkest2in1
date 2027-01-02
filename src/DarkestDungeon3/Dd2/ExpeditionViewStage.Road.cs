@@ -13,8 +13,6 @@ internal sealed partial class ExpeditionViewStage
     // An independent stretch of road shares the region's original skyline.
     // The side cameras remain free to finish the destination while the selected
     // path is on screen. No fixture, tile, encounter or movement cost is added.
-    private const string CrossingFolder = "expedition-crossings";
-    private const string ApproachFolder = "expedition-approaches";
     private bool _twoWay, _reverseRoad;
     private static Vector3 RoadOrigin => Origin + Vector3.right * 400;
     private readonly List<SceneMesh> _roadParts = new();
@@ -48,15 +46,6 @@ internal sealed partial class ExpeditionViewStage
         }
     }
 
-    private static bool HasRoad(string region)
-    {
-        if (region is not ("dd2_city" or "dd2_farm" or "dd2_forest" or "dd2_coast")) return false;
-        string folder = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".",
-            "data", CrossingFolder, region);
-        return File.Exists(Path.Combine(folder, "travel.gltf")) &&
-            File.Exists(Path.Combine(folder, "entry.gltf")) && File.Exists(Path.Combine(folder, "skyline.gltf"));
-    }
-
     private Color RoadSky => _region switch
     {
         "dd2_city" => new Color32(166, 68, 38, 255),
@@ -69,63 +58,10 @@ internal sealed partial class ExpeditionViewStage
     {
         _twoWay = model.TwoWay;
         _paintedRoad = model.Painted;
-        var lamps = _twoWay && _region == "dd2_city" ? VaultLamps(model) : null;
+        var lamps = _twoWay && _region == "dd2_city" ? KitBuilder.VaultLamps(model) : null;
         var obj = BuildGeometry(model, _gateAssets, null, null, lamps);
         obj.SetActive(false);
-        CacheMeshes(obj, _roadParts, _gateAssets);
-    }
-
-    // Use the physical centres of the bright lamp cores in the flat export.
-    // These local positions are shared by all batches in a road prefab.
-    private static List<Vector3> VaultLamps(SceneBytes road)
-    {
-        var bulbs = new List<Vector3>();
-        foreach (var part in road.Model.Primitives)
-        {
-            var material = road.Model.Materials[part.Material];
-            if (material.Name != "Halo" || material.BaseColorFactor[3] < .99f || part.Uv == null) continue;
-            for (int i = 0; i < part.VertexCount; i++)
-            {
-                if (part.Uv[2 * i] < .999f) continue;
-                var p = new Vector3(part.Positions[3*i], part.Positions[3*i+1], part.Positions[3*i+2]);
-                if (!bulbs.Exists(other => (other - p).sqrMagnitude < .01f)) bulbs.Add(p);
-            }
-        }
-        return bulbs;
-    }
-
-    // The packed URP shaders are unlit. Integrate the eight stationary lamps
-    // at mesh upload, with smooth range falloff and cool light through the portals.
-    // Keep HDR irradiance on vertices and leave atlas pixels and UVs untouched.
-    private static void LightVault(Mesh mesh, Vector3[] points, List<Vector3> lamps)
-    {
-        mesh.RecalculateNormals();
-        var normals = mesh.normals;
-        var light = new Color[points.Length];
-        for (int i = 0; i < points.Length; i++)
-        {
-            var p = points[i];
-            var n = normals[i];
-            float vault = Mathf.Clamp01((16 - Mathf.Abs(p.z)) / 6) * Mathf.Clamp01((5 - p.y) / 3);
-            float direct = 0;
-            if (vault > 0)
-                foreach (var source in lamps)
-                {
-                    Vector3 delta = source - p;
-                    float d2 = delta.sqrMagnitude;
-                    if (d2 >= 100) continue;
-                    float facing = Mathf.Abs(Vector3.Dot(n, delta)) / Mathf.Sqrt(d2 + .04f);
-                    float fade = 1 - d2 * .01f;
-                    direct += fade * fade * (.36f + .64f * facing) * 24 / (d2 + 5);
-                }
-            var fill = new Color(.86f, .84f, .88f);
-            var ambient = new Color(1.05f, 1.21f, 1.5f);
-            var warm = new Color(1, .56f, .24f);
-            var shade = Color.Lerp(fill, ambient + warm * direct, vault);
-            shade.a = 1;
-            light[i] = shade;
-        }
-        mesh.colors = light;
+        PaintedBuilder.Cache(obj, _roadParts, _gateAssets);
     }
 
     // Measurements from the original road meshes. Follow the underpass ramp

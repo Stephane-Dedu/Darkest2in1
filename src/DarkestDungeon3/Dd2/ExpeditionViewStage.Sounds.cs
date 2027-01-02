@@ -35,7 +35,7 @@ internal sealed partial class ExpeditionViewStage
                 }
             }
             float across = _choice.Width / 1920f;
-            return FireSound.Heard(_fires, _viewX + (960f - _choice.AnchorX) * across, 960f * across);
+            return FireSound.Heard(_fires, ViewX + (960f - _choice.AnchorX) * across, 960f * across);
         }
     }
 }

@@ -14,9 +14,10 @@ namespace DarkestDungeon3.Dd2;
 /// where its Occultist met him). The dark spreads from the spot he comes through and swallows the place behind the
 /// party, which is left on a strip of its own ground, and then the stars come out. When he is gone the place comes back.
 /// All of it hangs on one curtain close behind the party, so no lamp or tree of the place is left standing before the
-/// stars, and is measured in points of the 1920 x 720 picture, y upwards from its top edge.
+/// stars, and is measured in points of the 1920 x 720 picture, y upwards from its top edge. The stage of the expedition
+/// (<see cref="ExpeditionViewStage"/>) says when it may come and draws it into its cameras.
 /// </summary>
-internal sealed partial class ExpeditionViewStage
+internal sealed class Starfield
 {
     private const string StarPictures =
         "Assets/Art/Textures/Environments/StressRealm/Occultist/hero_story_occultist_shambler_env_";
@@ -33,36 +34,36 @@ internal sealed partial class ExpeditionViewStage
     private const int StarsAfter = 2940;
 
     /// <summary>What he leaves of the place's own light: a cold violet, and a rim of it from the spiral behind.</summary>
-    private static readonly HeroLight Starlight = new(.86f, .77f, 1.08f,
+    internal static readonly HeroLight Light = new(.86f, .77f, 1.08f,
         new HeroLight.Lamp(1.25f, .55f, 1.85f, .62f, .3f, .55f), new HeroLight.Lamp(.34f, .38f, .95f, -.75f, .35f, .3f));
 
-    private readonly AsyncOperationHandle<Texture2D>[] _starReads = new AsyncOperationHandle<Texture2D>[StarNames.Length];
+    private readonly AsyncOperationHandle<Texture2D>[] _reads = new AsyncOperationHandle<Texture2D>[StarNames.Length];
     private readonly Material[] _starPaint = new Material[StarNames.Length];
-    private bool _starsRead, _starsFailed;
+    private bool _asked, _failed;
     private Material _voidPaint, _groundPaint, _hazePaint;
     private Mesh _voidMesh, _groundMesh, _hazeMesh;
     private readonly Mesh[] _starMesh = new Mesh[StarNames.Length];
     private readonly List<Vector3> _points = new();
     private readonly List<Vector2> _pictureAt = new();
-    private MaterialPropertyBlock _starTint;
-    private float _void, _sky, _starClock;
-    private int _starFrame;
+    private MaterialPropertyBlock _tint;
+    private float _clock;
+    private int _frame;
 
     /// <summary>How far the dark has spread over the place, 0 to 1.</summary>
-    internal float Void => _void;
+    internal float Void { get; private set; }
 
-    /// <summary>He is on his way: the dark is still spreading, or the stars are still coming out. A fight waits for it.</summary>
-    internal bool StarsComing(Driver driver) => WantsStars(driver) && _painted && _geometry != null && !_starsFailed && _sky < 1f;
+    /// <summary>How far the stars have come out, 0 to 1.</summary>
+    internal float Sky { get; private set; }
 
-    /// <summary>The stars have a light of their own, and so has an altar of the past: the dying torch darkens them no further.</summary>
-    internal float TorchOver(float light) => Mathf.Lerp(Mathf.Lerp(light, 75f, _sky), 80f, _beyond ? 1f : _past);
+    /// <summary>He is on his way: the dark is still spreading, or the stars are still coming out.</summary>
+    internal bool Coming(Driver driver) => Wanted(driver) && !_failed && Sky < 1f;
 
-    private static bool WantsStars(Driver driver) =>
+    private static bool Wanted(Driver driver) =>
         driver?.Crawl?.Visitor is { } visitor && driver.Phase is Phase.Crawling or Phase.Fighting
         && (driver.Phase == Phase.Fighting || driver.Crawl.FightWaiting) && Session.Current?.Zones?.BringsStars(visitor) == true;
 
     /// <summary>Whether he may come before long: the torch is nearly out, or his altar stands in this hall.</summary>
-    private static bool StarsNear(Driver driver)
+    private static bool Near(Driver driver)
     {
         var exp = driver.Expedition;
         if (exp.Light <= 10f) return true;
@@ -72,146 +73,142 @@ internal sealed partial class ExpeditionViewStage
         return false;
     }
 
-    private void TickStars(Driver driver, ExpeditionState exp)
+    /// <param name="painted">The region is a painted one: only there the dark has something to hang on.</param>
+    /// <param name="stands">And its place is up.</param>
+    /// <param name="light">What paints light; the place has it by then.</param>
+    internal void Tick(Driver driver, ExpeditionState exp, bool painted, bool stands, Shader light)
     {
-        bool wanted = WantsStars(driver) && _painted && _geometry != null;
-        if (wanted || _void > 0f || _painted && exp?.Map != null && StarsNear(driver)) ReadStars();
-        if (_starsFailed) { _void = _sky = 0f; return; }
+        bool wanted = Wanted(driver) && painted && stands;
+        if (wanted || Void > 0f || painted && exp?.Map != null && Near(driver)) Read();
+        if (_failed) { Clear(); return; }
         float step = Mathf.Min(.1f, Time.unscaledDeltaTime);
         if (wanted)
         {
-            _void = Mathf.MoveTowards(_void, 1f, step / SwallowSeconds);
+            Void = Mathf.MoveTowards(Void, 1f, step / SwallowSeconds);
             // The dark holds until the pictures are read.
-            if (_void >= .8f && StarsStand()) _sky = Mathf.MoveTowards(_sky, 1f, step / DawnSeconds);
+            if (Void >= .8f && Stand(light)) Sky = Mathf.MoveTowards(Sky, 1f, step / DawnSeconds);
         }
-        else if (_void > 0f)
+        else if (Void > 0f)
         {
-            _sky = Mathf.MoveTowards(_sky, 0f, step / (ReturnSeconds * .45f));
-            if (_sky <= .35f) _void = Mathf.MoveTowards(_void, 0f, step / (ReturnSeconds * .7f));
+            Sky = Mathf.MoveTowards(Sky, 0f, step / (ReturnSeconds * .45f));
+            if (Sky <= .35f) Void = Mathf.MoveTowards(Void, 0f, step / (ReturnSeconds * .7f));
         }
     }
 
-    private void ReadStars()
+    /// <summary>The place was left: the next one starts in its own light.</summary>
+    internal void Clear() => Void = Sky = 0f;
+
+    private void Read()
     {
-        if (_starsRead || _starsFailed) return;
-        _starsRead = true;
+        if (_asked || _failed) return;
+        _asked = true;
         try
         {
             for (int i = 0; i < StarNames.Length; i++)
-                _starReads[i] = NativeAssets.Load<Texture2D>(StarPictures + StarNames[i] + ".png");
+                _reads[i] = NativeAssets.Load<Texture2D>(StarPictures + StarNames[i] + ".png");
         }
-        catch (Exception ex) { FailStars(ex.Message); }
+        catch (Exception ex) { Fail(ex.Message); }
     }
 
-    private bool StarsStand()
+    private bool Stand(Shader light)
     {
         if (_starPaint[0] != null) return true;
-        if (!_starsRead) return false;
-        foreach (var read in _starReads) if (!read.IsValid() || !read.IsDone) return false;
+        if (!_asked) return false;
+        foreach (var read in _reads) if (!read.IsValid() || !read.IsDone) return false;
         try
         {
             var shader = Shader.Find("Sprites/Default");
             for (int i = 0; i < StarNames.Length; i++)
             {
-                var picture = _starReads[i].Result;
+                var picture = _reads[i].Result;
                 if (picture == null) throw new InvalidOperationException(StarNames[i] + " is missing");
                 // The spiral is painted on black: it is light, added to the dark.
-                var paint = i == 0 ? Shine(picture) : new Material(shader) { mainTexture = picture };
+                var paint = i == 0 ? Halo.PaintOf(light, picture) : new Material(shader) { mainTexture = picture };
                 paint.name = "DD3 " + StarNames[i];
                 paint.renderQueue = StarsAfter + 1 + i;
                 _starPaint[i] = paint;
             }
             return true;
         }
-        catch (Exception ex) { FailStars(ex.Message); return false; }
+        catch (Exception ex) { Fail(ex.Message); return false; }
     }
 
-    private Material Shine(Texture picture)
+    private void Fail(string why)
     {
-        var paint = new Material(_paintShader);
-        paint.SetTexture("_BaseMap", picture);
-        paint.SetFloat("_SrcBlend", (float)BlendMode.One);
-        paint.SetFloat("_DstBlend", (float)BlendMode.One);
-        paint.SetFloat("_ZWrite", 0f);
-        paint.SetFloat("_Cull", (float)CullMode.Off);
-        return paint;
-    }
-
-    private void FailStars(string why)
-    {
-        _starsFailed = true;
-        ReleaseStars();
+        _failed = true;
+        Release();
         Plugin.Log.LogWarning("[expedition3d] no stars for the Shambler: " + why + "; he comes in the dark");
     }
 
-    private void ReleaseStars()
+    internal void Release()
     {
-        foreach (var read in _starReads) if (read.IsValid()) UnityEngine.AddressableAssets.Addressables.Release(read);
-        Array.Clear(_starReads, 0, _starReads.Length);
-        for (int i = 0; i < _starPaint.Length; i++) if (_starPaint[i] != null) { Destroy(_starPaint[i]); _starPaint[i] = null; }
-        for (int i = 0; i < _starMesh.Length; i++) if (_starMesh[i] != null) { Destroy(_starMesh[i]); _starMesh[i] = null; }
+        foreach (var read in _reads) if (read.IsValid()) UnityEngine.AddressableAssets.Addressables.Release(read);
+        Array.Clear(_reads, 0, _reads.Length);
+        for (int i = 0; i < _starPaint.Length; i++) if (_starPaint[i] != null) { UnityEngine.Object.Destroy(_starPaint[i]); _starPaint[i] = null; }
+        for (int i = 0; i < _starMesh.Length; i++) if (_starMesh[i] != null) { UnityEngine.Object.Destroy(_starMesh[i]); _starMesh[i] = null; }
         foreach (var owned in new UnityEngine.Object[] { _voidPaint, _groundPaint, _hazePaint, _voidMesh, _groundMesh, _hazeMesh })
-            if (owned != null) Destroy(owned);
+            if (owned != null) UnityEngine.Object.Destroy(owned);
         _voidPaint = _groundPaint = _hazePaint = null;
         _voidMesh = _groundMesh = _hazeMesh = null;
-        _starsRead = false;
-        _void = _sky = 0f;
+        _asked = false;
+        Clear();
     }
 
     /// <summary>How a part of the place looks while the dark takes it: fires and lamps go out, the ground turns to a
     /// dim violet, and what stood between the party and the eye is gone.</summary>
-    private (float Strength, Color Paint) Swallowed(in SceneMesh part)
+    /// <param name="atTheLens">It stands between the party and the eye.</param>
+    internal (float Strength, Color Paint) Swallowed(PaintedScenery.Kind kind, bool atTheLens)
     {
-        float left = part.Part.Kind switch
+        float left = kind switch
         {
-            PaintedScenery.Kind.Fire or PaintedScenery.Kind.Sparks or PaintedScenery.Kind.Flame => 1f - Mathf.Clamp01(_void * 2.4f),
-            PaintedScenery.Kind.Glow or PaintedScenery.Kind.Shaft => 1f - Mathf.Clamp01(_void * 1.6f),
-            PaintedScenery.Kind.Mist => 1f - _void,
-            _ => part.Paint.renderQueue >= AtTheLens ? 1f - Mathf.Clamp01(_void * 1.3f) : 1f,
+            PaintedScenery.Kind.Fire or PaintedScenery.Kind.Sparks or PaintedScenery.Kind.Flame => 1f - Mathf.Clamp01(Void * 2.4f),
+            PaintedScenery.Kind.Glow or PaintedScenery.Kind.Shaft => 1f - Mathf.Clamp01(Void * 1.6f),
+            PaintedScenery.Kind.Mist => 1f - Void,
+            _ => atTheLens ? 1f - Mathf.Clamp01(Void * 1.3f) : 1f,
         };
-        return (left, Color.Lerp(Color.white, new Color(.4f, .33f, .62f), _void));
+        return (left, Color.Lerp(Color.white, new Color(.4f, .33f, .62f), Void));
     }
 
     /// <summary>The dark and the stars behind the party, for a camera that sees the place through <paramref name="space"/>
     /// with the party at <paramref name="view"/>.</summary>
-    private void DrawStars(ExpeditionViewPack.Scene scene, Matrix4x4 space, float view, Camera cam)
+    internal void Draw(ExpeditionViewPack.Scene scene, Matrix4x4 space, float view, Camera cam)
     {
-        if (_void <= 0f) return;
+        if (Void <= 0f) return;
         MakeVoid();
-        if (_starFrame != Time.frameCount)
+        if (_frame != Time.frameCount)
         {
             // Their own clock stands while nothing is drawn (DD2 loading the fight), so they never jump.
-            _starFrame = Time.frameCount;
-            _starClock += Mathf.Min(.1f, Time.unscaledDeltaTime);
+            _frame = Time.frameCount;
+            _clock += Mathf.Min(.1f, Time.unscaledDeltaTime);
             SpreadVoid();
-            if (_sky > 0f) MoveStars();
+            if (Sky > 0f) MoveStars();
         }
         float point = scene.Width / 1920f * (EyeDistance + Curtain) / EyeDistance;
         var curtain = space * Matrix4x4.TRS(new Vector3(view - scene.AnchorX * point, EyeHeight - Level * point, Curtain),
             Quaternion.identity, new Vector3(point, point, 1f));
-        void Draw(Mesh mesh, Material paint, Matrix4x4 at, Color colour)
+        void Lay(Mesh mesh, Material paint, Matrix4x4 at, Color colour)
         {
-            _starTint ??= new MaterialPropertyBlock();
-            _starTint.SetColor(paint == _starPaint[0] ? "_BaseColor" : "_Color", colour);
-            Graphics.DrawMesh(mesh, at, paint, Layer, cam, 0, _starTint,
+            _tint ??= new MaterialPropertyBlock();
+            _tint.SetColor(paint == _starPaint[0] ? "_BaseColor" : "_Color", colour);
+            Graphics.DrawMesh(mesh, at, paint, ExpeditionViewStage.Layer, cam, 0, _tint,
                 ShadowCastingMode.Off, receiveShadows: false, null, LightProbeUsage.Off, null);
         }
-        Draw(_groundMesh, _groundPaint, space * Matrix4x4.Translate(Vector3.right * view), new Color(1f, 1f, 1f, _void));
-        Draw(_voidMesh, _voidPaint, curtain, new Color(1f, 1f, 1f, Mathf.Clamp01(_void * 3f)));
-        Draw(_hazeMesh, _hazePaint, curtain, new Color(1f, 1f, 1f, Mathf.Clamp01(_void * 2f - 1f)));
-        if (_sky <= 0f || _starPaint[0] == null) return;
-        float dawn = Mathf.SmoothStep(0f, 1f, _sky);
-        Draw(_starMesh[0], _starPaint[0], curtain, new Color(dawn, dawn, dawn, 1f));
-        Draw(_starMesh[1], _starPaint[1], curtain, new Color(1f, 1f, 1f, dawn * .6f));
-        Draw(_starMesh[2], _starPaint[2], curtain, new Color(1f, 1f, 1f, dawn * .75f));
-        Draw(_starMesh[3], _starPaint[3], curtain, new Color(1f, 1f, 1f, dawn * (.5f + .35f * Mathf.Sin(_starClock * .72f))));
+        Lay(_groundMesh, _groundPaint, space * Matrix4x4.Translate(Vector3.right * view), new Color(1f, 1f, 1f, Void));
+        Lay(_voidMesh, _voidPaint, curtain, new Color(1f, 1f, 1f, Mathf.Clamp01(Void * 3f)));
+        Lay(_hazeMesh, _hazePaint, curtain, new Color(1f, 1f, 1f, Mathf.Clamp01(Void * 2f - 1f)));
+        if (Sky <= 0f || _starPaint[0] == null) return;
+        float dawn = Mathf.SmoothStep(0f, 1f, Sky);
+        Lay(_starMesh[0], _starPaint[0], curtain, new Color(dawn, dawn, dawn, 1f));
+        Lay(_starMesh[1], _starPaint[1], curtain, new Color(1f, 1f, 1f, dawn * .6f));
+        Lay(_starMesh[2], _starPaint[2], curtain, new Color(1f, 1f, 1f, dawn * .75f));
+        Lay(_starMesh[3], _starPaint[3], curtain, new Color(1f, 1f, 1f, dawn * (.5f + .35f * Mathf.Sin(_clock * .72f))));
     }
 
     /// <summary>DD2's own pace: the spiral turns once in 48 seconds, the stars drift for minutes, a few of them twinkle.
     /// </summary>
     private void MoveStars()
     {
-        float t = _starClock;
+        float t = _clock;
         // DD2 painted the spiral a little off the middle of its picture, and it must not wobble as it turns.
         Hang(0, SpiralAt, 1500f, t * 7.5f, new Vector2(.481f, .539f));
         Hang(1, new Vector2(900f + 170f * Mathf.Sin(t * .021f), -330f), 2360f, t * .35f, new Vector2(.5f, .5f));
@@ -260,7 +257,7 @@ internal sealed partial class ExpeditionViewStage
     // A square cut once by a line has three, four or five corners.
     private static readonly Color32[][] Whites = { White(3), White(4), White(5) };
     private static readonly int[][] Fans = { new[] { 0, 2, 1 }, new[] { 0, 2, 1, 0, 3, 2 }, new[] { 0, 2, 1, 0, 3, 2, 0, 4, 3 } };
-    private static readonly Bounds Everywhere = new(Vector3.zero, Vector3.one * 20000f);
+    internal static readonly Bounds Everywhere = new(Vector3.zero, Vector3.one * 20000f);
 
     private static Color32[] White(int count)
     {
@@ -339,15 +336,15 @@ internal sealed partial class ExpeditionViewStage
     private void SpreadVoid()
     {
         if (_voidMesh == null) return;
-        float reach = Mathf.Lerp(28f, 3300f, _void * _void * (1.6f - .6f * _void));
+        float reach = Mathf.Lerp(28f, 3300f, Void * Void * (1.6f - .6f * Void));
         _points.Clear();
         _points.Add(ComesThroughAt);
         foreach (var (share, _) in VoidRings)
             for (int spoke = 0; spoke < VoidSpokes; spoke++)
             {
                 float angle = spoke * Mathf.PI * 2f / VoidSpokes;
-                float tongue = 1f + share * (.2f * Mathf.Sin(angle * 3f + 1.3f + _starClock * .9f)
-                    + .13f * Mathf.Sin(angle * 7f - _starClock * 1.4f) + .08f * Mathf.Sin(angle * 13f + 2f + _starClock * 1.9f));
+                float tongue = 1f + share * (.2f * Mathf.Sin(angle * 3f + 1.3f + _clock * .9f)
+                    + .13f * Mathf.Sin(angle * 7f - _clock * 1.4f) + .08f * Mathf.Sin(angle * 13f + 2f + _clock * 1.9f));
                 float r = reach * share * tongue;
                 _points.Add(new Vector3(ComesThroughAt.x + Mathf.Cos(angle) * r,
                     Mathf.Max(GroundLine, ComesThroughAt.y + Mathf.Sin(angle) * r), 0f));

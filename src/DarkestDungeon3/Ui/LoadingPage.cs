@@ -44,7 +44,7 @@ internal static class LoadingPage
         {
             _place = quest;
             _since = Time.unscaledTime;
-            Fetch(Painting(quest) != null || !ZoneBase.IsExtra(zone) ? null : Places.For(ExpeditionViewStage.PaintedRoot, zone, quest.MapSeed));
+            Fetch(Painting(quest) != null || !ZoneBase.IsExtra(zone) ? null : Places.For(PaintedPacks.Root, zone, quest.MapSeed));
         }
         var painted = Painting(quest);
         if (painted != null) GUI.DrawTexture(Screen, painted, ScaleMode.ScaleAndCrop);

@@ -32,8 +32,8 @@ internal sealed partial class ExpeditionViewStage
 
     private static Task<Place> ReadPlace(ExpeditionViewPack.Scene scene) => Load(delegate 
     {
-        var sceneBytes = ReadPainted(scene.File);
-        return new Place { Content = sceneBytes, Size = sceneBytes.OwnBytes, Solids = SolidsOf(sceneBytes) };
+        var sceneBytes = PaintedReader.Place(scene.File);
+        return new Place { Content = sceneBytes, Size = sceneBytes.OwnBytes, Solids = PaintedReader.SolidsOf(sceneBytes) };
     }, Path.GetFileName(scene.File));
 
     private bool Make(Place place)
@@ -42,20 +42,20 @@ internal sealed partial class ExpeditionViewStage
         EnsureCamera();
         if (place.Content.Pictures.Count > 0)
         {
-            UploadPicture(place.Content, place.Owned);
+            PaintedBuilder.Upload(place.Content, place.Owned);
             return false;
         }
         if (place.Geometry == null)
         {
-            place.Geometry = NewPainted(place.Owned, _root.transform);
+            place.Geometry = PaintedBuilder.New(place.Owned, _root.transform);
             place.Geometry.SetActive(false);
         }
         if (place.Parts < place.Content.Model.Primitives.Count)
         {
-            BuildPart(place.Content, place.Parts++, place.Owned, place.Geometry.transform, ref place.Order);
+            PaintedBuilder.Part(place.Content, place.Parts++, place.Owned, place.Geometry.transform, ref place.Order, _paints.Plain);
             return false;
         }
-        CacheMeshes(place.Geometry, place.Meshes, place.Owned);
+        PaintedBuilder.Cache(place.Geometry, place.Meshes, place.Owned);
         place.Content = null;
         return true;
     }
