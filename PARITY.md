@@ -1525,7 +1525,7 @@ Built for the Highwayman first (MODLOG "The Highwayman's pilot"). He likes it (3
 Decided by him: no blur in fights; no death's door for monsters; a skill that needed a combo to stun just stuns; the
 expedition screen, its gold and the quest-won page as in DD1; difficulty, gold and jewels as in DD1; DD1's trinket feel.
 
-- [?] No freezes at a fight's start and end, at a hero's arrival, or from the mod's own test pictures.
+- [?] No freezes at a fight's start and end, at a hero's arrival, or from the mod's own test pictures. Since 2 January 2027 DD2's fighters come in one a frame under the road's cover, the place behind the fight is set up in three steps, and the mod's methods are compiled ahead. Check in the next log: the `[hitch]` lines of a fight's first second (176 and 138 ms before), and the line `[compiled ahead]`.
 - [?] No blur, lens or colour effects in a fight; three tenths of DD2's flash at a hit.
 - [?] The place moves, zooms and leans with the figures when DD2's camera does.
 - [?] Heroes keep the road's colours into and through the fight (DD2's table, tint, ambient light, lamps).

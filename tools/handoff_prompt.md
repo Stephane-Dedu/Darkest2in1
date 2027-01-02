@@ -14,7 +14,8 @@ His orders, newest first:
 
 **Branch `claude/refactor`** has all of it; `main` is older.
 1. **Installed in his game: `1.0.0+a0a67b68`** (full edition). Way back beside the files: `<file>.548475b-rollback`.
-2. **Not installed yet**, everything after it: large bodies of DD2's own seen whole in the close-up, F10 that lets everybody fall, whole heroes on the hero page, and what DD1's expansions made for the Flagellant, the Runaway, the Duelist and the Shieldbreaker (pictures, words, camping skills, trinkets), the Abomination with his other shape from the start. Newest build: the highest `build-<commit>` in the
+2. **Not installed yet**, everything after it: large bodies of DD2's own seen whole in the close-up, F10 that lets everybody fall, whole heroes on the hero page, what DD1's expansions made for the Flagellant, the Runaway, the Duelist and the Shieldbreaker (pictures, words, camping skills, trinkets), the Abomination with his other shape from the start;
+   Escape and the settings in the Hamlet, an arrival without a stop, loading pages that darken, pages that never wait for a picture, whole stacks thrown away with Shift; a fight's start without its long frames, test bosses read before they come, the mod's code compiled ahead. Newest build: the highest `build-<commit>` in the
    project's files, `mod-recovery/` (`full`, `hamlet-only`, the way back, `SHA256SUMS`). **It needs his yes, and the game closed.** With it go the hero pictures, `figures/standing` → `game\PrivateHeroModels\standing` (private, made by `tools/artkit/standing.py`).
 3. The Hamlet-only edition: `dotnet build -p:HamletOnly=true`. "Only allows to play the hamlet version" was read as: DD2's own campaigns leave the main menu, everything else stays. He has not said whether he means that.
 
@@ -37,8 +38,8 @@ Newest wins; those of December are in full in `tools/handoff_history.md` and PAR
 
 ## What comes next, in this order
 1. **What the owner reports.** Always first.
-2. **What playing shows**, by hand in the stand-in (`hand.sh`) and by its robot (`bot=`). Not yet played by hand: a boss quest from the Hamlet to the altar and back. `reach` has not tried the camp, the meal, a quest's letter, provisions, options, the caretaker's log and a hero's page on the road.
-3. **Single frames that stop**: .2 to .3 s when a skill's timeline begins, .14 to .33 s when a fight begins, up to .54 s on the loading page. `[hitch]` names who takes the time.
+2. **What playing shows**, by hand in the stand-in (`hand.sh`) and by its robot (`bot=`). Played by hand so far: the Old Road, a skirmish and a boss quest from the Hamlet to the altar and back; the robot has 52 quests behind it. `reach` has tried every page. Not played by hand: a Mountain quest, the town's attack, a Champion's quest.
+3. **Single frames that stop.** Read his next log first: `[hitch]` names who takes the time, `[compiled ahead]` says whether Mono took the mod's code early. Known and not mended: .2 to .3 s when a skill's timeline begins (older logs), up to .5 s on the loading page (DD2's own tables and scenes, covered).
 4. The Mountain's fifth quest borrows the first one's map, turned round. The Sluice lost its 3D places on 25 December.
 5. Coarse paints that are left: the Foetor's lane, the Sprawl's street. The Prophet's pews would deserve benches.
 6. Ideas: the Shieldbreaker's seven nightmares at camp, which bring her trinkets in DD1; at light 0 the last rank on the road is very dark; the quest map's roster has another look than the Hamlet's; an option to switch the curio signs off; DD1's keys Q/E (next hero on his page) and C.

@@ -189,6 +189,9 @@ internal static class Dd2Combat
         return true;
     }
 
+    /// <summary>DD2 sets a fight up under the cover: nobody sees yet what it does.</summary>
+    internal static bool SettingUp => InFight && _revealStart < 0f && _returnClock < 0f;
+
     /// <summary>How opaque the party's DD1 scene is over the fight: whole while DD2 sets the fight up, then the fight
     /// shows through (see FightTransition); and back over it when a fight that started in place ends.</summary>
     public static float CoverAlpha
@@ -287,7 +290,8 @@ internal static class Dd2Combat
         _requestedAt = UnityEngine.Time.unscaledTime;
         var setupWatch = System.Diagnostics.Stopwatch.StartNew();
 
-        string battle = RollBattle(plan);
+        string battle;
+        using (FrameTally.Time("the battle made for DD2")) battle = RollBattle(plan);
         if (battle == null || !SingletonMonoBehaviour<Library<string, BattleConfigurationDefinition>>.Instance.GetHasLibraryKey(battle))
         {
             Plugin.Log.LogError($"[combat] unknown battle '{battle}' from {plan}");
@@ -350,7 +354,7 @@ internal static class Dd2Combat
             Plugin.Log.LogInfo($"[combat timing] combat entered after {(_revealedAt - _requestedAt) * 1000f:0} ms, arena {scenario.BackgroundSceneName}");
         });
         var transition = InPlace ? Assets.Code.UI.Transitions.SceneTransition.SKIP : Assets.Code.UI.Transitions.SceneTransition.FADE_IN_AND_OUT;
-        modes.SetMode(GameModeType.COMBAT, isLoad: false, transition, showTransitionThrobberOverride: false);
+        using (FrameTally.Time("DD2 sent to the fight")) modes.SetMode(GameModeType.COMBAT, isLoad: false, transition, showTransitionThrobberOverride: false);
         Plugin.Log.LogInfo($"[combat timing] synchronous setup {setupWatch.ElapsedMilliseconds} ms, roll/scenario {scenarioMs} ms, native arena {plan.NativePresentation}, in place {InPlace}");
         // The party's DD1 buffs go on once DD2 has entered the fight, and come off when it ends.
         _buffed = party.ToList();

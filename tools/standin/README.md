@@ -74,7 +74,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - packs: `readall=<file with lines pack/name.gltf>` (the mod's loader reads each place), `lightall` (reads and lights every object); both print times
 - trinkets for the estate's store: `store=dd3_dd1_sb_5,dd3_dd1_flag_1` (DD1's with `dd3_dd1_` before their name, DD2's by their own ids)
 - the Hamlet's pages: `page=<building>|hero[,<class or place in the roster>[,<skill>:<level>…]]` opens one with that hero on it, trained so far (`page=guild,vestal`)
-- on the road: `sheet=<place in the party>` opens that hero's page. `SLOWUI=<ms>` before a run tells of every pass of a page that takes longer
+- on the road: `sheet=<place in the party>` opens that hero's page. `SLOWUI=<ms>` before a run tells of every pass of a page that takes longer, `SLOWRUN=<ms>` of every call the game would make (`Driver.Update`, a coroutine's step) that does
 - the stagecoach: `coach=<class>,…` before `page=stage_coach` (first a newcomer, then recruits of level 1, 2, 3 …, with the steel, skills and quirks the coach's upgrade gives them)
 - pages: `click=x,y[,right][,shift][,ctrl]`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
   `press=w` presses a key as a player does: the input system has it for a picture (walking and DD1's W), and the pages hear of it in the same picture (`key=` is for the pages alone). DD1's help cards stay away unless `HELP=1` stands before the run.

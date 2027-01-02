@@ -28,7 +28,23 @@ namespace Sim
     public static class World
     {
         public static readonly List<SMono> Monos = new(); public static readonly List<S> Doomed = new(); static bool unsorted; public static readonly List<string> Failures = new();
-        public static void Run(Action a, string what) { try { a(); } catch (Exception e) { while ((e is TargetInvocationException || e is TypeInitializationException) && e.InnerException != null) e = e.InnerException; if (e is ExitGUIException) return; var s = what + ": " + e.GetType().Name + ": " + e.Message; if (!Failures.Contains(s)) { Failures.Add(s); Log.Error(s + "\n" + string.Join("\n", (e.StackTrace ?? "").Split('\n').Take(9))); } } }
+        // SLOWRUN=<ms>: tells of every call of the game's that takes longer.
+        static readonly double Slow = double.TryParse(Environment.GetEnvironmentVariable("SLOWRUN"), out double ms) ? ms : double.MaxValue;
+        public static void Run(Action a, string what)
+        {
+            long from = System.Diagnostics.Stopwatch.GetTimestamp(); Try(a, what);
+            double took = (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (took >= Slow) Console.WriteLine($"slow call: {what} {took:0} ms, at {Clock.Unscaled:0.00}; this frame so far{(Tally ??= Told())(0)}");
+        }
+        static Func<int, string> Tally;
+        /// <summary>The mod's own account of a frame.</summary>
+        static Func<int, string> Told()
+        {
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                if (assembly.GetType("DarkestDungeon3.Runtime.FrameTally") is { } type && type.GetMethod("Of") is { } of) return (Func<int, string>)of.CreateDelegate(typeof(Func<int, string>));
+            return _ => "";
+        }
+        static void Try(Action a, string what) { try { a(); } catch (Exception e) { while ((e is TargetInvocationException || e is TypeInitializationException) && e.InnerException != null) e = e.InnerException; if (e is ExitGUIException) return; var s = what + ": " + e.GetType().Name + ": " + e.Message; if (!Failures.Contains(s)) { Failures.Add(s); Log.Error(s + "\n" + string.Join("\n", (e.StackTrace ?? "").Split('\n').Take(9))); } } }
         static void Call(SMono m, MethodInfo f) { if (f == null) return; Run(() => { var r = f.Invoke(m.managed, null); if (r is IEnumerator e) Begin(m, e); }, m.managed.GetType().Name + "." + f.Name); }
         public static SMono Mono(UObj o, SGo go) { var s = new SMono { go = go, msg = Msgs.For(o.GetType()) }; return s; }
         public static void Wake(SMono m) { if (m.dead || !m.go.Live) return; if (!m.awake) { m.awake = true; Monos.Add(m); unsorted = true; Bind(m); Call(m, m.msg.Awake); } if (m.enabled && !m.on && !m.dead) { m.on = true; Call(m, m.msg.OnEnable); } }

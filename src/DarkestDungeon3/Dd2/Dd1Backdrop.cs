@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -183,94 +184,13 @@ internal static class Dd1Backdrop
             else if (Time.unscaledTime - _startedAt > 8.5f) TakeSnapshot(null);
             return;
         }
-        if (!SetupPoll.Due(Time.unscaledTime, true)) return;
+        if (!_allStand && !SetupPoll.Due(Time.unscaledTime, true)) return;
         // While DD2 still changes scenes nothing can be ready: the clocks for giving up start after that.
         if (_startedAt < 0 || Dd2Api.Modes?.IsChangingState() == true) _startedAt = Time.unscaledTime;
-        var setupWatch = Stopwatch.StartNew();
         try
         {
-            if (SingletonMonoBehaviour<ArenaBhv>.Instance == null)
-            {
-                GiveUpAfter(15f, "no arena");
-                return;
-            }
-            var heroes = Driver.Instance?.Party?.Guids?.ToHashSet() ?? new HashSet<uint>();
-            var actors = Dd2Figures.Fighting
-                .Where(a => a != null && a.ActorInstance != null).ToList();
-            PaletteActors.Clear();
-            PaletteActors.AddRange(actors.Where(a => heroes.Contains(a.GetActorGuid())).Select(a => a.CachedActorBhv)
-                .Where(a => a != null));
-            var heroRenderers = actors.Where(a => heroes.Contains(a.GetActorGuid()))
-                .SelectMany(a => a.GetComponentsInChildren<Renderer>())
-                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer).ToList();
-            if (heroRenderers.Count == 0)
-            {
-                GiveUpAfter(30f, "no hero models yet");
-                return;
-            }
-            LookAtDd2(out var scenery, out var props, out var ambient);
-            if (scenery.Count == 0)
-            {
-                GiveUpAfter(15f, "no scenery found");
-                return;
-            }
-            int layer = scenery.GroupBy(renderer => renderer.gameObject.layer).OrderByDescending(g => g.Count()).First()
-                .Key;
-            // The arena's own figures would stand in the party's scene.
-            if (_snapshot != null) scenery.AddRange(props);
-            var cam = Camera.allCameras.Where(c => c.enabled && c.targetTexture == null
-                && (c.cullingMask & (1 << layer)) != 0).OrderBy(c => c.depth).FirstOrDefault() ?? Camera.main;
-            if (cam == null)
-            {
-                GiveUpAfter(15f, $"no camera for layer {layer} among " + string.Join(", ", Camera.allCameras.Select(c =>
-                    $"{c.name} {(c.enabled ? "" : "off ")}{(c.targetTexture != null ? "to a picture " : "")}0x{c.cullingMask:X}")));
-                return;
-            }
-            float feetY = heroRenderers.Average(renderer => cam.WorldToScreenPoint(new Vector3(renderer.bounds.center.x,
-                renderer.bounds.min.y, renderer.bounds.center.z)).y);
-            var material = Material();
-            if (material == null)
-            {
-                _failed = true;
-                return;
-            }
-            _texture = Compose(1080f - feetY * 1080f / (float)Screen.height);
-            if (_texture == null)
-            {
-                _failed = true;
-                return;
-            }
-            material.mainTexture = _texture;
-            var party = actors.Where(a => heroes.Contains(a.GetActorGuid())).ToList();
-            var row = party.Aggregate(Vector3.zero, (sum, hero) => sum + hero.transform.position) / party.Count;
-            FightCamera.Begin(cam, row, holds: _snapshot != null);
-            MeasureHeroes(cam, party);
-            foreach (var r in scenery) Hide(r);
-            foreach (var r in ambient) Hide(r);
-            SetDd2Fog(restore: false);
-            FightEffects.Forget();
-            if (_snapshot != null) SetDd2Lut(restore: false);
-            var keep = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("Deferred"),
-                LayerMask.NameToLayer("Foreground"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI"), 0 };
-            keep.UnionWith(_particleLayers);
-            keep.UnionWith(LightLayers);
-            _sceneryMask = 0;
-            _sceneryLayers = 0;
-            foreach (var l in scenery.Select(renderer => renderer.gameObject.layer).Distinct())
-            {
-                _sceneryLayers |= 1 << l;
-                if (!keep.Contains(l)) _sceneryMask |= 1 << l;
-            }
-            _sceneryCamera = cam;
-            FightLight.Begin(cam);
-            foreach (var hidden in Hidden) Seen.Add(hidden.GetInstanceID());
-            _nextScan = Time.unscaledTime + 0.5f;
-            _quadLayer = layer;
-            _sceneryMask &= ~(1 << layer);
-            Ready = true;
-            Tick();
-            Plugin.Log.LogInfo($"[combat timing] DD1 backdrop setup {setupWatch.ElapsedMilliseconds} ms, ready after {(Time.unscaledTime - _startedAt) * 1000f:0} ms");
-            Plugin.Log.LogInfo($"[backdrop] DD1 scene behind the fight: {Hidden.Count} arena renderers hidden, scenery layers 0x{_sceneryMask:X} culled, backdrop on layer {_quadLayer}, camera {cam.name}, feet at {feetY:0}px");
+            using var _ = FrameTally.Time("the place behind the fight");
+            if (!(_steps ??= SetUp()).MoveNext()) _steps = null;
         }
         catch (Exception ex)
         {
@@ -279,6 +199,129 @@ internal static class Dd1Backdrop
             Plugin.Log.LogError("[backdrop] failed, DD2's arena stays: " + ex);
         }
     }
+
+    private static IEnumerator _steps;
+    private static bool _allStand;
+    private static float _firstStands = -1f;
+    private const float LastHeroWait = .5f;
+
+    /// <summary>A step a frame, under the cover of the road, so that no frame of a fight's start takes long: the party stands, all that DD2
+    /// shows is looked through, our own picture is made, and then it takes the place of DD2's.</summary>
+    private static IEnumerator SetUp()
+    {
+        List<CombatActorBhv> party;
+        List<Renderer> models;
+        while (!PartyStands(out party, out models)) yield return null;
+        _allStand = true;
+        double took = 0;
+        var watch = Stopwatch.StartNew();
+        LookAtDd2(out var scenery, out var props, out var ambient);
+        while (scenery.Count == 0)
+        {
+            GiveUpAfter(15f, "no scenery found");
+            yield return null;
+            LookAtDd2(out scenery, out props, out ambient);
+        }
+        int layer = scenery.GroupBy(renderer => renderer.gameObject.layer).OrderByDescending(g => g.Count()).First().Key;
+        // The arena's own figures would stand in the party's scene.
+        if (_snapshot != null) scenery.AddRange(props);
+        took += watch.Elapsed.TotalMilliseconds;
+        yield return null;
+
+        watch.Restart();
+        Camera cam;
+        while ((cam = CameraOf(layer)) == null)
+        {
+            GiveUpAfter(15f, $"no camera for layer {layer} among " + string.Join(", ", Camera.allCameras.Select(c =>
+                $"{c.name} {(c.enabled ? "" : "off ")}{(c.targetTexture != null ? "to a picture " : "")}0x{c.cullingMask:X}")));
+            yield return null;
+        }
+        float feetY = models.Where(renderer => renderer != null).Select(renderer => cam.WorldToScreenPoint(new Vector3(
+            renderer.bounds.center.x, renderer.bounds.min.y, renderer.bounds.center.z)).y).DefaultIfEmpty(Screen.height * .37f).Average();
+        var material = Material();
+        _texture = material == null ? null : Compose(1080f - feetY * 1080f / (float)Screen.height);
+        if (_texture == null)
+        {
+            _failed = true;
+            yield break;
+        }
+        material.mainTexture = _texture;
+        took += watch.Elapsed.TotalMilliseconds;
+        yield return null;
+
+        watch.Restart();
+        if (cam == null) cam = CameraOf(layer);
+        party.RemoveAll(hero => hero == null);
+        if (cam == null || party.Count == 0)
+        {
+            _failed = true;
+            yield break;
+        }
+        var row = party.Aggregate(Vector3.zero, (sum, hero) => sum + hero.transform.position) / party.Count;
+        FightCamera.Begin(cam, row, holds: _snapshot != null);
+        MeasureHeroes(cam, party);
+        foreach (var r in scenery) Hide(r);
+        foreach (var r in ambient) Hide(r);
+        SetDd2Fog(restore: false);
+        FightEffects.Forget();
+        if (_snapshot != null) SetDd2Lut(restore: false);
+        var keep = new HashSet<int> { LayerMask.NameToLayer("Characters"), LayerMask.NameToLayer("Deferred"),
+            LayerMask.NameToLayer("Foreground"), LayerMask.NameToLayer("ForUI"), LayerMask.NameToLayer("UI"), 0 };
+        keep.UnionWith(_particleLayers);
+        keep.UnionWith(LightLayers);
+        _sceneryMask = 0;
+        _sceneryLayers = 0;
+        foreach (var l in scenery.Where(renderer => renderer != null).Select(renderer => renderer.gameObject.layer).Distinct())
+        {
+            _sceneryLayers |= 1 << l;
+            if (!keep.Contains(l)) _sceneryMask |= 1 << l;
+        }
+        _sceneryCamera = cam;
+        FightLight.Begin(cam);
+        foreach (var hidden in Hidden) Seen.Add(hidden.GetInstanceID());
+        _nextScan = Time.unscaledTime + 0.5f;
+        _quadLayer = layer;
+        _sceneryMask &= ~(1 << layer);
+        Ready = true;
+        Tick();
+        took += watch.Elapsed.TotalMilliseconds;
+        Plugin.Log.LogInfo($"[combat timing] DD1 backdrop setup {took:0} ms in three frames, ready after {(Time.unscaledTime - _startedAt) * 1000f:0} ms");
+        Plugin.Log.LogInfo($"[backdrop] DD1 scene behind the fight: {Hidden.Count} arena renderers hidden, scenery layers 0x{_sceneryMask:X} culled, backdrop on layer {_quadLayer}, camera {cam.name}, feet at {feetY:0}px");
+    }
+
+    /// <summary>DD2's heroes are there with their models, which come one after another (see <see cref="FightersInTurn"/>).</summary>
+    private static bool PartyStands(out List<CombatActorBhv> party, out List<Renderer> models)
+    {
+        party = null;
+        models = new List<Renderer>();
+        if (SingletonMonoBehaviour<ArenaBhv>.Instance == null)
+        {
+            GiveUpAfter(15f, "no arena");
+            return false;
+        }
+        party = HeroesInFight();
+        PaletteActors.Clear();
+        PaletteActors.AddRange(party.Select(a => a.CachedActorBhv).Where(a => a != null));
+        int without = 0;
+        foreach (var hero in party)
+        {
+            int before = models.Count;
+            models.AddRange(hero.GetComponentsInChildren<Renderer>().Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer));
+            if (models.Count == before) without++;
+        }
+        if (models.Count > 0)
+        {
+            if (_firstStands < 0f) _firstStands = Time.unscaledTime;
+            return without == 0 || Time.unscaledTime - _firstStands > LastHeroWait;
+        }
+        GiveUpAfter(30f, "no hero models yet");
+        return false;
+    }
+
+    /// <summary>The camera that draws DD2's scenery to the screen.</summary>
+    private static Camera CameraOf(int layer) =>
+        Camera.allCameras.Where(c => c.enabled && c.targetTexture == null && (c.cullingMask & (1 << layer)) != 0)
+            .OrderBy(c => c.depth).FirstOrDefault() ?? Camera.main;
 
     /// <summary>Every frame of the fight once set up: each camera drawing the scene to the screen gets the backdrop
     /// (sized to its current view) and keeps the scenery layers culled.</summary>
@@ -536,6 +579,7 @@ internal static class Dd1Backdrop
     /// <summary>The fight is over: give DD2 its arena back.</summary>
     public static void End()
     {
+        (_steps, _allStand, _firstStands) = (null, false, -1f);
         FightLight.End();
         _heroPalette?.Dispose();
         _heroPalette = null;

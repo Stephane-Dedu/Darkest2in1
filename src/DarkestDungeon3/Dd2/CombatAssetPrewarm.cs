@@ -78,6 +78,21 @@ internal static class CombatAssetPrewarm
 
     internal static void Hurry() => _hurried = true;
 
+    /// <summary>A fight that no quest announced (a boss called for a test): whoever comes is made ready at once, one of DD1's groups or, without one,
+    /// the battle DD2 has for it.</summary>
+    internal static void Expect(FightPlan plan, IReadOnlyList<string> monsters)
+    {
+        if (_expedition == null || plan == null) return;
+        QueueArena(plan);
+        if (monsters == null) QueueBattle(plan.Battle);
+        foreach (string monster in monsters ?? new List<string>())
+        {
+            QueueFoe(monster, asItWas: false);
+            Foes.Enqueue((monster, false));
+        }
+        (_reported, _hurried, _started) = (false, true, Time.unscaledTime);
+    }
+
     internal static void Update(Driver driver)
     {
         if (!_quitHooked) { _quitHooked = true; Application.quitting += () => _quitting = true; }

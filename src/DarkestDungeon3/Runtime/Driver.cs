@@ -99,6 +99,7 @@ internal sealed partial class Driver : MonoBehaviour
         }
         Ui.CinematicCache.Update();
         ItemText.Prime();
+        CompiledAhead.Update(this);
         string region = Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? PaintedPacks.Scenery(Expedition?.Quest) : null;
         RegionSceneryArt.Prepare(region, PaintedPacks.Paints(region));
         NativeCurioArt.Prepare(Phase is Phase.Embarking or Phase.Crawling or Phase.Fighting ? Expedition : null);
@@ -110,7 +111,11 @@ internal sealed partial class Driver : MonoBehaviour
                         quest: Soundscape.Of(Expedition?.Quest));
         Ancestor.Update(Phase);
         Talk.Tick(this);
-        if (Phase == Phase.Fighting && Dd2Combat.InFight) { Dd1Backdrop.Update(); Dd2Combat.Tick(); }
+        if (Phase == Phase.Fighting && Dd2Combat.InFight)
+        {
+            Dd1Backdrop.Update();
+            using (FrameTally.Time("the fight watched")) Dd2Combat.Tick();
+        }
         var stage = HeroStage.Instance;
         // A fight in place keeps showing the corridor heroes until the fight itself shows through: they stop, turn to
         // the enemy and step to their battle places (and back when it ends).
@@ -147,7 +152,7 @@ internal sealed partial class Driver : MonoBehaviour
             if (_setsOut) { Ancestor.Arrive(Expedition.Quest); Talk.Arrive(this); }
             _setsOut = false;
             // a save that goes on in the middle of a fight: the player sees where, then it begins
-            if (_comingFight is { } saved) _comingFight = (saved.Kind, saved.Heroes, saved.Monsters, Time.unscaledTime);
+            if (_comingFight is { } saved) _comingFight = (saved.Kind, saved.Heroes, saved.Monsters, Time.unscaledTime, saved.Trial);
             _fightNotBefore = Time.unscaledTime + ResumeBeat;
         }
         if (Ui.PauseMenu.Up) { _pace = 0f; return; }
@@ -838,7 +843,7 @@ internal sealed partial class Driver : MonoBehaviour
     /// this quest is hard. The expedition does not count it. Test estates only.</summary>
     public void DebugBossFight(int number, bool dd1s, bool confessions = false)
     {
-        if (Ui.PauseMenu.Up || Phase is Phase.Fighting or Phase.Embarking) return;
+        if (Ui.PauseMenu.Up || FightComing || Phase is Phase.Fighting or Phase.Embarking) return;
         if (Phase != Phase.Crawling || Expedition == null) { RefuseBoss("Start an expedition in one of DD2's regions first, then call the boss."); return; }
         if (!BossTrial.Allowed(S.SavePath)) { RefuseBoss("Boss test fights only work on the test estates (2, 9 and 10)."); return; }
         if (!ZoneBase.IsExtra(Expedition.Quest.Dungeon)) { RefuseBoss("Boss test fights need one of DD2's regions."); return; }
@@ -850,11 +855,17 @@ internal sealed partial class Driver : MonoBehaviour
         var bosses = confessions ? BossTrial.Confessions : BossTrial.All(S.Zones, dd1s);
         if (number < 0 || number >= bosses.Count) return;
         StopWalking();
-        _calling = bosses[number];
-        Say($"Test fight: the {QuestText.Boss(_calling.Boss.Key)}.");
-        try { StartFight(FightKind.Boss, heroesSurprised: false); }
-        finally { _calling = null; }
+        var trial = bosses[number];
+        Say($"Test fight: the {QuestText.Boss(trial.Boss.Key)}.");
+        // Nobody could foresee who comes: they are read first, like everybody else of a quest.
+        int difficulty = Expedition.Quest.Difficulty;
+        var rng = FightRng();
+        var plan = trial.Plan(S.Zones, difficulty, rng);
+        CombatAssetPrewarm.Expect(plan, trial.Monsters(S.Content.Battles, difficulty, rng));
+        StartWhenReady(FightKind.Boss, heroesSurprised: false, monstersSurprised: false, trial);
     }
+
+    private Rng FightRng() => new(Expedition.Seed * 7 + Expedition.BattlesWon * 131 + Expedition.StepsTaken);
 
     /// <summary>Why the key does nothing. The log alone left the owner guessing.</summary>
     private void RefuseBoss(string why)
@@ -866,7 +877,7 @@ internal sealed partial class Driver : MonoBehaviour
     private void StartFight(FightKind kind, bool heroesSurprised, bool monstersSurprised = false)
     {
         var quest = Expedition.Quest;
-        var rng = new Rng(Expedition.Seed * 7 + Expedition.BattlesWon * 131 + Expedition.StepsTaken);
+        var rng = FightRng();
         var confession = kind == FightKind.Boss && _calling == null && Expedition.InRoom && !FadedMemory.Active(Expedition) ? Crawl.ConfessionIn(Crawl.CurrentRoom) : null;
         var plan = _calling?.Plan(S.Zones, quest.Difficulty, rng) ?? S.Zones.Plan(quest.Dungeon, quest.Difficulty, kind, rng, confession?.Id ?? quest.BossId);
         if (_calling == null && quest.MapName == Core.Dungeon.PlotMap.Opening && plan.NativePresentation) plan.Enemies = S.Zones.OldRoadEnemies(kind);
@@ -962,7 +973,7 @@ internal sealed partial class Driver : MonoBehaviour
             if (old) Dd1FoeLooks.FromTheDark();
             if (DrawnFoes.AsItWas(boss)) DrawnFoes.AsTheyWere();
             if (!memory && !old && _calling == null) Ancestor.Fight(quest, _lair, visitor, _lair ? plan.Enemies?.Select(c => Dd1FoeClasses.Of(c)?.Monster).FirstOrDefault(m => m != null) : null);      // of an old boss he spoke when the altar was touched
-            S.Persist();
+            if (memory) S.Persist();      // every other fight went to the disk before it began, all of it
         }
         else if (memory) RecoveryFailed("The memory could not open. Retry the saved expedition when the game is ready.");
         else Say("The fight could not start (see the log).");
@@ -1225,7 +1236,7 @@ internal sealed partial class Driver : MonoBehaviour
     /// <summary>How long a fight waits for its enemies to be read, for the party to stand, and for the stars.</summary>
     private const float FightPatience = 8f, RunOutPatience = 3f, StarPatience = 5f;
     private float _fightPatience = FightPatience;
-    private (FightKind Kind, bool Heroes, bool Monsters, float Since)? _comingFight;
+    private (FightKind Kind, bool Heroes, bool Monsters, float Since, BossTrial Trial)? _comingFight;
 
     private void Handle(List<CrawlEvent> events)
     {
@@ -1313,14 +1324,14 @@ internal sealed partial class Driver : MonoBehaviour
         }
     }
 
-    private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised)
+    private void StartWhenReady(FightKind kind, bool heroesSurprised, bool monstersSurprised, BossTrial trial = null)
     {
         if (!Arriving && CombatAssetPrewarm.Ready && PartyStands && !StarsComing && !BeyondOpens && Time.unscaledTime >= _fightNotBefore && !Explained(kind))
         {
-            StartFight(kind, heroesSurprised, monstersSurprised);
+            Begin(kind, heroesSurprised, monstersSurprised, trial);
             return;
         }
-        _comingFight = (kind, heroesSurprised, monstersSurprised, Time.unscaledTime);
+        _comingFight = (kind, heroesSurprised, monstersSurprised, Time.unscaledTime, trial);
         if (!CombatAssetPrewarm.Ready) CombatAssetPrewarm.Hurry();
     }
 
@@ -1347,7 +1358,15 @@ internal sealed partial class Driver : MonoBehaviour
         _comingFight = null;
         _fightPatience = CombatAssetPrewarm.Ready ? FightPatience : 1f;
         Plugin.Log.LogInfo($"[combat timing] the fight waited {waited * 1000f:0} ms for the party to stand and its enemies to be read{(CombatAssetPrewarm.Ready ? "" : ", which they are not yet")}");
-        StartFight(coming.Kind, coming.Heroes, coming.Monsters);
+        Begin(coming.Kind, coming.Heroes, coming.Monsters, coming.Trial);
+    }
+
+    private void Begin(FightKind kind, bool heroesSurprised, bool monstersSurprised, BossTrial trial)
+    {
+        _calling = trial;
+        using var _ = FrameTally.Time("a fight started");
+        try { StartFight(kind, heroesSurprised, monstersSurprised); }
+        finally { _calling = null; }
     }
 
     private void Announce(string text)
