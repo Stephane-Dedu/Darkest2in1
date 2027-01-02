@@ -89,7 +89,7 @@ independent. Do not move contracts into a separate strip below the map.
 - `dotnet build src/DarkestDungeon3 -c Release` builds and deploys the plugin and `data/`; `dotnet test tests/DarkestDungeon3.Core.Tests`.
 - Game driving: `tools/um win ...` (screenshots, clicks, keys, idle time, kill by PID) and the scripts in `tools/`:
   `test_hamlet.sh`, `test_enter_dungeon.sh`, `fight_once.sh`, `walk_until_curio.sh`. Window 1600x900 = virtual 1920x1080 × 0.8333.
-- Debug keys (see MODLOG): F3 walk to a battle, F4/Shift+F4 test estate setup / open the Darkest Dungeon, F5 camp,
+- Debug keys (see MODLOG): F3 walk to a battle, F4/Shift+F4/Ctrl+Shift+F4 test estate setup / open the Darkest Dungeon / the brigands attack the Hamlet this week, F5 camp,
   F10 win the fight, Shift+F10 front enemy to 1 HP, Ctrl+F10 kill the front enemy as a skill kill, F11/Shift+F11 fight
   here (full pack).
 - Boss test fights (`BossTrial`), on an expedition in one of DD2's regions, estates 2, 9 and 10 only, no loot and no progress:

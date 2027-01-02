@@ -14594,3 +14594,4 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - **Gamblers could only lose.** DD1's gambling table has `add_currency` (2,000 gold) beside `remove_currency`; `Hamlet.ApplySideEffect` knew only the second. Now they win too. Found while giving every entry of the table its sentence.
 - New in the log: who is still missing, a region's new level, and what the party brought home in one paler line instead of one entry for each kind of thing. The heroes who only rested share one entry, and so do an old raid's lines that name nobody.
 - `chronicle=<an estate's file>` on the stand-in shows that estate's log and week.
+- Debug: **Ctrl+Shift+F4** (estate 2 only) lets the brigands attack this week, with their quest on the map; Shift+F4 first gives the roster the level for it.

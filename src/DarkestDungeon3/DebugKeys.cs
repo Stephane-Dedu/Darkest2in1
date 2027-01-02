@@ -71,11 +71,21 @@ public class DebugKeys : MonoBehaviour
                     Plugin.Log.LogInfo("[F3] walking to battle room " + (target?.Id.ToString() ?? "none"));
                 }
             }
-            if (kb.f4Key.wasPressedThisFrame && kb.ctrlKey.isPressed)
+            if (kb.f4Key.wasPressedThisFrame && kb.ctrlKey.isPressed && kb.shiftKey.isPressed)
+            {
+                // Ctrl+Shift+F4, test estate only: this week the brigands attack the Hamlet (DD1's event of week 40, with its quest).
+                if (TestEstate("F4") is { } session)
+                {
+                    session.Save.Estate.TownEventId = "plot_quest_town_invasion_0";
+                    session.Hamlet.StartTownEvent(new Core.Rng(session.Save.Estate.Week));
+                    session.Persist();
+                    Plugin.Log.LogInfo("[F4] the brigands attack: " + (session.Save.Estate.Quests.Any(q => q.PlotId == "plot_town_invasion_0") ? "their quest is on the map" : "no quest"));
+                }
+            }
+            else if (kb.f4Key.wasPressedThisFrame && kb.ctrlKey.isPressed)
             {
                 // Ctrl+F4, test estate only: one recruit of each class added on 2026-10-10 waits at the stagecoach.
-                var session = Runtime.Session.Current;
-                if (session?.SavePath != null && System.IO.Path.GetFileName(session.SavePath) == "estate_2.json")
+                if (TestEstate("F4") is { } session)
                 {
                     var e = session.Save.Estate;
                     var rng = new Core.Rng(e.Week * 7919 + e.Recruits.Count);
@@ -86,13 +96,11 @@ public class DebugKeys : MonoBehaviour
                     session.Persist();
                     Plugin.Log.LogInfo($"[F4] stagecoach recruits added: {(added.Count > 0 ? string.Join(", ", added) : "none")}");
                 }
-                else Plugin.Log.LogInfo("[F4] only works on the test estate (slot 2)");
             }
             else if (kb.f4Key.wasPressedThisFrame && kb.shiftKey.isPressed)
             {
                 // Shift+F4, test estate only: open the Darkest Dungeon (a zone at level 6, the roster at resolve 5).
-                var session = Runtime.Session.Current;
-                if (session?.SavePath != null && System.IO.Path.GetFileName(session.SavePath) == "estate_2.json")
+                if (TestEstate("F4") is { } session)
                 {
                     var e = session.Save.Estate;
                     e.ZoneXp["crypts"] = System.Math.Max(e.ZoneXp.TryGetValue("crypts", out var zx) ? zx : 0, 100000);
@@ -102,13 +110,11 @@ public class DebugKeys : MonoBehaviour
                     var dd = e.Quests.FirstOrDefault(q => q.Dungeon == "darkestdungeon");
                     Plugin.Log.LogInfo($"[F4] Darkest Dungeon open: {dd?.PlotId ?? "no offer"} map {dd?.MapName ?? "-"}");
                 }
-                else Plugin.Log.LogInfo("[F4] only works on the test estate (slot 2)");
             }
             else if (kb.f4Key.wasPressedThisFrame)
             {
                 // Test estate only (slot 2): open the service buildings, add gold and the first Blacksmith upgrades.
-                var session = Runtime.Session.Current;
-                if (session?.SavePath != null && System.IO.Path.GetFileName(session.SavePath) == "estate_2.json")
+                if (TestEstate("F4") is { } session)
                 {
                     var e = session.Save.Estate;
                     e.QuestsCompleted = System.Math.Max(e.QuestsCompleted, 5);
@@ -122,7 +128,6 @@ public class DebugKeys : MonoBehaviour
                     session.Persist();
                     Plugin.Log.LogInfo("[F4] test estate: buildings open, +5000 gold, first smith/guild upgrades, resolve 1, a town event");
                 }
-                else Plugin.Log.LogInfo("[F4] only works on the test estate (slot 2)");
             }
             if (kb.f5Key.wasPressedThisFrame)
             {
@@ -165,6 +170,15 @@ public class DebugKeys : MonoBehaviour
         {
             Plugin.Log.LogError(e);
         }
+    }
+
+    /// <summary>What is being played, if it is the test estate (slot 2). Otherwise nothing, and the log says why the key did nothing.</summary>
+    private static Runtime.Session TestEstate(string key)
+    {
+        var session = Runtime.Session.Current;
+        if (session?.SavePath != null && System.IO.Path.GetFileName(session.SavePath) == "estate_2.json") return session;
+        Plugin.Log.LogInfo($"[{key}] only works on the test estate (slot 2)");
+        return null;
     }
 
     private static void DumpState()
