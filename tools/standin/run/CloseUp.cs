@@ -20,8 +20,13 @@ namespace Run
             ["aoe"] = new() { From = new(.76f, .55f, -8.39f), To = new(.93f, .55f, -8.39f), Turn = new(-2.12f, -1.44f, .27f), Turned = new(-2.12f, -1.44f, .27f), View = 18, Stays = 1.267f, Fades = .233f, Middling = new(-.4f, 0, -.5f), Large = new(-.1f, 0, -.4f), Strikes = new(-.5f, 0, -.75f) },
             ["buff"] = new() { From = new(-.75f, .78f, -11.548f), To = new(-.86f, .78f, -11.548f), Turn = new(-3.02f, 0, 0), Turned = new(-3.02f, 0, 0), View = 18, Stays = 1.383f, Fades = .3f, Base = -1.32f, Middling = new(-.2f, -.1f, -.5f), Large = new(-.2f, -.1f, -1.25f), Strikes = new(-.2f, 0, -1.25f) },
         };
-        /// <summary>The bodies DD2 itself calls large for its camera, of those the mod lends out.</summary>
-        static readonly string[] LargeOnes = { "cultist_evangelist", "cave_swine_brute_b", "shared_pillager_artillery" };
+        /// <summary>The bodies DD2 itself calls large for its camera.</summary>
+        static readonly string[] LargeOnes =
+        {
+            "beastmen_meat_hook", "coastal_boss_leviathan_hand", "courtier_archduke", "coven_matres_sequelae", "cultist_cardinal", "cultist_evangelist", "cultist_exemplar", "cultist_exemplar_corpse",
+            "cultist_deacon", "fanatic_pit_fighter", "fanatic_flayer", "fanatic_flayer_ignited", "fanatic_librarian", "lost_battalion_bishop", "lost_battalion_knight", "lost_battalion_knight_b",
+            "lost_battalion_boss_dreaming_general", "plague_eater_harvest_table", "cave_swine_brute", "cave_swine_brute_b", "shared_pillager_artillery",
+        };
         // How much of the way from the row to the close-up is left, from the first second on, every thirtieth of a second.
         static readonly float[] Home = { 1, .938f, .798f, .645f, .489f, .339f, .205f, .098f, .026f, 0 };
         public static bool On; static Way way; static float began = -1, side; static Vector3 back; static ActorBhv dying; static Camera lens, film; static readonly List<(ActorBhv Who, Vector3 Row, Vector3 Near)> taken = new();

@@ -1609,5 +1609,6 @@ Cause and cure in MODLOG, "The bosses in DD2's close-ups". Filmed in the stand-i
 - [?] He and his wounds, blood and bursts stand before the scene and beside the hero, no longer behind them.
 - [?] A hit throws him back and he comes again; sleeves, scrolls and chains swing after it without whirling.
 - [?] He falls within the close-up's second and lies in his own place afterwards; DD1's red skull stands behind him (since the evening of 2 January also behind the Cultist Witch and the Flesh).
+- [?] Who dies of bleeding, blight or fire falls where he stands, seen from the row, as DD2 does it; F10 lets everybody fall before the fight ends (not in the build of 15:27).
 - [?] Beyond the picture of the place: more of it above, its floor below, darkness to the sides; no hard edge.
 - [?] The Drowned Crew has the DD2 finish in the game too (the raw paint was installed).

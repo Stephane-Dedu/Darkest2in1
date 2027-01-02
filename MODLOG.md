@@ -14654,6 +14654,8 @@ The owner, 13:53, after a fight with the Prophet in the real game: **"to fix : a
   the pot 1.0 to either side, 1.6 to 1.9 · the keg .45, .75, 1.22.
 - **The Drowned Crew's paint** in the game was the raw one: the figure had been exported again after its finish. `export` always comes before `finish` (`tools/figure3d/README.md`). Painted anew, the boat's underside as wood.
 - Seen on film with DD2's own close-ups, "0 kinds of failure" each: hit, critical hit, every strike of his own and death of the Prophet, Necromancer, Swine Prince, Hag, both pots, Siren, Drowned Crew, Flesh, Cultist Witch, Vvulf and his keg. In the real game: nobody yet.
+- **A death without a blow** (bleeding, blight, fire, and F10) has no close-up in DD2: it could film one (a timeline of its own, 1.33 s), but not one of its creatures asks for it. Whoever dies so falls where they stand, seen from the row, and DD1's 3D bosses do the same: fall, lie, turn to ash. F10 used to take everybody off the field a quarter of a second after it struck them
+  down, in the middle of their fall; now they have 1.4 s (`StuckDeath.Falls`).
 - Installed on the owner's PC at 15:27: `1.0.0+a0a67b68`, and the Crew's new paint. His log of the morning (the Prophet, 52 s): 8.7 ms a frame in the fight, no stop but the one from F10.
 
 ## 2 January 2027 · Camping skills as DD1 hands them out (branch claude/refactor)

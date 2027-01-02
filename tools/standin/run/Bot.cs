@@ -104,7 +104,7 @@ namespace Run
         }
         static void Dungeon()
         {
-            var start = Now; double fightEnds = -1; string going = null; last = ""; int visits = 0; var skipped = new HashSet<string>();
+            var start = Now; double fightEnds = -1; string going = null; last = ""; int visits = 0; bool drawn = false; var skipped = new HashSet<string>();
             while (D.Phase is Phase.Crawling or Phase.Fighting)
             {
                 Steps(1); if (enough?.Invoke() == true) return; var s = State(); if (s != last) { if (Environment.GetEnvironmentVariable("TRACE") == "1" && (D.Phase == Phase.Fighting) != last.StartsWith("Fighting") | D.Expedition?.RoomId != at) { at = D.Expedition?.RoomId ?? -9; Tell($"   {s} {string.Join('+', D.Expedition?.FightMonsters ?? new List<string>())}"); } last = s; since = Now; } if (Now - since > Patience) { Halt("dungeon"); break; } if (Now - start > 2400) { Halt("a very long expedition"); break; }
@@ -126,6 +126,8 @@ namespace Run
                 if (D.FightComing) continue; if (c.FightWaiting) { Count("a waiting fight begun by hand"); D.Fight(); Steps(4); continue; }
                 if (ExpeditionViewStage.Instance?.IsCrossing(x) == true || UiRoot.ModalOpen) continue;
                 if (c.IsBlocked) { var t = c.CurrentTile; if (t?.Content == HallContent.Obstacle) { bool hand = x.Pack.Count("shovel") == 0; Count(hand ? "obstacle by hand" : "obstacle"); D.ClearObstacle(hand); } else if (t?.Content == HallContent.Trap) { Count("trap"); D.DisarmTrap(); } Steps(4); continue; }
+                if (D.Tempted) { if (!drawn) Count("a hero could not resist"); drawn = true; continue; }   // nobody is asked: they say why and do it
+                drawn = false;
                 if (c.CurioHere is { } curio && curio != FadedMemory.CurioId) { if (D.IsWalking) D.StopWalking(); curios++; if (dice.Next(5) == 0 && !(c.CurrentRoom?.IsQuestGoal ?? c.CurrentTile?.IsQuestGoal ?? false)) { Count("curio passed by"); c.SkipCurio(); continue; } var by = D.Party.Alive[dice.Next(D.Party.Alive.Count)]; var item = c.QuestItemNeededHere ?? (dice.Next(2) == 0 ? null : x.Pack.Items.Keys.FirstOrDefault(k => k is "shovel" or "bandage" or "holy_water" or "medicinal_herbs" or "skeleton_key" or "torch")); Count("curio"); D.Investigate(by, item); if (item != null && x.PendingCurio == null && c.CurioHere != null) D.Investigate(by, item = null); if (x.PendingCurio == null && c.CurioHere != null) { Count("a curio that gave nothing: " + curio + " with " + item); c.SkipCurio(); if (c.CurioHere != null) { Halt("the curio " + curio); break; } } Steps(3); continue; }
                 if (c.CanEnterSecretRoom && dice.Next(3) > 0 && skipped.Add("s" + x.CorridorId + "#" + x.TileIndex)) { Count("secret room"); D.EnterSecretRoom(); continue; } if (c.CurrentRoom?.IsSecret == true) { D.ExitSecretRoom(); continue; }
                 if (x.StepsTaken < litAt || x.StepsTaken == 0) { torches = lit = 0; lights = 0; dimmest = 100; }

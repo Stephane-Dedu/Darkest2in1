@@ -13,23 +13,20 @@ namespace DarkestDungeon3.Dd2;
 
 internal static class StuckDeath
 {
-    private const float Every = 0.25f;
+    private const float Every = 0.25f, Falls = 1.4f;
     private static readonly MethodInfo Report = AccessTools.Method(typeof(CombatActorBhv), "OnDeathAnimationCompleted");
     private static readonly DeadEnemyWatch Watch = new();
-    private static float _clock, _next;
+    private static float _clock, _next, _hurries = float.PositiveInfinity;
 
     public static void Reset()
     {
         Watch.Reset();
         _clock = (_next = 0f);
+        _hurries = float.PositiveInfinity;
     }
 
-    /// <summary>F10 has struck everybody down: they leave the field now, without a report of each.</summary>
-    public static void Hurry()
-    {
-        Watch.AtOnce = true;
-        _next = 0f;
-    }
+    /// <summary>F10 has struck everybody down: whoever still lies there once they have all fallen leaves the field without a report.</summary>
+    public static void Hurry() => _hurries = _clock + Falls;
 
     public static void Tick()
     {
@@ -37,6 +34,7 @@ internal static class StuckDeath
         _clock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         if (_clock < _next) return;
         _next = _clock + Every;
+        if (_clock >= _hurries) (Watch.AtOnce, _hurries) = (true, float.PositiveInfinity);
         bool awaitingOrder = SingletonMonoBehaviour<CombatBhv>.HasInstance()
             && SingletonMonoBehaviour<CombatBhv>.Instance.CurrentBattleState == BattleState.IN_TURN_SELECT;
         foreach (var(team, actor) in FightState.Actors().ToList())
