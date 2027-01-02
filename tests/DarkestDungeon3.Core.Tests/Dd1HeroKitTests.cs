@@ -1,6 +1,7 @@
 using System.Linq;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dd2Data;
 using DarkestDungeon3.Core.Expedition;
 using Xunit;
 
@@ -114,6 +115,14 @@ public class Dd1HeroKitTests
         Assert.Contains("add_stats,30,5,10", text);              // 20 HP x 1.5, speed 5 + 0, stress kept
         Assert.Contains("sub_stat,resistance,stun,0.5,", text);
         Assert.Contains("sub_stat,resistance,burn,0.3,", text);  // DD1 has no burn: the stand-in's
+
+        // The town's pages read the same from DD2's tables.
+        var page = Shieldbreaker.Stats(new Dd2ClassStats
+        {
+            Stats = { ["health_max"] = 35, ["speed"] = 4, ["stress_max"] = 10 }, Resistances = { ["stun"] = .2f, ["burn"] = .3f },
+        }, hpScale: 1.5f);
+        Assert.Equal((30f, 5f, 10f), (page.Get("health_max"), page.Get("speed"), page.Get("stress_max")));
+        Assert.Equal((.5f, .3f), (page.Resistances["stun"], page.Resistances["burn"]));
     }
 
     [Fact]

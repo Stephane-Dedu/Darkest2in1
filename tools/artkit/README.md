@@ -29,6 +29,7 @@ owner's game files; nothing it reads or writes belongs into this repository.
 | `floors.py` | Writes the floors of all places in its table (`packs out-folder [pack/place… \| index]`) and `floors.json` |
 | `skillicons.py` | Draws the icons of Sir Vilhelm's own skills from points (`<folder>`); they are in the repo's `data/ui` |
 | `portraits.py` | Cuts a hero's six portraits for DD2's sheets out of drawn pictures (`head.png front.png bust.png folder`) |
+| `standing.py` | Cuts the stand-in's photographs of whole heroes (`standing=`) for the hero page: a shadow under the feet, one scale for all (`folder photo.png …`) |
 | `valley.py` | Takes the haze out of the quest map's painted valley and closes the hole behind the Sprawl (`<packs> <folder> [half]`) |
 | `letters.py` | Traces DD1's heading letters into a font file and fits both faces to the measures of DD2's (`<DD1 folder> <Ubuntu folder> <out>`) |
 | `pack.py` | Writes, lists and reads the packs the mod loads (`write folder name`, `list name [word]`, `read name file`) |

@@ -47,7 +47,7 @@ public static class ScreenPictures
             .Select(id => "inv_trinket+" + id)))
             .Concat(new[] { "provision", "supply" }.SelectMany(kind => In(dd1, "panels/icons_equip/" + kind)))
             .Concat((classes ?? Enumerable.Empty<string>()).Where(hero => hero != null).Distinct()
-            .SelectMany(hero => In(dd1, "heroes/" + hero + "/icons_equip"))).Concat(In(dd1, "raid/camping/skill_icons"))
+            .SelectMany(hero => Enumerable.Range(0, 5).SelectMany(rank => Equipment(dd1, hero, rank, rank)))).Concat(In(dd1, "raid/camping/skill_icons"))
             .Concat(Rarities(dd1)).Concat(In(dd1, "activity_log")).Concat(Known(dd1, "shared/menu", new[] { "menu.check_mark" }))
             .Concat(Known(dd1, "overlays", new[] { "stress_pip_empty", "stress_pip_full", "stress_pip_full_overstressed" }))
             .Concat(Moving(dd1, "torch_load"))
@@ -63,8 +63,7 @@ public static class ScreenPictures
             "announcement_rest", "tray_deathsdoor", "tray_bleed", "tray_poison", "tray_buff", "tray_debuff",
             "tray_afflicted", "tray_virtued" })).Concat(In(dd1, "panels/icons_map"))
             .Concat((party ?? Enumerable.Empty<(string, int, int)>()).Where(hero => hero.Class != null)
-            .SelectMany(hero => Known(dd1, "heroes/" + hero.Class + "/icons_equip",
-            new string[] { "eqp_weapon_" + Rank(hero.Weapon), "eqp_armour_" + Rank(hero.Armour) })))
+            .SelectMany(hero => Equipment(dd1, hero.Class, hero.Weapon, hero.Armour)))
             .Concat(new[] { "provision", "supply", "gold", "heirloom", "gem",
             "quest_item" }.SelectMany(kind => In(dd1, "panels/icons_equip/" + kind))).Concat(In(dd1, "scrolls"))
             .Concat(Known(dd1, "raid/camping/skill_icons", (campSkills ?? Enumerable.Empty<string>()).Distinct()
@@ -83,13 +82,13 @@ public static class ScreenPictures
     private static IEnumerable<string> Rarities(Dd1Install dd1) =>
         In(dd1, "panels/icons_equip/trinket").Where(file => Path.GetFileName(file).StartsWith("rarity_", StringComparison.Ordinal));
 
+    private static IEnumerable<string> Equipment(Dd1Install dd1, string hero, int weapon, int armour) =>
+        Known(dd1, "heroes/" + hero + "/icons_equip", new[] { "eqp_weapon_" + Rank(weapon), "eqp_armour_" + Rank(armour) });
+
     private static int Rank(int rank) => Math.Max(0, Math.Min(4, rank));
 
-    private static IEnumerable<string> Known(Dd1Install dd1, string folder, IEnumerable<string> names)
-    {
-        string path = dd1.PathOf(folder.Split('/'));
-        return names.Select(name => Path.Combine(path, name + ".png")).Where(File.Exists);
-    }
+    private static IEnumerable<string> Known(Dd1Install dd1, string folder, IEnumerable<string> names) =>
+        names.Select(name => dd1.PictureOf((folder + "/" + name + ".png").Split('/'))).Where(File.Exists);
 
     private static IEnumerable<string> In(Dd1Install dd1, string folder)
     {

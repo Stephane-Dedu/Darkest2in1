@@ -6,6 +6,21 @@ namespace Run
     /// height; the bones named last are drawn together to a point, to leave out an arm or a sword).</summary>
     public static class Portrait
     {
+        /// <summary>standing=name,class[,turn[,tilt[,pixels for a unit]]]: a hero of the party from head to foot and nobody else, on a ground one can see
+        /// through, his feet an eighth of a unit above the lower edge (<c>tools/artkit/standing.py</c> makes the hero page's picture of it).</summary>
+        public static void Standing(string[] a)
+        {
+            float N(int i, float or) => a.Length > i ? float.Parse(a[i], CultureInfo.InvariantCulture) : or; const float Wide = 5, High = 5, Below = .125f;
+            var all = UnityEngine.Object.FindObjectsOfType<Assets.Code.Actor.ActorBhv>().Where(HeroStage.Owns).ToList(); var hero = all.FirstOrDefault(x => Dd2Api.Actor(x.GetActorGuid())?.ActorDataId == a[1]);
+            if (hero == null) { Console.WriteLine("no such hero on the stage: " + a[1]); return; }
+            var others = all.Where(x => x != hero).SelectMany(x => x.GetComponentsInChildren<Renderer>()).Where(r => r.enabled).ToArray(); foreach (var r in others) r.enabled = false;
+            var go = new GameObject("portrait camera"); var cam = HeroStage.Instance.CreateExpeditionCamera(go); float unit = N(4, 500); int w = (int)(Wide * unit), h = (int)(High * unit);
+            var target = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32); cam.targetTexture = target; cam.orthographic = true; cam.orthographicSize = High / 2; cam.aspect = Wide / High; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0, 0, 0, 0);
+            var look = Quaternion.Euler(N(3, 0), N(2, 0), 0); var feet = hero.transform.position; go.transform.rotation = look; go.transform.position = feet + look * new Vector3(0, High / 2 - Below, -9); cam.enabled = true; cam.depth = 90;
+            Stage.Film(2); var b = Gpu.Read(Reg.Need<STex>(target)); var flipped = new byte[b.Length]; for (int y = 0; y < h; y++) Buffer.BlockCopy(b, y * w * 4, flipped, (h - 1 - y) * w * 4, w * 4);
+            using (var f = File.Create(Path.Combine(Stage.Out, a[0] + ".png"))) new StbImageWriteSharp.ImageWriter().WritePng(flipped, w, h, StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, f);
+            foreach (var r in others) r.enabled = true; UnityEngine.Object.Destroy(go); Console.WriteLine($"standing {a[0]}: {w} x {h}, {(b.Where((_, i) => i % 4 == 3).Count(v => v > 8) * 100.0 / w / h):0} % covered");
+        }
         public static void Take(string[] a)
         {
             float N(int i, float or) => a.Length > i ? float.Parse(a[i], CultureInfo.InvariantCulture) : or;

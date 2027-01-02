@@ -499,21 +499,16 @@ internal sealed partial class HamletUi
     private void DrawWindow(Hamlet hamlet)
     {
         using var skin = CampaignPanelSkin.Scope();
-        string building = _panel == Panel.Hero || _panel == Panel.Log ? null : _building;
+        string building = _panel == Panel.Log ? null : _building;
         var bg = building != null ? Art.BuildingBackground(building)
             : _panel == Panel.Log ? Art.Dd1("campaign", "town", "activity_log", "activitylog_bg.png") : null;
         CampaignPanelSkin.ServiceWindow(Window, bg);
 
-        // Left: the building's keeper (or the hero), as DD1 frames it.
+        // Left: the building's keeper, as DD1 frames it.
         if (building != null)
         {
             DrawKeeper(building, _panel == Panel.Closed);
             Nameplate(Name(building));
-        }
-        else if (_panel == Panel.Hero && E.Hero(_heroId) is { } hero)
-        {
-            var figure = Art.HeroFigure(hero.ClassId);
-            if (figure != null) Art.DrawSprite(new Rect(Window.x + 20, Window.y + 90, 540, Window.height - 110), figure);
         }
 
         // DD1: the building's upgrades open in a panel over the left of the window; its page stays on the right.
@@ -541,7 +536,6 @@ internal sealed partial class HamletUi
             case Panel.Graveyard: DrawGraveyard(area); break;
             case Panel.Memorial: DrawMemorial(); break;
             case Panel.Closed: DrawClosed(building); break;
-            case Panel.Hero: DrawHero(area); break;
             case Panel.Blacksmith: DrawBlacksmith(area, hamlet); break;
             case Panel.Survivalist: DrawSurvivalist(hamlet); break;
             case Panel.Guild: DrawGuild(hamlet); break;
@@ -571,8 +565,6 @@ internal sealed partial class HamletUi
     /// <summary>The window's name on DD1's plate, the two lines at the top left of every building's background
     /// (105..407, 30..120). It starts beside the upgrades and is outlined: the keeper's head reaches over the plate.</summary>
     private static void Nameplate(string name) => ExpeditionSkin.OutlinedHeading(new Rect(Window.x + 134, Window.y + 28, 290, 92), name, 40, CampaignPanelSkin.Brass);
-
-    private static void Frame(Rect area) => Gui.Fill(area, new Color(0, 0, 0, 0.55f));
 
     /// <summary>One line at the foot of a building's page on what to do there, clear of the Ancestor's subtitles.</summary>
     private static void Help(string text) => Gui.Text(W(636, 714, 740, 30), text, 18, Gui.Dd1Class, TextAnchor.MiddleLeft);
@@ -1088,56 +1080,6 @@ internal sealed partial class HamletUi
         }
         if (E.Graveyard.Count == 0) Gui.Text(new Rect(20, 20, 580, 40), "No one rests here.", 24, Gui.Dd1Class);
         GUI.EndScrollView();
-    }
-
-    private void DrawHero(Rect area)
-    {
-        var h = E.Hero(_heroId);
-        if (h == null) { _panel = Panel.Town; return; }
-        Frame(area);
-        Gui.Text(new Rect(Window.x + 40, Window.y + 20, 900, 60), $"{h.Name}", 46, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(Window.x + 40, Window.y + 72, 900, 30), $"{Pretty(h.ClassId)}, resolve level {h.ResolveLevel}", 24, Gui.Dd1Class, TextAnchor.MiddleLeft);
-        Gui.Text(new Rect(area.x + 20, area.y + 10, area.width - 40, 300),
-            $"Stress {Core.Expedition.ResolveStress.Dd1(h.Stress):0.#}/200   ({h.ResolveXp} resolve xp)\n" +
-            (h.Resolve?.TraitId is { } trait ? Dd2.Dd1Stress.Name(trait)+"\n" : "")+"\n" +
-            $"Quirks: {string.Join(", ", h.Quirks.Select(QuirkName))}\n\n" +
-            $"Camp skills: {string.Join(", ", h.CampingSkills.Select(Pretty))}\n\n" +
-            $"Trinkets: {(!h.WornTrinkets.Any() ? "none" : string.Join(", ", h.WornTrinkets.Select(Pretty)))}" +
-            (h.Activity != null ? $"\n\nThis week: {Pretty(h.Activity)}" : ""), 19, Gui.Dd1Text);
-
-        float y = area.y + 330;
-        foreach (var t in h.WornTrinkets.ToList())
-        {
-            if (Gui.DdButton(new Rect(area.x + 20, y, 330, 42), "Unequip " + Pretty(t), true, 18))
-            {
-                if (!Core.Campaign.Town.TrinketEquipment.Unequip(E, h, h.Trinkets.IndexOf(t))) return;
-                S.Persist();
-            }
-            y += 48;
-        }
-        if (h.WornTrinkets.Count() < 2)
-        {
-            int x = 0;
-            foreach (var t in E.Trinkets.Distinct().Where(t => S.Catalog.TrinketFits(t, h.ClassId)).Take(8).ToList())
-            {
-                if (Gui.DdButton(new Rect(area.x + 20 + (x % 2) * 350, y + (x / 2) * 48, 340, 42), "Equip " + Pretty(t), true, 18))
-                {
-                    int slot = h.TrinketAt(0) == null ? 0 : 1;
-                    if (!Core.Campaign.Town.TrinketEquipment.Transfer(E, S.Catalog, t, null, -1, h, slot)) return;
-                    S.Persist();
-                }
-                x++;
-            }
-        }
-        // Fallback page (the DD1 hero sheet normally replaces it); same rule as the sheet: no busy, missing or last hero.
-        if (Gui.DdButton(new Rect(area.xMax - 230, area.yMax - 56, 220, 46), "Dismiss hero", S.Hamlet.WhyCantDismiss(h) == null, 20)
-            && S.Hamlet.Dismiss(h.Id))
-        {
-            Ancestor.On("dismiss_hero");
-            Dd1Audio.Play("/ui/town/let_go");
-            S.Persist();
-            _panel = Panel.Town;
-        }
     }
 
     /// <summary>A quirk for display: DD2-style ids ("quirk_braggart_neg") lose their prefix and polarity tag.</summary>

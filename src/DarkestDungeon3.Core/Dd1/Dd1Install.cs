@@ -19,7 +19,7 @@ public sealed class Dd1Install
     private Dd1Install(string root)
     {
         Root = root;
-        _root = new Branch(root);
+        _root = new Branch(this, root);
     }
 
     // Pages ask for the same files in every frame, so each path is joined once and then found by its parts.
@@ -37,17 +37,45 @@ public sealed class Dd1Install
         return at.Path;
     }
 
+    /// <summary>A picture, which may be an expansion's: DD1 lays their folders over its own. <see cref="PathOf(string, string)"/> is for rules, which the
+    /// mod takes from an expansion only where it says so.</summary>
+    public string PictureOf(string a, string b) => _root.To(a).To(b).Picture;
+    public string PictureOf(string a, string b, string c) => _root.To(a).To(b).To(c).Picture;
+    public string PictureOf(string a, string b, string c, string d) => _root.To(a).To(b).To(c).To(d).Picture;
+    public string PictureOf(string a, string b, string c, string d, string e) => _root.To(a).To(b).To(c).To(d).To(e).Picture;
+
+    public string PictureOf(params string[] parts)
+    {
+        var at = _root;
+        foreach (string part in parts) at = at.To(part);
+        return at.Picture;
+    }
+
+    private string[] _expansions;
+
+    private string Laid(string path)
+    {
+        if (File.Exists(path)) return path;
+        _expansions ??= DlcFolders().Concat(DlcFeatures()).ToArray();
+        string place = path.Substring(Root.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return _expansions.Select(part => Path.Combine(part, place)).FirstOrDefault(File.Exists) ?? path;
+    }
+
     private sealed class Branch
     {
         public readonly string Path;
+        private readonly Dd1Install _dd1;
         private ConcurrentDictionary<string, Branch> _next;
+        private string _picture;
 
-        public Branch(string path) => Path = path;
+        public string Picture => _picture ??= _dd1.Laid(Path);
+
+        public Branch(Dd1Install dd1, string path) => (_dd1, Path) = (dd1, path);
 
         public Branch To(string part)
         {
             var next = _next ?? Interlocked.CompareExchange(ref _next, new ConcurrentDictionary<string, Branch>(StringComparer.Ordinal), null) ?? _next;
-            return next.TryGetValue(part, out var branch) ? branch : next.GetOrAdd(part, new Branch(System.IO.Path.Combine(Path, part)));
+            return next.TryGetValue(part, out var branch) ? branch : next.GetOrAdd(part, new Branch(_dd1, System.IO.Path.Combine(Path, part)));
         }
     }
 
@@ -63,6 +91,17 @@ public sealed class Dd1Install
         foreach (var dir in Directory.GetDirectories(dlcs).OrderBy(p => p, StringComparer.Ordinal))
             if (Path.GetFileName(dir).IndexOf("arena", StringComparison.OrdinalIgnoreCase) < 0) yield return dir;
     }
+
+    /// <summary>What has a folder for each of its classes: DD1 itself, then the expansions.</summary>
+    private IEnumerable<string> HeroRoots() =>
+        DlcFolders().Concat(DlcFeatures()).Select(part => Path.Combine(part, "heroes")).Prepend(PathOf("heroes"));
+
+    /// <summary>Where one of DD1's classes may lie.</summary>
+    public IEnumerable<string> HeroFolders(string classId) => HeroRoots().Select(root => Path.Combine(root, classId));
+
+    /// <summary>The folder of every class there is, DD1's own before those of the expansions.</summary>
+    public IEnumerable<string> EveryHeroFolder() =>
+        HeroRoots().Where(Directory.Exists).SelectMany(root => Directory.GetDirectories(root).OrderBy(p => p, StringComparer.Ordinal));
 
     public string MapGenerator => PathOf("scripts", "map_generator.darkest");
 

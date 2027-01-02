@@ -82,7 +82,7 @@ namespace Run
                     case "monkey": Bot.Monkey(I(a[0]), a.Length > 1 ? I(a[1]) : 1); break;   // presses anything anywhere
                     case "portraits": foreach (var t in Enum.GetValues(typeof(Assets.Code.Actor.ResourceActor.PortraitIconType))) { var sp = ActorResources.Get(v)?.GetPortraitIconByType((Assets.Code.Actor.ResourceActor.PortraitIconType)t); Console.WriteLine($"{v} {t}: {sp?.name} {sp?.rect.width}x{sp?.rect.height}"); } break;
                     case "gallery": Gallery.Take(a); break;   // DD2's creatures side by side
-                    case "portrait": Portrait.Take(a); break;   // one hero alone on a see-through ground
+                    case "portrait": Portrait.Take(a); break; case "standing": Portrait.Standing(a); break;   // one hero alone on a see-through ground
                     case "act": Rehearsal.Take(a); break;   // Vilhelm in one of his skills: act=skill,seconds before (-) or after the blow[,skill's length[,distance of each foe...]]
                     case "bench": Bench.Go(a); break;   // fights by DD2's own rules, without pictures (bench.sh)
                     case "describe": foreach (var id in a) Rules.Describe(id); break;   // what the game writes about a skill, read by its own rules

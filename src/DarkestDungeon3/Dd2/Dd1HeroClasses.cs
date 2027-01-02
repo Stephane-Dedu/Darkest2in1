@@ -8,6 +8,7 @@ using Assets.Code.Resource;
 using Assets.Code.Utils;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dd2Data;
 using DarkestDungeon3.Runtime;
 using HarmonyLib;
 using UnityEngine;
@@ -162,7 +163,7 @@ internal static class Dd1HeroClasses
 
             // The stand-in's moving and passing stay hers; its own attacks do not.
             var keep = standIn.m_StartingCombatSkills.Where(s => s != null && IsMoveOrPass(s.GetSkillId())).ToList();
-            float hpScale = HpScale(session.Dd1);
+            float hpScale = HpScale();
             var stats = new ActorDataStats(classId, kit.StatsText(Dd1SkillData.Text<ActorDataStats>(StandIn), hpScale));
             stats.Init(classId);
             SingletonMonoBehaviour<Library<string, ActorDataStats>>.Instance.AddLibraryElement(stats, overrideCSV: true);
@@ -204,18 +205,26 @@ internal static class Dd1HeroClasses
         }
     }
 
-    /// <summary>DD2's like-for-like HP: the stand-in's DD2 health over its DD1 namesake's (the Hellion: 35 / 26).</summary>
-    private static float HpScale(Dd1Install dd1)
+    private static readonly Dictionary<string, Dd2ClassStats> Numbers = new();
+
+    /// <summary>A class's life, speed and resistances as DD2's tables have them; those of a DD1 class are made the way the fight's are.</summary>
+    public static Dd2ClassStats Stats(string classId)
     {
-        var dd1StandIn = Dd1HeroKit.Read(dd1, StandIn);
-        var keys = Dd1SkillToDd2.Lines(Dd1SkillData.Text<ActorDataStats>(StandIn));
-        var map = keys.FirstOrDefault(l => l.Key == "key_map").Values;
-        var values = keys.FirstOrDefault(l => l.Key == "add_stats").Values;
-        int at = map?.IndexOf("health_max") ?? -1;
-        if (dd1StandIn == null || at < 0 || values == null || at >= values.Count
-            || !float.TryParse(values[at], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float dd2Hp)
-            || dd1StandIn.Armours[0].Hp <= 0) return 1f;
-        return dd2Hp / dd1StandIn.Armours[0].Hp;
+        if (classId == null) return null;
+        if (Numbers.TryGetValue(classId, out var stats)) return stats;
+        var classes = Dd2Catalog.Tables.Classes;
+        if (!classes.TryGetValue(classId == ExperimentalHeroes.Vilhelm ? ExperimentalHeroes.VilhelmDonor : classId, out stats) && Kit(classId) is { } kit
+            && classes.TryGetValue(StandIn, out var standIn)) stats = kit.Stats(standIn, HpScale());
+        if (stats != null) Numbers[classId] = stats;
+        return stats;
+    }
+
+    /// <summary>DD2's like-for-like HP: the stand-in's DD2 health over its DD1 namesake's (the Hellion: 35 / 26).</summary>
+    private static float HpScale()
+    {
+        var namesake = Dd1HeroKit.Read(Session.Current?.Dd1, StandIn);
+        return namesake == null || namesake.Armours[0].Hp <= 0 || !Dd2Catalog.Tables.Classes.TryGetValue(StandIn, out var standIn) ? 1f
+            : standIn.Get("health_max") / namesake.Armours[0].Hp;
     }
 
     /// <summary>The stand-in's class lines (hero tags, paths, quirks, overstress) with DD1's loadout size and no DD2 kits.</summary>

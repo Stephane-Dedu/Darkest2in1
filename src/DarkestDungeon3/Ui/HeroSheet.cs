@@ -46,7 +46,20 @@ internal static class HeroSheet
             var tint = GUI.color;
             GUI.color = new Color(.72f, .73f, .67f, .38f);
             GUI.DrawTexture(At(10, 10, 1395, 776), frames);
+            // The rest of the frame only shines through; the niche and its stained glass are as bright as DD1 has them.
+            GUI.color = new Color(.95f, .95f, .9f, .9f);
+            GUI.DrawTextureWithTexCoords(At(24, 272, 216, 474), frames, new Rect(14 / 1395f, 40 / 776f, 216 / 1395f, 474 / 776f));
             GUI.color = tint;
+        }
+        // The hero stands before the glass, as large as on the road, the feet where DD1 has them (700 down). Long weapons end at the
+        // panels. Without a picture of them whole their bust stands in.
+        var whole = Art.Standing(h.ClassId);
+        if (whole != null)
+        {
+            var niche = At(6, 112, 226, 650);
+            GUI.BeginGroup(niche);
+            GUI.DrawTexture(new Rect(121 - whole.width / 4f, 588 + (Art.UnderFeet - whole.height) / 2f, whole.width / 2f, whole.height / 2f), whole);
+            GUI.EndGroup();
         }
         ExpeditionSkin.Banner(At(38, 0, 700, 104), new Color(.49f, .43f, .31f));
         CampaignPanelSkin.Section(At(230, 118, 520, 216));
@@ -56,10 +69,7 @@ internal static class HeroSheet
         CampaignPanelSkin.Section(At(770, 342, 590, 118));
         CampaignPanelSkin.Section(At(770, 470, 590, 154));
         CampaignPanelSkin.Section(At(770, 634, 590, 128));
-        // The DD1 frame contains an opaque stained-glass background in the hero's entire area.
-        // Its character picture belongs above that art, otherwise the frame erases the picture.
-        var figure = Art.HeroFigure(h.ClassId);
-        if (figure != null) Art.DrawSprite(At(18, 250, 220, 450), figure);   // hero_pos 98,700
+        if (whole == null && Art.HeroFigure(h.ClassId) is { } bust) Art.DrawSprite(At(18, 250, 220, 450), bust);
 
         // Header: name, class, resolve (campaign status).
         Gui.Text(At(76, 8, 600, 50), h.Name, 40, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
@@ -154,8 +164,7 @@ internal static class HeroSheet
     private static void DrawStats(HeroRecord h, float stress)
     {
         Title(464, 358, "Base stats");
-        var c = Dd2.Dd2Catalog.Tables.Classes.TryGetValue(h.ClassId, out var cs) ? cs : null;
-        if (c == null) return;
+        if (Dd2.Dd1HeroClasses.Stats(h.ClassId) is not { } c) return;
         int armourHp = new[] { 0, 10, 20, 30, 45 }[Mathf.Clamp(h.ArmorRank, 0, 4)];
         int rank = Mathf.Clamp(h.WeaponRank, 0, 4);
         var lines = new List<(string, string)>
@@ -297,7 +306,7 @@ internal static class HeroSheet
     private static void DrawResistances(HeroRecord h)
     {
         Title(1060, 472, "Resistances");
-        if (!Dd2.Dd2Catalog.Tables.Classes.TryGetValue(h.ClassId, out var c)) return;
+        if (Dd2.Dd1HeroClasses.Stats(h.ClassId) is not { } c) return;
         for (int i = 0; i < Resist.Length; i++)
         {
             float x = 800 + (i % 2) * 260, y = 512 + (i / 2) * 28;

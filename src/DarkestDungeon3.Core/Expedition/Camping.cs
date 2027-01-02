@@ -95,7 +95,7 @@ public sealed class CampingSkills
         }
         foreach (var cls in lib.Skills.Values.SelectMany(campSkill => campSkill.Classes).Distinct())
         {
-            string info = Dd1HeroArt.Candidates(dd1, cls).Select(d => Path.Combine(d, cls + ".info.darkest"))
+            string info = dd1.HeroFolders(cls).Select(d => Path.Combine(d, cls + ".info.darkest"))
                 .FirstOrDefault(File.Exists);
             if (info != null && DarkestFile.Load(info).Any(r => r.Type == "tag" && r.Str("id") == "religious"))
                 lib.Religious.Add(cls);

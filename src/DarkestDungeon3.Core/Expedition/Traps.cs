@@ -31,15 +31,13 @@ public sealed class TrapLibrary
     public static TrapLibrary Load(Dd1Install dd1)
     {
         var lib = new TrapLibrary();
-        string heroes = dd1.PathOf("heroes");
-        if (Directory.Exists(heroes))
-            foreach (var dir in Directory.GetDirectories(heroes))
-            {
-                string cls = Path.GetFileName(dir), info = Path.Combine(dir, cls + ".info.darkest");
-                if (!File.Exists(info)) continue;
-                var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(info), @"resistances:[^\n]*\.trap\s+(\d+(?:\.\d+)?)%");
-                if (m.Success) lib.ClassDisarm[cls] = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 100f;
-            }
+        foreach (var dir in dd1.EveryHeroFolder())
+        {
+            string cls = Path.GetFileName(dir), info = Path.Combine(dir, cls + ".info.darkest");
+            if (lib.ClassDisarm.ContainsKey(cls) || !File.Exists(info)) continue;
+            var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(info), @"resistances:[^\n]*\.trap\s+(\d+(?:\.\d+)?)%");
+            if (m.Success) lib.ClassDisarm[cls] = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 100f;
+        }
         string dungeons = dd1.PathOf("dungeons");
         if (Directory.Exists(dungeons))
             foreach (var dir in Directory.GetDirectories(dungeons))

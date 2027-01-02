@@ -57,7 +57,7 @@ public sealed class Dd1HeroKit
     public static Dd1HeroKit Read(Dd1Install dd1, string classId)
     {
         if (dd1 == null || string.IsNullOrEmpty(classId) || classId.Any(c => !(c >= 'a' && c <= 'z') && c != '_')) return null;
-        foreach (string root in Dd1HeroArt.Candidates(dd1, classId))
+        foreach (string root in dd1.HeroFolders(classId))
         {
             string file = Path.Combine(root, classId + ".info.darkest");
             if (!File.Exists(file)) continue;
@@ -190,7 +190,7 @@ public sealed class Dd1HeroKit
                 int i = keys.IndexOf(key);
                 if (i > 0 && i < values.Count) values[i] = value.ToString("0.###", CultureInfo.InvariantCulture);
             }
-            Set("health_max", Math.Max(1, (int)Math.Round(armour.Hp * hpScale, MidpointRounding.AwayFromZero)));
+            Set("health_max", Health(armour, hpScale));
             Set("speed", weapon.Speed + armour.Speed);
             lines[valueIndex] = string.Join(",", values);
         }
@@ -205,4 +205,17 @@ public sealed class Dd1HeroKit
         }
         return string.Join("\n", lines) + "\n";
     }
+
+    /// <summary>The same numbers for whoever reads DD2's tables and not its texts (<see cref="StatsText"/>).</summary>
+    public Dd2Data.Dd2ClassStats Stats(Dd2Data.Dd2ClassStats standIn, float hpScale)
+    {
+        var stats = new Dd2Data.Dd2ClassStats { Id = ClassId };
+        foreach (var number in standIn.Stats) stats.Stats[number.Key] = number.Value;
+        foreach (var resist in standIn.Resistances) stats.Resistances[resist.Key] = Resists.TryGetValue(resist.Key, out float own) ? own : resist.Value;
+        stats.Stats["health_max"] = Health(At(Armours, 0), hpScale);
+        stats.Stats["speed"] = At(Weapons, 0).Speed + At(Armours, 0).Speed;
+        return stats;
+    }
+
+    private static int Health(Gear armour, float hpScale) => Math.Max(1, (int)Math.Round(armour.Hp * hpScale, MidpointRounding.AwayFromZero));
 }

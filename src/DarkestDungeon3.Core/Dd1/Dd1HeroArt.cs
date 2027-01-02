@@ -27,7 +27,7 @@ public sealed class Dd1HeroArt
     {
         if (dd1 == null || string.IsNullOrEmpty(classId)
             || classId.Any(c => !(c >= 'a' && c <= 'z') && c != '_')) return null;
-        foreach (string root in Candidates(dd1, classId))
+        foreach (string root in dd1.HeroFolders(classId))
         {
             string artFile = Path.Combine(root, classId + ".art.darkest");
             if (!File.Exists(artFile)) continue;
@@ -39,22 +39,6 @@ public sealed class Dd1HeroArt
             if (art.HasAnimation("combat") && art.HasAnimation("defend")) return art;
         }
         return null;
-    }
-
-    internal static IEnumerable<string> Candidates(Dd1Install dd1, string classId)
-    {
-        yield return dd1.PathOf("heroes", classId);
-        string dlcs = dd1.PathOf("dlc");
-        if (!Directory.Exists(dlcs)) yield break;
-        foreach (var dlc in Directory.GetDirectories(dlcs).OrderBy(p => p, StringComparer.Ordinal))
-        {
-            if (Path.GetFileName(dlc).IndexOf("arena", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            yield return Path.Combine(dlc, "heroes", classId);
-            string features = Path.Combine(dlc, "features");
-            if (!Directory.Exists(features)) continue;
-            foreach (var feature in Directory.GetDirectories(features).OrderBy(p => p, StringComparer.Ordinal))
-                yield return Path.Combine(feature, "heroes", classId);
-        }
     }
 
     public string Stem(string animation) => ClassId + ".sprite." + animation;

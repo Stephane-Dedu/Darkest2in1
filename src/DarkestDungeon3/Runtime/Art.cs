@@ -17,14 +17,14 @@ internal static partial class Art
     private static readonly PictureReader Reader = new(Mathf.Min(4, System.Environment.ProcessorCount - 1), Pictures.Show, Arrived);
     private static readonly HashSet<string> PreparedPaths = new(System.StringComparer.OrdinalIgnoreCase);
 
-    public static Texture2D Dd1(params string[] parts) => Session.Current is { } s ? Png(s.Dd1.PathOf(parts)) : null;
+    public static Texture2D Dd1(params string[] parts) => Session.Current is { } s ? Png(s.Dd1.PictureOf(parts)) : null;
 
     // The same without an array for every picture of every frame.
-    public static Texture2D Dd1(string a, string b) => Session.Current is { } s ? Png(s.Dd1.PathOf(a, b)) : null;
-    public static Texture2D Dd1(string a, string b, string c) => Session.Current is { } s ? Png(s.Dd1.PathOf(a, b, c)) : null;
-    public static Texture2D Dd1(string a, string b, string c, string d) => Session.Current is { } s ? Png(s.Dd1.PathOf(a, b, c, d)) : null;
+    public static Texture2D Dd1(string a, string b) => Session.Current is { } s ? Png(s.Dd1.PictureOf(a, b)) : null;
+    public static Texture2D Dd1(string a, string b, string c) => Session.Current is { } s ? Png(s.Dd1.PictureOf(a, b, c)) : null;
+    public static Texture2D Dd1(string a, string b, string c, string d) => Session.Current is { } s ? Png(s.Dd1.PictureOf(a, b, c, d)) : null;
     public static Texture2D Dd1(string a, string b, string c, string d, string e) =>
-        Session.Current is { } s ? Png(s.Dd1.PathOf(a, b, c, d, e)) : null;
+        Session.Current is { } s ? Png(s.Dd1.PictureOf(a, b, c, d, e)) : null;
 
     public static void PrepareTown(Dd1Install dd1)
     {
@@ -296,6 +296,12 @@ internal static partial class Art
         return LargePortrait(classId, Plugin.HeroArt.Value) ?? LargePortrait(classId, LargeArt.Story)
             ?? Portrait(classId, ResourceActor.PortraitIconType.Story) ?? Portrait(classId);
     }
+
+    /// <summary>A hero from head to foot, out of the private folder of hero models (<c>tools/artkit/standing.py</c>): 200 pixels for a unit
+    /// of the road, the feet in the middle and <see cref="UnderFeet"/> pixels above the lower edge. Null where the folder has none.</summary>
+    public static Texture2D Standing(string classId) => classId == null ? null
+        : Png(Path.Combine(Plugin.HeroModelPath?.Value ?? "", "standing", classId + ".png"));
+    public const float UnderFeet = 24f;
 
     private static void RetryLarge(string key)
     {
