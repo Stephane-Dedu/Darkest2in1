@@ -192,6 +192,7 @@ namespace Run
                 foreach (var one in type.GetMethods(Any | BindingFlags.DeclaredOnly).Where(m => m.Name == method && (m.ReturnType == typeof(void) || m.ReturnType == typeof(bool))))
                     harmony.Patch(one, prefix: new HarmonyMethod(typeof(Bench), nameof(Not)));
             harmony.Patch(typeof(SkillCalculation).GetMethod("FinalizeResults", Type.EmptyTypes), postfix: new HarmonyMethod(typeof(Bench), nameof(Settled)));
+            harmony.Patch(AccessTools.Method(typeof(Assets.Code.Condition.ConditionCalculation), "GetConditionValue"), prefix: new HarmonyMethod(typeof(Bench), nameof(WhoseRoad)));
             Captain.TakesOver(harmony);
             if (Environment.GetEnvironmentVariable("PATCHES") != null)
                 foreach (var one in Harmony.GetAllPatchedMethods())
@@ -201,6 +202,19 @@ namespace Run
         /// <summary>What DD2 does in a fight only for its pages, its saves and its own loot.</summary>
         private static readonly (Type, string)[] PagesOnly = { (typeof(ActorInstance), "CheckForCharacterSheetNotifications"), (typeof(Assets.Code.Utils.Serialization.SaveUtils), "SaveCurrentGameMode"), (typeof(Assets.Code.Loot.LibraryLoot), "CollectLoot"), (typeof(Assets.Code.Run.RunScoreManager), "SetGameOver") };
         private static bool Not() => false;
+
+        /// <summary>Two things DD2 knows once a run has begun. Whose road this is (ConfessionFights.Ready): without it the four locks have half as much life
+        /// again. And who is in the party: without it the last boss's third form waits for ever for a failure to send.</summary>
+        private static bool WhoseRoad(Assets.Code.Condition.IConditionDefinition conditionDefinition, ref float __result)
+        {
+            var (type, asked) = (conditionDefinition.ConditionType, conditionDefinition.ConditionString);
+            if (type == Assets.Code.Condition.ConditionType.PARTY_CLASS)
+                __result = Troupe.Party.Count(g => LibraryActors.LibraryActorsInstance.GetLibraryElement(g) is { IsLiving: true } hero && hero.ActorDataId == asked);
+            else if (type == Assets.Code.Condition.ConditionType.BOSS)
+                __result = Environment.GetEnvironmentVariable("NATIVE")?.StartsWith("mountain_boss_" + asked) == true ? 1f : 0f;
+            else return true;
+            return false;
+        }
 
 
         // ---- Teaching ----
@@ -513,6 +527,7 @@ namespace Run
                 Dd1Stress.CompleteRestore(hero);
                 Grown(hero, level);
                 if (_carry != null) { hero.m_Hp = Math.Max(1f, _carry[worn].Life * hero.GetHpMax(true, true)); hero.m_Stress = _carry[worn].Stress / 10f; }
+                else if (Begin < 1f) hero.m_Hp = Math.Max(1f, Begin * hero.GetHpMax(true, true));
                 if (worn < Wearers) Wear(hero);
                 worn++;
             }
@@ -558,9 +573,14 @@ namespace Run
                         rounds++;
                         Dd1FoeFights.RoundStarts();
                         if (_tell) Console.WriteLine($"bench: -- round {round}: " + Line(battle));
+                        if (_tell && round == 1 && Environment.GetEnvironmentVariable("BUFFS") != null)
+                            foreach (var actor in battle.m_BattleTeams.m_Teams.SelectMany(t => t.Actors))
+                                Console.WriteLine($"bench: {Name(actor.ActorGuid)} stands under {string.Join(" ", actor.BuffContainer.GetInstances().Select(b => b.Definition.Id))}; quirks {string.Join(" ", actor.QuirkContainer?.GetInstances().Select(q => q.Definition.Id) ?? new string[0])}; data {string.Join(" ", actor.ActorData.m_DataContainers.Select(c => c.GetType().Name + ":" + (c as Assets.Code.Data.DataContainer)?.m_Id))}");
                     }
                 }
                 // DD2 calls a corpse living.
+                if (battle.GetIsActive())
+                    Console.WriteLine($"bench: it goes on for ever in round {battle.CurrentRound}: {battle.CurrentBattleState} before {battle.NextBattleState}, turn of {Name(battle.CurrentActorGuid)}, free action {battle.IsInFreeAction}; {Line(battle)}");
                 end = heroes.Select(library.GetLibraryElement).All(h => h == null || !h.IsLiving || h.ActorDataClass.ContainsTag("corpse")) ? "lost" : battle.GetIsActive() ? "no end" : "won";
             }
             catch (Exception e)
@@ -586,6 +606,9 @@ namespace Run
         // ONLY=pd_blinding_gas: whoever knows this skill uses nothing else
         private static readonly string[] Only = Environment.GetEnvironmentVariable("ONLY")?.Split(',') ?? Array.Empty<string>();
         private static readonly int Taught = int.TryParse(Environment.GetEnvironmentVariable("SKILLS"), out int taught) ? taught : 0;
+
+        /// <summary>LIFE=.75: with so much of their life the heroes come to the fight (the second part of one that has two).</summary>
+        private static readonly float Begin = float.TryParse(Environment.GetEnvironmentVariable("LIFE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float begin) ? begin : 1f;
 
         // WEAR=dd3_dd1_dd_trinket [WEARERS=3]: DD1's or DD2's trinkets for all heroes, or for the first ones.
         private static readonly string[] Worn = Environment.GetEnvironmentVariable("WEAR")?.Split(',');

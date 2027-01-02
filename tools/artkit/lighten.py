@@ -125,12 +125,13 @@ def seen(parts, poses, looks=56, points=2, seed=5):
     return [f / total for f in front], [b / total for b in back]
 
 
-def thin(p, error, normal=.012, place=.10):
+def thin(p, error, normal=.012, place=.10, moments=()):
+    """Without the points that move the surface by less than the error: as it stands, and in each of these moments (nine at most)."""
     at = lambda a, kind: a.ctypes.data_as(kind)
-    F = p.F.reshape(-1).astype(np.uint32).copy(); P = np.ascontiguousarray(p.P, np.float32); A = np.ascontiguousarray(np.c_[p.N, p.U], np.float32)
-    weights = np.array([normal] * 3 + [place] * 2, np.float32); out = np.zeros(F.size, np.uint32)
-    n = lib.meshopt_simplifyWithAttributes(at(out, numbers), at(F, numbers), F.size, at(P, floats), len(P), 12, at(A, floats), 20, at(weights, floats), 5, None, 0, float(error),
-        mo.SIMPLIFY_ERROR_ABSOLUTE, None)
+    F = p.F.reshape(-1).astype(np.uint32).copy(); P = np.ascontiguousarray(p.P, np.float32); A = np.ascontiguousarray(np.c_[p.N, p.U, *map(p.posed, moments)], np.float32)
+    weights = np.array([normal] * 3 + [place] * 2 + [1.] * 3 * len(moments), np.float32); out = np.zeros(F.size, np.uint32)
+    n = lib.meshopt_simplifyWithAttributes(at(out, numbers), at(F, numbers), F.size, at(P, floats), len(P), 12, at(A, floats), A.strides[0], at(weights, floats), len(weights), None, 0,
+        float(error), mo.SIMPLIFY_ERROR_ABSOLUTE, None)
     return p.keep(out[:n].reshape(-1, 3)) if n else None
 
 
@@ -148,9 +149,9 @@ def pieces(p):
     return [p.keep(p.F[of == k]) for k in np.unique(of)]
 
 
-def thinner(whole, error):
+def thinner(whole, error, moments=()):
     """Every piece to the same error, a small one to less: it must still be what it was, and a buckle must not sink."""
-    got = [t for q, size in whole for t in [thin(q, min(error, size * (.014 if .03 < size < .12 else .03)))] if t]
+    got = [t for q, size in whole for t in [thin(q, min(error, size * (.014 if .03 < size < .12 else .03)), moments=moments)] if t]
     return join(got) if got else None
 
 
@@ -193,7 +194,7 @@ def main(source, target, wanted=18000):
     for mesh in fig.g['meshes']:
         for q in mesh['primitives']:
             a = q['attributes']; W = fig.get(a['WEIGHTS_0']).astype(np.float64); W = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
-            parts.append(Part(mesh['name'], q['material'], *(fig.get(a[k]).astype(np.float64) for k in ('POSITION', 'NORMAL', 'TEXCOORD_0')), fig.get(a['JOINTS_0']).astype(np.int64), W, fig.get(q['indices']).reshape(-1, 3).astype(np.uint32)))
+            parts.append(Part(mesh.get('name', 'figure'), q['material'], *(fig.get(a[k]).astype(np.float64) for k in ('POSITION', 'NORMAL', 'TEXCOORD_0')), fig.get(a['JOINTS_0']).astype(np.int64), W, fig.get(q['indices']).reshape(-1, 3).astype(np.uint32)))
     all_ = sum(len(p.F) for p in parts); say(f'{len(parts)} parts, {all_} triangles, {sum(len(p.P) for p in parts)} points')
     poses = list(fig.poses(2)); front, back = seen(parts, poses)
     # The wrong way round: a face whose back is seen and whose front is not.

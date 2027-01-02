@@ -23,8 +23,8 @@ namespace Run
         private static uint _target;
         // SPARES=swine_piglet: a captain who knows whom better not to strike
         private static readonly string Spares = Environment.GetEnvironmentVariable("SPARES");
-        // FIRST=brigand_fuseman: whom he strikes before all others
-        private static readonly string First = Environment.GetEnvironmentVariable("FIRST");
+        // FIRST=brigand_fuseman[,brigand_cutthroat,...]: whom he strikes before all others, and whom then; by name or by a token they have
+        private static readonly string[] First = Environment.GetEnvironmentVariable("FIRST")?.Split(',') ?? Array.Empty<string>();
 
         internal static void Begin(int seed) => _rng = new Rng(seed);
 
@@ -32,7 +32,11 @@ namespace Run
         {
             harmony.Patch(AccessTools.Method(typeof(ActorControllerRandom), "SelectSkilIId"), prefix: new HarmonyMethod(typeof(Captain), nameof(Skill)));
             harmony.Patch(AccessTools.Method(typeof(ActorControllerRandom), "SelectTargetGuid"), prefix: new HarmonyMethod(typeof(Captain), nameof(Target)));
+            // The last boss lets the player name the hero who faces his failure. Nobody is asked here: chance names him.
+            harmony.Patch(AccessTools.Method(typeof(ActorControllerRandom), "GetIsInputValid"), prefix: new HarmonyMethod(typeof(Captain), nameof(NobodyIsAsked)));
         }
+
+        private static bool NobodyIsAsked(ref bool __result) => __result = false;
 
         private static bool Skill(ActorControllerBase __instance, ref string __result)
         {
@@ -69,18 +73,19 @@ namespace Run
             if (skill.m_IsFriendly)
                 return effects.Contains("heal") && !effects.Contains("stress_heal") ? struck.Max(a => a.HpRaw <= 0 ? 25f : Left(a) < .5f ? 16f * (1f - Left(a)) : 0f) : 2f;
             var (low, high) = Damage(skill.Id);
-            float worth = 0f;
+            float worth = 0f, before = 0f;
             foreach (var foe in struck)
             {
                 if (Left(foe) <= 0 || foe.ActorDataClass.ContainsTag("corpse")) continue;
                 if (Spares != null && foe.ActorDataId.Contains(Spares)) { worth -= 9f; continue; }
                 float blow = (low + high) / 2f;
-                if (First != null && blow > 0 && foe.ActorDataId.Contains(First)) worth += 30f;
+                int place = blow > 0 ? Array.FindIndex(First, name => foe.ActorDataId.Contains(name) || foe.TokenContainer.GetInstances().Any(t => t.Definition.Id.Contains(name))) : -1;
+                if (place >= 0) before = Math.Max(before, 30f - 4f * place);
                 worth += Math.Min(blow, foe.HpRaw) + (blow > 0 && low >= foe.HpRaw ? 6f : 0f) + (1f - Left(foe));
                 if (effects.Contains("skill_dot") || effects.Contains("add_1_stun")) worth += 3f;
                 if (blow > 0 && foe.ActorDataClass.ContainsTag("boss") && !foe.ActorDataClass.m_IsHealthless) worth += 4f;     // whoever he calls falls with him or is called again
             }
-            return worth;
+            return worth + before;
         }
 
         private static float Left(ActorInstance actor) => actor.HpRaw / Math.Max(1f, actor.GetHpMax(true, true));
