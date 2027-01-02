@@ -55,6 +55,27 @@ public class ProvisionCancelTests : IDisposable
     }
 
     [Fact]
+    public void EscapeAsksWhoeverHasBoughtSomething()
+    {
+        var ui = Prepared();
+        ui.EscapePressed = true;
+        Input(EventType.Repaint);
+        Assert.True(DrawBack(ui));
+        Assert.NotNull(AskBox.Asked);
+        Assert.True(Get<bool>(ui, "_provisioning"));                       // a no keeps page and purchases
+        Assert.Equal(12, Get<Inventory>(ui, "_cart").Count(Supply.Food));
+        AskBox.Yes();
+        Assert.False(Get<bool>(ui, "_provisioning"));
+        Assert.Empty(Get<Inventory>(ui, "_cart").Items);
+
+        Set(ui, "_provisioning", true);
+        AskBox.Asked = null;
+        Assert.True(DrawBack(ui));
+        Assert.Null(AskBox.Asked);                                         // nothing bought, nothing to lose
+        Assert.False(Get<bool>(ui, "_provisioning"));
+    }
+
+    [Fact]
     public void ReopenedCartOnlyCarriesNewPurchasesIntoTheNextExpedition()
     {
         var ui = Prepared();

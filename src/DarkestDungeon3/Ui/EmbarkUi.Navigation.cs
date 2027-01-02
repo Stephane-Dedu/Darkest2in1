@@ -30,16 +30,20 @@ internal sealed partial class EmbarkUi
 
     private bool DrawProvisioningBack()
     {
-        if (!ProvisionBackButton()) return false;
-        // Purchases are only charged at embark, so cancelling needs no estate refund.
-        TurnPage(() =>
-        {
-            _cart.Items.Clear();
-            _cart.Layout.Clear();
-            _error = null;
-            _provisioning = false;
-            _purse = -1f;
-        });
+        if (ProvisionBackButton()) LeaveTheShelves();
+        else if (!StepsBack) return false;
+        else if (_cart.Items.Count == 0) LeaveTheShelves();
+        else AskBox.Ask("Back to the quests? What you have bought goes back on its shelf.", "Yes", "No", LeaveTheShelves);   // a key is soon pressed
         return true;
     }
+
+    // Purchases are only charged at embark, so cancelling needs no estate refund.
+    private void LeaveTheShelves() => TurnPage(() =>
+    {
+        _cart.Items.Clear();
+        _cart.Layout.Clear();
+        _error = null;
+        _provisioning = false;
+        _purse = -1f;
+    });
 }

@@ -77,7 +77,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
 - on the road: `sheet=<place in the party>` opens that hero's page. `SLOWUI=<ms>` before a run tells of every pass of a page that takes longer
 - the stagecoach: `coach=<class>,…` before `page=stage_coach` (first a newcomer, then recruits of level 1, 2, 3 …, with the steel, skills and quirks the coach's upgrade gives them)
 - pages: `click=x,y[,right][,shift][,ctrl]`, `hover=`, `wheel=x,y,notches`, `drag=x1,y1,x2,y2[,hold]`, `key=Escape`, `rich[=weeks]`, `gold=n`, `valley=name[,region or -[,ex,ey,ez,lx,ly,lz[,field of view]]]` (the quest map's valley alone, from any eye), `paths` (height of every path's text), `loot=n`, `results=complete|retreat|defeat`, `camp`, `meal=0-3`, `break`
-  `press=w` presses a key of the input system for a picture (walking and DD1's W; `key=` is for the pages). DD1's help cards stay away unless `HELP=1` stands before the run.
+  `press=w` presses a key as a player does: the input system has it for a picture (walking and DD1's W), and the pages hear of it in the same picture (`key=` is for the pages alone). DD1's help cards stay away unless `HELP=1` stands before the run.
 - stress: `trait=index,id[,stress]`, `resolve=index,trait` (that hero's resolve is tested; take a `shot` at once, it starts the moment's clock)
 - fights: `fight[=seconds]`, `fightend`; `battles` before `go`: what the mod itself asks DD2 for is fought, by the enemies it asks for;
   `foedo=index,DD1's skill or its number[,hero]`, `foehurt=index`, `foedies=index`: DD2 tells of a foe's deed, a blow it takes, its end (what `DrawnFoes` shows); heroes: `yaw=a[,b,c,d]`, `heads=n,gap`, `props=n,gap`, `scale=f`
@@ -112,7 +112,7 @@ copies between pictures fail, `PACKS=folder` takes the painted packs from anothe
   a mission for a spreadsheet: week, region, type, length, difficulty, story, result, rooms, hall squares, battles there and fought, seconds walked, gold found, in gems and as reward,
   heirlooms found and as reward, trinkets, stress, deaths, gold before spending, spent, on what, gold after, trinkets stored, roster, mean and highest resolve, regions' experience, torches used and left, mean and lowest light, squares stepped on
 
-`memory[=lines]` prints what the pictures would take on the graphics card, the largest first. `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
+`memory[=lines]` prints what the pictures would take on the graphics card, the largest first. `spot[=name]` names the pictures a page had to wait for since the last call, because nobody had read them ahead (`ScreenPictures`). `speed` prints the mod's speed report. `PROF=1` prints one line for each camera that drew, `MARK=1` the time of each order. After `stand=` or `tile=` let 1.2 s of film pass before a `shot=`.
 
 ## Whole fights by DD2's own rules
 The pretend fight of the pages (`fight`) knows no rules. The bench (`run/Bench.cs`, `run/Captain.cs`) does: DD2's battle, libraries

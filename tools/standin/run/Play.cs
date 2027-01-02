@@ -12,6 +12,7 @@ namespace Run
     /// <summary>Plays a short list of orders, such as: zone=dd2_coast light=60 go shot=room room=1 strip=gate,9,.2</summary>
     public static class Play
     {
+        static readonly HashSet<string> waitedFor = new();
         static Driver D => Driver.Instance; static Session S => Session.Current;  static string zone = "dd2_city", type = "explore", goal = "explore_all_rooms"; static int length = 1, seed = 7; static string way; static float turned = float.NaN; static float[] yaws; static float light = -1; static string[] party = { "highwayman", "man_at_arms", "plague_doctor", "vestal" };
         static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture); static int I(string s) => int.Parse(s);
         static bool home;
@@ -45,7 +46,7 @@ namespace Run
                     case "strip": { var p = new Page(a.Length > 3 ? I(a[3]) : 3); int n = I(a[1]); int gap = Math.Max(1, (int)Math.Round(F(a[2]) * 30)); for (int i = 0; i < n; i++) { if (gap > 1) Stage.Step(gap - 1); Stage.Film(1); p.Add(); } p.Save(a[0]); break; }
                     case "ui": { var p = new Page(a.Length > 3 ? I(a[3]) : 3); int n = I(a[1]); int gap = I(a[2]); for (int i = 0; i < n; i++) { Stage.Step(gap); p.Add(); } p.Save(a[0]); break; }
                     case "done": D.Expedition.QuestComplete = true; break;   // the goal is met, as the last room or fight does it
-                    case "room": D.SelectMapRoom(I(v)); break; case "door": Console.WriteLine("door " + D.EnterDoor(I(v))); break; case "travel": D.Travel(I(v)); break; case "to": D.WalkToRoom(I(v)); break; case "tile": D.WalkToTile(I(a[0]), I(a[1])); break; case "hold": Sim.Walker.Hold = I(v); break; case "press": foreach (var held in a) Keys.Press(held); Stage.Step(2); foreach (var held in a) Keys.Release(held); break;
+                    case "room": D.SelectMapRoom(I(v)); break; case "door": Console.WriteLine("door " + D.EnterDoor(I(v))); break; case "travel": D.Travel(I(v)); break; case "to": D.WalkToRoom(I(v)); break; case "tile": D.WalkToTile(I(a[0]), I(a[1])); break; case "hold": Sim.Walker.Hold = I(v); break; case "press": foreach (var held in a) { Keys.Press(held); if (Enum.TryParse<KeyCode>(held, true, out var also)) Loop.Inputs.Enqueue(new Loop.Input { type = EventType.KeyDown, key = also }); } Stage.Step(2); foreach (var held in a) Keys.Release(held); break;   // the game reads its keyboard, the pages hear of it in the same frame
                     case "clear": foreach (var c in D.Expedition.Map.Corridors) foreach (var t in c.Tiles) { t.Content = DarkestDungeon3.Core.Dungeon.HallContent.Empty; t.Resolved = true; } foreach (var r in D.Expedition.Map.Rooms) { if (r.Content != DarkestDungeon3.Core.Dungeon.RoomContent.Entrance) r.Content = DarkestDungeon3.Core.Dungeon.RoomContent.Empty; r.CurioId = null; } break;
                     case "peace": foreach (var c in D.Expedition.Map.Corridors) foreach (var t in c.Tiles) if (t.Content != DarkestDungeon3.Core.Dungeon.HallContent.Curio) { t.Content = DarkestDungeon3.Core.Dungeon.HallContent.Empty; t.Resolved = true; } foreach (var r in D.Expedition.Map.Rooms) r.Content = r.Content.ToString() switch { "Battle" => DarkestDungeon3.Core.Dungeon.RoomContent.Empty, "GuardedCurio" => DarkestDungeon3.Core.Dungeon.RoomContent.Curio, "GuardedTreasure" => DarkestDungeon3.Core.Dungeon.RoomContent.Treasure, _ => r.Content }; Console.WriteLine("curios " + string.Join(" ", D.Expedition.Map.Corridors.SelectMany(c => c.Tiles.Where(t => t.Content == DarkestDungeon3.Core.Dungeon.HallContent.Curio).Select(t => $"{c.Id}/{t.Index}:{t.ContentId}"))) + " | rooms " + string.Join(" ", D.Expedition.Map.Rooms.Where(r => r.CurioId != null).Select(r => $"{r.Id}:{r.CurioId}"))); break;
                     case "put": { var c = D.Expedition.Map.Corridors[0]; var t = c.Tiles[Math.Min(1, c.Tiles.Count - 1)]; t.Content = Enum.Parse<DarkestDungeon3.Core.Dungeon.HallContent>(a[0]); t.ContentId = a.Length > 1 ? a[1] : null; t.Resolved = false; t.Scouted = a.Length > 2; break; }
@@ -133,6 +134,13 @@ namespace Run
                         foreach (var g in all.GroupBy(t => System.Text.RegularExpressions.Regex.Replace(t.Name, "[0-9]+", "#")).OrderByDescending(g => g.Sum(t => t.Bytes)).Take(v == "" ? 25 : I(v)))
                             Console.WriteLine($"  {g.Sum(t => t.Bytes) >> 20,5} MB  {g.Count(),4} x {g.Key}  {g.First().Tex.w}x{g.First().Tex.h} {(g.First().Tex.rt ? "drawn" : g.First().Tex.fmt.ToString())} {(g.First().Tex.readable && !g.First().Tex.rt ? "and as much in the computer's" : "")}");
                         break;
+                    }
+                    // spot: the pictures a page had to wait for since the last call, because nobody had read them ahead
+                    case "spot":
+                    {
+                        var cache = (System.Collections.IDictionary)typeof(Art).GetField("Cache", (System.Reflection.BindingFlags)60).GetValue(null); var late = new List<string>();
+                        foreach (System.Collections.DictionaryEntry kept in cache) if (kept.Value is Texture2D picture && picture != null && string.IsNullOrEmpty(picture.name) && waitedFor.Add((string)kept.Key)) late.Add(System.IO.Path.GetFileName((string)kept.Key) + $" {picture.width}x{picture.height}");
+                        Console.WriteLine($"spot{(v == "" ? "" : " " + v)}: {late.Count} pictures read while a page waited{(late.Count > 0 ? ": " + string.Join(", ", late) : "")}"); break;
                     }
                     // battles: what the mod asks DD2 for is fought, by the very enemies it asks for
                     case "battles": Ring.Begin = plan => { if (plan.Enemies != null) { Battle.Foes.Clear(); Battle.Foes.AddRange(Battle.Front); Battle.Foes.AddRange(plan.Enemies.Select(c => Dd1FoeClasses.Of(c)?.Monster ?? c)); Battle.Foes.AddRange(Battle.Also); } Battle.Begin(); }; break;

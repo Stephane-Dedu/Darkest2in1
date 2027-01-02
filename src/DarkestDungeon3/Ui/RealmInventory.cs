@@ -172,7 +172,7 @@ internal static class RealmInventory
         if (Gui.DdButton(new Rect(bx, box.y + 128, 136, 48), Str("realm_inventory_sell_trinket_confirm_yes", "Yes"), true, 22)) { _sellAsk = null; Sell(id); return; }
         if (Gui.DdButton(new Rect(bx + 152, box.y + 128, 136, 48), Str("realm_inventory_sell_trinket_confirm_no", "No"), true, 22)) { _sellAsk = null; return; }
         if (Gui.DdButton(new Rect(bx + 304, box.y + 128, 136, 48), Str("realm_inventory_sell_trinket_confirm_always", "Always"), true, 22)) { _sellAsk = null; _sellAlways = true; Sell(id); return; }
-        if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { _sellAsk = null; Event.current.Use(); }
+        if (Gui.Escaped()) _sellAsk = null;
     }
 
     private static bool IconButton(Rect r, Texture2D icon, string tip)

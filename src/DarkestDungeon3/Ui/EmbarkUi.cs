@@ -160,6 +160,7 @@ internal sealed partial class EmbarkUi
         var backRect = new Rect(30, 1000, 300, 60);
         if (_expeditionStyle ? ExpeditionButton(backRect, "Back to Hamlet", size: 24)
             : Gui.DdButton(backRect, "Back to the Hamlet", size: 24)) WantsBack = true;
+        else if (StepsBack) WantsBack = true;
         var heroes = Heroes();
         string why = Embark.WhyCantEmbark(E, _quest, heroes, S.Hamlet.AnyResolveCanEmbark);
         if (why == null && !Embark.PackFits(S.Campaign, _quest, heroes, _cart, S.Provisioner, S.Content.Items))
@@ -181,6 +182,9 @@ internal sealed partial class EmbarkUi
         HamletTalk.Tick(seen, E.Week, coach: false, free: _sheetHeroId == null && !UiRoot.ModalOpen, idle: false);
         HamletUi.DrawBalloon(seen);
     }
+
+    /// <summary>Escape goes one page back, unless something that lies over the page is closed by it.</summary>
+    private bool StepsBack => _sheetHeroId == null && !HeroSheet.RealmOpen && Gui.Escaped();
 
     private void Provision()
     {

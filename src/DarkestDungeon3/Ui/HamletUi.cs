@@ -26,6 +26,9 @@ internal sealed partial class HamletUi
     /// <summary>The house whose page is open, or null in the street.</summary>
     internal string OpenHouse => _panel == Panel.Town ? null : _building ?? "";
     internal bool OptionsOpen => _regionsOpen;
+    /// <summary>Something lies over the street that Escape closes.</summary>
+    internal bool EscapeTaken => _panel != Panel.Town || _regionsOpen || _exchangeOpen || _recruitSheet || _townKeyboardFocus != null || HeroSheet.RealmOpen || CrierSpeaks;
+    private bool CrierSpeaks => E.TownEventId != null && _eventSeenWeek != E.Week;
 
     private static Session S => Session.Current;
     private static Estate E => S.Save.Estate;
@@ -80,7 +83,7 @@ internal sealed partial class HamletUi
         var hamlet = S.Hamlet;
 
         // DD1's town crier announces the week's event once per visit.
-        bool eventOpen = E.TownEventId != null && _eventSeenWeek != E.Week;
+        bool eventOpen = CrierSpeaks;
         FollowWindow(eventOpen);
         bool windowOpen = _panel != Panel.Town || eventOpen;
         DrawTown(interactive: !windowOpen && !(HeroSheet.RealmOpen && RealmInventory.Panel.Contains(Event.current.mousePosition)));
@@ -122,6 +125,7 @@ internal sealed partial class HamletUi
 
     private void DrawHeirloomExchange()
     {
+        if (Gui.Escaped()) { _exchangeOpen = false; return; }
         var rates = S.Campaign.HeirloomRates;
         var r = new Rect(400, BarY - 40 - rates.Count / 3 * 64 - 70, 720, 70 + (rates.Count + 2) / 3 * 64);
         Gui.Fill(r, new Color(0.03f, 0.025f, 0.02f, 0.95f));
@@ -448,12 +452,13 @@ internal sealed partial class HamletUi
     {
         var zones = CampaignRegions.Options.ToList();
         int rows = zones.Count + 2;
-        var panel = new Rect(300, BarY - 120 - rows * OptionStep, 860, 110 + rows * OptionStep);
+        var panel = new Rect(240, BarY - 120 - rows * OptionStep, 1130, 110 + rows * OptionStep);
         Gui.Fill(panel, new Color(0.03f, 0.025f, 0.02f, 0.96f));
         Gui.Fill(new Rect(panel.x, panel.y, panel.width, 2), new Color(0.45f, 0.38f, 0.24f));
         Gui.Text(new Rect(panel.x + 24, panel.y + 12, 600, 44), "Options", 32, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
         Gui.Text(new Rect(panel.x + 24, panel.y + 54, panel.width - 48, 30), "The regions open to this estate. Each keeps its own quests and progress.", 18, Gui.Dd1Class);
         if (Gui.DdButton(new Rect(panel.xMax - 108, panel.y + 14, 84, 38), "Close", size: 18)) _regionsOpen = false;
+        if (Gui.DdButton(new Rect(panel.xMax - 398, panel.y + 14, 276, 38), "Sound, picture, controls", size: 18)) PauseMenu.OpenSettings();
         if (OptionRow(panel, zones.Count, Dd2.HamletStage.MotionEnabled, "A living town", "", "The camera comes closer when a house opens, and the chimneys smoke. Wheel and middle button move the view."))
             Dd2.HamletStage.SetMotion(!Dd2.HamletStage.MotionEnabled);
         if (OptionRow(panel, zones.Count + 1, E.HelpCards, "Help", E.HelpCards && E.HelpRead.Count > 0 ? $"{E.HelpRead.Count} of {HelpCards.All.Count} read" : "",
@@ -477,11 +482,7 @@ internal sealed partial class HamletUi
                 Gui.Announce(!on ? $"{S.Zones.ZoneName(z)} is enabled." : $"{S.Zones.ZoneName(z)} is closed.");
             }
         }
-        if (GUI.enabled && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
-        {
-            _regionsOpen = false;
-            Event.current.Use();
-        }
+        if (Gui.Escaped()) _regionsOpen = false;
     }
 
     /// <summary>One line of the options: a box to tick, what it is, how it stands and what it does.</summary>
@@ -496,7 +497,7 @@ internal sealed partial class HamletUi
         Gui.Fill(new Rect(box.x, box.y, box.width, 2), new Color(0.45f, 0.38f, 0.24f));
         if (on) Gui.Fill(new Rect(box.x + 7, box.y + 7, 18, 18), Gui.Gold);
         Gui.Text(new Rect(row.x + 52, row.y + 2, 400, 34), name, 26, on ? Gui.Dd1Name : Gui.Dd1Class, TextAnchor.MiddleLeft, heading: true);
-        Gui.Text(new Rect(row.x + 460, row.y + 2, 300, 34), state, 18, Gui.Dd1Class, TextAnchor.MiddleRight);
+        Gui.Text(new Rect(row.xMax - 316, row.y + 2, 300, 34), state, 18, Gui.Dd1Class, TextAnchor.MiddleRight);
         Gui.Text(new Rect(row.x + 52, row.y + 34, row.width - 60, 28), about, 17, Gui.Dd1Text, TextAnchor.MiddleLeft);
         return Gui.Hotspot(row);
     }

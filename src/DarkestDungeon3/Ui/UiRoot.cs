@@ -46,8 +46,15 @@ internal sealed class UiRoot : MonoBehaviour
     {
         PageTurn.Advance(Time.unscaledDeltaTime);
         LetLoadingPagesGo();
-        PauseMenu.Update(free: !_crawl.EscapeTaken && !AskBox.Open && !HelpPage.Open && !Drag.Active && !PageTurn.Leaving && !CinematicPlayer.Active);
+        bool free = !PageTakesEscape && !AskBox.Open && !HelpPage.Open && !Drag.Active && !PageTurn.Leaving && !CinematicPlayer.Active;
+        PauseMenu.Update(free && _wasFree);         // the press that has just closed something has done its work
+        _wasFree = free;
     }
+
+    private bool _wasFree;
+
+    /// <summary>Something on the page is closed by Escape, or left by it.</summary>
+    private bool PageTakesEscape => Driver.Instance?.Phase == Phase.Hamlet ? _embarking || TownLoads || _hamlet.EscapeTaken : _crawl.EscapeTaken;
 
     /// <summary>Once all is there, a loading page darkens like every page that is left; the next one comes up out of that.</summary>
     private void LetLoadingPagesGo()

@@ -242,8 +242,10 @@ internal sealed partial class Driver : MonoBehaviour
 
     // ---------------- the pause menu ----------------
 
-    /// <summary>The road is quiet: nobody goes through a gate, no fight is about to begin, and nobody's resolve is tested.</summary>
-    internal bool CanPause => Phase == Phase.Crawling && Crawl != null && Expedition != null && !Arriving && !FightComing && !DoorTransitioning
+    internal bool CanPause => Phase == Phase.Hamlet ? !OpeningDue : RoadIsQuiet;
+
+    /// <summary>Nobody goes through a gate, no fight is about to begin, and nobody's resolve is tested.</summary>
+    private bool RoadIsQuiet => Phase == Phase.Crawling && Crawl != null && Expedition != null && !Arriving && !FightComing && !DoorTransitioning
         && ResolveMoments.Next == null && ExpeditionViewStage.Instance?.IsCrossing(Expedition) != true;
 
     internal void StandStill()
@@ -253,11 +255,11 @@ internal sealed partial class Driver : MonoBehaviour
         _walkVelocity = _pace = 0f;
     }
 
-    /// <summary>The expedition as it stands reaches the disk. False: it did not, and nobody should leave.</summary>
+    /// <summary>The estate and its expedition as they stand reach the disk. False: they did not, and nobody should leave.</summary>
     internal bool KeepBeforeLeaving()
     {
         bool kept = S.PersistNow();
-        if (!kept) Ui.Gui.Announce("The expedition could not be saved, so you are still here.", 4f);
+        if (!kept) Ui.Gui.Announce($"{(Expedition != null ? "The expedition" : "Your estate")} could not be saved, so you are still here.", 4f);
         return kept;
     }
 
@@ -265,7 +267,7 @@ internal sealed partial class Driver : MonoBehaviour
     internal bool LeaveForMainMenu()
     {
         if (Dd2Api.Modes?.IsChangingState() != false) { Ui.Gui.Announce("The game is still changing scenes. Try again in a moment."); return false; }
-        if (!CanPause || !KeepBeforeLeaving()) return false;
+        if (!RoadIsQuiet || !KeepBeforeLeaving()) return false;
         Plugin.Log.LogInfo("[run] to the main menu from the pause menu; the expedition is saved");
         PutAway();
         Dd2Run.End();

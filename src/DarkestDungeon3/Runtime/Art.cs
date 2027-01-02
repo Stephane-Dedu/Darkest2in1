@@ -302,8 +302,8 @@ internal static partial class Art
 
     /// <summary>A hero from head to foot, out of the private folder of hero models (<c>tools/artkit/standing.py</c>): 200 pixels for a unit
     /// of the road, the feet in the middle and <see cref="UnderFeet"/> pixels above the lower edge. Null where the folder has none.</summary>
-    public static Texture2D Standing(string classId) => classId == null ? null
-        : Png(Path.Combine(Plugin.HeroModelPath?.Value ?? "", "standing", classId + ".png"));
+    public static Texture2D Standing(string classId) => classId == null ? null : Png(StandingFile(classId));
+    private static string StandingFile(string classId) => Path.Combine(Plugin.HeroModelPath?.Value ?? "", "standing", classId + ".png");
     public const float UnderFeet = 24f;
 
     private static void RetryLarge(string key)

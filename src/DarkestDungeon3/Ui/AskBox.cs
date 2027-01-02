@@ -46,7 +46,7 @@ internal static class AskBox
         Gui.Text(Question, _question, size, Gui.Dd1Text, TextAnchor.MiddleCenter);
         bool yes = Answer(0, _yes), no = Answer(1, _no);
         GUI.color = old;
-        if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Event.current.Use(); no = true; }
+        if (Gui.Escaped()) no = true;
         if (!yes && !no) return;
         var then = _then;
         _then = null;

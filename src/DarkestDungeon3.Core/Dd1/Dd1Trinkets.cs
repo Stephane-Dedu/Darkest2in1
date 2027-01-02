@@ -55,6 +55,7 @@ public sealed class Dd1Trinkets
     private readonly Dictionary<string, Dd1Trinket> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<string>> _sets = new(StringComparer.Ordinal);
     public int Count => _entries.Count;
+    public IEnumerable<Dd1Trinket> All => _entries.Values;
     public Dd1Trinket Get(string id) => id != null && _entries.TryGetValue(id, out var item) ? item : null;
 
     public IReadOnlyList<Dd1Trinket> ForRarity(string rarity) => Array.AsReadOnly(_entries.Values

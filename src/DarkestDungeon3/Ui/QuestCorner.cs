@@ -234,7 +234,7 @@ internal sealed class QuestCorner
         bool home = Choice(-300f, "quest_return_to_hamlet.png", Words("str_return_to_hamlet_tooltip", "Return to Hamlet"));
         bool on = Choice(0f, "quest_continue_raid.png", Words("str_continue_raid_tooltip", "Continue Adventuring"));
         GUI.color = old;
-        if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Event.current.Use(); on = true; }
+        if (Gui.Escaped()) on = true;
         if (t < Appear || !home && !on) return;
         _page = on ? Page.Closing : Page.Closed;
         _since = now;

@@ -44,19 +44,19 @@ public static class ScreenPictures
             "image_" + townEvent }.Select(part => "town_event." + part));
         return frame.SelectMany(folder => In(dd1, folder)).Concat(Known(dd1, "campaign/town/town_event", news))
             .Concat(panels.SelectMany(folder => In(dd1, folder)))
-            .Concat(Known(dd1, "panels/icons_equip/trinket", (trinkets ?? Enumerable.Empty<string>()).Distinct()
-            .Select(id => "inv_trinket+" + id)))
-            .Concat(new[] { "provision", "supply" }.SelectMany(kind => In(dd1, "panels/icons_equip/" + kind)))
+            .Concat(Trinkets(dd1, trinkets))
+            .Concat(new[] { "provision", "supply", "gold", "heirloom" }.SelectMany(kind => In(dd1, "panels/icons_equip/" + kind)))
             .Concat((classes ?? Enumerable.Empty<string>()).Where(hero => hero != null).Distinct()
-            .SelectMany(hero => Enumerable.Range(0, 5).SelectMany(rank => Equipment(dd1, hero, rank, rank)))).Concat(In(dd1, "raid/camping/skill_icons"))
-            .Concat(Rarities(dd1)).Concat(In(dd1, "activity_log")).Concat(Known(dd1, "shared/menu", new[] { "menu.check_mark" }))
+            .SelectMany(hero => Enumerable.Range(0, 5).SelectMany(rank => Equipment(dd1, hero, rank, rank)))).Concat(Everywhere(dd1, "raid/camping/skill_icons"))
+            .Concat(Rarities(dd1)).Concat(In(dd1, "activity_log")).Concat(Known(dd1, "shared/menu", new[] { "menu.check_mark" })).Concat(Question(dd1))
             .Concat(Known(dd1, "overlays", new[] { "stress_pip_empty", "stress_pip_full", "stress_pip_full_overstressed" }))
+            .Concat(Known(dd1, "scrolls", new[] { "bark_balloon", "bark_balloon_side", "bark_balloon_afflicted", "bark_balloon_heroic" }))
             .Concat(Moving(dd1, "torch_load"))
             .Concat(Known(dd1, "loading_screen", new[] { "loading_screen.titleoverlay", "loading_screen.tipoverlay" }));
     }
 
     public static IEnumerable<string> Expedition(Dd1Install dd1,
-        IEnumerable<(string Class, int Weapon, int Armour)> party = null, IEnumerable<string> campSkills = null) =>
+        IEnumerable<(string Class, int Weapon, int Armour)> party = null, IEnumerable<string> campSkills = null, IEnumerable<string> trinkets = null) =>
         Known(dd1, "panels", new[] { "panel_transition", "side_decor", "panel_banner", "panel_hero", "panel_map",
             "panel_inventory", "retreat_button", "quest_return_to_hamlet" })
             .Concat(Known(dd1, "overlays", new[] { "quest_log", "torch", "charactershadow_med", "selected_1", "target_h_1",
@@ -71,17 +71,24 @@ public static class ScreenPictures
             .Select(id => "camp_skill_" + id))).Concat(In(dd1, "raid_results"))
             .Concat(Moving(dd1, "torch_flame", "torch", "torch_sparks", "quest_complete_seal", "quest_complete_crest",
             "raid_results_loot_glow", "raid_results_resolve_pulse", "raid_results_quirk_reveal"))
-            .Concat(Known(dd1, "overlays", new[] { "quest_log_glow" })).Concat(Rarities(dd1))
+            .Concat(Known(dd1, "overlays", new[] { "quest_log_glow" })).Concat(Rarities(dd1)).Concat(Question(dd1))
             .Concat(Known(dd1, "panels/icons_equip/journal_page", new[] { "inv_journal_page" }))
             .Concat(In(dd1, "shared/resolve_level_bar")).Concat(Known(dd1, "shared/progression", new[] { "progression_bar" }))
-            .Concat(Known(dd1, "loading_screen", new[] { "loading_screen.town_visit" }));
+            .Concat(Known(dd1, "loading_screen", new[] { "loading_screen.town_visit" })).Concat(Trinkets(dd1, trinkets));
+
+    private static IEnumerable<string> Trinkets(Dd1Install dd1, IEnumerable<string> ids) =>
+        Known(dd1, "panels/icons_equip/trinket", (ids ?? Enumerable.Empty<string>()).Distinct().Select(id => "inv_trinket+" + id));
+
+    // DD1's page that asks yes or no.
+    private static IEnumerable<string> Question(Dd1Install dd1) =>
+        Known(dd1, "shared/confirm_dialog", new[] { "confirm_dialog.background", "confirm_dialog.answer_text_selected_overlay" });
 
     // The pictures of DD1's moving ones (fx/<name>). The quest's crest is the largest, and it comes in the middle of play.
     private static IEnumerable<string> Moving(Dd1Install dd1, params string[] names) =>
         names.SelectMany(name => Known(dd1, "fx/" + name, new[] { name + ".sprite" }));
 
     private static IEnumerable<string> Rarities(Dd1Install dd1) =>
-        In(dd1, "panels/icons_equip/trinket").Where(file => Path.GetFileName(file).StartsWith("rarity_", StringComparison.Ordinal));
+        Everywhere(dd1, "panels/icons_equip/trinket").Where(file => Path.GetFileName(file).StartsWith("rarity_", StringComparison.Ordinal));
 
     private static IEnumerable<string> Equipment(Dd1Install dd1, string hero, int weapon, int armour) =>
         Known(dd1, "heroes/" + hero + "/icons_equip", new[] { "eqp_weapon_" + Rank(weapon), "eqp_armour_" + Rank(armour) });
@@ -90,6 +97,13 @@ public static class ScreenPictures
 
     private static IEnumerable<string> Known(Dd1Install dd1, string folder, IEnumerable<string> names) =>
         names.Select(name => dd1.PictureOf((folder + "/" + name + ".png").Split('/'))).Where(File.Exists);
+
+    /// <summary>What the expansions add to a folder comes after its own.</summary>
+    private static IEnumerable<string> Everywhere(Dd1Install dd1, string folder)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return In(dd1, folder).Concat(dd1.ExpansionFiles(Path.Combine(folder.Split('/')), "*.png")).Where(file => names.Add(Path.GetFileName(file)));
+    }
 
     private static IEnumerable<string> In(Dd1Install dd1, string folder)
     {

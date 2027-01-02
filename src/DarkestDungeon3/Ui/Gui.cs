@@ -141,6 +141,15 @@ internal static partial class Gui
         return pressed;
     }
 
+    /// <summary>Escape was pressed here and nobody has heard it yet. Whoever asks has heard it.</summary>
+    public static bool Escaped()
+    {
+        var e = Event.current;
+        if (!GUI.enabled || e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return false;
+        e.Use();
+        return true;
+    }
+
     // ---- announcements (DD1 shows events as a banner, not a log) ----
 
     private static string _announce;

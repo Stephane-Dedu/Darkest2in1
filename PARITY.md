@@ -1,6 +1,6 @@
 # Campaign parity and refactor checklist
 
-- [?] Escape on an expedition opens a pause menu (resume, DD2's settings, main menu, desktop). DD2's own opened unseen behind the page. The expedition is saved before anybody leaves.
+- [?] Escape on an expedition and in the Hamlet opens a pause menu (resume, DD2's settings, main menu, desktop). DD2's own opened unseen behind the page. Estate and expedition are saved before anybody leaves. Whatever is open closes first, and the quest map and the provisions lead one page back. Seen in the stand-in, except DD2's settings themselves.
 - [?] The 3D bosses keep DD2's time: they wind up when their skill is chosen, strike with the camera, stay bent while it is on them, and swing home. Hands, heads and hems trail the body.
 - [?] The private 3D bosses find DD2's unlit paint; until 29 December every fight fell back to DD1's drawing. The Flesh keeps three quarters of its DD1 size, because a rank here is narrower than its forms.
 - [?] The Prophet, the Siren and the Hag have local 3D models made from DD1's own parts and skeletons (`tools/dd3studio`), as tall as DD1 draws them. Their attack poses are mapped with tests for A/B/C. The Siren's song keeps DD1's drawing, which shows the woman she pretends to be (since 31 December her figure sings as herself). The Release build, 2,117 Core and 270 Ui tests pass. Not seen in the game: check size, light, the change between mesh and drawing at the Siren's song, and each strike in the altar fights.
