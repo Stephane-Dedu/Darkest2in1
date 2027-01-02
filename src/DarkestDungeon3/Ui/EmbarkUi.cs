@@ -100,15 +100,15 @@ internal sealed partial class EmbarkUi
         if (_quest != null && !E.Quests.Contains(_quest)) _quest = null;
         _expeditionStyle = true;
         ExpeditionSkin.Prepare();
-        foreach (var location in CampaignRegions.Legacy)
+        foreach (string place in CampaignRegions.Places)
         {
-            var areas = CampaignRegions.AtLocation(E, location);
-            if (areas.Count > 0 && (!_mapAreas.TryGetValue(location, out var selected) || !areas.Contains(selected)))
-                _mapAreas[location] = areas[0];
+            var areas = CampaignRegions.AtLocation(E, place);
+            if (areas.Count > 0 && (!_mapAreas.TryGetValue(place, out string shown) || !areas.Contains(shown)))
+                _mapAreas[place] = areas[0];
         }
         bool num = DrawValley();
         // Over the painted valley nothing is chosen until the player does; the flat maps lay out the first quest.
-        if (!num && (_focusedZone == null || (_focusedZone != QuestBoard.DarkestDungeon && !CampaignRegions.Enabled(E, _focusedZone))))
+        if (!num && (_focusedZone == null || !CampaignRegions.AtLocation(E, CampaignRegions.PlaceOf(_focusedZone)).Contains(_focusedZone)))
             FocusArea(_quest?.Dungeon ?? E.Quests.FirstOrDefault()?.Dungeon);
         bool map3d = !num && DrawMap3DBackground();
         var paintedMap = num || map3d ? null : ExpeditionMapArt.Background;
@@ -129,19 +129,11 @@ internal sealed partial class EmbarkUi
         else
         {
             var spots = paintedMap != null ? PaintedMapSpots : MapSpots();
-            foreach (var location2 in CampaignRegions.Legacy)
+            foreach (string place in CampaignRegions.Places)
             {
-                var areas2 = CampaignRegions.AtLocation(E, location2);
-                if (areas2.Count != 0 && spots.TryGetValue(location2, out var pos))
-                {
-                    if (!_mapAreas.TryGetValue(location2, out var zone) || !areas2.Contains(zone))
-                        zone = (_mapAreas[location2] = areas2[0]);
-                    DrawDungeon(zone, pos, areas2);
-                }
+                var areas = CampaignRegions.AtLocation(E, place);
+                if (areas.Count > 0 && spots.TryGetValue(place, out var pos)) DrawDungeon(_mapAreas[place], pos, areas);
             }
-            if ((_expeditionStyle || E.Quests.Any(q => q.Dungeon == "darkestdungeon"))
-                && spots.TryGetValue("darkestdungeon", out var darkestPos))
-                DrawDungeon("darkestdungeon", darkestPos, new[] { "darkestdungeon" });
         }
 
         if (num) DrawLetter();
@@ -242,7 +234,7 @@ internal sealed partial class EmbarkUi
     private void FocusArea(string zone)
     {
         _focusedZone = zone;
-        if (zone != null) _mapAreas[ZoneBase.Of(zone)] = zone;
+        if (zone != null) _mapAreas[CampaignRegions.PlaceOf(zone)] = zone;
         if (_quest?.Dungeon != zone || !E.Quests.Contains(_quest))
             SelectQuest(E.Quests.FirstOrDefault(q => q.Dungeon == zone));
     }
@@ -254,7 +246,7 @@ internal sealed partial class EmbarkUi
         if (quest != null)
         {
             _focusedZone = quest.Dungeon;
-            _mapAreas[ZoneBase.Of(quest.Dungeon)] = quest.Dungeon;
+            _mapAreas[CampaignRegions.PlaceOf(quest.Dungeon)] = quest.Dungeon;
             int index = E.Quests.Where(q => q.Dungeon == quest.Dungeon).ToList().IndexOf(quest);
             _questRows[quest.Dungeon] = Mathf.Max(0, index / (Valley is { Available: true } ? QuestsInRow : 4));
             _party.RemoveAll(id => !Homecoming.WillEmbark(E.Hero(id), quest, S.Hamlet.AnyResolveCanEmbark));
@@ -274,16 +266,17 @@ internal sealed partial class EmbarkUi
         E.ZoneXp.TryGetValue(zone, out int xp);
         int level = S.Campaign.ZoneLevel(xp);
         var thresholds = S.Campaign.ZoneLevelThresholds;
-        bool mountain = _expeditionStyle && zone == QuestBoard.DarkestDungeon;
-        if (!mountain) ExpeditionSkin.Text(new Rect(pos.x + 244, pos.y - 4, 40, 34), level.ToString(), 26, ExpeditionSkin.Brass, TextAnchor.MiddleCenter, heading: true);
-        if (!mountain && thresholds.Count > level + 1)
+        bool region = CampaignRegions.IsRegion(zone);
+        if (region) ExpeditionSkin.Text(new Rect(pos.x + 244, pos.y - 4, 40, 34), level.ToString(), 26, ExpeditionSkin.Brass, TextAnchor.MiddleCenter, heading: true);
+        if (region && thresholds.Count > level + 1)
         {
             float from = thresholds[level], to = thresholds[level + 1];
             ExpeditionSkin.Rule(new Rect(pos.x + 14, pos.y + 32, 220, 3));
             ExpeditionSkin.Rule(new Rect(pos.x + 14, pos.y + 32, 220 * Mathf.Clamp01((xp - from) / Mathf.Max(1, to - from)), 3), ExpeditionSkin.Brass);
         }
-        if (!mountain) ExpeditionSkin.Tip(new Rect(pos.x + 244, pos.y - 4, 40, 34), $"Region level {level}\n{xp} experience");
-        bool unlocked = zone == QuestBoard.DarkestDungeon || CampaignRegions.Unlocked(E, S.Campaign, zone);
+        if (region) ExpeditionSkin.Tip(new Rect(pos.x + 244, pos.y - 4, 40, 34), $"Region level {level}\n{xp} experience");
+        DrawEventTorch(new Rect(pos.x - 34, pos.y - 4, 36, 36), zone);
+        bool unlocked = !region || CampaignRegions.Unlocked(E, S.Campaign, zone);
         if (canSwitch)
         {
             int at = areas.ToList().IndexOf(zone);

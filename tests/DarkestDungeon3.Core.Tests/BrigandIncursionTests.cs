@@ -73,6 +73,7 @@ public class BrigandIncursionTests
         Assert.Equal("dd3_dd1_boss_tassle", Assert.Single(quest.Rewards).Id);
         Assert.Equal((16, true, 1, false, false), (quest.ResolveXp, quest.CanRetreat, quest.RetreatKillCount, quest.SurpriseEnabled, quest.ScoutingEnabled));
         Assert.Equal("Wolves at the Door", QuestText.Name(quest, id => Dd1Lore.Load(Install).Text(id)));
+        Assert.Equal(("Brigand Vvulf", "Darkest"), (QuestText.Target(quest), quest.DifficultyName));
     }
 
     [Theory]

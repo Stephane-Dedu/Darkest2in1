@@ -81,8 +81,8 @@ public static class QuestText
     public static string Boss(string key) => Expedition.ZoneEncounters.BossKey(key) is var own && own != null && Called.TryGetValue(own, out string name) ? name
         : Words(own).Replace(" Of ", " of ").Replace(" The ", " the ");
 
-    // DD1 calls the Mountain's two otherwise than its files do. Behind DD2's five confessions: its names for their bosses.
-    private static readonly Dictionary<string, string> Called = new() { ["shuffler"] = "Shuffling Horror", ["ancestor_heart"] = "Heart of Darkness",
+    // DD1 calls the Mountain's two and the leader of the brigands otherwise than its files do. Behind DD2's five confessions: its names for their bosses.
+    private static readonly Dictionary<string, string> Called = new() { ["shuffler"] = "Shuffling Horror", ["ancestor_heart"] = "Heart of Darkness", ["brigand_sapper"] = "Brigand Vvulf",
         ["denial"] = "Shackles of Denial", ["resentment"] = "Seething Sigh", ["obsession"] = "Focused Fault", ["ambition"] = "Ravenous Reach", ["cowardice"] = "Body of Work" };
 
     public static string Description(QuestOffer quest, Func<string, string> text)

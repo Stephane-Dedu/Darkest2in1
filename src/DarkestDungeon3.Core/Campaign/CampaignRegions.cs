@@ -12,6 +12,10 @@ public static class CampaignRegions
     public const int LayoutVersion = 1;
     public static readonly IReadOnlyList<string> Primary = new[] { "dd2_city", "dd2_farm", "dd2_forest", "dd2_coast" };
     public static readonly IReadOnlyList<string> Legacy = new[] { "crypts", "warrens", "weald", "cove" };
+    /// <summary>Every place on the estate's map: DD1's four regions, where whatever stands for them is found too, and the two its story leads to.</summary>
+    public static readonly IReadOnlyList<string> Places = Legacy.Concat(new[] { QuestBoard.DarkestDungeon, QuestBoard.Town }).ToArray();
+    /// <summary>Where on the map an area lies.</summary>
+    public static string PlaceOf(string zone) => zone != null && IsRegion(zone) ? ZoneBase.Of(zone) : zone;
     public static IEnumerable<string> Options => Primary.Concat(Legacy).Concat(ZoneBase.ExtraZones.Except(Primary).OrderBy(z => z, StringComparer.Ordinal));
     /// <summary>Whether a place is one of the estate's regions. DD1's story leads to two that are not: the Mountain, and the Hamlet itself once brigands are at the
     /// door. Those have no level, no switch among the options and no quests of the week.</summary>

@@ -296,11 +296,14 @@ internal sealed class EstateStage : MonoBehaviour
     private void Light()
     {
         _tint ??= new MaterialPropertyBlock();
+        // The Hamlet has no ground of its own here: for it nothing steps back.
+        string hover = Painted(_hover), there = Painted(_eye.Location);
+        string Painted(string location) => location != null && _scene.Places.ContainsKey(location) ? location : null;
         foreach (var place in _scene.Places)
         {
             string location = place.Key;
-            bool chosen = location == _hover || location == _eye.Location;
-            float wanted = chosen ? 1.3f : _hover == null && _eye.Location == null ? 1f : _eye.Location == null ? .86f : .72f;
+            bool chosen = location == hover || location == there;
+            float wanted = chosen ? 1.3f : hover == null && there == null ? 1f : there == null ? .86f : .72f;
             float light = Mathf.MoveTowards(_light[location], wanted, Time.unscaledDeltaTime * 2.2f);
             if (light == _light[location]) continue;
             _light[location] = light;

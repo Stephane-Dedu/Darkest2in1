@@ -22,9 +22,6 @@ internal sealed partial class EmbarkUi
     private string _pointedAt;
     private static EstateStage Valley => EstateStage.Instance;
 
-    private static string LocationOf(QuestOffer quest) =>
-        quest == null ? null : quest.Dungeon == QuestBoard.DarkestDungeon ? quest.Dungeon : ZoneBase.Of(quest.Dungeon);
-
     private bool DrawValley()
     {
         EstateStage valley = Valley;
@@ -34,7 +31,7 @@ internal sealed partial class EmbarkUi
         if (Time.frameCount - _lastDrawn > 2)
         {
             _dawn = 0f;
-            valley.Open(LocationOf(_quest));
+            valley.Open(CampaignRegions.PlaceOf(_quest?.Dungeon));
             _letter = LetterOut(valley) ? 1f : 0f;
         }
         _lastDrawn = Time.frameCount;
@@ -82,9 +79,8 @@ internal sealed partial class EmbarkUi
         if (aside < 0f) GUI.EndGroup();
     }
 
-    /// <summary>The regions that have a place on this estate's map.</summary>
-    private static bool OnTheMap(string location) =>
-        location == QuestBoard.DarkestDungeon || CampaignRegions.AtLocation(E, location).Count > 0;
+    /// <summary>The places with something to show on this estate's map.</summary>
+    private static bool OnTheMap(string location) => CampaignRegions.AtLocation(E, location).Count > 0;
 
     private void DrawValleyRegions()
     {
@@ -94,16 +90,14 @@ internal sealed partial class EmbarkUi
         string pointed = null, there = valley.Location;
         foreach (string location in EstateViews.Round)
         {
-            if (!OnTheMap(location)) continue;
+            var areas = CampaignRegions.AtLocation(E, location);
+            if (areas.Count == 0) continue;
             float near = valley.Near(location), away = 0f;
             foreach (string other in EstateViews.Round) if (other != location) away = Mathf.Max(away, valley.Near(other));
             // The other regions' names are gone before the eye passes them.
             float seen = 1f - Mathf.Clamp01((away - near) * 1.8f);
             if (seen <= .02f) continue;
-            var areas = location == QuestBoard.DarkestDungeon ? new[] { location } : CampaignRegions.AtLocation(E, location);
-            string zone = location;
-            if (location != QuestBoard.DarkestDungeon && (!_mapAreas.TryGetValue(location, out zone) || !areas.Contains(zone)))
-                zone = _mapAreas[location] = areas[0];
+            string zone = _mapAreas[location];
             var anchor = Vector2.Lerp(valley.Sign(location), new Vector2(valley.Middle, SignHeight), near);
             float half = Mathf.Max(156f, QuestRow(zone) / 2f), left = Mathf.Lerp(30f, 540f, Mathf.SmoothStep(0f, 1f, _letter));
             anchor.x = Mathf.Clamp(anchor.x, left + half, RosterColumn.X - 14f - half);
@@ -131,7 +125,7 @@ internal sealed partial class EmbarkUi
     /// <summary>The camera flies to a region and its first quest is laid out.</summary>
     private void GoTo(string location)
     {
-        string zone = location == QuestBoard.DarkestDungeon ? location : _mapAreas[location];
+        string zone = _mapAreas[location];
         if (zone != _focusedZone || _quest?.Dungeon != zone) FocusArea(zone);
         Valley.Fly(location);
     }
@@ -166,7 +160,7 @@ internal sealed partial class EmbarkUi
             bool hover = GUI.enabled && r.Contains(e.mousePosition);
             var tint = (hover ? ExpeditionSkin.Brass : ExpeditionSkin.Ivory) * GUI.color;
             ExpeditionSkin.Sprite(new Rect(r.center.x - 24f, r.y, 48f, 60f), "ui_arrow", tint, fit: true, flip: way > 0);
-            string name = AreaName(beside == QuestBoard.DarkestDungeon ? beside : _mapAreas[beside]);
+            string name = AreaName(_mapAreas[beside]);
             ExpeditionSkin.OutlinedHeading(new Rect(r.x, r.y + 64f, r.width, 34f), name, 25f, hover ? ExpeditionSkin.Brass : ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
             bool turned = free && e.type == EventType.KeyDown && e.keyCode == (way < 0 ? KeyCode.LeftArrow : KeyCode.RightArrow);
             if (turned) e.Use();
@@ -178,18 +172,18 @@ internal sealed partial class EmbarkUi
     private bool DrawRegionPlate(string zone, string location, Vector2 anchor, IReadOnlyList<string> areas, float near)
     {
         var mouse = Event.current.mousePosition;
-        bool num = zone == "darkestdungeon";
+        bool region = CampaignRegions.IsRegion(zone);
         bool focused = zone == _focusedZone;
         bool canSwitch = areas.Count > 1;
         var plate = new Rect(anchor.x - 126f, anchor.y - 136f, 282f, 84f);
         var body = new Rect(plate.x + 4f, plate.y + 2f, 240f, 58f);
         bool hover = body.Contains(mouse) || _pointedAt == location;
-        var art = Qs(num ? "dungeon_no_progressionbar.png" : "dungeon_progressionbar.png");
+        var art = Qs(region ? "dungeon_progressionbar.png" : "dungeon_no_progressionbar.png");
         if (art is not null) GUI.DrawTexture(plate, art);
         else Gui.Fill(body, ExpeditionSkin.Ink);
         E.ZoneXp.TryGetValue(zone, out var xp);
         int level = S.Campaign.ZoneLevel(xp);
-        if (!num)
+        if (region)
         {
             var thresholds = S.Campaign.ZoneLevelThresholds;
             bool more = thresholds.Count > level + 1;
@@ -218,8 +212,10 @@ internal sealed partial class EmbarkUi
         }
         ExpeditionSkin.OutlinedHeading(new Rect(plate.x + 2f, plate.y + 1f, canSwitch ? 178 : 202, 40f), AreaName(zone),
             31f, colour, TextAnchor.MiddleRight);
+        float nameEnds = plate.x + (canSwitch ? 180f : 204f);
+        DrawEventTorch(new Rect(nameEnds - ExpeditionSkin.Width(AreaName(zone), 31, heading: true) - 42f, plate.y, 38f, 38f), zone);
         if (Gui.Hotspot(body)) GoTo(location);
-        if (!num && !CampaignRegions.Unlocked(E, S.Campaign, zone))
+        if (region && !CampaignRegions.Unlocked(E, S.Campaign, zone))
         {
             var chain = Qs("locked_dungeon.png");
             if (chain is not null) GUI.DrawTexture(new Rect(anchor.x - 36f, anchor.y - 72f, 72f, 72f), chain);

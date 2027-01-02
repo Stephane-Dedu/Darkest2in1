@@ -170,8 +170,7 @@ internal sealed partial class HamletUi
         float cx = Window.x + 1030;
         var frame = EventArt($"town_event.tone_frame_{ev.Tone}.png");
         if (frame != null) GUI.DrawTexture(new Rect(cx - frame.width / 2f, Window.y + 115 - 20, frame.width, frame.height), frame);
-        string title = Dd1Text.Get("miscellaneous", "town_event_title_" + ev.Id) ?? Pretty(ev.Id);
-        Gui.Text(new Rect(cx - 300, Window.y + 128, 600, 48), title, 40, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+        Gui.Text(new Rect(cx - 300, Window.y + 128, 600, 48), EventTitle(ev), 40, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
         var image = EventArt($"town_event.image_{ev.Id}.png");
         if (image != null) GUI.DrawTexture(new Rect(cx - 250, Window.y + 216, 500, 240), image);
         string text = Dd1Text.Get("miscellaneous", "town_event_description_" + ev.Id) ?? "";
@@ -179,8 +178,7 @@ internal sealed partial class HamletUi
         var ink = new Color(21 / 255f, 14 / 255f, 5 / 255f);   // the description sits on parchment
         Gui.Text(new Rect(cx - 242, Window.y + 476, 485, 130), text, 21, ink, TextAnchor.UpperCenter);
         // What it does for the week, in the dark band DD1 keeps for it (result_pos).
-        var lines = TownEventLines.Of(ev, S.Hamlet.Dd1.Buffs, id => Dd1Text.Get("miscellaneous", id),
-            c => hamlet.CanJoin(c) ? Pretty(c) : null, RegionsOf, q => Dd1Text.Get("miscellaneous", "town_quest_name_" + q) ?? Pretty(q));
+        var lines = EventLines(ev);
         for (int i = 0; i < lines.Count; i++)
             Gui.Text(new Rect(cx - 256, Window.y + 652 - lines.Count * 11 + i * 22, 512, 22), lines[i], 18, Gui.Dd1Name, TextAnchor.MiddleCenter);
         if (Gui.DdButton(new Rect(cx - 110, Window.y + 688, 220, 50), "Continue", true, 26)
@@ -190,6 +188,12 @@ internal sealed partial class HamletUi
             _eventHeard = false;
         }
     }
+
+    internal static string EventTitle(TownEvent ev) => Dd1Text.Get("miscellaneous", "town_event_title_" + ev.Id) ?? Pretty(ev.Id);
+
+    /// <summary>What a town event does for the week, line by line.</summary>
+    internal static List<string> EventLines(TownEvent ev) => TownEventLines.Of(ev, S.Hamlet.Dd1.Buffs, id => Dd1Text.Get("miscellaneous", id),
+        c => S.Hamlet.CanJoin(c) ? Pretty(c) : null, RegionsOf, q => Dd1Text.Get("miscellaneous", "town_quest_name_" + q) ?? Pretty(q));
 
     /// <summary>The campaign's open regions that stand for one of DD1's dungeons ("The Sprawl" for its Ruins).</summary>
     private static string RegionsOf(string dungeon)

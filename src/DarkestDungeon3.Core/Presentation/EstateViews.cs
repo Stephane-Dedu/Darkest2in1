@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DarkestDungeon3.Core.Campaign;
 
 namespace DarkestDungeon3.Core.Presentation;
 
@@ -23,11 +24,13 @@ public static class EstateViews
         ["darkestdungeon"] = (new(new(60, 112, 120), new(140, 82, 960)), new(247.7f, 92.2f, 960)),
         ["cove"] = (new(new(57, 48, 66), new(68, 14, 206)), new(54.8f, 36.1f, 206)),
         ["weald"] = (new(new(2, 16, -8), new(6, 9.5f, 80)), new(37.6f, 22.3f, 92)),
+        // The Hamlet lies behind the eye. From its gate one looks up the road on which the brigands come down, with the city burning above it.
+        [QuestBoard.Town] = (new(new(8, 12, -52), new(-2, 18, 200)), new(-9.5f, 34.6f, 60)),
     };
 
-    private static readonly string[] Order = { "warrens", "crypts", "darkestdungeon", "cove", "weald" };
+    private static readonly string[] Order = { "warrens", "crypts", "darkestdungeon", "cove", "weald", QuestBoard.Town };
 
-    /// <summary>The regions in the order in which an eye turning to the right over the valley meets them.</summary>
+    /// <summary>The places in the order in which an eye turning to the right over the valley meets them.</summary>
     public static IReadOnlyList<string> Round => Order;
 
     /// <summary>The view of a region from close by, or of the whole valley.</summary>

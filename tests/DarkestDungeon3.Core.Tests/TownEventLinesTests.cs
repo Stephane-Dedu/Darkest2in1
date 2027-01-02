@@ -1,3 +1,4 @@
+using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Dd1;
 using Xunit;
@@ -52,5 +53,19 @@ public sealed class TownEventLinesTests
         Assert.False(events.Eligible(cache, estate, Joins));
         Assert.Equal(events.Eligible(busking, estate), events.Eligible(busking, estate, Joins));
         Assert.Equal(events.Eligible(feast, estate), events.Eligible(feast, estate, Joins));
+    }
+
+    [Fact]
+    public void ATorchHangsWhereTheEventCounts()
+    {
+        if (Install == null) return;
+        var events = TownEvents.Load(Install);
+        var buffs = Dd1Buffs.Load(Install);
+        var board = new[] { new QuestOffer { PlotId = "plot_town_invasion_0", Dungeon = QuestBoard.Town }, new QuestOffer { Dungeon = "dd2_city" } };
+        string[] Lit(string id) => CampaignRegions.Places.Concat(CampaignRegions.Primary).Where(zone => TownEventLines.Concerns(events.Get(id), buffs, zone, board)).ToArray();
+        Assert.Equal(new[] { "crypts", "dd2_city" }, Lit("embark_party_buff_crypts_buff"));         // DD1's Ruins, and the Sprawl that stands for them
+        Assert.Equal(new[] { QuestBoard.Town }, Lit("plot_quest_town_invasion_0"));
+        Assert.Empty(Lit("free_abbey"));
+        Assert.False(TownEventLines.Concerns(null, buffs, "crypts", board));
     }
 }

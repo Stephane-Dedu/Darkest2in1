@@ -243,7 +243,8 @@ namespace Run
             if (a.Length > 1) stage.Fly(a[1] == "-" ? null : a[1]);
             if (a.Length > 7) { var to = (float[])Own(eye, "_to"); for (int i = 0; i < 6; i++) to[i] = F(a[2 + i]); }
             eye.Settle(); if (a.Length > 8) ((Camera)Own(stage, "_camera")).fieldOfView = F(a[8]);
-            Stage.Film(2); Stage.Shot(a[0], Reg.Need<STex>((Texture)Own(stage, "_texture")));
+            for (int i = 0; i < 12; i++) { stage.Request(); Stage.Film(1); }      // it rests as long as no page asks for it
+            Stage.Shot(a[0], Reg.Need<STex>((Texture)Own(stage, "_texture")));
         }
 
         static void Rich(int weeks, int regionXp)

@@ -18,7 +18,8 @@ namespace DarkestDungeon3.Ui;
 internal sealed partial class EmbarkUi
 {
     private static readonly Rect MapBackButton = new(548, 122, 280, 54);
-    private static readonly string[] Map3DOrder = { "crypts", "warrens", "weald", "cove", QuestBoard.DarkestDungeon };
+    /// <summary>Where the Hamlet's name hangs: the picture was made before brigands came down on it.</summary>
+    private static readonly Vector2 Map3DTown = new(1130, 790);
 
     private readonly ExpeditionMapCamera _mapCamera = new();
     private float _mapClock = -1;
@@ -45,19 +46,12 @@ internal sealed partial class EmbarkUi
     private void DrawMap3DRegions()
     {
         var layout = ExpeditionMapArt.Map3DLayout;
-        foreach (string location in Map3DOrder)
+        foreach (string location in CampaignRegions.Places)
         {
-            if (!layout.Spots.TryGetValue(location, out var spot)) continue;
-            var anchor = new Vector2(spot.LabelX, spot.LabelY);
-            if (location == QuestBoard.DarkestDungeon)
-            {
-                DrawMap3DLabel(location, anchor, new[] { location }, 60);
-                continue;
-            }
+            bool made = layout.Spots.TryGetValue(location, out var spot);
+            if (!made && location != QuestBoard.Town) continue;
             var areas = CampaignRegions.AtLocation(E, location);
-            if (areas.Count == 0) continue;
-            if (!_mapAreas.TryGetValue(location, out var zone) || !areas.Contains(zone)) _mapAreas[location] = zone = areas[0];
-            DrawMap3DLabel(zone, anchor, areas, 60);
+            if (areas.Count > 0) DrawMap3DLabel(_mapAreas[location], made ? new Vector2(spot.LabelX, spot.LabelY) : Map3DTown, areas, 60);
         }
 
         bool key = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape;
@@ -71,18 +65,16 @@ internal sealed partial class EmbarkUi
 
         // The scenery moves; its hit areas follow the same transform. Controls above keep their clicks.
         var mouse = Event.current.mousePosition;
-        foreach (string location in Map3DOrder)
+        foreach (string location in CampaignRegions.Places)
         {
-            if (!layout.Spots.TryGetValue(location, out var spot)) continue;
-            if (location != QuestBoard.DarkestDungeon && CampaignRegions.AtLocation(E, location).Count == 0) continue;
+            if (!layout.Spots.TryGetValue(location, out var spot) || !OnTheMap(location)) continue;
             var transformed = ExpeditionMapCamera.Transform(spot.Click, _mapCamera.Frame);
             var r = new Rect(transformed.X, transformed.Y, transformed.Width, transformed.Height);
             if (!OverMap(mouse)) continue;
             if (GUI.enabled && r.Contains(mouse)) ExpeditionSkin.Tip(r, "Click to look closer");
             if (!Gui.Hotspot(r)) continue;
-            string zone = location == QuestBoard.DarkestDungeon ? location
-                : _mapAreas.TryGetValue(location, out var shown) ? shown : null;
-            if (zone != null && zone != _focusedZone) FocusArea(zone);
+            string zone = _mapAreas[location];
+            if (zone != _focusedZone) FocusArea(zone);
             _mapCamera.Focus(spot);
         }
     }
@@ -96,12 +88,12 @@ internal sealed partial class EmbarkUi
     {
         const float gap = 8, plateHeight = 46;
         string name = AreaName(zone);
-        bool mountain = zone == QuestBoard.DarkestDungeon;
+        bool region = CampaignRegions.IsRegion(zone);
         bool canSwitch = areas.Count > 1;
         E.ZoneXp.TryGetValue(zone, out int xp);
         int level = S.Campaign.ZoneLevel(xp);
         float nameWidth = ExpeditionSkin.Width(name, 28, heading: true);
-        float plateWidth = nameWidth + 48 + (canSwitch ? 30 : 0) + (mountain ? 0 : 34);
+        float plateWidth = nameWidth + 48 + (canSwitch ? 30 : 0) + (region ? 34 : 0);
         var plate = new Rect(anchor.x - plateWidth / 2, anchor.y - marker - gap - plateHeight, plateWidth, plateHeight);
         ExpeditionSkin.Banner(plate, zone == _focusedZone ? ExpeditionSkin.Brass : ExpeditionSkin.Ivory);
         float x = plate.x + 24;
@@ -117,16 +109,17 @@ internal sealed partial class EmbarkUi
             if (Gui.Hotspot(next)) FocusArea(nextZone);
             x += 30;
         }
-        if (!mountain)
+        if (region)
         {
             var levelRect = new Rect(x, plate.y + 5, 30, plateHeight - 10);
             ExpeditionSkin.Text(levelRect, level.ToString(), 25, ExpeditionSkin.Brass, TextAnchor.MiddleCenter, heading: true);
             ExpeditionSkin.Tip(levelRect, $"Region level {level}\n{xp} experience");
         }
+        DrawEventTorch(new Rect(plate.x - 34, plate.y + 4, 38, 38), zone);
         // Registered after the arrow, so the name cannot take its clicks.
         if (Gui.Hotspot(plate)) FocusArea(zone);
 
-        if (!mountain && !CampaignRegions.Unlocked(E, S.Campaign, zone))
+        if (region && !CampaignRegions.Unlocked(E, S.Campaign, zone))
         {
             var locked = new Rect(anchor.x - 150, anchor.y - 44, 300, 40);
             ExpeditionSkin.Sprite(locked, "ui_labelbg");
@@ -222,7 +215,7 @@ internal sealed partial class EmbarkUi
     private void ZoomToQuest(QuestOffer quest)
     {
         if (quest == null || !Map3DAvailable) return;
-        string location = quest.Dungeon == QuestBoard.DarkestDungeon ? QuestBoard.DarkestDungeon : ZoneBase.Of(quest.Dungeon);
+        string location = CampaignRegions.PlaceOf(quest.Dungeon);
         if (location == null || !ExpeditionMapArt.Map3DLayout.Spots.ContainsKey(location)) return;
         _mapCamera.Focus(ExpeditionMapArt.Map3DLayout.Spots[location]);
     }

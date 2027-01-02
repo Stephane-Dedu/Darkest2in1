@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using DarkestDungeon3.Core.Campaign;
 using DarkestDungeon3.Core.Presentation;
 using Xunit;
 
@@ -80,7 +81,8 @@ public class EstateCameraTests
     [Fact]
     public void EveryRegionHasItsCloseViewAndItsNeighbours()
     {
-        Assert.Equal(PaintedEstate.Locations.OrderBy(l => l), EstateViews.Round.OrderBy(l => l));
+        Assert.Equal(CampaignRegions.Places.OrderBy(l => l), EstateViews.Round.OrderBy(l => l));
+        Assert.Equal(QuestBoard.Town, Assert.Single(EstateViews.Round.Except(PaintedEstate.Locations)));       // the Hamlet lies behind the eye: nothing of it is painted
         foreach (string location in EstateViews.Round)
         {
             Assert.True(EstateViews.Of(location).Look.Z > EstateViews.Of(location).Eye.Z + 10);

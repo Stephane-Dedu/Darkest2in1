@@ -32,7 +32,7 @@ public sealed class QuestOffer
 
     public string Size => Length switch { 1 => "short", 2 => "medium", _ => "long" };
 
-    public string DifficultyName => Difficulty switch { 1 => "Apprentice", 3 => "Veteran", 5 => "Champion", _ => "Level " + Difficulty };
+    public string DifficultyName => Difficulty switch { 1 => "Apprentice", 3 => "Veteran", 5 => "Champion", 6 => "Darkest", _ => "Level " + Difficulty };
 
     public override string ToString() => $"{DifficultyName} {Size} {Type} in {Dungeon}";
 }

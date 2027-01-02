@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Dd1;
+using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Presentation;
 
 namespace DarkestDungeon3.Core.Campaign.Town;
@@ -31,6 +32,15 @@ public static class TownEventLines
         }
         return lines;
     }
+
+    /// <summary>Whether the event makes a difference to an area of the map this week: what it gives holds only there, or its quest leads there. DD1 hangs a torch
+    /// beside the name of such a dungeon.</summary>
+    public static bool Concerns(TownEvent e, Dd1Buffs buffs, string zone, IEnumerable<QuestOffer> board) => e != null && e.Data.Any(d => d.Type switch
+    {
+        "embark_party_buff" => buffs?.Get(d.Str) is { Rule: "in_dungeon" } buff && buff.RuleString == ZoneBase.Of(zone),
+        "plot_quest" => board.Any(q => q.PlotId == d.Str && q.Dungeon == zone),
+        _ => false
+    });
 
     private static string Line(string type, string id, float number, Dd1Buffs buffs, Func<string, string> text,
         Func<string, string> hero, Func<string, string> place, Func<string, string> quest)

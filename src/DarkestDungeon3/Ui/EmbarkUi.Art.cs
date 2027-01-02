@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using DarkestDungeon3.Core.Campaign;
+using DarkestDungeon3.Core.Campaign.Town;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Runtime;
 using UnityEngine;
@@ -18,17 +19,28 @@ internal sealed partial class EmbarkUi
         ["warrens"] = new(610, 450),
         ["weald"] = new(900, 635),
         ["cove"] = new(1180, 470),
-        [QuestBoard.DarkestDungeon] = new(1110, 126)
+        [QuestBoard.DarkestDungeon] = new(1110, 126),
+        [QuestBoard.Town] = new(1200, 690)
     };
 
     private string AreaName(string zone) => _expeditionStyle && zone == QuestBoard.DarkestDungeon
         ? "The Mountain" : S.Zones.ZoneName(zone);
 
+    /// <summary>DD1's torch beside the name of a place this week's event makes a difference to.</summary>
+    private static void DrawEventTorch(Rect r, string zone)
+    {
+        var happens = S.Hamlet.CurrentEvent;
+        if (!TownEventLines.Concerns(happens, S.Hamlet.Dd1.Buffs, zone, E.Quests) || Qs("quest_select_town_event.png") is not { } torch) return;
+        GUI.DrawTexture(r, torch, ScaleMode.ScaleToFit);
+        if (r.Contains(Event.current.mousePosition))
+            ExpeditionSkin.Tip(r, "Town event: " + string.Join("\n", new[] { HamletUi.EventTitle(happens) }.Concat(HamletUi.EventLines(happens))));
+    }
+
     private void DrawPaintedMap(Texture2D background)
     {
         var canvas = new Rect(0, 0, Gui.W, Gui.H);
         GUI.DrawTexture(canvas, background);
-        foreach (string location in CampaignRegions.Legacy)
+        foreach (string location in CampaignRegions.Legacy)        // only these are painted over each other
             if (_mapAreas.TryGetValue(location, out string area) && ExpeditionMapArt.Overlay(area) is { } overlay)
                 GUI.DrawTexture(canvas, overlay);
     }
@@ -159,7 +171,7 @@ internal sealed partial class EmbarkUi
             return behind == 0 ? ("Not yet", "The mountain opens to a trophy: what the master of a region leaves to the champions who kill him.")
                 : ("Another trophy", $"{(behind == 1 ? "One of its five quests is" : behind == 2 ? "Two of its five quests are" : "Three of its five quests are")} behind you. The next waits for the trophy of another region's master.");
         }
-        if (zone != QuestBoard.DarkestDungeon && !CampaignRegions.Unlocked(E, S.Campaign, zone))
+        if (CampaignRegions.IsRegion(zone) && !CampaignRegions.Unlocked(E, S.Campaign, zone))
             return ("The road is closed", $"Word of this place comes after {CampaignRegions.UnlockAfter(S.Campaign, zone)} finished quests. "
                 + $"You have finished {E.QuestsCompleted}.");
         return ("No quests this week", "Nobody has brought word of this place. Look elsewhere, or come back next week.");
