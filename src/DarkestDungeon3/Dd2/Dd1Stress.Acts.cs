@@ -118,7 +118,7 @@ internal static partial class Dd1Stress
         if(RefusesEffect(target,name))return;
         float stress=e.Float("stress"),relief=e.Float("healstress");
         if (stress>0) target.ApplyStressDamage(ResolveStress.Units(stress),false,SourceType.STATUS,Source,performer.ActorGuid);
-        if (relief>0) target.ApplyStressHeal(ResolveStress.Units(relief),SourceType.STATUS);
+        if (relief>0) target.ApplyStressHeal(Dd1TrinketData.Comforted(performer,target,ResolveStress.Units(relief)),SourceType.STATUS);
         if (e.Float("tag")>0) Mark(target);
         foreach (var buffId in e.Values("buff_ids"))
         {

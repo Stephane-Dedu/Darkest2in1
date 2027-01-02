@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -31,27 +32,35 @@ public sealed class Dd1TrinketEffect
         public int Rank, Round;
         /// <summary>DD1's name of the monster's skill it comes from, or null.</summary>
         public string Skill;
+        public bool Camping;
+    }
+
+    /// <summary>Whether a buff's rule holds at such a moment. What nothing here can tell never does, not even turned round.</summary>
+    public static bool Holds(Dd1Buff buff, in Moment now)
+    {
+        bool? holds = buff.Rule switch
+        {
+            "always" => true,
+            "lightbelow" => now.Torch < buff.RuleNumber,
+            "lightabove" => now.Torch > buff.RuleNumber,
+            "hpbelow" => now.Life < buff.RuleNumber,
+            "hpabove" => now.Life > buff.RuleNumber,
+            "at_deaths_door" => now.Life <= 0f,
+            "in_rank" => now.Rank == (int)buff.RuleNumber + 1,
+            "firstroundonly" => now.Round == 1,
+            "skill" => now.Skill == buff.RuleString,
+            "in_camp" => now.Camping,
+            _ => null,
+        };
+        return holds is { } known && known != buff.Unless;
     }
 
     /// <summary>What this adds to the stress a hero gains at such a moment (-1: they feel nothing of it).</summary>
-    public float StressAt(in Moment now)
-    {
-        if (Stress == 0f || Idle) return 0f;
-        bool holds = _buff.Rule switch
-        {
-            "always" => true,
-            "lightbelow" => now.Torch < _buff.RuleNumber,
-            "lightabove" => now.Torch > _buff.RuleNumber,
-            "hpbelow" => now.Life < _buff.RuleNumber,
-            "hpabove" => now.Life > _buff.RuleNumber,
-            "at_deaths_door" => now.Life <= 0f,
-            "in_rank" => now.Rank == (int)_buff.RuleNumber + 1,
-            "firstroundonly" => now.Round == 1,
-            "skill" => now.Skill == _buff.RuleString,
-            _ => _buff.Unless,              // nothing here can tell: it does nothing
-        };
-        return holds != _buff.Unless ? Stress : 0f;
-    }
+    public float StressAt(in Moment now) => Stress == 0f || Idle || !Holds(_buff, now) ? 0f : Stress;
+
+    /// <summary>What these buffs leave of something at such a moment, by DD1's percents (1: all of it, 0: nothing).</summary>
+    public static float Left(IEnumerable<Dd1Buff> buffs, string stat, string sub, Moment now) =>
+        Math.Max(0f, 1f + (buffs?.Where(b => b != null && b.Stat == stat && b.Sub == sub && Holds(b, now)).Sum(b => b.Amount) ?? 0f));
 
     /// <summary>What it changes, and under which circumstances (empty for always). <see cref="Flat"/> is a plain number.</summary>
     public string Label = "", When = "";
@@ -81,7 +90,7 @@ public sealed class Dd1TrinketEffect
         buffs.Select(Adapt).Where(e => e != null && e.Stats != null && e.Condition == null && e.Key == key)
             .Sum(e => e.Amount);
 
-    /// <summary>Whether everything these buffs promise happens in a fight here.</summary>
+    /// <summary>Whether everything these buffs promise happens here.</summary>
     public static bool Whole(IEnumerable<Dd1Buff> buffs) => buffs.All(b => b != null && (IsUpperBound(b) || Adapt(b) is { Idle: false }));
 
     /// <summary>DD1 writes one change of damage as two buffs, for the weakest and the strongest blow.</summary>
@@ -125,6 +134,13 @@ public sealed class Dd1TrinketEffect
                 result.Stats = "sub_stat,resistance_ignore," + resist + "," + number(b.Amount) + ",\n";
                 result.Label = resist.ToUpperInvariant() + " Piercing"; break;
             case ("stress_dmg_received_percent", ""): result.Stress = b.Amount; result.Label = "Stress Received"; break;
+            // These work outside DD2's numbers: food and hunger on the road, comfort there and in a fight (Left).
+            case ("food_consumption_percent", _): result.Label = "Food Eaten"; break;
+            case ("starving_damage_percent", _): result.Label = "Damage from Starving"; break;
+            case ("stress_dmg_received_percent", "hunger"): result.Label = "Stress from Hunger"; break;
+            case ("stress_dmg_received_percent", "camping_eat"): result.Label = "Stress from Camp Meals"; break;
+            case ("stress_heal_percent", _): result.Label = "Stress Healing Given"; break;
+            case ("stress_heal_received_percent", _): result.Label = "Stress Healing Received"; break;
             case ("resolve_check_percent", _):
                 result.Stats = "sub_stat,overstress_chance_modifier,resolute," + number(b.Amount) + ",\n";
                 result.Label = "Virtue Chance"; break;
@@ -175,6 +191,9 @@ public sealed class Dd1TrinketEffect
             // DD1's mark is DD2's Combo. Its kinds of monsters are marked on DD2's enemies too.
             case "actorStatus" when b.RuleString == "tagged":
                 when("vs Combo", "token_amount", "TARGET", "combo", 1, "GREATER_THAN_OR_EQUAL"); break;
+            case "actorStatus" when b.RuleString == "poisoned":
+                when("vs Blighted", "dot_tag_amount", "TARGET", "blight", 1, "GREATER_THAN_OR_EQUAL"); break;
+            case "in_camp" when b.Stat == "stress_heal_received_percent": result.When = " (while camping)"; break;
             case "at_deaths_door": when("Death's Door", "health_percent", "PERFORMER", "", 0, "LESS_THAN_OR_EQUAL"); break;
             case "monsterType" when MonsterKinds.Hunted.Contains(b.RuleString):
                 when("vs " + MonsterKinds.Name(b.RuleString), "tag", "TARGET", MonsterKinds.Tag(b.RuleString), 1, "GREATER_THAN_OR_EQUAL");

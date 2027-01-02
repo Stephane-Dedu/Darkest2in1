@@ -630,14 +630,14 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
   resume, curio/camp/meal/skill, retreat/results/Hamlet/event and trinket equip. No forced wins or
   debug heals.93 focused tests and14,400 map/curio configuration checks pass. Private checkpoint
   only; no normal estate file handoff or successful quest-completion/boss/balance acceptance.
-- [ ] Round250 P1 hidden activation items: native full cart16->20 stacks places wards17-19 outside
+- [x] (repaired in round 251) Round250 P1 hidden activation items: native full cart16->20 stacks places wards17-19 outside
   the16-slot UI. Four emptied visible slots do not recover them. Requires capacity reservation AND
   existing-overflow layout recovery; explicit item key is required to activate quest curios.
-- [ ] Round250 P2 camp model/target mismatch: corridor model positions versus CampX hit regions;
+- [x] (repaired in round 251) Round250 P2 camp model/target mismatch: corridor model positions versus CampX hit regions;
   clicking the Plague Doctor selects the Vestal. Bodies remain standing beside the fire.
-- [ ] Round250 P2 quirk generation: Kingdoms-conditioned quirks leak into EXPEDITION recruitment/
+- [x] (repaired in round 251) Round250 P2 quirk generation: Kingdoms-conditioned quirks leak into EXPEDITION recruitment/
   mapping/curio rewards; mode/effect eligibility and localized presentation need review.
-- [ ] Round250 P2 food cap and curio hover: five immediate foods accepted despite native limit4;
+- [x] (repaired in rounds 251 and 253) Round250 P2 food cap and curio hover: five immediate foods accepted despite native limit4;
   armour hover becomes an opaque pale silhouette. Native captures/repro values retained privately.
 - [ ] Preparation compatibility: DD1 supplies lack native combat-item use; curio/trap DoTs collapse
   to immediate damage. Curio repeats/clusters, DD1/native visual cohesion and cold-load stalls need
@@ -1519,7 +1519,11 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] Hunger as rare as in DD1 and never at the start; a corridor walked again is filled once, not square by square.
 - [?] Gold, gems and trinkets as in DD1 and a little more: a trinket for every quest, more loot in the dark, a purse for every
       fight, DD1's own trinkets beside DD2's.
-- [ ] Trinkets that change food or stress healing: left out of the finds until they work. (Those against a kind of monster act since 28 Dec.)
+- [?] Trinkets that change food, hunger or stress healing (2 Jan): the Ancestor's Bottle and the Hunter's Talon make their wearer eat two rations, the Fasting Seal and the Bloodthirst Ring none; who fasts is not hurt by hunger; the Camper's
+      Helmet, the Commander's Orders, the Drifter's Buckle, the Bright Tambourine and the Ancestor's Scroll change what a comfort is worth, on the road, at the fire and in a fight. They are found like all others now.
+- [?] Trinkets of DD1's rarities that DD2 does not have (2 Jan): the Madman's, the Bone Courtier's and the crow's came home as an item without a name or an effect. They are DD1's own now, and an estate that holds such an empty one gets a real one
+      of that rarity when it is loaded.
+- [?] A story quest's letter names the trinket it pays, as the others do (2 Jan); a champion quest's letter says that any hero joins, but that it is work for resolve 5 and 6.
 - [?] Curios, obstacles and traps as 3D objects made of DD2's own models, each before and after use, lit by the region's lamps
       and all in place when a hall is entered; a thin line of light round what the party can use.
 - [?] Finer ground: dirt (Foetor), sand (Shroud) and forest floor (Tangle) painted anew in 17 places and three camps, twice as

@@ -849,7 +849,22 @@ public sealed class Crawl
     public Func<string, string> HeroDd1Class;
     public Func<string, IEnumerable<Dd1Buff>> EquipmentBuffs;
     public Func<string, bool> HeroAfflicted;
-    private IEnumerable<Dd1Buff> TrinketBuffs(string hero) => EquipmentBuffs?.Invoke(hero)?.Where(b => b?.Rule == "always") ?? Enumerable.Empty<Dd1Buff>();
+
+    /// <summary>What the trinkets of a hero do just now, in this light, at the camp, with the life they have left.</summary>
+    private IEnumerable<Dd1Buff> TrinketBuffs(string hero)
+    {
+        if (EquipmentBuffs?.Invoke(hero) is not { } worn) return Enumerable.Empty<Dd1Buff>();
+        var now = Now(hero);
+        return worn.Where(b => b != null && Dd1TrinketEffect.Holds(b, now));
+    }
+
+    private Dd1TrinketEffect.Moment Now(string hero) => new()
+    {
+        Torch = State.Light, Life = _party.HpFraction(hero), Rank = _party.Alive.TakeWhile(h => h != hero).Count() + 1, Camping = State.Camp != null,
+    };
+
+    /// <summary>What a hero's trinkets leave of something (1: all of it, 0: nothing).</summary>
+    private float Worn(string hero, string stat, string sub = "") => Dd1TrinketEffect.Left(EquipmentBuffs?.Invoke(hero), stat, sub, Now(hero));
 
     /// <summary>DD1's chance: the class's trap stat, +40% for a spotted trap, minus the difficulty's penalty.</summary>
     public float TrapDisarmChance(string heroId, bool scouted)
@@ -900,7 +915,14 @@ public sealed class Crawl
     }
 
     /// <summary>Food for each living hero by meal size. Not enough food means no meal at all.</summary>
-    public int MealCost(Meal meal) => (int)Math.Ceiling(_party.Alive.Count * _rules.Meals[meal].RationsPer);
+    public int MealCost(Meal meal) => meal == Meal.None ? 0
+        : Math.Min(MostFood, Math.Max(1, (int)Math.Ceiling(_party.Alive.Sum(Rations) * _rules.Meals[meal].RationsPer)));
+
+    /// <summary>A stack of food is all a party eats at one sitting.</summary>
+    private const int MostFood = 12;
+
+    /// <summary>What one hero needs: a ration, and what their trinkets make of it (rounded as the Unity port does).</summary>
+    private int Rations(string hero) => (int)Math.Round(Worn(hero, "food_consumption_percent"));
 
     public string DescribeMeal(Meal meal) => _rules.DescribeMeal(meal);
 
@@ -914,8 +936,8 @@ public sealed class Crawl
         {
             if (meal!=Meal.None && (_party as IResolveParty)?.Allows(hero,"block_camping_meal")==false) continue;
             if (heal > 0) _party.Heal(hero, heal);
-            else if (heal < 0) _party.Damage(hero, -heal, "hunger");
-            if (stress != 0) StressDd1(hero, stress, rng, "meal");
+            else if (heal < 0) Starve(hero, -heal, "hunger");
+            if (stress != 0) StressDd1(hero, stress > 0 ? stress * Worn(hero, "stress_dmg_received_percent", "camping_eat") : stress, rng, "meal");
         }
         State.Camp.Ate = true;
         return true;
@@ -1158,6 +1180,7 @@ public sealed class Crawl
     /// </summary>
     private void StressDd1(string hero, float dd1Amount, Rng rng, string cause)
     {
+        if (dd1Amount < 0f) dd1Amount *= Worn(hero, "stress_heal_received_percent");
         float points = (float)Math.Round(dd1Amount,MidpointRounding.AwayFromZero) / CrawlRules.Dd1StressPerDd2Point;
         if (points == 0) return;
         _party.AddStress(hero, points, cause);
@@ -1173,8 +1196,8 @@ public sealed class Crawl
         Emit(CrawlEventType.Hunger, amount: _party.Alive.Count);
     }
 
-    /// <summary>Food for one meal: a ration for every hero still alive.</summary>
-    public int MealForAll => _party.Alive.Count;
+    /// <summary>Food for one meal: what every hero still alive needs.</summary>
+    public int MealForAll => Math.Min(MostFood, Math.Max(1, _party.Alive.Sum(Rations)));
     public bool CanEat => State.Hungry && State.Pack.Count(Supply.Food) >= MealForAll;
     public float MealHeals => _rules.HungerHealFraction;
     public float StarvingHurts => _rules.StarveHpFraction;
@@ -1188,19 +1211,27 @@ public sealed class Crawl
         var alive = _party.Alive;
         if (eat)
         {
-            State.Pack.TryUse(Supply.Food, alive.Count);
+            int food = MealForAll;
+            State.Pack.TryUse(Supply.Food, food);
             foreach (var hero in alive) _party.Heal(hero, _rules.HungerHealFraction);
-            Emit(CrawlEventType.Ate, amount: alive.Count);
+            Emit(CrawlEventType.Ate, amount: food);
             return Flush();
         }
         var rng = NextRng();
         foreach (var hero in alive)
         {
-            _party.Damage(hero, _rules.StarveHpFraction, "starvation");
-            StressDd1(hero, _rules.StarveStressDd1, rng, "starvation");
+            Starve(hero, _rules.StarveHpFraction, "starvation");
+            StressDd1(hero, _rules.StarveStressDd1 * Worn(hero, "stress_dmg_received_percent", "hunger"), rng, "starvation");
         }
         Emit(CrawlEventType.Starving, amount: alive.Count);
         return Flush();
+    }
+
+    /// <summary>Hunger takes this part of a hero's life, unless a trinket keeps it off.</summary>
+    private void Starve(string hero, float fraction, string cause)
+    {
+        fraction *= Worn(hero, "starving_damage_percent");
+        if (fraction > 0f) _party.Damage(hero, fraction, cause);
     }
 
     private void TickTravelEffects()

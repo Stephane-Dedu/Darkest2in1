@@ -14529,3 +14529,12 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - **Memory over three quests in a row** (21 fights, two camps): the mod itself holds 25, 23, 23, 23 MB after a clean-up; nothing grows. The `speed.txt` of the game counted what had not been cleaned up yet (`GC.GetTotalMemory(false)`), which looked like 100 MB more after every
   fight. It now also tells what the first and the last clean-up left (`SpeedReport._keptFirst`, `_keptLast`).
 - The stand-in: `coach=<class>,…` fills the stagecoach (first a newcomer, then recruits of level 1, 2, 3); `Scenes.OfLevel` makes a hero of a level for a scene; the robot's patience begins again after it has quit and come back.
+- **Trinkets that came home empty.** DD2 has no pool for DD1's rarities "madman", "courtier" and "crow" (and none of the DLC's), so a loot table that asks for one stored the bare word as an item. `TrinketRarities` knows all of DD1's now, `TrinketPool.OnlyInDd1`
+  says which of them must come from DD1's own trinkets, and `Hamlet.NameTheNameless` gives a real one to every bare word in an estate that is loaded (store, nest, heroes, what was stolen).
+- **Story quests name their trinket** before the party leaves, as the week's others do (`QuestBoard.NameTrinkets`; the draw hangs on the quest's own `MapSeed`, so it says the same after every load).
+- **DD1's trinkets for food, hunger and comfort.** DD2 has no such stats, so their rules are asked in the moment they matter (`Dd1TrinketEffect.Holds`, `Left`), where the ones for stress received were asked already. DD1's rules, after the Unity port:
+  one hero eats `round(1 + percent)` rations, a party one at least and twelve at most; `starving_damage_percent` and the two kinds of stress (`hunger`, `camping_eat`) belong to who goes hungry; a skill at the fire asks only who is comforted
+  (`stress_heal_received_percent`), a fight the giver too (`stress_heal_percent`). In a fight it sits on `EffectCalculation.GetStressHeal`, which DD2 asks for the blow and for the preview alike, rounded to one of DD1's points.
+  Scouting, traps and surprise now also heed trinkets with a rule (light, place in the line, life); before, only those that always hold.
+- DD1's `actorStatus poisoned` is DD2's `dot_tag_amount … TARGET … blight`. What still has no meaning here is the Abomination's other shape (the Restraining Padlock).
+- The stand-in: `happens=<event>` lets a town event happen with all it brings.

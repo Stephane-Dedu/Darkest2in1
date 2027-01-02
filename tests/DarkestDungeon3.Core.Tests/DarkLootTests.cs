@@ -106,7 +106,7 @@ public class DarkLootTests
             Assert.All(finds, t => Assert.True(t.HeroClasses.Count == 0 || t.HeroClasses.Any(classes.Contains), t.Id));
             Assert.All(finds, t => Assert.All(t.BuffIds.Select(Content.Buffs.Get).Select(Dd1TrinketEffect.Adapt).Where(e => e != null), e => Assert.False(e.Idle)));
         }
-        Assert.DoesNotContain(items.Finds("rare", Content.Buffs.Get, classes), t => t.Id == "fasting_seal");   // nobody eats less here
+        Assert.Contains(items.Finds("rare", Content.Buffs.Get, classes), t => t.Id == "fasting_seal");
         Assert.Contains(items.Finds("common", Content.Buffs.Get, classes), t => t.HeroClasses.Contains("highwayman"));
     }
 

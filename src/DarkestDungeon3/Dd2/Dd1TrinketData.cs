@@ -54,14 +54,31 @@ internal static class Dd1TrinketData
         if (actor?.GetTrinketInventory()?.GetItemIds() is not { } ids) return 1f;
         var works = ids.SelectMany(Effects).Where(e => e.Stress != 0f).ToList();
         if (works.Count == 0) return 1f;
+        var now = Now(actor);
+        return Math.Max(0f, 1f + works.Sum(e => e.StressAt(now)));
+    }
+
+    private static Dd1TrinketEffect.Moment Now(ActorInstance actor)
+    {
         bool fights = Dd2Combat.InFight;
         int place = fights ? actor.GetFrontRank() : Driver.Instance?.Expedition?.Party.IndexOf(FightTalk.HeroOf(actor.ActorGuid)) ?? -1;
-        var now = new Dd1TrinketEffect.Moment
+        return new Dd1TrinketEffect.Moment
         {
             Torch = Driver.Instance?.Expedition?.Light ?? 100f, Life = Dd2Api.HpFraction(actor), Rank = place + 1,
             Round = fights ? Dd1FoeFights.Round : 0, Skill = fights ? Dd1FoeFights.LastSkill : null,
         };
-        return Math.Max(0f, 1f + works.Sum(e => e.StressAt(now)));
+    }
+
+    /// <summary>What arrives of a comfort given in a fight (DD2's points, a tenth of them is one of DD1's): some DD1 trinkets make its giver
+    /// better at it, some the one who takes it.</summary>
+    public static float Comforted(ActorInstance giver, ActorInstance taker, float points) =>
+        (float)Math.Round(points * 10f * Comfort(giver, "stress_heal_percent") * Comfort(taker, "stress_heal_received_percent"), MidpointRounding.AwayFromZero) / 10f;
+
+    private static float Comfort(ActorInstance actor, string stat)
+    {
+        if (actor?.GetTrinketInventory()?.GetItemIds() is not { } ids) return 1f;
+        var buffs = ids.Select(Get).Where(t => t != null).SelectMany(t => t.BuffIds).Select(Session.Current.Content.Buffs.Get).Where(b => b?.Stat == stat).ToList();
+        return buffs.Count == 0 ? 1f : Dd1TrinketEffect.Left(buffs, stat, "", Now(actor));
     }
 }
 
@@ -113,5 +130,16 @@ internal static class Dd1TrinketStress
         if (Dd1Stress.Owns(__instance)) { damage *= k; return; }
         float n = damage * k, whole = (float)Math.Floor(n);
         damage = whole + (Rng.NextDouble() < n - whole ? 1 : 0);
+    }
+}
+
+/// <summary>DD1's trinkets for stress healing, on the skills of DD2.</summary>
+[HarmonyLib.HarmonyPatch(typeof(Assets.Code.Effect.EffectCalculation), nameof(Assets.Code.Effect.EffectCalculation.GetStressHeal))]
+internal static class Dd1TrinketComfort
+{
+    private static void Postfix(ActorInstance performerActor, ActorInstance targetActor, Assets.Code.Effect.EffectInstance effect, ref float __result)
+    {
+        if (__result <= 0f || effect.StressHeal <= 0f || !Dd1Stress.Owns(targetActor)) return;
+        __result += Dd1TrinketData.Comforted(performerActor, targetActor, effect.StressHeal) - effect.StressHeal;
     }
 }
