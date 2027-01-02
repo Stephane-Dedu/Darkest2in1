@@ -141,6 +141,13 @@ internal static class Talk
         Plugin.Log.LogInfo($"[talk] {Turns.Now.Hero}, {Turns.Now.Occasion}: {Turns.Now.Line}");
     }
 
+    /// <summary>The party sees the place. Whoever it is far above says so.</summary>
+    internal static void Arrive(Driver driver)
+    {
+        foreach (string hero in driver.Expedition.Party)
+            if (Dd1Stress.CriesOut(Dd2Api.Actor(driver.Party.Guid(hero)))) Say(hero, "quest_too_hard", patience: 20f);
+    }
+
     private static void Watch(Driver driver, ExpeditionState exp)
     {
         if (HeroTalk.OfTheDark(_light, exp.Light) is { } dark) Someone(dark, HeroTalk.Remark);

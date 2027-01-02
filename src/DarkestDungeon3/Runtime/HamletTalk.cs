@@ -25,10 +25,19 @@ internal static class HamletTalk
     internal static int Letters => Turns.Letters;
     internal static float Shown => Turns.Shown;
 
+    /// <summary>A hero answers what the player has just told them. Whoever speaks is cut short.</summary>
+    internal static void Answer(HeroRecord hero, string occasion)
+    {
+        if (Session.Current?.Lines?.Pick(hero.ClassId, occasion, null, Dice) is not { } line) return;
+        Turns.Clear();
+        Say(hero, occasion, line);
+    }
+
     /// <summary>Once for every picture of the Hamlet.</summary>
     /// <param name="speakers">The heroes on the page: the list's, or on the stagecoach's page its recruits.</param>
     /// <param name="free">Nothing covers them and nobody else is heard.</param>
-    internal static void Tick(IReadOnlyList<HeroRecord> speakers, int week, bool coach, bool free)
+    /// <param name="idle">They speak of themselves too, without being asked.</param>
+    internal static void Tick(IReadOnlyList<HeroRecord> speakers, int week, bool coach, bool free, bool idle = true)
     {
         float now = Time.unscaledTime;
         if (now - _last > 1f || coach != _coach || week != _week)       // the page is new
@@ -39,7 +48,7 @@ internal static class HamletTalk
             (_coach, _week) = (coach, week);
         }
         _last = now;
-        if (now >= _next && free && Turns.Silent) Ask(speakers, now);
+        if (now >= _next && free && idle && Turns.Silent) Ask(speakers, now);
         if (Turns.Tick(Mathf.Min(Time.unscaledDeltaTime, .1f), free)) Dd1Audio.Play("/ui/shared/text_popup");
         if (Turns.Now is not { } speech) return;
         if (!free) Turns.Hurry();

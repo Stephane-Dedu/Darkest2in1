@@ -84,9 +84,9 @@ internal sealed partial class EmbarkUi
             ExpeditionSkin.Text(new Rect(163f, 930f, 326f, 28f), price, 21f, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
     }
 
-    /// <summary>The Darkest Dungeon takes only the seasoned, easy work is beneath them, and to a champion's quest anybody comes along.</summary>
+    /// <summary>Easy work is beneath the experienced. To a champion's quest and up the Mountain anybody comes along.</summary>
     private static string WhoJoins(QuestOffer q) =>
-        Homecoming.MinResolveFor(q.Difficulty) is > 0 and var least ? $"Only heroes of resolve {least} or higher dare go."
+        q.Difficulty >= 6 ? "Any hero will join, but it is work for resolve 6."
         : q.Difficulty >= 5 ? "Any hero will join, but it is work for resolve 5 and 6."
         : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join. The experienced scorn easy work.";
 

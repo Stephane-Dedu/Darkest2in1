@@ -137,7 +137,7 @@ internal sealed partial class Driver : MonoBehaviour
                 return;
             }
             Plugin.Log.LogInfo($"[dd3] first sight of {Expedition.Quest.Dungeon} after {waited:0.00} s");
-            if (_setsOut) Ancestor.Arrive(Expedition.Quest);
+            if (_setsOut) { Ancestor.Arrive(Expedition.Quest); Talk.Arrive(this); }
             _setsOut = false;
             // a save that goes on in the middle of a fight: the player sees where, then it begins
             if (_comingFight is { } saved) _comingFight = (saved.Kind, saved.Heroes, saved.Monsters, Time.unscaledTime);
@@ -451,6 +451,9 @@ internal sealed partial class Driver : MonoBehaviour
             RecoveryFailed("The party could not be restored. Your expedition is saved; try again.");
             return;
         }
+        // DD1's first raid goes on from a save in which its two heroes stand on the Old Road already.
+        if (!resuming && Expedition.Quest.MapName != Core.Dungeon.PlotMap.Opening)
+            foreach (uint guid in guids.Values) Dd1Stress.SetOut(Dd2Api.Actor(guid));
         Party = new Dd2Party(guids, S.Catalog);
         Crawl = new Crawl(Expedition, S.Rules, Party, S.Content);
         Crawl.HeroDd1Class = id => S.Campaign.HeroUpgrades.Dd1Class(S.Save.Estate.Hero(id)?.ClassId);

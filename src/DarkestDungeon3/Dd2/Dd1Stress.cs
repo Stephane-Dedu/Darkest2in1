@@ -67,7 +67,24 @@ internal static partial class Dd1Stress
     }
     internal static float StressModifier(ActorInstance actor) => !Owns(actor) ? 1 : Math.Max(0,1+TraitBuffs(actor)
         .Where(b=>b.Stat=="stress_dmg_received_percent").Sum(b=>b.Amount)
-        +actor.BuffContainer.GetInstances().Sum(b=>Dd1FoeRules.StressTakenBy(b.Definition.Id)));
+        +actor.BuffContainer.GetInstances().Sum(b=>Dd1FoeRules.StressTakenBy(b.Definition.Id)))*(1+Burden(Actors[actor.ActorGuid].Hero));
+
+    private static int? QuestLevel => Driver.Instance?.Expedition?.Quest?.Difficulty;
+    /// <summary>How much more every strain of this expedition weighs on a hero its quest is above.</summary>
+    private static float Burden(HeroRecord hero) => QuestLevel is { } difficulty && Session.Current is { ResolveRules: { } rules } session
+        ? rules.Burden(session.Campaign.LevelOf(hero),difficulty) : 0;
+    /// <summary>The heroes a quest is above are shaken before they have set foot in it.</summary>
+    internal static void SetOut(ActorInstance actor)
+    {
+        if (!Owns(actor) || QuestLevel is not { } difficulty || Session.Current is not { ResolveRules: { } rules } session) return;
+        var hero=Actors[actor.ActorGuid].Hero; float before=actor.Stress, level=session.Campaign.LevelOf(hero), after=rules.SettingOut(before,level,difficulty);
+        if (after<=before) return;
+        Raw(actor,after);
+        Plugin.Log.LogInfo($"[resolve] {hero.Id}: level {level:0.##} on a quest of {difficulty}; stress {ResolveStress.Dd1(before):0.#} to {ResolveStress.Dd1(after):0.#}");
+    }
+    /// <summary>Whether they cry out at the sight of the place.</summary>
+    internal static bool CriesOut(ActorInstance actor) => Owns(actor) && QuestLevel is { } difficulty && Session.Current is { ResolveRules: { } rules } session
+        && difficulty-session.Campaign.LevelOf(Actors[actor.ActorGuid].Hero)>rules.CryOutAbove;
     internal static IEnumerable<Dd1Buff> TraitBuffs(ActorInstance actor)
     {
         var session=Session.Current;
@@ -85,7 +102,7 @@ internal static partial class Dd1Stress
         {
             string before=binding.State.TraitId;
             var result=rules.Check(binding.State,actor.Stress,actor.GetIsStatusActive(ActorStatusType.DEATHS_DOOR),
-                binding.Hero.ClassId,binding.Hero.ResolveLevel,Driver.Instance?.Expedition?.Quest?.Difficulty ?? binding.Hero.ResolveLevel,
+                binding.Hero.ClassId,Session.Current.Campaign.LevelOf(binding.Hero),QuestLevel ?? binding.Hero.ResolveLevel,
                 actor.GetClampedStatValue(ActorStatType.OVERSTRESS_CHANCE_MODIFIER,"resolute")-actor.GetClampedStatValue(ActorStatType.OVERSTRESS_CHANCE_MODIFIER,"meltdown"),
                 binding.State.TraitId==null && ResolveStress.Reached(actor.Stress,ResolveStress.Break) ? NextRng() : new Rng(0));
             float previous=actor.Stress;

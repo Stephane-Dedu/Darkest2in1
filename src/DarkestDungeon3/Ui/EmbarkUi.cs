@@ -164,8 +164,9 @@ internal sealed partial class EmbarkUi
         string why = Embark.WhyCantEmbark(E, _quest, heroes, S.Hamlet.AnyResolveCanEmbark);
         if (why == null && !Embark.PackFits(S.Campaign, _quest, heroes, _cart, S.Provisioner, S.Content.Items))
             why = "Make room for the quest items and starting supplies.";
-        ExpeditionSkin.Text(OnwardWhy, why ?? "The party is ready to provision.", 22,
-            why == null ? ExpeditionSkin.Ivory : ExpeditionSkin.Muted, TextAnchor.MiddleCenter);
+        string shaken = why == null ? Embark.Shaken(S.Campaign, _quest, heroes) : null;
+        ExpeditionSkin.TextFit(OnwardWhy, why ?? shaken ?? "The party is ready to provision.", 22,
+            why != null ? ExpeditionSkin.Muted : shaken != null ? ExpeditionSkin.Red : ExpeditionSkin.Ivory, TextAnchor.MiddleCenter);
         if (_expeditionStyle ? ExpeditionButton(Onward, "Provision", why == null, 38)
             : Gui.DdButton(Onward, why ?? "Provision", why == null, why == null ? 40 : 18))
         {
@@ -175,6 +176,10 @@ internal sealed partial class EmbarkUi
             if (doubt == null) Provision();
             else AskBox.Ask(doubt, S.Lore?.Text("town_quest_select_confirm_yes") ?? "Still Embark", S.Lore?.Text("town_quest_select_confirm_no") ?? "Cancel Embark", Provision);
         }
+        if (Event.current.type != EventType.Repaint) return;
+        var seen = RosterColumn.Seen(E);
+        HamletTalk.Tick(seen, E.Week, coach: false, free: _sheetHeroId == null && !UiRoot.ModalOpen, idle: false);
+        HamletUi.DrawBalloon(seen);
     }
 
     private void Provision()
@@ -199,8 +204,14 @@ internal sealed partial class EmbarkUi
         }
         if (drag.FromSlot >= 0 || Refuses(h)) return;
         _party.Drop(h.Id, rank);
+        Joins(h);
+    }
+
+    private void Joins(HeroRecord h)
+    {
         _error = null;
         Dd1Audio.Play("/ui/town/character_add");
+        if (_quest != null && _quest.Difficulty >= S.Campaign.LevelOf(h) + Homecoming.Protests) HamletTalk.Answer(h, "quest_too_hard");
     }
 
     /// <summary>A hero who can't come says why, and is heard to refuse.</summary>
@@ -210,6 +221,7 @@ internal sealed partial class EmbarkUi
         if (free && (_quest == null || Homecoming.WillEmbark(h, _quest, S.Hamlet.AnyResolveCanEmbark))) return false;
         _error = free ? $"{h.Name} refuses this quest." : h.MissingWeeks > 0 ? $"{h.Name} is missing." : $"{h.Name} is busy this week.";
         Dd1Audio.Play("/ui/town/character_show_restriction");
+        if (free) HamletTalk.Answer(h, "quest_too_easy");
         return true;
     }
 
@@ -225,8 +237,7 @@ internal sealed partial class EmbarkUi
         if (Leave(h.Id) || Refuses(h)) return;
         if (_party.Count >= ExpeditionFormation.Places) { Dd1Audio.Play("/ui/town/character_add_full"); return; }
         _party.Add(h.Id);
-        _error = null;
-        Dd1Audio.Play("/ui/town/character_add");
+        Joins(h);
     }
 
     private List<HeroRecord> Heroes() => _party.Heroes.Select(E.Hero).Where(h => h != null).ToList();

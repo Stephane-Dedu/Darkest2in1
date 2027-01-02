@@ -17,6 +17,12 @@ internal sealed partial class HamletUi
         bool free = (coach || _panel == Panel.Town) && !eventOpen && !UiRoot.ModalOpen && !HeroSheet.RealmOpen && !_regionsOpen && !_exchangeOpen
             && !_recruitSheet && !Drag.Active && !Ancestor.Speaking;
         HamletTalk.Tick(speakers, E.Week, coach, free);
+        DrawBalloon(speakers, coach);
+    }
+
+    /// <summary>The balloon of whoever speaks, beside them in their list.</summary>
+    internal static void DrawBalloon(IReadOnlyList<HeroRecord> speakers, bool coach = false)
+    {
         if (HamletTalk.Now is not { } speech) return;
         int row = -1;
         for (int i = 0; i < speakers.Count && row < 0; i++)

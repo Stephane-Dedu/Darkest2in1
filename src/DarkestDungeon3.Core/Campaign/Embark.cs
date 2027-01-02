@@ -151,6 +151,17 @@ public static class Embark
         return worn < minShare * 2 * party.Count;
     }
 
+    /// <summary>What the player should know of heroes the quest is above, or null: DD1 lets them go, and makes them pay for it in stress.</summary>
+    public static string Shaken(Dd1Campaign dd1, QuestOffer quest, IReadOnlyList<HeroRecord> party)
+    {
+        if (quest == null || party == null) return null;
+        var names = party.Where(h => dd1.LevelOf(h) < quest.Difficulty).Select(h => h.Name).ToList();
+        if (names.Count == 0) return null;
+        string who = names.Count == 1 ? names[0] : names.Count == party.Count && names.Count > 2 ? "all of them"
+            : string.Join(", ", names.Take(names.Count - 1)) + " and " + names.Last();
+        return $"Above the level of {who}: they set out with stress and take more of it.";
+    }
+
     public static string WhyCantEmbark(Estate estate, QuestOffer quest, IReadOnlyList<HeroRecord> party, bool anyResolve = false)
     {
         if (quest == null) return "Choose a quest.";
@@ -164,7 +175,6 @@ public static class Embark
             if (!h.IsAvailable) return $"{h.Name} is not available.";
             if (anyResolve) continue;
             if (h.ResolveLevel > Homecoming.MaxResolveFor(quest.Difficulty)) return $"{h.Name} refuses: too experienced for this quest.";
-            if (h.ResolveLevel < Homecoming.MinResolveFor(quest.Difficulty)) return $"{h.Name} is not ready for the Darkest Dungeon.";
         }
         return null;
     }

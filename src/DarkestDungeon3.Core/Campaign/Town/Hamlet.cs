@@ -106,7 +106,7 @@ public sealed class Hamlet
             ClassId = classId,
             Name = Catalog.RandomName(classId, rng),
             ResolveLevel = level,
-            ResolveXp = level > 0 ? Dd1.ZoneLevelThresholds[Math.Min(level, Dd1.ZoneLevelThresholds.Count - 1)] : 0,
+            ResolveXp = Dd1.HeroResolveThresholds[Math.Min(level, Dd1.HeroResolveThresholds.Count - 1)],
             WeekRecruited = Estate.Week,
             WeaponRank = RankAt(classId, Weapon, level),
             ArmorRank = RankAt(classId, Armour, level),

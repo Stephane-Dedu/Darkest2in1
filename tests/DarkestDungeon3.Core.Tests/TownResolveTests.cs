@@ -103,4 +103,15 @@ public class TownResolveTests
         Assert.Equal(8 + report.Heroes.Single().XpGained, loaded.Roster[0].ResolveXp);
         Assert.Equal(Dd1.HeroResolveLevel(loaded.Roster[0].ResolveXp), loaded.Roster[0].ResolveLevel);
     }
+
+    /// <summary>Recruits with experience came with the regions' measure of it until January 2027: 10 points for the third level, which begins at 14.</summary>
+    [Fact]
+    public void ARecruitOfOldIsNotBehindTheirLevel()
+    {
+        var estate = EventEstate();
+        estate.Roster.Add(new HeroRecord { Id = "old", ClassId = "highwayman", ResolveLevel = 3, ResolveXp = 10 });
+        var quest = new QuestOffer { Id = "q", Dungeon = "dd2_city", Type = "explore", Length = 1, Difficulty = 3 };
+        var gained = Homecoming.Report(estate, Dd1, new ExpeditionState { Quest = quest, QuestComplete = true }, new[] { new HeroOutcome { HeroId = "old" } }).Heroes.Single().XpGained;
+        Assert.Equal((3, Dd1.HeroResolveThresholds[3] + gained), (estate.Roster[0].ResolveLevel, estate.Roster[0].ResolveXp));
+    }
 }

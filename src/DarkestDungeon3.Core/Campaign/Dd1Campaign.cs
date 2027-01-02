@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -135,6 +136,16 @@ public sealed class Dd1Campaign
         for (int i = 0; i < HeroResolveThresholds.Count; i++)
             if (xp >= HeroResolveThresholds[i]) level = i;
         return level;
+    }
+
+    /// <summary>A hero's level and the way they have gone to the next one: 2.5 is half way from the second to the third. This is what DD1 holds a quest's
+    /// difficulty against.</summary>
+    public float LevelOf(HeroRecord hero)
+    {
+        int level = Math.Max(0, Math.Min(HeroResolveThresholds.Count - 1, hero.ResolveLevel));
+        if (level + 1 >= HeroResolveThresholds.Count) return level;
+        float from = HeroResolveThresholds[level], to = HeroResolveThresholds[level + 1];
+        return to <= from ? level : level + Math.Max(0f, Math.Min(1f, (hero.ResolveXp - from) / (to - from)));
     }
 
     /// <summary>DD1 zone level from XP (0..thresholds-1).</summary>

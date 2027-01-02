@@ -378,7 +378,9 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 - [?] Quests per zone from `campaign/quest/quest.generation.json` tables, lengths, difficulties, rewards.
 - [?] Every quest goal finishable (gather / activate / cleanse / explore / kill boss) — EveryDd1QuestCanBeFinished test; check in game.
 - [?] Boss plot quests at zone levels 2/4/6; the Darkest Dungeon chain from level 6.
-- [?] Resolve bands refuse quests (MaxResolveFor), DD needs resolve 5.
+- [?] Resolve bands refuse quests (MaxResolveFor), with DD1's words in a balloon beside the list. Nobody is too green for one, the Darkest Dungeon included (2 Jan 2027; before, it asked for resolve 5): who goes above their level sets out with
+  20 stress for the first level and 10 for each more, takes a quarter more of every strain for each level and breaks sooner; the way to the next level counts (`Dd1Campaign.LevelOf`). They say so when they join (two levels), cry out at the gate (more than two), and the quest page tells
+  the player. Newcomers of resolve 0 set out on apprentice quests with 20 stress, as in DD1. Seen in the stand-in.
 
 ## Provisioning
 - [?] Provisioner stock and prices by quest length (`campaign/provision/provision.json`), class-specific free items, drag to buy.
@@ -467,7 +469,12 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 ## Town events
 - [?] Weekly town events (`campaign/town_events`): crier page with DD1's own lines on what the event does (`town_event_info_*`), effects on buildings/prices/recruits; a closed service is boarded up; events for classes DD2 lacks are not rolled (2026-12-26, tested on all 45 events).
 - [?] Returning-dead event: DD1 dead_recruit ("From Beyond", week ≥ 15, ≥ 3 dead, base.town_events.events.json): 3 fallen heroes wait at the stagecoach, only ONE can be hired back. Was: never rolled. Now rolled; the fallen are offered with their level and quirks, labelled "From Beyond" in red, and hiring one leaves the others in the graveyard (HamletTests.FromBeyondOffersThreeFallenHeroesAndOnlyOneReturns). In game: needs a week-15+ estate with 3 dead; check the stagecoach rows and that the hired hero leaves the graveyard.
-- [?] Plot-quest events: plot_quest_crow_trinket now rolls (TownEvents supports `plot_quest`) and Hamlet.StartTownEvent puts plot_crow_trinket on the board (QuestBoard.PlotOffer: weald, difficulty 5, crow_map1, boss crow_C, no retreat, a crow-rarity trinket); its single-room lair is the boss room (PlotMap: a kill_boss map naming no final room); the crow fights DD2's champion carrion battle (zones.json weald bosses crow → config:carrion_my_wayward_son_c), like every DD1 boss keeps a DD2 battle. HamletTests.TheCrowsEventPutsItsQuestOnTheBoard, ZoneEncounterTests.EveryDd1BossHasADd2Fight. Left out: plot_quest_town_invasion_0 (no `town` zone: TownEvents drops events whose quest can't be played), trinket_retention_add_from_storage ([user] retention question). Not checked in game.
+- [?] Plot-quest events: plot_quest_crow_trinket now rolls (TownEvents supports `plot_quest`) and Hamlet.StartTownEvent puts plot_crow_trinket on the board (QuestBoard.PlotOffer: weald, difficulty 5, crow_map1, boss crow_C, no retreat, a crow-rarity trinket); its single-room lair is the boss room (PlotMap: a kill_boss map naming no final room); the crow fights DD2's champion carrion battle (zones.json weald bosses crow → config:carrion_my_wayward_son_c), like every DD1 boss keeps a DD2 battle. HamletTests.TheCrowsEventPutsItsQuestOnTheBoard, ZoneEncounterTests.EveryDd1BossHasADd2Fight. The brigands' attack: see below. Left out: trinket_retention_add_from_storage ([user] retention question). Not checked in game.
+- [?] "Wolves at the Door", DD1's attack of the brigands on the Hamlet (2 Jan 2027): from week 40, with four heroes of resolve 5, the event puts a quest of the highest difficulty on the board for that week only, on DD1's own map (`town_invasion_0`), in the burning streets of the Sprawl.
+  If nobody goes, three upgrades of the Hamlet burn (which three is our reading: chance, never one that another needs) and the caretaker's log names them; a party that comes back beaten has kept the brigands busy, and nothing burns. Won: Vvulf's tassel, 16 resolve XP. The place stands on the quest map only while the letter is on the board.
+  Brigand Vvulf (160 life, two deeds a round) takes aim while his powder keg lives and blows it up at the end of the round; without one he calls another; the keg strikes back at every blow (DD2's own riposte). Rules tested, the map and the letter seen in the stand-in; the fight on the bench and in the game still to be seen.
+- [?] DD1's torch hangs beside the name of every area on the quest map that this week's event makes a difference to; its tip says how (2 Jan 2027). Seen in the stand-in.
+- [?] Experienced recruits stand at the beginning of their level (2 Jan 2027): they came with the regions' measure of experience (10 points for the third level, which begins at 14) and had further to go than others. Whoever was hired before is put right at the next homecoming.
 - [user] Arena events and the Butcher's Circus (`arena.town_events.events.json`) are DLC content: goes with the DLC question.
 
 ## New game (user request: "same introduction / cinematics / characters as in DD1")
@@ -480,7 +487,7 @@ Built 2026-10-03 (loop round 0) from DD1's data (`shared/rules.json`, `campaign/
 
 ## Plot quests & the Darkest Dungeon
 - [?] Boss quests per zone; DD1 bosses → DD2 boss configs (zones.json).
-- [?] Darkest Dungeon quest chain (`campaign/quest/plot`), DD art per quest folder, resolve 5 gate.
+- [?] Darkest Dungeon quest chain (`campaign/quest/plot`), DD art per quest folder; anybody may go (see "Resolve bands").
 - [?] The Darkest Dungeon's four quests in places of their own (28 Dec, begun): each part its own scenery region (`darkestdungeon_1` to `_4`), air and ambience; the first part's seven places, gate and
   signpost and camp from DD2's black church on the Mountain, with DD1's groups and the Shuffling Horror on DD2's bodies. The second part (29 Dec): the church in ruins, the three
   iron crowns that burn, the templars' eye and the Talismans of the Flame. The third (29 Dec): the inside of something alive, the
@@ -1418,7 +1425,7 @@ Built for the Highwayman first (MODLOG "The Highwayman's pilot"). He likes it (3
 - [?] The Collector killed three of four beginners in the morning: bosses, Collector and Shambler have a strength of their own for each level of quest now
   (`strength` in `data/zones.json`), measured in whole fights by DD2's rules. DD2's lair bosses could hardly be won by a region's first party.
 - [?] Sir Vilhelm costs a quarter of what he did: a lighter edition of his file (21,643 triangles drawn instead of 131,892), the same to look at. Waits for the owner's eye on the picture.
-- [ ] Frames of 145 to 576 ms inside the camera that draws the place behind a fight, one to three in a fight: cause unknown, the next log splits them up.
+- [?] Frames of 145 to 576 ms inside the camera that draws the place behind a fight: DD2 threw its pictures away and made them anew for every camera of another size; ours have their own now (`CameraSets`, 2 Jan 2027). To be read in `speed.txt`.
 - [?] A click in town and a step on the road no longer wait for the disk: the campaign goes there on a thread of its own, and the game waits only where the answer matters
   (a new estate, setting out, the checkpoint before a fight). DD1's words are read before the first page needs them.
 

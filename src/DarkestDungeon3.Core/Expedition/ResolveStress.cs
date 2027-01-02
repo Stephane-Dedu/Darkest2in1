@@ -64,6 +64,10 @@ public sealed class ResolveStress
     public int AfflictionWeight = 4, VirtueWeight = 4;
     public int[] HistoryIncrement = {0,2,3,4};
     public float[] DifficultyModifiers = {0,.05f,.10f,.15f,.20f,.25f,.33f};
+    /// <summary>What DD1 does to heroes a quest is above, for each level of it: stress before they have set foot in it, and a share on top of all that follows.</summary>
+    public float[] StressOnSettingOut = {0,20,30,40,50,60,70}, StressShare = {0,.25f,.5f,.75f,1,1.25f,1.5f};
+    /// <summary>More than this many levels above them, and they cry out when they see the place.</summary>
+    public float CryOutAbove = 2;
     public IReadOnlyList<ResolveTrait> Traits => _traits;
     private readonly List<ResolveTrait> _traits = new();
     public ResolveTrait Get(string id) => _traits.FirstOrDefault(t => t.Id == id);
@@ -88,6 +92,9 @@ public sealed class ResolveStress
             result.VirtueWeight = (int?)rules["base_virtue_history_WF"] ?? 4;
             result.HistoryIncrement = rules["affliction_history_increment"]?.Select(t => (int)t).ToArray() ?? result.HistoryIncrement;
             result.DifficultyModifiers = rules["effectiveDifficultyAfflictionOnsetModifiers"]?.Select(t => (float)t).ToArray() ?? result.DifficultyModifiers;
+            result.StressOnSettingOut = rules["effectiveDifficultyDungeonStartingStress"]?.Select(t => (float)t).ToArray() ?? result.StressOnSettingOut;
+            result.StressShare = rules["effectiveDifficultyStressDmgModifiers"]?.Select(t => (float)t).ToArray() ?? result.StressShare;
+            result.CryOutAbove = (float?)rules["effectiveDifficultyBarkStress"] ?? result.CryOutAbove;
         }
         foreach (var t in document["traits"] ?? new JArray())
         {
@@ -112,14 +119,29 @@ public sealed class ResolveStress
         Classes = a["valid_hero_class_ids"]?.Select(c => (string)c).ToList() ?? new()
     };
 
-    public float Chance(int resolveLevel, int difficulty, float virtueBonus)
+    /// <summary>A table's value for so many levels that a quest is above a hero. Between two levels DD1 takes what lies between.</summary>
+    private static float At(float[] table, float above)
     {
-        int delta = Math.Max(0,Math.Min(DifficultyModifiers.Length-1,difficulty-resolveLevel));
-        return Math.Max(MinAffliction,Math.Min(MaxAffliction,AfflictionChance-virtueBonus+DifficultyModifiers[delta]));
+        if (table.Length == 0) return 0;
+        above = Math.Max(0,Math.Min(table.Length-1,above));
+        int whole = (int)above;
+        return whole+1 < table.Length ? table[whole]+(table[whole+1]-table[whole])*(above-whole) : table[whole];
     }
 
+    /// <summary>The stress a hero sets out with (native units): more the further the quest is above them, but it breaks nobody at the door.</summary>
+    /// <param name="level">As <see cref="Campaign.Dd1Campaign.LevelOf"/> counts it.</param>
+    public float SettingOut(float stress, float level, int difficulty) =>
+        Math.Max(stress,Math.Min(Break,stress+Units(At(StressOnSettingOut,difficulty-level))));
+
+    /// <summary>How much more every strain of such a quest weighs on them: .25 for a level.</summary>
+    public float Burden(float level, int difficulty) => At(StressShare,difficulty-level);
+
+    /// <param name="level">As <see cref="Campaign.Dd1Campaign.LevelOf"/> counts it.</param>
+    public float Chance(float level, int difficulty, float virtueBonus) =>
+        Math.Max(MinAffliction,Math.Min(MaxAffliction,AfflictionChance-virtueBonus+At(DifficultyModifiers,difficulty-level)));
+
     public ResolveResult Check(ResolveState state, float stress, bool atDeathsDoor, string classId,
-        int resolveLevel, int difficulty, float virtueBonus, Rng rng, float heartReliefBonus = 0)
+        float level, int difficulty, float virtueBonus, Rng rng, float heartReliefBonus = 0)
     {
         if (state == null || float.IsNaN(stress) || float.IsInfinity(stress)) throw new ArgumentException("Invalid resolve state");
         stress = Math.Max(0,Math.Min(Maximum,stress));
@@ -131,7 +153,7 @@ public sealed class ResolveStress
             // The hit that first crosses 100 is capped there, including oversized stress events.
             if (classId == "flagellant")
             { state.TraitId="toxic"; state.ToxicLevel=1; return new ResolveResult(Break,ResolveEvent.Toxic); }
-            bool virtue = !rng.Chance(Chance(resolveLevel,difficulty,virtueBonus));
+            bool virtue = !rng.Chance(Chance(level,difficulty,virtueBonus));
             var candidates = _traits.Where(t => t.Generated && t.Virtuous == virtue && (t.Classes.Count==0 || t.Classes.Contains(classId))).ToList();
             if (candidates.Count == 0) throw new InvalidOperationException("DD1 resolve trait pool is empty");
             float Weight(ResolveTrait t)

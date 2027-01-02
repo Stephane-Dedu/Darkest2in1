@@ -83,8 +83,16 @@ public class QuestGoalTests
         estate.CompletedPlotQuests.Add("plot_darkest_dungeon_1");
         dd = QuestBoard.Generate(estate, Dd1).Where(q => q.Dungeon == QuestBoard.DarkestDungeon).ToList();
         Assert.Equal("plot_darkest_dungeon_2", Assert.Single(dd).PlotId);
-        Assert.False(Homecoming.WillEmbark(new HeroRecord { ResolveLevel = 4 }, dd[0]));
-        Assert.True(Homecoming.WillEmbark(new HeroRecord { ResolveLevel = 5 }, dd[0]));
+        // DD1 keeps nobody from it, and says what becomes of them.
+        Assert.All(Enumerable.Range(0, 7), level => Assert.True(Homecoming.WillEmbark(new HeroRecord { ResolveLevel = level }, dd[0])));
+        var four = new[] { ("Dismas", 6), ("Junia", 5), ("Reynauld", 4) }.Select(h => new HeroRecord { Id = h.Item1, Name = h.Item1, ResolveLevel = h.Item2 }).ToList();
+        estate.Roster.AddRange(four);
+        Assert.Null(Embark.WhyCantEmbark(estate, dd[0], four));
+        Assert.Equal("Above the level of Junia and Reynauld: they set out with stress and take more of it.", Embark.Shaken(Dd1, dd[0], four));
+        Assert.Equal("Above the level of Junia: they set out with stress and take more of it.", Embark.Shaken(Dd1, dd[0], four.Take(2).ToList()));
+        Assert.Null(Embark.Shaken(Dd1, dd[0], four.Take(1).ToList()));
+        four[0].ResolveLevel = 1;
+        Assert.Equal("Above the level of all of them: they set out with stress and take more of it.", Embark.Shaken(Dd1, dd[0], four));
     }
 
     [Fact]

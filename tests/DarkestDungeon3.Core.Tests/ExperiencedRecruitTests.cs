@@ -45,6 +45,7 @@ public class ExperiencedRecruitTests
         var hero = Arrival(h, level);
         h.Estate.Recruits.Add(hero);
         Assert.Equal((level, steel, steel), (hero.ResolveLevel, hero.WeaponRank, hero.ArmorRank));
+        Assert.Equal((Dd1.HeroResolveThresholds[level], (float)level), (hero.ResolveXp, Dd1.LevelOf(hero)));    // they stand at the beginning of their level
         Assert.Equal(camping, hero.CampingSkills.Distinct().Count());
         Assert.InRange(hero.Quirks.Count(Catalog.IsPositive), 1, quirks);      // the fake catalogue draws the same one twice now and then
         Assert.InRange(hero.Quirks.Count(q => !Catalog.IsPositive(q)), 1, quirks);

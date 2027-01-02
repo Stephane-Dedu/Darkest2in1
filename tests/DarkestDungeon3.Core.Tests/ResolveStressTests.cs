@@ -111,4 +111,20 @@ public class ResolveStressTests
         old.Estate.Roster[0].Stress=.2f;
         Assert.Equal(2,ResolveStress.Dd1(DarkestDungeon3.Core.Campaign.SaveFile.FromJson(old.ToJson()).Estate.Roster[0].Stress));
     }
+    [Fact] public void AQuestAboveAHeroFrightensThemAsDd1Counts()
+    {
+        var dd1=DarkestDungeon3.Core.Campaign.Dd1Campaign.Load(Dd1TestInstall.Find());var rules=ResolveStress.Load(dd1.Install,dd1.Rules);
+        float Level(int level,int xp)=>dd1.LevelOf(new Core.Campaign.HeroRecord {ResolveLevel=level,ResolveXp=xp});
+        // The way to the next level counts: 8 is the second level, 14 the third.
+        Assert.Equal(2f,Level(2,8));Assert.Equal(2.5f,Level(2,11));Assert.Equal(6f,Level(6,90));Assert.Equal(0f,Level(0,0));
+        Assert.Equal(3f,Level(3,0));Assert.Equal(2f,Level(1,99));         // a save that disagrees with itself stays within the level
+        // 20 for the first level, 10 for each that follows, and nothing in between is lost. Ten points are one of DD2's.
+        Assert.Equal(2f,rules.SettingOut(0,0,1),4);Assert.Equal(1f,rules.SettingOut(0,2.5f,3),4);Assert.Equal(6f,rules.SettingOut(1,1,5),4);Assert.Equal(7f,rules.SettingOut(0,0,6),4);
+        Assert.Equal(3f,rules.SettingOut(3,3,3),4);Assert.Equal(3f,rules.SettingOut(3,6,1),4);
+        // It breaks nobody at the door, and who comes broken stays so.
+        Assert.Equal(10f,rules.SettingOut(9,1,5),4);Assert.Equal(12f,rules.SettingOut(12,1,5),4);
+        // Everything they go through weighs a quarter more for each level, and they break sooner for good.
+        Assert.Equal(.25f,rules.Burden(0,1),4);Assert.Equal(.125f,rules.Burden(2.5f,3),4);Assert.Equal(1.5f,rules.Burden(0,9),4);Assert.Equal(0f,rules.Burden(4,3),4);
+        Assert.Equal(.775f,rules.Chance(2.5f,3,0),4);Assert.Equal(2f,rules.CryOutAbove);
+    }
 }

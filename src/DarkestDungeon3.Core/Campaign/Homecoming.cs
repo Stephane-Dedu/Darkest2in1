@@ -26,12 +26,13 @@ public static class Homecoming
     /// <summary>DD1 heroes above a difficulty's resolve band refuse that quest.</summary>
     public static int MaxResolveFor(int difficulty) => difficulty switch { 1 => 2, 3 => 4, _ => 6 };
 
-    /// <summary>The Darkest Dungeon (difficulty 6) only admits seasoned heroes.</summary>
-    public static int MinResolveFor(int difficulty) => difficulty >= 6 ? 5 : 0;
-
     /// <param name="anyResolve">A town event lifted the resolve limits this week.</param>
     public static bool WillEmbark(HeroRecord hero, QuestOffer quest, bool anyResolve = false) =>
-        hero.IsAvailable && (anyResolve || (hero.ResolveLevel <= MaxResolveFor(quest.Difficulty) && hero.ResolveLevel >= MinResolveFor(quest.Difficulty)));
+        hero.IsAvailable && (anyResolve || hero.ResolveLevel <= MaxResolveFor(quest.Difficulty));
+
+    /// <summary>A hero whom a quest is two levels above or more says so when they are told to come along. They come all the same, and it costs them
+    /// (<see cref="ResolveStress.SettingOut"/>).</summary>
+    public const float Protests = 2f;
 
     /// <summary>Resolve XP for a finished quest: 2 / 4 / 6 by length (DD1's values; not in its data files).</summary>
     public static int ResolveXp(QuestOffer quest) => quest.ResolveXp > 0 ? quest.ResolveXp : 2 * Math.Max(1, quest.Length);
@@ -237,7 +238,8 @@ public static class Homecoming
                     ? buffs.Select(b => dd1.Buffs?.Get(b)).Where(b => b?.Stat == "resolve_xp_bonus_percent").Sum(b => b.Amount) : 0f;
                 bonus += equipmentBuffs?.Invoke(hero.Id)?.Where(b => b?.Stat == "resolve_xp_bonus_percent" && b.Rule == "always").Sum(b => b.Amount) ?? 0f;
                 result.XpGained = (int)Math.Round(ResolveXp(quest) * (1f + bonus));
-                hero.ResolveXp += result.XpGained;
+                // Recruits who came with experience had less of it than their level stands for until 2 January 2027.
+                hero.ResolveXp = Math.Max(hero.ResolveXp, dd1.HeroResolveThresholds[Math.Max(0, Math.Min(dd1.HeroResolveThresholds.Count - 1, hero.ResolveLevel))]) + result.XpGained;
                 if (buffs != null)
                     hero.PendingBuffs.RemoveAll(b => buffs.Contains(b) && dd1.Buffs?.Get(b)?.DurationType == "quest_complete");
                 int before = hero.ResolveLevel;
