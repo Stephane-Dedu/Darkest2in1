@@ -32,6 +32,12 @@ public static class TrinketPool
         ["collector"] = "trinket_collector_",
     };
 
+    /// <summary>DD1 rarities that belong to one owner there and are unknown in DD2, and what comes closest when none of DD1's own is left.</summary>
+    private static readonly Dictionary<string, string> Dd1Owners = new() { ["crow"] = "very_rare", ["courtier"] = "rare", ["madman"] = "rare" };
+
+    /// <summary>Whether only DD1 has trinkets of this rarity: then DD2's do not take turns with them.</summary>
+    public static bool OnlyInDd1(string rarity) => rarity != null && Dd1Owners.ContainsKey(rarity);
+
     /// <summary>The lair bosses' trinkets are called trinket_&lt;region&gt;_boss_&lt;name&gt;.</summary>
     private const string LairBoss = "_boss_";
 
@@ -49,6 +55,7 @@ public static class TrinketPool
             if (his.Count > 0) return his;
             rarity = "very_rare";
         }
+        if (OnlyInDd1(rarity)) rarity = Dd1Owners[rarity];
         var all = known.Where(t => t.Rarity != "cultist" && !HasOwner(t.Id) && (t.HeroClass == null || t.HeroClass == forClass)).ToList();
         var wanted = rarity != null && Rarities.TryGetValue(rarity, out var r) ? r : new[] { "common" };
         var matching = all.Where(t => wanted.Contains(t.Rarity)).ToList();

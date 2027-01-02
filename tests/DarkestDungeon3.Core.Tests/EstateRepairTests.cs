@@ -30,6 +30,29 @@ public class EstateRepairTests
         Assert.Equal(control.NextSeed(), estate.NextSeed());
     }
 
+    /// <summary>Estates from before kept the Madman's trinket as "madman": nothing, in the store, on a hero, with the crow or on its letter.</summary>
+    [Fact]
+    public void TrinketsThatWereOnlyARarityBecomeRealOnes()
+    {
+        var estate = NewEstate();
+        estate.QuirksRepaired = true;
+        estate.Trinkets.AddRange(new[] { "madman", "trinket_kept", "courtier" });
+        estate.Nest.Add("crow");
+        estate.Roster[0].SetTrinket(1, "madman");
+        estate.Quests[0].Stolen.Add("courtier");
+        int counter = estate.RandomCounter;
+        Assert.Equal(5, Town(estate).RepairEstate().Count(line => line.Contains("without a name")));
+        Assert.StartsWith("madman_trinket_", estate.Trinkets[0]);
+        Assert.Equal("trinket_kept", estate.Trinkets[1]);
+        Assert.StartsWith("courtier_trinket_", estate.Trinkets[2]);
+        Assert.StartsWith("crow_trinket_", estate.Nest.Single());
+        Assert.Null(estate.Roster[0].TrinketAt(0));
+        Assert.StartsWith("madman_trinket_", estate.Roster[0].TrinketAt(1));
+        Assert.StartsWith("courtier_trinket_", estate.Quests[0].Stolen.Single());
+        Assert.Equal(counter, estate.RandomCounter);
+        Assert.Empty(Town(estate).RepairEstate());
+    }
+
     [Fact]
     public void AlreadyPresentQuirksFinishMigrationOnceWithoutConsumingARandomStream()
     {

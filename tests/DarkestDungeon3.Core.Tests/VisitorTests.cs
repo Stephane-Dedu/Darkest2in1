@@ -230,6 +230,38 @@ public class TrinketPoolTests
         }
     }
 
+    /// <summary>Every rarity DD1's loot and quests can name is known as one: an unknown one would end as a trinket called "madman".</summary>
+    [Fact]
+    public void EveryRarityDd1LeavesIsARarityHere()
+    {
+        var dd1 = Dd1TestInstall.Find();
+        var files = new[] { dd1.PathOf("loot", "loot.json"), dd1.PathOf("campaign", "quest", "quest.plot_quests.json"), dd1.PathOf("campaign", "quest", "quest.generation.json") };
+        var named = files.SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "\"rarity\"\\s*:\\s*\"([^\"]+)\"").Cast<System.Text.RegularExpressions.Match>())
+            .Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.Contains("madman", named);
+        Assert.Contains("crow", named);
+        Assert.All(named, r => Assert.True(LootDrop.IsTrinketRarity(r), r));
+        Assert.All(Dd1Campaign.Load(dd1).TrinketRarities, r => Assert.True(LootDrop.IsTrinketRarity(r), r));
+    }
+
+    /// <summary>The crow's, the Madman's and the Bone Courtier's trinkets exist only in DD1: all of them work here, and DD2's stand in only when none is left.</summary>
+    [Fact]
+    public void WhoHasTrinketsInDd1OnlyLeavesThose()
+    {
+        var dd1 = Dd1TestInstall.Find();
+        var content = CrawlContent.Load(dd1);
+        var trinkets = Dd1Trinkets.LoadBase(dd1);
+        foreach (var (rarity, count) in new[] { ("crow", 4), ("madman", 3), ("courtier", 1) })
+        {
+            Assert.True(TrinketPool.OnlyInDd1(rarity));
+            Assert.Equal(count, trinkets.Finds(rarity, content.Buffs.Get, new[] { "vestal" }).Count);
+            Assert.NotEmpty(Ids(rarity));
+            Assert.DoesNotContain(Ids(rarity), TrinketPool.HasOwner);
+        }
+        Assert.False(TrinketPool.OnlyInDd1("collector"));       // DD2's Collector has his own
+        Assert.False(TrinketPool.OnlyInDd1("rare"));
+    }
+
     [Fact]
     public void RarityAndHeroNarrowThePool()
     {

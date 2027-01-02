@@ -34,6 +34,7 @@ public static class QuestBoard
         rng.Shuffle(order);
         for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, order[i % order.Count], progress, rng, trinket));
         offers.AddRange(plots);
+        if (trinket != null) NameTrinkets(plots, trinket);
         return offers;
     }
 
@@ -50,6 +51,7 @@ public static class QuestBoard
         var offers = new List<QuestOffer>();
         for (int i = 0; i < count; i++) offers.Add(Offer(estate, dd1, zone, progress, rng, trinket));
         offers.AddRange(PlotOffers(estate, dd1, new[] { zone }).Where(o => o.Dungeon == zone));
+        if (trinket != null) NameTrinkets(offers, trinket);
         return offers;
     }
 
@@ -154,6 +156,22 @@ public static class QuestBoard
             ResolveXp = model?.ResolveXp ?? 4 << (tier - 1),
             Rewards = rewards,
         };
+    }
+
+    /// <summary>
+    /// DD1's letters show which trinket a quest pays. Its story quests come with a rarity only: here it is drawn, by the
+    /// quest's own seed, so that nothing else of the week changes. Tells how many were.
+    /// </summary>
+    public static int NameTrinkets(IEnumerable<QuestOffer> board, Func<string, Rng, string> trinket)
+    {
+        int named = 0;
+        foreach (var quest in board)
+        {
+            Rng rng = null;
+            foreach (var reward in quest.Rewards.Where(r => r.Type == "trinket" && Expedition.LootDrop.IsTrinketRarity(r.Id)))
+                if (trinket(reward.Id, rng ??= new Rng(quest.MapSeed)) is { } id) { reward.Id = id; named++; }
+        }
+        return named;
     }
 
     private static bool IsAbout(Dd1Campaign dd1, PlotQuest quest, string family) => quest.GoalIds.Any(id =>

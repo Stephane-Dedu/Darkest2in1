@@ -133,7 +133,7 @@ public class HamletTests
         var crow = Assert.Single(h.Estate.Quests, q => q.PlotId == "plot_crow_trinket");
         Assert.Equal(("dd2_forest", "kill_boss", 5, "crow_map1", "crow_C"), (crow.Dungeon, crow.Type, crow.Difficulty, crow.MapName, crow.BossId));
         Assert.False(crow.CanRetreat);
-        Assert.Contains(crow.Rewards, r => r.Type == "trinket" && r.Id == "crow");
+        Assert.StartsWith("crow_trinket_", Assert.Single(crow.Rewards, r => r.Type == "trinket").Id);   // one of the crow's, and the letter says which
         h.StartTownEvent(new Rng(3));
         Assert.Single(h.Estate.Quests, q => q.PlotId == "plot_crow_trinket");   // once on the board
     }

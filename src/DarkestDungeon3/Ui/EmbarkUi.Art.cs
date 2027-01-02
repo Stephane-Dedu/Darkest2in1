@@ -62,9 +62,7 @@ internal sealed partial class EmbarkUi
         ExpeditionSkin.Text(new Rect(145f, 653f, 360f, 56f), "Rewards", 30f, ExpeditionSkin.Ivory, TextAnchor.MiddleCenter,
             heading: true);
         DrawRewards(q);
-        string who = Homecoming.MinResolveFor(q.Difficulty) > 0
-            ? $"Only heroes of resolve {Homecoming.MinResolveFor(q.Difficulty)} or higher dare go."
-            : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join. The experienced scorn easy work.";
+        string who = WhoJoins(q);
         string price = q.RetreatEnds ? "To run from this fight is to go home."
             : !q.CanRetreat ? "There is no way back."
             : (q.RetreatKillCount > 0 ? "A retreat costs a hero's life." : null);
@@ -73,6 +71,12 @@ internal sealed partial class EmbarkUi
         if (price != null)
             ExpeditionSkin.Text(new Rect(163f, 930f, 326f, 28f), price, 21f, ExpeditionSkin.Red, TextAnchor.MiddleCenter);
     }
+
+    /// <summary>The Darkest Dungeon takes only the seasoned, easy work is beneath them, and to a champion's quest anybody comes along.</summary>
+    private static string WhoJoins(QuestOffer q) =>
+        Homecoming.MinResolveFor(q.Difficulty) is > 0 and var least ? $"Only heroes of resolve {least} or higher dare go."
+        : q.Difficulty >= 5 ? "Any hero will join, but it is work for resolve 5 and 6."
+        : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join. The experienced scorn easy work.";
 
     /// <summary>What the quest pays: up to five pieces in a row, each with its amount or kind below it. More of them, as on the
     /// Shrieker's perch, stand in two rows without words.</summary>

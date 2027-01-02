@@ -50,6 +50,29 @@ public class QuestGoalTests
         Assert.Equal("plot_kill_prophet_1", QuestBoard.Generate(estate, Dd1).Single(q => q.IsPlot).PlotId);
     }
 
+    /// <summary>DD1's letters say which trinket a story quest pays. To draw it changes nothing else of the week.</summary>
+    [Fact]
+    public void AStoryQuestSaysWhichTrinketItPays()
+    {
+        var estate = new Estate { Seed = 1, QuestsCompleted = 5 };
+        estate.Toggles["zone.crypts"] = true;
+        estate.CompletedPlotQuests.Add("plot_tutorial_crypts");
+        estate.ZoneXp["crypts"] = 6;
+        var board = QuestBoard.Generate(estate, Dd1, trinket: (rarity, rng) => rarity + "_" + rng.Next(100));
+        int counter = estate.RandomCounter;
+        var reward = Assert.Single(board.Single(q => q.IsPlot).Rewards, r => r.Type == "trinket");
+        Assert.StartsWith("very_rare_", reward.Id);
+        Assert.DoesNotContain(board.SelectMany(q => q.Rewards), r => LootDrop.IsTrinketRarity(r.Id));
+        Assert.Equal(counter, estate.RandomCounter);
+        var same = board.Single(q => q.IsPlot);
+        var again = QuestBoard.PlotOffer(estate, Dd1, Dd1.Goals.Plot.Single(p => p.Id == same.PlotId));
+        again.MapSeed = same.MapSeed;
+        Assert.Equal(1, QuestBoard.NameTrinkets(new[] { again }, (rarity, rng) => rarity + "_" + rng.Next(100)));
+        Assert.Equal(reward.Id, Assert.Single(again.Rewards, r => r.Type == "trinket").Id);         // the quest's own seed draws it
+        Assert.Equal(0, QuestBoard.NameTrinkets(board, (_, _) => "another"));          // once named, it stays that one
+        Assert.DoesNotContain(Dd1.Goals.Plot.SelectMany(p => p.Rewards), r => r.Id == reward.Id);   // the story's own list is untouched
+    }
+
     [Fact]
     public void DarkestDungeonOpensOnePartAtATime()
     {

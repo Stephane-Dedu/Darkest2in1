@@ -116,7 +116,7 @@ internal sealed class Dd2Catalog : IHeroCatalog
     {
         var own = Dd1Finds(rarity, forClass);
         var pool = Core.Dd2Data.TrinketPool.For(Tables.Trinkets.Values, rarity, forClass);
-        if (own.Count > 0 && (pool.Count == 0 || rng.Chance(Core.Dd2Data.TrinketPool.Dd1Share)))
+        if (own.Count > 0 && (pool.Count == 0 || Core.Dd2Data.TrinketPool.OnlyInDd1(rarity) || rng.Chance(Core.Dd2Data.TrinketPool.Dd1Share)))
             return Core.Expedition.FadedMemory.TrinketPrefix + rng.Pick(own).Id;
         return pool.Count > 0 ? rng.Pick(pool).Id : null;
     }

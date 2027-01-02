@@ -381,9 +381,7 @@ internal sealed partial class EmbarkUi
         Gui.Text(new Rect(at.x + 20, at.y + 160, 360, 30), $"{q.DifficultyName} · {Cap(q.Size)} · {HamletUi.Pretty(q.Type)}{(q.IsPlot ? " · Plot" : "")}", 20, Gui.Dd1Class, TextAnchor.MiddleCenter);
         Gui.Text(new Rect(at.x + 34, at.y + 200, 340, 160),
             (q.IsPlot ? "A quest of consequence. Its rewards are great, and so is its danger.\n\n" : "") +
-            (Homecoming.MinResolveFor(q.Difficulty) > 0
-                ? $"Only heroes of resolve {Homecoming.MinResolveFor(q.Difficulty)} or higher dare go."
-                : $"Heroes of resolve {Homecoming.MaxResolveFor(q.Difficulty)} or lower will join; the experienced scorn easy work."), 18, Gui.Dd1Text);
+            WhoJoins(q), 18, Gui.Dd1Text);
 
         string camp = q.Length >= 3 ? "Two camps allowed" : q.Length == 2 ? "One camp allowed" : "No camping";
         Gui.Text(new Rect(at.x + 58, at.y + 376, 320, 28), camp, 18, Gui.Dd1Class, TextAnchor.MiddleLeft);

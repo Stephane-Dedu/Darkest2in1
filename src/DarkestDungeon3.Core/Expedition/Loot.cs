@@ -21,7 +21,8 @@ public sealed class LootDrop
 
     /// <summary>DD1's trinket rarities (loot tables name a rarity, not a trinket).</summary>
     public static readonly HashSet<string> TrinketRarities = new() { "very_common", "common", "uncommon", "rare", "very_rare", "ancestral", "ancestral_shambler", "collector",
-        "crimson_court", "trophy", "kickstarter" };
+        "madman", "courtier", "crow", "darkest_dungeon", "trophy", "kickstarter",
+        "crimson_court", "comet", "thing", "mildred", "shieldbreaker", "runaway" };     // DD1's extensions
 
     /// <summary>Adds up what is alike. Every trinket stays a piece of its own: two of a rarity become two different ones.</summary>
     public static List<LootDrop> Merge(IEnumerable<LootDrop> drops)

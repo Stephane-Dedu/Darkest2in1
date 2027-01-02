@@ -685,6 +685,8 @@ public sealed class Hamlet
         if (CaretakerGoals.Sync(Estate)) log.Add("caretaker resolve goals recovered from roster and graveyard");
         if (CampaignRegions.Migrate(Estate, Dd1)) log.Add("campaign regions updated; existing progress retained");
         if (LairLine.Migrate(Estate, Dd1)) log.Add("the regions' bosses follow the altars; " + (Estate.MountainOpen ? "the Darkest Dungeon stays open" : "the Darkest Dungeon waits for trophies"));
+        if (QuestBoard.NameTrinkets(Estate.Quests, AnyTrinket) is > 0 and var named) log.Add($"{named} story quests say which trinket they pay");
+        NameTheNameless(log);
         Rng rng = null;
         Rng RepairRng() => rng ??= Estate.NextRng();
         if (!Estate.QuirksRepaired)
@@ -711,6 +713,24 @@ public sealed class Hamlet
                 log.Add($"{hero.Name} can't wear {t}: back in the stash");
             }
         return log;
+    }
+
+    /// <summary>What the Madman, the Bone Courtier and the crow's quest left was for a while kept as its rarity ("madman"), a trinket
+    /// that does not exist. It becomes one of theirs.</summary>
+    private void NameTheNameless(List<string> log)
+    {
+        int found = Estate.RandomCounter;   // the same estate gives the same ones, and no other draw changes
+        string Real(string id)
+        {
+            if (!Expedition.LootDrop.IsTrinketRarity(id) || AnyTrinket(id, new Rng(Estate.Seed ^ ++found)) is not { } real) return id;
+            log.Add($"a trinket without a name ({id}) is {real}");
+            return real;
+        }
+        void In(List<string> trinkets) { for (int i = 0; i < trinkets.Count; i++) trinkets[i] = Real(trinkets[i]); }
+        In(Estate.Trinkets);
+        In(Estate.Nest);
+        foreach (var hero in Estate.Roster) In(hero.Trinkets);
+        foreach (var quest in Estate.Quests) In(quest.Stolen);
     }
 
     // ---- DD1 town events ----
@@ -743,7 +763,9 @@ public sealed class Hamlet
         {
             var plot = Dd1.Goals?.Plot.FirstOrDefault(p => p.Id == plotId);
             if (plot == null || (!plot.Repeatable && Estate.CompletedPlotQuests.Contains(plot.Id)) || Estate.Quests.Any(q => q.PlotId == plot.Id)) continue;
-            Estate.Quests.Add(QuestBoard.PlotOffer(Estate, Dd1, plot));
+            var offer = QuestBoard.PlotOffer(Estate, Dd1, plot);
+            QuestBoard.NameTrinkets(new[] { offer }, AnyTrinket);
+            Estate.Quests.Add(offer);
         }
         // DD1's "A Thief in the Night": the Shrieker helps himself in the estate's store, and shows himself for it.
         foreach (var (_, count) in EventData("trinket_retention_add_from_storage"))
