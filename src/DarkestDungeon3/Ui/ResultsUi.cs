@@ -88,6 +88,9 @@ internal sealed class ResultsUi
         GUI.color = old;
     }
 
+    /// <summary>So much room for the quest's name is left by the papers that hang from the seals of a won quest.</summary>
+    private const float BetweenSeals = 284f;
+
     private static void DrawOutcome(HomecomingReport report)
     {
         var (picture, words, colour) = report.Result switch
@@ -101,7 +104,9 @@ internal sealed class ResultsUi
         Gui.Text(new Rect(700, 82, 520, 64), words, 46, colour, TextAnchor.MiddleCenter, heading: true);
         if (report.Quest is not { } quest) return;
         string name = QuestText.Name(quest, id => S.Lore?.Text(id));
-        Gui.Text(new Rect(590, 168, 740, 46), $"{S.Zones.ZoneName(quest.Dungeon)}  ·  {name}", 27, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
+        string whole = $"{S.Zones.ZoneName(quest.Dungeon)}  ·  {name}";
+        if (ExpeditionSkin.Width(whole, 27, heading: true) > BetweenSeals) whole = name;
+        Gui.Text(new Rect(Middle - BetweenSeals / 2f, 168, BetweenSeals, 46), whole, 27, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
     }
 
     private void DrawWay(Driver d, HomecomingReport report, bool canLeave)

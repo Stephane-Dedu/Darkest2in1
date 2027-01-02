@@ -85,9 +85,15 @@ internal sealed partial class HamletUi
         bool windowOpen = _panel != Panel.Town || eventOpen;
         DrawTown(interactive: !windowOpen && !(HeroSheet.RealmOpen && RealmInventory.Panel.Contains(Event.current.mousePosition)));
         DrawEstateTitle();
+        var asked = (_panel, HeroSheet.RealmOpen);
         DrawNav();
         DrawRoster();
         DrawEstateBar();
+        if (eventOpen && asked != (_panel, HeroSheet.RealmOpen))
+        {
+            HearTheCrier();   // who asks for another page gets it, not the crier on top of it
+            return;
+        }
         if (!windowOpen && !HeroSheet.RealmOpen && !_exchangeOpen && !_regionsOpen) DrawTownControls();
 
         if (eventOpen)
@@ -186,10 +192,13 @@ internal sealed partial class HamletUi
             Gui.Text(new Rect(cx - 256, Window.y + 652 - lines.Count * 11 + i * 22, 512, 22), lines[i], 18, Gui.Dd1Name, TextAnchor.MiddleCenter);
         if (Gui.DdButton(new Rect(cx - 110, Window.y + 688, 220, 50), "Continue", true, 26)
             || (Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.Escape)))
-        {
-            _eventSeenWeek = E.Week;
-            _eventHeard = false;
-        }
+            HearTheCrier();
+    }
+
+    private void HearTheCrier()
+    {
+        _eventSeenWeek = E.Week;
+        _eventHeard = false;
     }
 
     internal static string EventTitle(TownEvent ev) => Dd1Text.Get("miscellaneous", "town_event_title_" + ev.Id) ?? Pretty(ev.Id);

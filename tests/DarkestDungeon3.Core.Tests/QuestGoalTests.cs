@@ -108,7 +108,8 @@ public class QuestGoalTests
         var taken = new List<LootDrop>();
 
         Assert.False(crawl.TakeLeftBehind(left, 0, taken));                 // no room yet
-        for (int i = 0; i < 8; i++) Assert.True(crawl.Discard(Supply.Torch));   // shift+click: drop one at a time
+        Assert.True(crawl.Discard(Supply.Torch, 8));                        // shift+click: what lies in that cell is thrown away at once
+        Assert.Equal(8 * (Inventory.Slots - 1), state.Pack.Count(Supply.Torch));
         Assert.True(crawl.TakeLeftBehind(left, 0, taken));                  // a slot is free now
         Assert.Empty(left);
         Assert.Same(gold, Assert.Single(taken));

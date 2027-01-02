@@ -14695,3 +14695,17 @@ The owner, 13:53, after a fight with the Prophet in the real game: **"to fix : a
 - The stand-in only owned DD2's base game, so neither its pages nor its robot had ever met the Crusader, the Duelist or the Abomination. It owns what the owner does now (`Stage` takes the labels out of DD2's catalogue, as the bench did).
 - The Shieldbreaker's portrait and skill pictures are read ahead like everybody else's, and DD2 is not asked for a class it does not know.
 - The loading page's painting was read while the page was already up (70 to 150 ms in the stand-in; PARITY's "single frames on the loading pages"). The way to the Hamlet is read while DD2's menu is up, a quest's own painting as soon as the player opens the provisions.
+
+## 2 January 2027 · A boss quest played by hand: the Hamlet, seven rooms, the altar, home (branch claude/refactor)
+
+"Kill the Swine Prince" (Foetor, medium, Apprentice) in the stand-in (`hand.sh start home=town gold=6775 film=.1 rich=12,40 calm battles`): letter, party, provisions, seven rooms, seven fights, two traps, curios with the right thing in hand, hunger, scouting, a camp, the altar,
+the boss's larder, loot, results, the crier. No error, no exception. What it showed:
+
+- **Shift+click throws away the whole stack**, as in DD1's own program: on shift+click in the raid's pack it hands the slot's own stack to the function that discards, and that takes all of it (quest items are refused). "Drop one" (round 19) was the fan port's, not DD1's. `Crawl.Discard(key, count)`.
+  The tip under every item ends with DD1's own sentence for it (`str_discard_item_instructions`).
+- **What fits goes in at once.** Of 400 gold for a pile with room for 300 nothing was taken before somebody clicked; now 300 are, and the scroll shows the rest (`Inventory.Take`, `Crawl.Pocket`: fights, curios, camps, the trinkets of the fallen).
+- **A boss's old drawing** was read at the start of his fight (39 ms), for the fifth of a second in which his figure was still coming. Nobody is drawn while it comes (`BossFigure.Coming`); DD1's drawing stands in only for a figure that fails or takes more than four seconds.
+- On the results page a boss quest's name ran over the papers that hang from DD1's seals. Where region and name do not fit between them (284 wide) the name stands there alone, as in DD1.
+- While the crier had the floor, a click on the activity log, a building's sign, a hero or the trinkets opened that page *behind* him, and the next click closed it again. Who asks for another page has heard the crier now.
+- The Academy's sign is the mod's own and was the one sign not read ahead (15 ms on arrival).
+- Trinkets left lying in a loot scroll go to the Shrieker, DD1's rule; the results say so in red. That was no fault, though it looks like one on a won quest.

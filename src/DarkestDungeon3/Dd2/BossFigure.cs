@@ -292,6 +292,9 @@ internal sealed class BossFigure
         catch (Exception e) { _broken = true; Warn(e); return false; }
     }
 
+    /// <summary>It is still being read, and nothing has gone wrong so far.</summary>
+    internal bool Coming => !_broken && (_stock != null || _reading != null);
+
     /// <summary>The same, and whether there was anything to do: enough for one frame.</summary>
     internal bool Steps()
     {

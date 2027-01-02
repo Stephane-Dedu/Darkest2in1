@@ -57,6 +57,30 @@ public class SavedSpoilsTests
     }
 
     [Fact]
+    public void WhatFitsOfTheGoldGoesIntoAFullPackAtOnce()
+    {
+        for (int seed = 1; seed < 60; seed++)
+        {
+            var state = new ExpeditionState
+            {
+                Seed = seed, Party = { "a" }, Quest = new QuestOffer { Dungeon = "crypts", Difficulty = 1, Type = "explore" },
+                Map = new DungeonMap { Rooms = { new Room { Id = 0, Content = RoomContent.Battle } } }
+            };
+            for (int i = 0; i < Inventory.Slots - 1; i++) state.Pack.Add("filler" + i, 1);
+            state.Pack.Add("gold", 1740);                       // a stack holds 1,750
+            var crawl = Crawl(state);
+            crawl.FightMonsters("room");
+            crawl.ResolveBattle();
+            if (crawl.LastSpoils.LeftBehind.FirstOrDefault(d => d.Type == "gold") is not { } rest) continue;
+            Assert.Equal(1750, state.Pack.Count("gold"));
+            Assert.Equal(10, Assert.Single(crawl.LastSpoils.Taken).Amount);
+            Assert.True(rest.Amount > 0);
+            return;
+        }
+        Assert.Fail("no fight left any gold");
+    }
+
+    [Fact]
     public void PartialPickupAndDismissalRemainExactAcrossReload()
     {
         var state = new ExpeditionState { Seed = 29, RandomCounter = 17, PendingSpoils = new BattleSpoils { Kind = "camp" } };

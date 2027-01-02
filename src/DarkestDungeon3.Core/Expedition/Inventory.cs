@@ -117,6 +117,17 @@ public sealed class Inventory
         return amount;
     }
 
+    /// <summary>As much of a find as fits goes in, as with DD1's "take all". One that had to be parted keeps its rest.</summary>
+    /// <returns>What went in: the find itself, a part of it, or null.</returns>
+    public LootDrop Take(LootDrop drop, ItemCatalog catalog)
+    {
+        int fits = TakePartial(drop, catalog);
+        if (fits == 0) return null;
+        if (fits == drop.Amount) return drop;
+        drop.Amount -= fits;
+        return new LootDrop { Type = drop.Type, Id = drop.Id, Amount = fits };
+    }
+
     /// <summary>How many to buy so the item's last stack is full (shift-click at the provisioner): the rest of a
     /// partial stack, or a whole new stack when the last one is full. Never more than <paramref name="available"/>
     /// or than the pack can hold.</summary>

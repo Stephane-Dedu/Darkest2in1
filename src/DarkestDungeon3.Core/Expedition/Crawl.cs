@@ -109,9 +109,13 @@ public sealed class Crawl
         for (int i = 0; i < report.Loot.Count; i++) report.Loot[i] = LootDrop.ResolveTrinket(report.Loot[i], TrinketOfRarity, pickRng);
         if (urge?.KeepsLoot == true) (report.Kept, report.Loot) = (report.Loot, new List<LootDrop>());
 
-        foreach (var drop in report.Loot)
+        foreach (var drop in report.Loot.ToList())
         {
-            if (!State.Pack.TryTake(drop, _content.Items)) { overflow.Add(drop); report.LeftBehind.Add(drop); }
+            var taken = State.Pack.Take(drop, _content.Items);
+            if (taken == drop) continue;
+            if (taken != null) report.Loot.Insert(report.Loot.IndexOf(drop), taken);
+            overflow.Add(drop);
+            report.LeftBehind.Add(drop);
         }
         return State.PendingCurio = report;
     }
@@ -167,18 +171,10 @@ public sealed class Crawl
     {
         if (State.Ended || leftBehind == null || index < 0 || index >= leftBehind.Count) return false;
         var drop = leftBehind[index];
-        int amount = State.Pack.TakePartial(drop, _content.Items);
-        if (amount == 0) return false;
-        if (amount == drop.Amount)
-        {
-            leftBehind.RemoveAt(index);
-            taken?.Add(drop);
-        }
-        else
-        {
-            taken?.Add(new LootDrop { Type = drop.Type, Id = drop.Id, Amount = amount });
-            drop.Amount -= amount;
-        }
+        var amount = State.Pack.Take(drop, _content.Items);
+        if (amount == null) return false;
+        if (amount == drop) leftBehind.RemoveAt(index);
+        taken?.Add(amount);
         if (State.Goal?.Type == "gather")
         {
             if (State.PendingCurio is { OutcomeType: "Quest" } report)
@@ -193,11 +189,11 @@ public sealed class Crawl
         ? string.IsNullOrEmpty(state.Goal.QuestItem) ? 0 : state.Pack.Count(ItemCatalog.QuestKey(state.Goal.QuestItem))
         : state?.GoalProgress ?? 0;
 
-    /// <summary>DD1: shift+click a pack item to throw one away (quest items can't be).</summary>
-    public bool Discard(string key)
+    /// <summary>DD1: shift+click throws away what lies in that cell, the whole stack (quest items can't be).</summary>
+    public bool Discard(string key, int stack = 1)
     {
         if (State.Ended || string.IsNullOrEmpty(key) || IsQuestItem(key)) return false;
-        return State.Pack.TryUse(key, 1);
+        return State.Pack.TryUse(key, Math.Max(1, Math.Min(stack, State.Pack.Count(key))));
     }
 
     /// <summary>DD1 won't close a loot scroll that still holds a quest item.</summary>
@@ -607,9 +603,7 @@ public sealed class Crawl
         LastSpoils = TakeSpoils(State.InRoom ? (CurrentRoom.Content == RoomContent.Boss ? "boss" : "room") : "hall");
         foreach (string trinket in fallen ?? Enumerable.Empty<string>())
         {
-            var drop = new LootDrop { Type = "trinket", Id = trinket, Amount = 1 };
-            if (_content?.Items != null && State.Pack.TryTake(drop, _content.Items)) LastSpoils.Taken.Add(drop);
-            else LastSpoils.LeftBehind.Add(drop);
+            Pocket(new LootDrop { Type = "trinket", Id = trinket, Amount = 1 }, LastSpoils);
         }
         CountDownBuffs();
         if (State.InRoom)
@@ -821,12 +815,16 @@ public sealed class Crawl
         if (_content.Dark != null)
             drops.AddRange(_content.Dark.AfterFight(_content.Loot, spoils.Dd1Monsters.Count, State.Light, State.Quest?.Difficulty ?? 1, State.Quest?.Dungeon, pick));
         drops = InThisLight(drops).Select(d => LootDrop.ResolveTrinket(d, TrinketOfRarity, pick)).ToList();
-        foreach (var drop in drops)
-        {
-            if (State.Pack.TryTake(drop, _content.Items)) spoils.Taken.Add(drop);
-            else spoils.LeftBehind.Add(drop);
-        }
+        foreach (var drop in drops) Pocket(drop, spoils);
         return spoils;
+    }
+
+    /// <summary>What fits of a find goes into the pack, the rest waits on the scroll.</summary>
+    private void Pocket(LootDrop drop, BattleSpoils spoils)
+    {
+        var taken = _content?.Items == null ? null : State.Pack.Take(drop, _content.Items);
+        if (taken != null) spoils.Taken.Add(taken);
+        if (taken != drop) spoils.LeftBehind.Add(drop);
     }
 
     /// <summary>The Ancestor's image stands before the party (the Mountain's last hall): DD1's name for what he says this time, by how many of his images have
@@ -1061,9 +1059,7 @@ public sealed class Crawl
         if (loot.Count > 0)
         {
             LastSpoils = new BattleSpoils { Kind = "camp" };
-            foreach (var drop in loot)
-                if (State.Pack.TryTake(drop, _content.Items)) LastSpoils.Taken.Add(drop);
-                else LastSpoils.LeftBehind.Add(drop);
+            foreach (var drop in loot) Pocket(drop, LastSpoils);
         }
         return true;
     }

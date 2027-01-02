@@ -29,6 +29,7 @@ internal static partial class Art
     public static void PrepareTown(Dd1Install dd1)
     {
         foreach (string path in ScreenPictures.FirstPage(dd1)) PrepareImage(path);
+        PrepareImage(Path.Combine(OwnFolder, AcademySign + ".png"));
     }
 
     /// <summary>Read it ahead. Whoever draws it has something else to show until it is there: <see cref="Png(string)"/> has nothing for him before.</summary>
@@ -61,8 +62,10 @@ internal static partial class Art
     /// <summary>A picture drawn for this mod, which neither game has.</summary>
     public static Texture2D Own(string name) => Png(Path.Combine(OwnFolder, name + ".png"));
 
+    private const string AcademySign = "academy.town_button";
+
     /// <summary>A building's sign for the column at the left. The Academy is not one of DD1's and brings its own.</summary>
-    public static Texture2D BuildingSign(string building) => building == Core.Campaign.Town.Buildings.Academy ? Own("academy.town_button")
+    public static Texture2D BuildingSign(string building) => building == Core.Campaign.Town.Buildings.Academy ? Own(AcademySign)
         : Dd1("campaign", "town", "buildings", building, building + ".town_button.png");
 
     public static Texture2D BuildingBackground(string building) =>

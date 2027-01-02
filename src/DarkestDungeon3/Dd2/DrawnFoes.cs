@@ -185,7 +185,7 @@ internal static class DrawnFoes
         Dd1Audio.Play(Dd1Cries.Event(was, "mutate_from"));
     }
 
-    /// <summary>So long a heap waits for the next form to be read before DD1's drawing stands there.</summary>
+    /// <summary>So long a figure may take to be read, and a heap waits for its next form, before DD1's drawing stands there.</summary>
     private const float WaitsForm = 4f;
 
     // The figure takes the place of what stood there, with a clip for it.
@@ -664,6 +664,7 @@ internal static class DrawnFoes
             var (action, pose, since) = Does(one);
             float seen = one.Falls ? one.Seen * Mathf.Clamp01((Falls(one) - one.Age) / (one.Boss.HasBones ? .5f : .2f)) : one.Seen;
             if (one.Boss.Draw(action, pose, since, feet, one.Light, lit, seen, by, on)) return;
+            if (one.Boss.Coming && Time.unscaledTime - one.Came < WaitsForm) { one.Seen = 0f; return; }   // he steps out of the dark when he has been read
         }
         one.Sheet.Draw(one.Film, one.Clip, one.Age, one.Loop, feet, size, lit < 1f ? one.Light.Dimmed(lit) : one.Light, one.Seen, camera, on,
             nearer: one.Foe.Family == "nest" || one.Rests ? 0 : 1, stays: !one.Falls && !one.Flies, by: by);

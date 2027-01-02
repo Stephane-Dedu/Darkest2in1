@@ -48,8 +48,8 @@ internal sealed class PackPanel
             if (Event.current.type == EventType.MouseDown && RightClicked(r, crawl, key, scrolls)) continue;
             if (Gui.Hotspot(r) && !Drag.JustDropped)
             {
-                // DD1: shift+click throws one away to make room (quest items can't be).
-                if (shift) { if (crawl.Discard(key)) { Dd1Audio.Play("/general/items/discard"); S.Persist(); } else Gui.Announce("That can't be left behind."); }
+                // DD1: shift+click throws the stack away to make room (quest items can't be).
+                if (shift) { if (crawl.Discard(key, count)) { Dd1Audio.Play("/general/items/discard"); S.Persist(); } else Gui.Announce("That can't be left behind."); }
                 else UseItem(key, crawl);
             }
         }
@@ -59,20 +59,22 @@ internal sealed class PackPanel
     private static bool RightClicked(Rect cell, Crawl crawl, string item, RoadScrolls scrolls) =>
         CrawlInventoryInput.RightClick(cell, crawl, scrolls.OpenCurio, curio => scrolls.UseOnCurio(crawl, curio, item), () => UseItem(item, crawl));
 
+    private static string DropIt => Dd1Text.Get("miscellaneous", "str_discard_item_instructions") ?? "[SHIFT-CLICK] on this item to discard it.";
+
     /// <summary>What a click on it does. Gold, gems and heirlooms are only carried home, as in DD1.</summary>
     private static string Hint(Crawl crawl, string key, RoadScrolls scrolls)
     {
         if (key.StartsWith("quest_item+", StringComparison.Ordinal)) return null;
         if (TrinketEquipment.Packed(key) is { } trinket && D.MayChangeTrinkets)
-            return (Fits(trinket, S.Save.Estate.Hero(D.SelectedHeroId)) is { } name ? $"Click for {name} to wear it, or drag it onto another" : "Drag it onto a hero to wear it") + "\nShift+click to drop it";
+            return (Fits(trinket, S.Save.Estate.Hero(D.SelectedHeroId)) is { } name ? $"Click for {name} to wear it, or drag it onto another hero." : "Drag it onto a hero to wear it.") + "\n" + DropIt;
         bool supply = S.Content.Items.Get(key)?.Type is "supply" or "provision";
         if (supply && scrolls.CurioOpenHere(crawl))
-            return "Right-click to use it here, or drag it into the slot";
+            return "Right-click to use it here, or drag it into the slot.";
         string use = !supply || key is Supply.Shovel or Supply.Key ? null
-            : key == Supply.Torch ? "Click to light it"
-            : key == Supply.Firewood ? "Click to make camp in a quiet room"
-            : $"Click to use on {S.Save.Estate.Hero(D.SelectedHeroId)?.Name ?? "a hero"}, or drag onto another";
-        return use == null ? "Shift+click to drop one" : use + "\nShift+click to drop one";
+            : key == Supply.Torch ? "Click to light it."
+            : key == Supply.Firewood ? "Click to make camp in a quiet room."
+            : $"Click to use on {S.Save.Estate.Hero(D.SelectedHeroId)?.Name ?? "a hero"}, or drag it onto another hero.";
+        return use == null ? DropIt : use + "\n" + DropIt;
     }
 
     /// <summary>A supply or a trinket dropped on a hero: select them, and it is for them.</summary>
