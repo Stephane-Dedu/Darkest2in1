@@ -16,4 +16,12 @@ What stays parts of the stage is what cannot be told apart from it: the place on
 the objects and the light on them, the party's camera and the fight's. They read and write the same dozen fields in every frame; classes of
 their own would only hand these back and forth.
 
+The road's page (`CrawlUi`, 2,506 lines in 11 files) was parted by the same rule: the page decides the order in which things are drawn and who gets a
+click first, and asks `RoadScene` (the upper strip; `FlatScenery`, `HallThings` and `PassageDoors` under it), `ReachSign`, `HeroNumbers`, `RoadTalk`,
+`PartyPanel`, `PackPanel`, `CrawlMapUi`, `CampPage` and `RoadScrolls`. `ScrollPage` is DD1's paper with its buttons and words, `PagePicture` draws a part of a page
+into a picture. What the scrolls ask of a hero they ask of `IHands`, which is the page: only it can take the camera to them (`CrawlUi.CloseUp`, `CrawlUi.HandsOn`).
+
+`Driver` stays one class. Its walking, doors, fights and homecoming read and write the same state in every frame, and its parts are files already; a walker of
+its own would only hold a hand back to the driver.
+
 A new effect is a new class of the third kind. The rest of the mod still asks `ExpeditionViewStage.Instance`, which passes the question on.

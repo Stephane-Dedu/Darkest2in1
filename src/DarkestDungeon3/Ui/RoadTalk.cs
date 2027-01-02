@@ -7,10 +7,11 @@ using UnityEngine;
 namespace DarkestDungeon3.Ui;
 
 /// <summary>DD1's balloon over whoever has the word (<see cref="Talk"/>): on the road, at the fire and in a fight.</summary>
-internal sealed partial class CrawlUi
+internal static class RoadTalk
 {
     private const float TalkSize = 1.12f, FlatHead = 300f;
     private static readonly Vector2 FromTheMouth = new(16f, -26f);
+    private static Driver D => Driver.Instance;
 
     /// <summary>Somebody new may speak: the party can be seen and nothing waits for the player's answer.</summary>
     internal static bool MayTalk(Driver driver, ExpeditionState exp)
@@ -20,15 +21,15 @@ internal sealed partial class CrawlUi
         return view == null || !view.IsCrossing(exp) && view.Shade <= 0f;
     }
 
-    private static void DrawTalk(ExpeditionState exp, bool partyInScene)
+    public static void Draw(ExpeditionState exp, bool partyInScene)
     {
         if (Event.current.type == EventType.Repaint && Talk.Now is { } speech && OnTheRoad(exp, speech.Hero, partyInScene) is { } head)
             DrawSpeech(speech, head);
     }
 
-    internal void DrawTalkInFight()
+    public static void DrawInFight()
     {
-        if (Event.current.type != EventType.Repaint || Talk.Now is not { } speech || IsClosingUp || D.Expedition is not { } exp) return;
+        if (Event.current.type != EventType.Repaint || Talk.Now is not { } speech || D.Expedition is not { } exp) return;
         // Until the fight shows through it is the stage's hero who stands there.
         var head = Dd2Combat.CoverAlpha > .5f ? null : FightTalk.Head(D.Party.Guid(speech.Hero));
         if ((head ?? OnTheRoad(exp, speech.Hero, partyInScene: false)) is { } at) DrawSpeech(speech, at);
@@ -37,12 +38,12 @@ internal sealed partial class CrawlUi
     /// <summary>Where the road's page shows a hero's head.</summary>
     private static Vector2? OnTheRoad(ExpeditionState exp, string hero, bool partyInScene)
     {
-        int rank = Rank(hero);
+        int rank = CrawlUi.Rank(hero);
         if (rank < 0 || rank > 3) return null;
         var stage = HeroStage.Instance;
         if (stage != null && stage.Head(D.Party.Guid(hero)) is { } head)
             return partyInScene ? ExpeditionViewStage.Instance?.OnThePage(head) : stage.OnThePage(head);
-        return new Vector2(HeroFormation.X(rank, ExpeditionViewStage.Seated(exp)), Feet - FlatHead);
+        return new Vector2(HeroFormation.X(rank, ExpeditionViewStage.Seated(exp)), CrawlUi.Feet - FlatHead);
     }
 
     private static void DrawSpeech(Speech speech, Vector2 head)
@@ -63,7 +64,7 @@ internal sealed partial class CrawlUi
     }
 
     /// <summary>A click or a key has the next one speak.</summary>
-    private static void HurryTalk()
+    public static void Hurry()
     {
         var e = Event.current;
         if (e.type != EventType.MouseDown && !(e.type == EventType.KeyDown && e.keyCode is KeyCode.Space or KeyCode.Return or KeyCode.Escape)) return;

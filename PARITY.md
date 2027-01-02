@@ -1558,3 +1558,10 @@ expedition screen, its gold and the quest-won page as in DD1; difficulty, gold a
 - [?] The 3D bosses and the Witch bend under a blow too: the breast first, the head whips after it, an edge turns the shoulders, a stab doubles them up.
 - [?] The party's heroes reel under a monster's blow as the monsters do under theirs: a club throws them, a spear doubles them up, a claw turns them. Before, they stood in DD2's one pose. (Not Sir Vilhelm and the Shieldbreaker, whose bones are their own.)
 - [?] Whoever is missed steps out of the line foot after foot, lands on bent knees and looks for his balance, heroes and monsters alike. Before, the body slid aside in one piece and stood stiff until DD2 had done.
+
+### 1 and 2 January 2027, the owner: "a refactor of the exisitng code … keeping all features", then "a new build that only allows to play the hamlet version of the game"
+- [?] The refactor, both halves: nothing should look, sound or play otherwise. Compared with the build before it on all 33 tours of the stand-in, dot for dot. To be seen in the game: no stop where pictures were read on the spot (`[art] .. was read on the spot` names any that is left),
+  Sir Vilhelm's share of a frame (`[hitch]`, `UpdateAllSkinnedMeshes`), a fight's share of `TorchDark`.
+- [?] The Hamlet-only build (`-p:HamletOnly=true`): DD2's main menu shows "The Hamlet" and no confessions, kingdoms or mods' switch; settings, profile, films and the way out stay; pad and keyboard land on "The Hamlet"; coming back from a page of DD2's keeps it so.
+- [?] Trinkets wear DD1's rarity border on a hero's page, in the inventory and on the wagon (owner, 29 December: "colors border for trinkets rarity"), and the rarity's word has its colour. Seen in the stand-in.
+- [?] The Ancestor's image (the Darkest Dungeon's fourth quest) and an ambush's spikes show DD1's picture, not a blue map mark, where DD1's own paintings stand. Seen in the stand-in.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DarkestDungeon3.Core.Dungeon;
 using DarkestDungeon3.Core.Expedition;
 using DarkestDungeon3.Dd2;
@@ -8,11 +9,92 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
-internal sealed partial class CrawlUi
+/// <summary>The party's camp on the road's page: DD1's meal, its scroll with the respite, and the camping skills in the hero's banner.</summary>
+internal sealed class CampPage
 {
-    private bool _campMeal;
+    private const float Left = 732f, Width = 456f, RespiteY = -14f, MealY = -6f, RespiteHeight = 124f;
+    /// <summary>Where the page's announcements stand while there is a camp.</summary>
+    public const float NoticeY = 268f;
+    private const float UnrollSeconds = 0.22f;
 
-    private static bool CampOpen(ExpeditionState exp)
+    private string _skill, _by;   // a camp skill waiting for its target
+    private float _openedAt = -1f;
+    private bool _mealOpen;
+
+    private static Session S => Session.Current;
+    private static Driver D => Driver.Instance;
+
+    /// <summary>A camp skill waits for the hero it is meant for.</summary>
+    public bool Aims => _skill != null;
+
+    public bool AimsAt(string hero) => _skill != null && hero != _by;
+
+    /// <summary>The waiting skill is for this hero.</summary>
+    public void Give(string hero)
+    {
+        D.UseCampSkill(_by, _skill, hero);
+        _skill = null;
+    }
+
+    /// <summary>There is no camp: the next one unrolls its scroll again.</summary>
+    public void Forget()
+    {
+        _openedAt = -1f;
+        _skill = null;
+    }
+
+    public void Draw(Crawl crawl, ExpeditionState exp)
+    {
+        if (!IsOpen(exp)) return;
+        if (D.TurningIn) { RoadTalk.Hurry(); return; }
+        float down = Unrolled(exp);
+        if (!exp.Camp.Ate)
+        {
+            DrawMeal(crawl, exp, down);
+            return;
+        }
+        bool ready = crawl.CanContinueCamp;
+        var band = new Rect(Left, RespiteY + down, Width, RespiteHeight);
+        var scroll = ScrollPage.Picture("event_scroll_campingrespite.png");
+        if (scroll != null) GUI.DrawTextureWithTexCoords(band, scroll, new Rect(0f, 0.47679323f, 1f, 0.5232068f));
+        else Gui.Fill(new Rect(band.x + 20f, band.y + 30f, 416f, 82f), new Color(0.03f, 0.04f, 0.07f, 0.94f));
+        Gui.Text(new Rect(band.x + 58f, band.y + 37f, 220f, 73f), ScrollPage.Words("camping_respite_title", "Respite"), 40f,
+            Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+        Gui.Text(new Rect(band.x + 270f, band.y + 37f, 74f, 73f), exp.Camp.RespiteLeft.ToString(), 46f,
+            exp.Camp.RespiteLeft > 0 ? Gui.Gold : Gui.Dim, TextAnchor.MiddleRight, heading: true);
+        if (new Rect(band.x + 20f, band.y + 30f, 416f, 84f).Contains(Event.current.mousePosition))
+        {
+            Gui.Tip(ScrollPage.Words("camping_respite_title", "Respite") + "\n"
+                + ScrollPage.Words("camping_respite_description",
+                "Use Camping skills to bolster your party's physical and mental health.")
+                + "\nClick a hero to see their skills below. What is left when you rest is lost.");
+        }
+        var rest = new Rect(831.5f, band.y + 114f, 257f, 68f);
+        if (RestButton(rest, ScrollPage.Words("camping_respite_rest", "REST"), ready))
+        {
+            _skill = null;
+            D.Rest();
+        }
+        else
+        {
+            if (_skill == null) return;
+            if (exp.Camp == null || crawl.WhyCantUseCampSkill(_by, _skill) != null
+                || !D.Party.Alive.Contains(_by) || Event.current.type == EventType.MouseDown
+                && Event.current.button == 1)
+            {
+                if (Event.current.type == EventType.MouseDown) Event.current.Use();
+                _skill = null;
+            }
+            else
+            {
+                ExpeditionSkin.OutlinedHeading(new Rect(560f, rest.yMax + 4f, 800f, 36f),
+                    Dd1Text.CampSkillName(_skill) + ": choose who receives it", 26f, ExpeditionSkin.Ivory,
+                    TextAnchor.MiddleCenter);
+            }
+        }
+    }
+
+    private static bool IsOpen(ExpeditionState exp)
     {
         if (exp.Camp != null)
         {
@@ -31,25 +113,25 @@ internal sealed partial class CrawlUi
         return false;
     }
 
-    private float CampPanelOffset(ExpeditionState exp)
+    private float Unrolled(ExpeditionState exp)
     {
         bool meal = !exp.Camp.Ate;
-        if (_campPanelAt < 0f || meal != _campMeal)
+        if (_openedAt < 0f || meal != _mealOpen)
         {
-            _campPanelAt = Time.unscaledTime;
-            _campMeal = meal;
+            _openedAt = Time.unscaledTime;
+            _mealOpen = meal;
         }
-        float t = 1f - Mathf.Clamp01((Time.unscaledTime - _campPanelAt) / UnrollSeconds);
+        float t = 1f - Mathf.Clamp01((Time.unscaledTime - _openedAt) / UnrollSeconds);
         return -340f * t * t;
     }
 
     private static void DrawMeal(Crawl crawl, ExpeditionState exp, float down)
     {
-        var page = new Rect(CampX, MealY + down, CampWidth, 333f);
-        var scroll = Scroll("meal_scroll.png");
+        var page = new Rect(Left, MealY + down, Width, 333f);
+        var scroll = ScrollPage.Picture("meal_scroll.png");
         if (scroll != null) GUI.DrawTexture(page, scroll);
         else Gui.Fill(new Rect(page.x + 20f, page.y + 36f, 416f, 280f), new Color(0.03f, 0.025f, 0.02f, 0.94f));
-        Gui.Text(new Rect(page.x + 40f, page.y + 46f, 376f, 72f), Words("str_ui_meal_title", "Repast"), 40f, Gui.Dd1Name,
+        Gui.Text(new Rect(page.x + 40f, page.y + 46f, 376f, 72f), ScrollPage.Words("str_ui_meal_title", "Repast"), 40f, Gui.Dd1Name,
             TextAnchor.MiddleCenter, heading: true);
         int food = exp.Pack.Count("food");
         string says = food == 0 ? "There is no food in the pack." : $"{food} food in the pack";
@@ -64,18 +146,18 @@ internal sealed partial class CrawlUi
             bool hover = plate.Contains(Event.current.mousePosition);
             var old = GUI.color;
             if (!can) GUI.color = new Color(old.r * 0.38f, old.g * 0.38f, old.b * 0.38f, old.a);
-            var tex = Scroll(meal == Meal.None ? "starve.png" : "eat.png");
+            var tex = ScrollPage.Picture(meal == Meal.None ? "starve.png" : "eat.png");
             if (tex != null) GUI.DrawTexture(hover && can ? Grown(picture, 1.06f) : picture, tex);
             GUI.color = old;
             var r = new Rect(plate.x - 6f, page.y + 210f, plate.width + 12f, 26f);
             int num = (int)meal;
-            Gui.Text(r, Words("str_meal_title_" + num, meal.ToString()), 22f, !can ? Gui.Dim
+            Gui.Text(r, ScrollPage.Words("str_meal_title_" + num, meal.ToString()), 22f, !can ? Gui.Dim
                 : (hover ? Color.white : Gui.Dd1Name), TextAnchor.MiddleCenter, heading: true);
             Gui.Text(new Rect(plate.x, page.y + 234f, plate.width, 24f), cost == 0 ? "" : cost.ToString(), 20f, food >= cost
                 ? Gui.Dd1Text : Gui.Blood, TextAnchor.MiddleCenter);
             if (hover)
             {
-                says = food < cost ? Words("str_meal_not_enough_provisions", "(Not Enough Food)")
+                says = food < cost ? ScrollPage.Words("str_meal_not_enough_provisions", "(Not Enough Food)")
                     : crawl.DescribeMeal(meal);
                 colour = food < cost ? Gui.Blood : Gui.Dd1Text;
             }
@@ -84,10 +166,10 @@ internal sealed partial class CrawlUi
         Gui.Text(new Rect(page.x + 84f, page.y + 262f, 288f, 32f), says, 21f, colour, TextAnchor.MiddleCenter);
     }
 
-    private bool DrawCampSkills(ExpeditionState exp, string hero)
+    public bool DrawSkills(ExpeditionState exp, string hero)
     {
         var camp = exp.Camp;
-        if (camp == null || !camp.Ate || !CampOpen(exp)) return false;
+        if (camp == null || !camp.Ate || !IsOpen(exp)) return false;
         var crawl = D.Crawl;
         if (hero == null || !exp.CampSkills.TryGetValue(hero, out var skills)) return false;
         for (int i = 0; i < skills.Count && i < 5; i++)
@@ -97,7 +179,7 @@ internal sealed partial class CrawlUi
             var slot = new Rect(520 + i * 76, 755f, 72f, 72f);
             string why = D.TurningIn ? "The party is turning in." : crawl.WhyCantUseCampSkill(hero, skill.Id);
             bool hover = slot.Contains(Event.current.mousePosition);
-            bool pending = _campSkillPending == skill.Id && _campSkillUser == hero;
+            bool pending = _skill == skill.Id && _by == hero;
             var old = GUI.color;
             if (why != null) GUI.color = Gui.Dimmed(0.34f);
             var icon = Art.Dd1("raid", "camping", "skill_icons", "camp_skill_" + skill.Id + ".png");
@@ -113,20 +195,20 @@ internal sealed partial class CrawlUi
             Gui.Text(r, skill.Cost.ToString(), 21f, why == null ? Gui.Gold
                 : Gui.Dim, TextAnchor.MiddleCenter, heading: true);
             if (pending) Frame(Grown(slot, 1.06f), Gui.Gold);
-            if (hover && !UiRoot.ModalOpen) Gui.Tip(CampSkillTip(exp, hero, skill, why));
+            if (hover && !UiRoot.ModalOpen) Gui.Tip(SkillTip(exp, hero, skill, why));
             if (!UiRoot.ModalOpen && Gui.Hotspot(slot))
             {
                 if (why != null) Dd1Audio.Play("/ui/shared/button_invalid");
-                else if (pending) _campSkillPending = null;
+                else if (pending) _skill = null;
                 else if (skill.NeedsTarget)
                 {
                     string id = skill.Id;
-                    _campSkillPending = id;
-                    _campSkillUser = hero;
+                    _skill = id;
+                    _by = hero;
                 }
                 else
                 {
-                    _campSkillPending = null;
+                    _skill = null;
                     D.UseCampSkill(hero, skill.Id, null);
                 }
             }
@@ -134,7 +216,7 @@ internal sealed partial class CrawlUi
         return true;
     }
 
-    private static string CampSkillTip(ExpeditionState exp, string hero, CampSkill skill, string why)
+    private static string SkillTip(ExpeditionState exp, string hero, CampSkill skill, string why)
     {
         exp.Camp.Uses.TryGetValue(hero + ":" + skill.Id, out var used);
         var lines = new List<string> { Dd1Text.CampSkillName(skill.Id),
@@ -145,7 +227,7 @@ internal sealed partial class CrawlUi
         return string.Join("\n", lines);
     }
 
-    private static bool CampButton(Rect r, string label, bool enabled)
+    private static bool RestButton(Rect r, string label, bool enabled)
     {
         bool hover = enabled && r.Contains(Event.current.mousePosition);
         var plate = Art.Overlay("announcement_rest.png");
@@ -171,9 +253,8 @@ internal sealed partial class CrawlUi
         Gui.Fill(new Rect(r.xMax - line, r.y + line, line, r.height - 2f * line), colour);
     }
 
-    private static string Words(string id, string otherwise) => Dd1Text.Get("miscellaneous", id) ?? otherwise;
-
-    private static void DrawFlatCampfire()
+    /// <summary>The fire where no painted camp stands.</summary>
+    public static void DrawFlatFire()
     {
         float flicker = HeroLight.Flicker(Time.unscaledTime);
         Darkness.Campfire(flicker);

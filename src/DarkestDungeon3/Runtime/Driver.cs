@@ -584,7 +584,7 @@ internal sealed partial class Driver : MonoBehaviour
             bool rightNow = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame);
             bool leftNow = kb != null && (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame);
             bool touch = kb != null && kb.wKey.wasPressedThisFrame;
-            if (Ui.CrawlUi.Reading) return;   // the keys are the curio's
+            if (Ui.RoadScrolls.Reading) return;   // the keys are the curio's
             if (touch && Crawl.CurioHere != null && Touch()) return;
             bool up = touch || kb != null && kb.upArrowKey.wasPressedThisFrame;
             bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame);
@@ -633,7 +633,7 @@ internal sealed partial class Driver : MonoBehaviour
         {
             StopWalking();
             _pace = 0f;
-            Ui.CrawlUi.Touch(trap);
+            Ui.HallThings.Touch(trap);
             return true;
         }
         if (Expedition.InRoom) return false;
@@ -1038,7 +1038,7 @@ internal sealed partial class Driver : MonoBehaviour
         if (report != null)
         {
             Dd2Api.Torch = Expedition.Light;
-            Say($"{S.Save.Estate.Hero(heroId)?.Name}: {CrawlUi.CurioTold(report)}" +
+            Say($"{S.Save.Estate.Hero(heroId)?.Name}: {RoadScrolls.CurioTold(report)}" +
                 (report.Loot.Count > 0 ? " Found " + string.Join(", ", report.Loot) + "." : ""));
             if (report.Scouted) Dd1Audio.Play("/general/map/scout_start");
             if (report.QuirkGained != null) Dd1Audio.PlayAfter(QuirkAfter, S.Catalog.IsPositive(report.QuirkGained) ? "/general/char/quirk_pos" : "/general/char/quirk_neg");

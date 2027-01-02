@@ -34,7 +34,7 @@ internal sealed partial class CrawlUi
     /// <summary>The road's page while the camera is with a hero. False: the page is the player's.</summary>
     private bool DrawCloseUp(Crawl crawl, ExpeditionState exp)
     {
-        var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
+        var view = HallThings.PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         bool repaint = Event.current.type == EventType.Repaint;
         if (_closeUp == null)
         {
@@ -60,7 +60,7 @@ internal sealed partial class CrawlUi
         float near = view.NearShown, page = Shot.Page(_closeTime);
         if (page < 1f) DrawHeroPicture(exp, view, party, near);
         if (page >= 1f) DrawDuskyPage(crawl, exp, view, party, near);
-        else if (page > 0f) Fade(page, () => DrawDuskyPage(crawl, exp, view, party, near));
+        else if (page > 0f) PagePicture.Fade(page, () => DrawDuskyPage(crawl, exp, view, party, near));
         Gui.ForgetTip();
     }
 
@@ -69,12 +69,12 @@ internal sealed partial class CrawlUi
     {
         var frame = HeroPictureRect(near);
         Gui.Fill(Gui.WholeWindow, Color.black);
-        WithScene(frame, () => DrawScene(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), partyScene: party));
+        WithScene(frame, () => RoadScene.Draw(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), partyScene: party));
         DrawCloseDark(exp, view, near, frame);
         WithScene(frame, () =>
         {
             DrawHeroes(exp, partyInScene: true);
-            DrawNumbers(exp, partyInScene: true, Enlarged(near));
+            _numbers.Draw(exp, partyInScene: true, Enlarged(near));
         });
         var old = GUI.color;
         float left = 1f - Shot.Dark(_closeTime);
@@ -114,7 +114,7 @@ internal sealed partial class CrawlUi
         if (cover > 0f && view.NearShown >= 1f && view.ClosePicture is { } party)
         {
             if (cover >= 1f) DrawHeroPicture(exp, view, party, 1f);
-            else Fade(cover, () => DrawHeroPicture(exp, view, party, 1f));
+            else PagePicture.Fade(cover, () => DrawHeroPicture(exp, view, party, 1f));
         }
         DrawVerdict();
     }
@@ -267,18 +267,4 @@ internal sealed partial class CrawlUi
         GUI.matrix = canvas;
     }
 
-    /// <summary>A whole page at this opacity. It is put together first: its parts one by one would show through each other.</summary>
-    private static void Fade(float shown, System.Action draw)
-    {
-        var page = RenderTexture.GetTemporary(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32);
-        try
-        {
-            Paint(page, draw);
-            var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, shown);
-            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Gui.W, Gui.H), page, FightBackdropLayout.Canvas(page.width, page.height));
-            GUI.color = old;
-        }
-        finally { RenderTexture.ReleaseTemporary(page); }
-    }
 }

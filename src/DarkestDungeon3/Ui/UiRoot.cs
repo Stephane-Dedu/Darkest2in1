@@ -185,8 +185,8 @@ internal sealed class UiRoot : MonoBehaviour
                 case Phase.Fighting:
                 {
                     if (Event.current.type == EventType.Repaint && Dd1Backdrop.CanCaptureSnapshot(d))
-                        Dd1Backdrop.TakeSnapshot(_crawl.CaptureScene());
-                    else if (Event.current.type == EventType.Repaint) _crawl.KeepSceneMoving();
+                        Dd1Backdrop.TakeSnapshot(_crawl.Scene.Capture());
+                    else if (Event.current.type == EventType.Repaint) _crawl.Scene.KeepMoving();
                     float cover = Dd2Combat.CoverAlpha;
                     if (cover > 0f && Event.current.type == EventType.Repaint)
                         _crawl.DrawBackdrop(cover, Dd2Combat.LayoutBlend);
@@ -200,7 +200,7 @@ internal sealed class UiRoot : MonoBehaviour
                         LivesSign.Draw();
                         Offering.Draw();
                     }
-                    _crawl.DrawTalkInFight();
+                    if (!_crawl.IsClosingUp) RoadTalk.DrawInFight();
                     Gui.DrawAnnouncement();
                     _crawl.DrawCloseUpInFight();
                     break;

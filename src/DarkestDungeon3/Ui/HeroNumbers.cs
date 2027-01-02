@@ -7,8 +7,10 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
-internal sealed partial class CrawlUi
+/// <summary>What a hero gains and loses on the road rises over their head, and is heard.</summary>
+internal sealed class HeroNumbers
 {
+    private const float NumberSeconds = 1.9f, NumberRow = 36f;
     private static readonly Color Hurt = new(0.86f, 0.17f, 0.12f);
     private static readonly Color Healed = new(0.5f, 0.8f, 0.32f);
     private static readonly Color Stressed = new(0.94f, 0.92f, 0.88f);
@@ -27,7 +29,16 @@ internal sealed partial class CrawlUi
         internal int Row;
     }
 
-    private void WatchHeroes(ExpeditionState exp)
+    private static Driver D => Driver.Instance;
+
+    /// <summary>Nothing is told yet: what changed meanwhile comes as soon as it is watched again.</summary>
+    public void Hold(ExpeditionState exp)
+    {
+        if (_conditionOf == exp) _conditionAt = Time.unscaledTime;
+    }
+
+    /// <summary>Compares the heroes with how they were; what changed rises from now on.</summary>
+    public void Watch(ExpeditionState exp)
     {
         if (Event.current.type != EventType.Repaint) return;
         float now = Time.unscaledTime;
@@ -78,21 +89,14 @@ internal sealed partial class CrawlUi
             Colour = change > 0 ? more : less, At = now, Row = row });
     }
 
-    private static int Rank(string hero)
-    {
-        var standing = D.Standing;
-        for (int i = 0; i < standing.Count; i++) if (standing[i] == hero) return i;
-        return -1;
-    }
-
     /// <param name="larger">How much larger than on the road the scene shows the heroes.</param>
-    private void DrawNumbers(ExpeditionState exp, bool partyInScene, float larger = 1f)
+    public void Draw(ExpeditionState exp, bool partyInScene, float larger = 1f)
     {
         if (_numbers.Count == 0 || Event.current.type != EventType.Repaint) return;
         bool camping = ExpeditionViewStage.Seated(exp);
         foreach (var number in _numbers)
         {
-            int rank = Rank(number.Hero);
+            int rank = CrawlUi.Rank(number.Hero);
             if (rank < 0 || rank > 3) continue;
             float x = HeroFormation.X(rank, camping) + (HeroStage.Instance?.Aside(D.Party.Guid(number.Hero)) ?? 0f);
             float feet = 680f;

@@ -36,26 +36,26 @@ internal sealed partial class CrawlUi
         else BeginWork(D.Expedition, hero, deed, labour);
     }
 
-    private void Investigate(string hero, string item) => LayHandsOn(hero, () => D.Investigate(hero, item)?.Category(S.Catalog.IsPositive) switch
+    public void Investigate(string hero, string item) => LayHandsOn(hero, () => D.Investigate(hero, item)?.Category(S.Catalog.IsPositive) switch
     {
         0 => HandsOn.Outcome.Badly,
         2 => HandsOn.Outcome.Well,
         _ => HandsOn.Outcome.Idle,
     });
 
-    private void ClearTheWay(bool byHand) => LayHandsOn(D.SelectedHeroId, () =>
+    public void ClearTheWay(bool byHand) => LayHandsOn(D.SelectedHeroId, () =>
     {
         D.ClearObstacle(byHand);
         ExpeditionViewStage.Instance?.Collapse(D.Expedition.TileIndex);
         return HandsOn.Outcome.Idle;
     }, byHand ? ByHand : WithATool);
 
-    private void Disarm() => LayHandsOn(D.SelectedHeroId, () => D.DisarmTrap() ? HandsOn.Outcome.Well : HandsOn.Outcome.Sprung,
+    public void Disarm() => LayHandsOn(D.SelectedHeroId, () => D.DisarmTrap() ? HandsOn.Outcome.Well : HandsOn.Outcome.Sprung,
         AtATrap);
 
     private static bool CanShowWork(ExpeditionState exp, string hero)
     {
-        var view = PreviewCurio == null ? ExpeditionViewStage.Instance : null;
+        var view = HallThings.PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         return view != null && exp is { Camp: null } && !view.IsCrossing(exp) && view.Shade <= 0f && D.FadeAlpha <= 0f
             && view.PartyTextureFor(exp) != null && Rank(hero) >= 0 && HeroStage.Instance.HasHeroModel(D.Party.Guid(hero));
     }
@@ -85,7 +85,7 @@ internal sealed partial class CrawlUi
         }
         DrawShot(crawl, exp, view, party);
         if (_work.Page(_closeTime) <= 0f)
-            WithScene(HeroPictureRect(view.NearShown), () => DrawNumbers(exp, partyInScene: true, Enlarged(view.NearShown)));
+            WithScene(HeroPictureRect(view.NearShown), () => _numbers.Draw(exp, partyInScene: true, Enlarged(view.NearShown)));
         return true;
     }
 
@@ -150,8 +150,8 @@ internal sealed partial class CrawlUi
         if (t >= _work.Ends || Rank(_worker) < 0) return false;
         if (_walkedIn) _place = WorkPlace(exp);
         ShowWork();
-        if (t >= _work.Tells) WatchHeroes(exp);
-        else if (_conditionOf == exp) _conditionAt = Time.unscaledTime;   // what changed is told in its time
+        if (t >= _work.Tells) _numbers.Watch(exp);
+        else _numbers.Hold(exp);   // what changed is told in its time
         if (!_workRests && t >= _work.Leaves)
         {
             _workRests = true;

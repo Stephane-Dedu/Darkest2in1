@@ -8,10 +8,12 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
-internal sealed partial class CrawlUi
+/// <summary>The ways out of a room and the doors of a hallway: where they are on the screen, what they say, and the click on them.</summary>
+internal static class PassageDoors
 {
     private static readonly Dictionary<string,Texture2D> DoorImages=new();
-    private const float NumberSeconds = 1.9f, NumberRow = 36f;
+    private static Driver D => Driver.Instance;
+
     private static Texture2D DoorImage(string zone)
     {
         string file=Art.ZoneArtOf(zone)?.Door;
@@ -36,7 +38,7 @@ internal sealed partial class CrawlUi
         DoorImages[file]=texture;return texture;
     }
 
-    private static void DrawRoomGates(Crawl crawl, ExpeditionState exp, ExpeditionViewStage view, bool open)
+    public static void DrawRoomGates(Crawl crawl, ExpeditionState exp, ExpeditionViewStage view, bool open)
     {
         var room = crawl.CurrentRoom;
         Vector2 mouse = open ? Event.current.mousePosition : new Vector2(-9999f, -9999f);
@@ -90,7 +92,7 @@ internal sealed partial class CrawlUi
         Room Behind(int corridor) => exp.Map.Room(exp.Map.Corridor(corridor).Other(room.Id));
     }
 
-    private static void DrawRoomPassages(Crawl crawl, ExpeditionState exp)
+    public static void DrawRoomPassages(Crawl crawl, ExpeditionState exp)
     {
         var room = crawl.CurrentRoom;
         foreach (int id in room.CorridorIds)
@@ -119,12 +121,12 @@ internal sealed partial class CrawlUi
         }
     }
 
-    private static void DrawDoors(Crawl crawl, ExpeditionState exp, string zone, float slide, bool native, bool input,
+    public static void DrawHallDoors(Crawl crawl, ExpeditionState exp, string zone, float slide, bool native, bool input,
         ExpeditionViewPack.FloorFrame? floor, ExpeditionViewStage gates)
     {
         var c = crawl.CurrentCorridor;
         bool reverse = exp.HeadingRoomId != c.RoomB;
-        var plate = !floor.HasValue ? CorridorPlate(exp, c) : null;
+        var plate = !floor.HasValue ? FlatScenery.HallPlate(exp, c) : null;
         var array = new bool[] { false, true };
         foreach (var ahead in array)
         {
@@ -160,12 +162,12 @@ internal sealed partial class CrawlUi
                 string label = ahead ? "Enter room" : "Return to room";
                 float words = ExpeditionSkin.Width(label, 22f, heading: true), wide = words + 56f;
                 Gui.Fill(new Rect(x - wide / 2f, labelY, wide, 34f), new Color(0f, 0f, 0f, 0.78f));
-                Gui.KeyCap(new Rect(x - wide / 2f + 6f, labelY + 5f, 24f, 24f), TouchKey);
+                Gui.KeyCap(new Rect(x - wide / 2f + 6f, labelY + 5f, 24f, 24f), ReachSign.TouchKey);
                 Gui.Text(new Rect(x - wide / 2f + 34f, labelY, words + 16f, 34f), label, 22f, hover
                     ? Gui.Gold : Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
             }
             if (input && !D.DoorTransitioning && hit.Contains(Event.current.mousePosition))
-                Gui.Tip(enabled ? $"Click the passage, or press {TouchKey}, to enter this room." : "Approach this passage to enter the room.");
+                Gui.Tip(enabled ? $"Click the passage, or press {ReachSign.TouchKey}, to enter this room." : "Approach this passage to enter the room.");
             if (enabled && Gui.Hotspot(hit)) D.EnterDoor(room);
         }
     }

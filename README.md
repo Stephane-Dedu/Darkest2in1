@@ -34,6 +34,9 @@ Tell the build where DD2 is, once per machine, in `Directory.Build.local.props` 
 Then `dotnet build src/DarkestDungeon3 -c Release` builds and copies the plugin and `data/` into
 `<GameDir>/BepInEx/plugins/DarkestDungeon3` (pass `-p:Deploy=false` while the game is running: it locks the DLL).
 
+`-p:HamletOnly=true` makes the other build of the same mod: DD2's main menu leads only into the Hamlet campaign, its own confessions and
+kingdoms are put away (`docs/adr/0006`). It lands in `bin/HamletOnly/` and carries `-hamlet` in its version; deployed, it takes the place of the usual one.
+
 Tests (they read your DD1 install): `dotnet test tests/DarkestDungeon3.Core.Tests`.
 
 ## Playing

@@ -488,7 +488,7 @@ internal sealed class HeroStage : MonoBehaviour
     {
         _presentingHeroes = visible;
         var driver = Runtime.Driver.Instance;
-        bool combined = visible && (driver?.Phase == Runtime.Phase.Crawling || ResolveStage.Shows != 0) && Ui.CrawlUi.PreviewCurio == null &&
+        bool combined = visible && (driver?.Phase == Runtime.Phase.Crawling || ResolveStage.Shows != 0) && Ui.HallThings.PreviewCurio == null &&
             ExpeditionViewStage.Instance?.PartyTextureFor(driver.Expedition) != null;
         if (driver?.Phase == Runtime.Phase.Crawling) _crawlCamera = combined ? ExpeditionViewStage.Instance.PartyCamera : null;
         if (_camera != null) _camera.enabled = visible && !combined;

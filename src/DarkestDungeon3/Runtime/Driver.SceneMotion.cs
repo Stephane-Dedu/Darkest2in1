@@ -71,7 +71,7 @@ internal sealed partial class Driver
         if (Phase != Phase.Crawling || Expedition == null || Expedition.InRoom || Expedition.Camp != null || Crawl == null)
         { _sceneMotion.Reset(); return; }
         var corridor = Crawl.CurrentCorridor;
-        var hall = Ui.CrawlUi.PreviewCurio == null ? ExpeditionViewStage.Instance?.ActiveHall(Expedition) : null;
+        var hall = Ui.HallThings.PreviewCurio == null ? ExpeditionViewStage.Instance?.ActiveHall(Expedition) : null;
         bool reverse = Expedition.HeadingRoomId != corridor.RoomB;
         int count = corridor.Tiles.Count;
         int width = 0, height = 0;

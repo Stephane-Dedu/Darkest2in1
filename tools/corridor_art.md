@@ -587,7 +587,7 @@ battle/modal state and retain room-retreat metadata. The Driver owns one0.3s fad
 request per Crawl instance, followed by entry/fade-in. Held input and map routes stop
 at the half-square approach. Walking near a passage does not start a fade.
 
-CrawlUi.Doors keeps legacy DD1 door walls. In DD2 scenes it reads the corresponding
+PassageDoors keeps legacy DD1 door walls. In DD2 scenes it reads the corresponding
 installed DD1 doorway and applies CorridorDoorLayout.Alpha to a cached runtime texture.
 No derived assets are shipped or written to game files. Door art sits behind heroes at
 y680. Interaction labels are omitted from battle captures. Both doors share projection.

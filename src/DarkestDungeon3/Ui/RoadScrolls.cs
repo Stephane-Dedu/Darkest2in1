@@ -14,48 +14,36 @@ namespace DarkestDungeon3.Ui;
 /// DD1's scrolls beside the party: a curio, an obstacle or a trap to deal with, a hungry party, and what was found. Their
 /// places and words are DD1's own (screen.raid.darkest, overlay.loot.darkest, the string tables).
 /// </summary>
-internal sealed partial class CrawlUi
+internal sealed class RoadScrolls
 {
-    /// <summary>One of DD1's scroll pictures, and where the plate for its title is.</summary>
-    private readonly struct Page
-    {
-        public static readonly Page Sidebar = new("event_scroll_sidebar.png", 1348f, 200f, 400f, 69f);
-        /// <summary>Further off, for somebody who is to be seen beside it.</summary>
-        public static readonly Page Aside = new("event_scroll_sidebar.png", 1668f, 200f, 400f, 69f);
-        public static readonly Page Basic = new("event_scroll_basic.png", 1342f, 140f, 518f, 78f);
-        public static readonly Page Loot = new("event_scroll_loot.png", 1342f, 140f, 475f, 75f);
+    private readonly IHands _hands;
+    private string _curio;   // the curio whose page is open ("where:id")
 
-        private const float Width = 456f;
-        private readonly string _picture;
-        private readonly float _title;
-        public readonly float Middle, Top, Height;
-
-        private Page(string picture, float middle, float top, float height, float title) =>
-            (_picture, Middle, Top, Height, _title) = (picture, middle, top, height, title);
-
-        /// <summary>An area on the page, measured as DD1 does: sideways from its middle, down from its top.</summary>
-        public Rect At(float x, float y, float width, float height) => new(Middle + x, Top + y, width, height);
-
-        public void Draw(string title)
-        {
-            var paper = Scroll(_picture);
-            if (paper != null) GUI.DrawTexture(At(-Width / 2f, 0f, Width, Height), paper);
-            else Gui.Fill(At(-Width / 2f, 0f, Width, Height), new Color(0.05f, 0.04f, 0.03f, 0.93f));
-            Gui.Text(At(-188f, _title - 26f, 376f, 52f), title, title.Length > 20 ? 28 : 33, Gui.Dd1Name, TextAnchor.MiddleCenter, heading: true);
-        }
-
-        public void Say(string text, float y = 136f, float height = 104f) =>
-            Gui.Text(At(-172f, y, 344f, height), text, 19, Gui.Dd1Text, TextAnchor.UpperCenter);
-    }
 
     private readonly ScrollEntrance _entrance = new();
     private BattleSpoils _spoilsDismissed;
     private CurioReport _resultShown, _resultDismissed;
     private readonly LootGridUi _spoilsGrid = new(), _curioGrid = new();
 
-    private static Texture2D Scroll(string file) => Art.Dd1("scrolls", file);
+    private static Session S => Session.Current;
+    private static Driver D => Driver.Instance;
+
+    public RoadScrolls(IHands hands) => _hands = hands;
+
+    /// <summary>A curio's page is open: the keys belong to it.</summary>
+    public static bool Reading { get; private set; }
+
+    /// <summary>A curio's page is open, here or where the party came from.</summary>
+    public bool CurioOpen => _curio != null;
+
+    /// <summary>The curio before the party has its page open.</summary>
+    public bool CurioOpenHere(Crawl crawl) => _curio != null && _curio == CrawlInventoryInput.CurioPanelKey(crawl);
+
+    /// <summary>Which curio's page is open, as <see cref="CrawlInventoryInput.CurioPanelKey"/> names it; null: none.</summary>
+    public string OpenCurio => _curio;
+
     private static string CurioWords(string id, string otherwise = null) => Dd1Text.Get("curios", id) ?? otherwise;
-    private static string CurioName(string curio) => curio == Altar.CurioId ? "Altar of the Past" :
+    internal static string CurioName(string curio) => curio == Altar.CurioId ? "Altar of the Past" :
         (ExpeditionViewStage.HasProp(curio) ? null : NativeCurioArt.DisplayName(curio)) ?? CurioWords("str_curio_title_" + curio)
             ?? CurioWords("str_curio_title_" + Session.Current.Content.Curios.WordsOf(curio), HamletUi.Pretty(curio));
 
@@ -70,7 +58,7 @@ internal sealed partial class CrawlUi
 
     // ---------------- something to deal with ----------------
 
-    private void DrawPrompt(Crawl crawl, ExpeditionState exp)
+    public void DrawPrompt(Crawl crawl, ExpeditionState exp)
     {
         Reading = false;
         if (exp.Camp != null) return;
@@ -80,11 +68,11 @@ internal sealed partial class CrawlUi
         bool trap = tile is { Content: HallContent.Trap, Resolved: false } && tile.Scouted;
         bool battleStuck = crawl.FightWaiting && !D.FightComing;
         string here = CrawlInventoryInput.CurioPanelKey(crawl);
-        if (CurioDrop != null && curio != null) { string item = CurioDrop; CurioDrop = null; _curioPanel = here; UseOnCurio(crawl, curio, item); return; }
-        if (CurioClicked && curio != null) _curioPanel = here;
-        CurioClicked = false;
-        CurioDrop = null;
-        if (_curioPanel != here) curio = null;   // DD1: a curio waits until it is clicked
+        if (HallThings.CurioDrop != null && curio != null) { string item = HallThings.CurioDrop; HallThings.CurioDrop = null; _curio = here; UseOnCurio(crawl, curio, item); return; }
+        if (HallThings.CurioClicked && curio != null) _curio = here;
+        HallThings.CurioClicked = false;
+        HallThings.CurioDrop = null;
+        if (_curio != here) curio = null;   // DD1: a curio waits until it is clicked
         Reading = curio != null;
         if (curio == null && !obstacle && !trap && !battleStuck) return;
 
@@ -99,7 +87,7 @@ internal sealed partial class CrawlUi
 
     private static void DrawHeldWay()
     {
-        var page = Page.Loot;
+        var page = ScrollPage.Loot;
         page.Draw("Enemies!");
         page.Say("The way is held. There is no going on without a fight.", 170f);
         if (Gui.DdButton(page.At(-120f, 330f, 240f, 56f), "Fight")) D.Fight();
@@ -107,25 +95,25 @@ internal sealed partial class CrawlUi
 
     private void DrawCurioPrompt(Crawl crawl, string curio)
     {
-        var page = Page.Sidebar;
+        var page = ScrollPage.Sidebar;
         page.Draw(CurioName(curio));
         if (curio == FadedMemory.CurioId)
         {
             page.Say("A remnant of another age. Its horrors have not forgotten you. Enter the memory and face the horror within.");
-            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Confront the past.") || Pressed(lay: true)) { _curioPanel = null; D.Investigate(D.SelectedHeroId, null); return; }
-            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Leave it") || Pressed(lay: false)) _curioPanel = null;
+            if (ScrollPage.Button(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Confront the past.") || Pressed(lay: true)) { _curio = null; D.Investigate(D.SelectedHeroId, null); return; }
+            if (ScrollPage.Button(page.At(75f, 240f, 124f, 69f), "pass.png", "Leave it") || Pressed(lay: false)) _curio = null;
             return;
         }
         if (curio == Altar.CurioId)
         {
             page.Say("The dial on its face has stopped. The sand in its glass falls and never runs out. Somebody waits on the other side. Lay a hand on the stone, and the past is here.");
-            if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Touch it", tip: $"{SelectedName} will do it, and whoever the altar holds will stand before the party.\nNobody can camp here as long as it waits.") || Pressed(lay: true))
+            if (ScrollPage.Button(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Touch it", tip: $"{SelectedName} will do it, and whoever the altar holds will stand before the party.\nNobody can camp here as long as it waits.") || Pressed(lay: true))
             {
-                _curioPanel = null;
-                Investigate(D.SelectedHeroId, null);
+                _curio = null;
+                _hands.Investigate(D.SelectedHeroId, null);
                 return;
             }
-            if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", "Not yet") || Pressed(lay: false)) _curioPanel = null;
+            if (ScrollPage.Button(page.At(75f, 240f, 124f, 69f), "pass.png", "Not yet") || Pressed(lay: false)) _curio = null;
             return;
         }
         bool quest = crawl.QuestItemNeededHere != null;
@@ -134,18 +122,18 @@ internal sealed partial class CrawlUi
         page.Say(what ?? $"{SelectedName} will investigate.");
         string how = CurioWords("str_curio_tooltip_investigate_" + curio, "Investigate")
             + $"\n{SelectedName} will do it. Select another hero to send them instead.";
-        if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", CurioWords("str_curio_tooltip_investigate_controller", "Investigate"), tip: how + "\nEnter does the same.") || Pressed(lay: true))
+        if (ScrollPage.Button(page.At(-152f, 240f, 124f, 69f), "byhand.png", CurioWords("str_curio_tooltip_investigate_controller", "Investigate"), tip: how + "\nEnter does the same.") || Pressed(lay: true))
         {
-            _curioPanel = null;
-            Investigate(D.SelectedHeroId, null);
+            _curio = null;
+            _hands.Investigate(D.SelectedHeroId, null);
             return;
         }
-        if (ScrollButton(page.At(75f, 240f, 124f, 69f), "pass.png", CurioWords("curio_tooltip_pass", "Ignore")) || Pressed(lay: false)) { _curioPanel = null; return; }
+        if (ScrollPage.Button(page.At(75f, 240f, 124f, 69f), "pass.png", CurioWords("curio_tooltip_pass", "Ignore")) || Pressed(lay: false)) { _curio = null; return; }
 
         // DD1's item slot: drag any item from the inventory into it (or onto the curio). The right item does
         // something (a key on a locked chest); any other has no effect and stays in the pack.
         var slot = page.At(-34f, 230f, 80f, 160f);
-        ItemSlot(slot);
+        ScrollPage.ItemSlot(slot);
         if (Drag.Hovering<PackStack>(slot)) Gui.Fill(new Rect(slot.x, slot.yMax + 2f, slot.width, 4f), Gui.Gold);
         if (Drag.Drop<PackStack>(slot, out var put)) { UseOnCurio(crawl, curio, put.Key); return; }
         if (slot.Contains(Event.current.mousePosition))
@@ -156,76 +144,76 @@ internal sealed partial class CrawlUi
     {
         if (S.Content.Obstacles?.Get(tile.ContentId)?.AncestorTalk == true)
         {
-            var beside = Page.Aside;
+            var beside = ScrollPage.Aside;
             beside.Draw(CurioWords($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
             beside.Say(CurioWords($"str_obstacle_{tile.ContentId}_description", "Somebody stands in the way."));
-            if (ScrollButton(beside.At(-62f, 240f, 124f, 69f), "byhand.png", CurioWords("obstacle_tooltip_ancestor_talk", "Listen..."))) D.ClearObstacle(byHand: true);
+            if (ScrollPage.Button(beside.At(-62f, 240f, 124f, 69f), "byhand.png", CurioWords("obstacle_tooltip_ancestor_talk", "Listen..."))) D.ClearObstacle(byHand: true);
             return;
         }
-        var page = Page.Sidebar;
+        var page = ScrollPage.Sidebar;
         var words = ScenePropIndex.BlockerWords(ExpeditionViewStage.Instance?.NameAt(tile.Index));
-        page.Draw(words?.Title ?? Words($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
-        page.Say(words?.Text ?? Words($"str_obstacle_{tile.ContentId}_description", "The way is blocked."));
-        if (ScrollButton(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Clear by hand",
-            tip: Words("obstacle_tooltip_clear_by_hand", "Clear the obstacle by hand. It will take considerable effort...")))
+        page.Draw(words?.Title ?? ScrollPage.Words($"str_obstacle_{tile.ContentId}_title", HamletUi.Pretty(tile.ContentId)));
+        page.Say(words?.Text ?? ScrollPage.Words($"str_obstacle_{tile.ContentId}_description", "The way is blocked."));
+        if (ScrollPage.Button(page.At(-152f, 240f, 124f, 69f), "byhand.png", "Clear by hand",
+            tip: ScrollPage.Words("obstacle_tooltip_clear_by_hand", "Clear the obstacle by hand. It will take considerable effort...")))
         {
-            ClearTheWay(byHand: true);
+            _hands.ClearTheWay(byHand: true);
             return;
         }
         bool shovel = exp.Pack.Count(Supply.Shovel) > 0;
         var slot = page.At(34f, 230f, 80f, 160f);
-        ItemSlot(slot);
+        ScrollPage.ItemSlot(slot);
         var icon = shovel ? Art.InventoryIcon(Supply.Shovel, 1, 1) : null;
         bool hover = slot.Contains(Event.current.mousePosition);
         if (icon != null) GUI.DrawTexture(new Rect(slot.x + 4f, slot.y + 8f, 72f, 144f), icon);
         if (icon != null && hover) Gui.Fill(new Rect(slot.x + 4f, slot.yMax - 6f, 72f, 3f), Gui.Gold);
-        if (hover) Gui.Tip(shovel ? Words("str_inventory_title_supplyshovel", "Shovel") + "\n" + Words("str_inventory_description_supplyshovel", "Use to clear obstacles.")
-            : Words("str_user_information_no_shovel", "You don't have a shovel!"));
-        if (shovel && Gui.Hotspot(slot)) ClearTheWay(byHand: false);
+        if (hover) Gui.Tip(shovel ? ScrollPage.Words("str_inventory_title_supplyshovel", "Shovel") + "\n" + ScrollPage.Words("str_inventory_description_supplyshovel", "Use to clear obstacles.")
+            : ScrollPage.Words("str_user_information_no_shovel", "You don't have a shovel!"));
+        if (shovel && Gui.Hotspot(slot)) _hands.ClearTheWay(byHand: false);
     }
 
     private void DrawTrapPrompt(Crawl crawl, HallTile tile)
     {
-        var page = Page.Sidebar;
+        var page = ScrollPage.Sidebar;
         page.Draw(HamletUi.Pretty(tile.ContentId));
         // DD1: the selected hero tries, on their class's trap skill plus the bonus for having spotted it.
         int chance = Mathf.RoundToInt(crawl.TrapDisarmChance(D.SelectedHeroId, scouted: true) * 100f);
         page.Say($"{SelectedName} has {chance}% to disarm it (select another hero to send them). Failing springs it on them.");
-        if (ScrollButton(page.At(-62f, 240f, 124f, 69f), "byhand.png", "Disarm") || TrapClicked) { TrapClicked = false; Disarm(); }
+        if (ScrollPage.Button(page.At(-62f, 240f, 124f, 69f), "byhand.png", "Disarm") || HallThings.TrapClicked) { HallThings.TrapClicked = false; _hands.Disarm(); }
     }
 
     // ---------------- the hungry party ----------------
 
-    private bool DrawHunger(Crawl crawl, ExpeditionState exp)
+    public bool DrawHunger(Crawl crawl, ExpeditionState exp)
     {
         if (!exp.Hungry || exp.Camp != null) return false;
-        var page = Page.Basic;
+        var page = ScrollPage.Basic;
         using var _ = _entrance.Enter("hunger", "/ui/shared/window_popup");
-        page.Draw(Words("str_ui_hunger_title", "Hunger"));
-        var food = Scroll("inset_hunger.png");
+        page.Draw(ScrollPage.Words("str_ui_hunger_title", "Hunger"));
+        var food = ScrollPage.Picture("inset_hunger.png");
         if (food != null) GUI.DrawTexture(page.At(-food.width / 2f, 145f, food.width, food.height), food);
-        page.Say(Words("str_ui_hunger_content", "The exertions of adventuring have produced a growing hunger amongst the party."), 308f, 84f);
-        string eat = Dd1Format.Fill(Words("str_ui_hunger_choice_eat", "Eat %.0f food, regain %d%% health"), crawl.MealForAll, crawl.MealHeals * 100f);
-        if (!crawl.CanEat) eat += "\n" + Words("str_meal_not_enough_provisions", "(Not Enough Food)");
-        string starve = Dd1Format.Fill(Words("str_ui_hunger_choice_starve", "Eat nothing, take %d%% damage plus stress damage"), crawl.StarvingHurts * 100f);
-        if (ScrollButton(page.At(-150f, 384f, 124f, 69f), "eat.png", $"{Words("str_ui_eat", "Eat")} ({crawl.MealForAll}/{exp.Pack.Count(Supply.Food)})", crawl.CanEat, eat)) D.AnswerHunger(eat: true);
-        else if (ScrollButton(page.At(26f, 384f, 124f, 69f), "starve.png", Words("str_ui_starve", "Starve"), tip: starve)) D.AnswerHunger(eat: false);
+        page.Say(ScrollPage.Words("str_ui_hunger_content", "The exertions of adventuring have produced a growing hunger amongst the party."), 308f, 84f);
+        string eat = Dd1Format.Fill(ScrollPage.Words("str_ui_hunger_choice_eat", "Eat %.0f food, regain %d%% health"), crawl.MealForAll, crawl.MealHeals * 100f);
+        if (!crawl.CanEat) eat += "\n" + ScrollPage.Words("str_meal_not_enough_provisions", "(Not Enough Food)");
+        string starve = Dd1Format.Fill(ScrollPage.Words("str_ui_hunger_choice_starve", "Eat nothing, take %d%% damage plus stress damage"), crawl.StarvingHurts * 100f);
+        if (ScrollPage.Button(page.At(-150f, 384f, 124f, 69f), "eat.png", $"{ScrollPage.Words("str_ui_eat", "Eat")} ({crawl.MealForAll}/{exp.Pack.Count(Supply.Food)})", crawl.CanEat, eat)) D.AnswerHunger(eat: true);
+        else if (ScrollPage.Button(page.At(26f, 384f, 124f, 69f), "starve.png", ScrollPage.Words("str_ui_starve", "Starve"), tip: starve)) D.AnswerHunger(eat: false);
         return true;
     }
 
     // ---------------- what was found ----------------
 
-    private bool DrawSpoils(Crawl crawl)
+    public bool DrawSpoils(Crawl crawl)
     {
         var spoils = crawl.LastSpoils;
         if (spoils == null || spoils == _spoilsDismissed) return false;
         if (spoils.Taken.Count == 0 && spoils.LeftBehind.Count == 0) { _spoilsDismissed = spoils; D.DismissSpoils(spoils); return false; }
 
-        var page = Page.Loot;
+        var page = ScrollPage.Loot;
         using var _ = _entrance.Enter(spoils, spoils.Kind == "camp" ? "/ui/dungeon/loot_popup_camping" : "/ui/dungeon/loot_popup_battle");
         string kind = spoils.Kind == "camp" ? "chest" : "battle";
-        page.Draw(Words($"str_overlay_loot_{kind}_title", "Victory!"));
-        page.Say(Words($"str_overlay_loot_{kind}_description", "You have found:"));
+        page.Draw(ScrollPage.Words($"str_overlay_loot_{kind}_title", "Victory!"));
+        page.Say(ScrollPage.Words($"str_overlay_loot_{kind}_description", "You have found:"));
         int clicked = _spoilsGrid.DrawBattle(spoils, page.Middle, page.Top + 195f, S.Content.Items);
         if (clicked >= 0) TakeLeftBehind(crawl, spoils.LeftBehind, clicked, spoils.Taken);
         if (LootDone(page, spoils.LeftBehind))
@@ -238,13 +226,13 @@ internal sealed partial class CrawlUi
     }
 
     /// <summary>What the last investigation turned up, until clicked away.</summary>
-    private bool DrawCurioResult(ExpeditionState exp)
+    public bool DrawCurioResult(ExpeditionState exp)
     {
         var report = D.LastCurio;
         if (report == null || report == _resultDismissed) return false;
         if (report != _resultShown) _resultShown = report;
 
-        var page = Page.Loot;
+        var page = ScrollPage.Loot;
         using var _ = _entrance.Enter(report, report.Loot.Count > 0 ? "/ui/dungeon/loot_popup_chest" : null);
         page.Draw(CurioName(report.CurioId));
         string who = S.Save.Estate.Hero(report.HeroId)?.Name ?? "";
@@ -274,7 +262,7 @@ internal sealed partial class CrawlUi
     }
 
     /// <summary>The button that closes a scroll of loot, once nothing the quest needs would stay behind.</summary>
-    private static bool LootDone(Page page, List<LootDrop> left)
+    private static bool LootDone(ScrollPage page, List<LootDrop> left)
     {
         if (left.Count > 0) NoRoomHint(page);
         bool canLeave = Crawl.CanLeave(left);
@@ -283,7 +271,7 @@ internal sealed partial class CrawlUi
     }
 
     /// <summary>Under a loot scroll: how to make room for what the pack couldn't take.</summary>
-    private static void NoRoomHint(Page page)
+    private static void NoRoomHint(ScrollPage page)
     {
         var area = page.At(-208f, page.Height + 4f, 416f, 50f);
         Gui.Fill(area, new Color(0f, 0f, 0f, 0.75f));
@@ -291,7 +279,7 @@ internal sealed partial class CrawlUi
     }
 
     /// <summary>Loot the pack had no room for is waiting on a scroll (the pack stays in view to make room).</summary>
-    private bool LootWaiting(Crawl crawl) =>
+    public bool LootWaiting(Crawl crawl) =>
         (crawl.LastSpoils is { } sp && sp != _spoilsDismissed && sp.LeftBehind.Count > 0)
         || (D.LastCurio is { } cr && cr != _resultDismissed && cr.LeftBehind.Count > 0);
 
@@ -313,31 +301,8 @@ internal sealed partial class CrawlUi
         else { Gui.Announce("No room in the pack."); Dd1Audio.Play("/ui/shared/button_invalid"); }
     }
 
-    // ---------------- pieces ----------------
-
-    private static void ItemSlot(Rect slot)
-    {
-        var frame = Scroll("use_inventory.png");
-        if (frame != null) GUI.DrawTexture(new Rect(slot.x + 4f, slot.y + 8f, 72f, 144f), frame);
-    }
-
-    /// <summary>A DD1 scroll button (byhand.png, pass.png ...) with its label underneath.</summary>
-    private static bool ScrollButton(Rect r, string icon, string label, bool enabled = true, string tip = null)
-    {
-        bool over = r.Contains(Event.current.mousePosition), hover = enabled && over;
-        var tex = Scroll(icon);
-        var old = GUI.color;
-        if (!enabled) GUI.color = new Color(old.r * 0.4f, old.g * 0.4f, old.b * 0.4f, old.a);
-        if (tex != null) GUI.DrawTexture(hover ? new Rect(r.x - 4f, r.y - 3f, r.width + 8f, r.height + 6f) : r, tex);
-        else Gui.Fill(r, new Color(0.15f, 0.12f, 0.1f));
-        GUI.color = old;
-        Gui.Text(new Rect(r.x - 30f, r.yMax, r.width + 60f, 26f), label, 19, hover ? Color.white : enabled ? Gui.Dd1Name : Gui.Dim, TextAnchor.UpperCenter, heading: true);
-        if (over && tip != null) Gui.Tip(tip);
-        return enabled && Gui.Hotspot(r);
-    }
-
     /// <summary>An inventory item used on the party's curio: the right one does what DD1 says; any other does nothing.</summary>
-    private void UseOnCurio(Crawl crawl, string curio, string item)
+    public void UseOnCurio(Crawl crawl, string curio, string item)
     {
         bool works = item == crawl.QuestItemNeededHere || S.Content.Curios.UsefulItems(curio).Contains(item);
         if (!works)
@@ -346,7 +311,28 @@ internal sealed partial class CrawlUi
             Dd1Audio.Play("/ui/shared/button_invalid");
             return;
         }
-        _curioPanel = null;
-        Investigate(D.SelectedHeroId, item);
+        _curio = null;
+        _hands.Investigate(D.SelectedHeroId, item);
     }
+
+    /// <summary>While a curio's page is open: Enter or the space bar lays hands on it, S or the down arrow leaves it.</summary>
+    private static bool Pressed(bool lay)
+    {
+        var e = Event.current;
+        if (e.type != EventType.KeyDown || !(lay ? e.keyCode is KeyCode.Return or KeyCode.KeypadEnter or KeyCode.Space
+            : e.keyCode is KeyCode.S or KeyCode.DownArrow)) return false;
+        e.Use();
+        return true;
+    }
+}
+
+/// <summary>Whoever shows a hero at what the player asked for on a scroll.</summary>
+internal interface IHands
+{
+    /// <summary>The hero opens the curio, with this item or with bare hands.</summary>
+    void Investigate(string hero, string item);
+    /// <summary>The chosen hero clears the way, with their hands or with a shovel.</summary>
+    void ClearTheWay(bool byHand);
+    /// <summary>The chosen hero works at the trap.</summary>
+    void Disarm();
 }

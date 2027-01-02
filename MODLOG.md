@@ -14504,3 +14504,18 @@ The owner, 11:08, with a crop of the Highwayman beside the Necromancer: "the por
 - **How it was compared.** The build reads 35 pictures more ahead than the yardstick, so its loading takes some frames more and every flame after it stands at another moment. A twin with the short lists
   (`ScreenPictures.cs` of before `d3b49229`, no `BodyMarks.Files`) runs on the yardstick's clock: every tour the same, all pictures dot for dot, saves, sounds and log too. Two tours are new (orders in `same.sh` form): the Shambler called with a torch (`furnish=#0,shamblers_altar … use=torch`) and the Ancestor's image (`plot=plot_darkest_dungeon_4 … furnish=#0,b:ancestor`).
 - `compare.py` also leaves out how loud a step or a blow is when one of several takes plays: the take is chance and each has its own loudness (the same build twice differs there).
+
+## 2 January 2027 · Refactor, second half, continued (branch claude/refactor)
+
+- **The road's page is a page and its parts** (`docs/adr/0005`, its last part). `CrawlUi` had 2,506 lines in 11 files, one class; it has 805 in three now: what is drawn in which order, who gets a click first, and the camera that goes to a hero.
+  Out of it came `RoadScene` (with `FlatScenery`, `HallThings`, `PassageDoors`), `ReachSign`, `HeroNumbers`, `RoadTalk`, `PartyPanel`, `PackPanel`, `CampPage`, `RoadScrolls`, and two that others can use: `ScrollPage` (DD1's paper, its buttons, its words) and
+  `PagePicture` (a part of a page as a picture). Names that moved: `CrawlUi.PreviewCurio`, `.Touch` are `HallThings`'; `.Reading`, `.CurioTold` are `RoadScrolls`'; `.MayTalk` is `RoadTalk`'s; `CaptureScene` is `Scene.Capture`.
+- **`Driver` stays one class**, looked at line by line: walking, doors, fights and homecoming share their state in every frame.
+- **Memory thrown away per frame**, the mod's own, measured again (`metered.sh`; the handoff's figures in brackets): results page 7.5 KB (147), a room 12.6 (31), walking 12.1 (27), a fight 12.0 (22), camp 13.0 (16), the Hamlet's pages 3.7 to 5.7 (5 to 11), the statue's 9.4.
+- **The Hamlet-only build** (`docs/adr/0006`): `-p:HamletOnly=true`. DD2's main menu keeps "The Hamlet", settings, profile, films and the way out; confessions, kingdoms and the mods' switch are put away, again in every frame, because DD2 shows them anew when its own
+  pages close. `CampaignMenu.OwnCampaigns` names them by DD2's fields; a field a patch of DD2 renames is written to the log and its button stays. Saves are the same. It can only be seen in the running game.
+- **Trinkets wear DD1's rarity border everywhere** ("colors border for trinkets rarity", 29 December): on a hero's page, in the inventory (also in the hand) and on the wagon as on the road; DD1's `rarity_*.png` stretched by its corners where a cell is square. The word for the
+  rarity has the border's colour.
+- **The Ancestor's image and an ambush's spikes were blue map marks** where DD1's own paintings stand (the Darkest Dungeon's last three quests have no painted packs on the owner's PC): the page looked for a folder of the thing's own name. DD1 names it elsewhere:
+  `graphics_file` for obstacles, the trap's own table for traps (`ObstacleLibrary.Folder`, `TrapLibrary.FolderOf`). And while such a picture is still being read, nothing stands there, no mark.
+- The stand-in's `keep.sh`: a build's name must not begin with "now" (`go.sh` takes that for the present one).

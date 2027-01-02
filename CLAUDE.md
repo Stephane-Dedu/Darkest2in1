@@ -30,8 +30,7 @@ Owner decisions, 2026-10-10 (direction only; details in PARITY.md):
 - DLC hero classes from DD1 and DD2 are in scope; most wait for 3D models and related work. Owner exceptions, 2026-10-10: DD2's DLC
   Crusader and the Bounty Hunter (permanent hire) at the stagecoach, and DD1's Shieldbreaker with her DD1 2D art and DD1 skills.
 - Heroes who finish a Mountain (Darkest Dungeon) quest may return; implement later with the Mountain work.
-Owner directives, 26 and 27 December 2026 (word by word in `tools/handoff_prompt.md`, "The owner's words that rule now"): no launches by
-an agent, an immersive end-to-end loop, no blur in fights, DD1's skills on DD2's bodies, new places from DD2's scenery, DD1's lettering, and the
+Owner directives, 26 and 27 December 2026 (word by word in `tools/handoff_prompt.md`, "The owner's words that rule now"): an immersive end-to-end loop, no blur in fights, DD1's skills on DD2's bodies, new places from DD2's scenery, DD1's lettering, and the
 nine gaps of the case study as the work list.
 Owner's map design: pair Sprawl/Ruins, Foetor/Warrens, Tangle/Weald and Shroud/Cove at the same map positions.
 Keep DD1's area names with their quests directly beneath each area. A single existing next-arrow beside the name on
@@ -56,10 +55,10 @@ independent. Do not move contracts into a separate strip below the map.
   owner asks. The owner resumed it on 2026-10-04.
 
 ## Owner's standing rules
-- **Do not launch DD1, DD2 or the mod** (owner, 2026-12-26: "don't launch the game from now on"; this replaces the permission of
-  2026-10-09). Test with the Core and Ui suites, the mod's own code against stand-ins, and drawn previews; judge what only the running
-  game shows from the owner's logs, screenshots and the `scenery-check` pictures. Use estate 2 only; never touch protected estates.
-  Deploy only while DD2 is stopped. Mark unobserved game-facing changes `[?]`.
+- **An agent may play the game again, once the refactor is done** (owner, 2027-01-01, 23:27: "you can keep working on the whole refactor, when
+  done, you can do end to end tests and play the game to catch bad or lacking features bugs etc"; this replaces "don't launch the game from
+  now on" of 2026-12-26 for that work). First the Core and Ui suites, the mod's own code against stand-ins, and drawn previews. Use estate 2
+  only (9 and 10 are test estates too); never touch protected estates. Deploy only while DD2 is stopped. Mark unobserved game-facing changes `[?]`.
 - Decide and act on the project without asking (this machine and this repo only). Commit and push to the working branch
   after each change.
 - DD1 data and the Unity port define expedition systems; DD2 data defines the default regions and native combat.

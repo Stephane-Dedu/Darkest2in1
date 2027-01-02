@@ -14,7 +14,7 @@ namespace DarkestDungeon3.Runtime;
 
 /// <summary>
 /// What the heroes say on an expedition: on the road, round the fire and in DD2's fights, in DD1's balloons
-/// (Ui/CrawlUi.Talk.cs). When they speak up and how often is DD1's (<see cref="HeroTalk"/>), the words are both games'
+/// (Ui/RoadTalk.cs). When they speak up and how often is DD1's (<see cref="HeroTalk"/>), the words are both games'
 /// (<see cref="Core.Dd1.HeroLines"/>).
 /// </summary>
 internal static class Talk
@@ -126,7 +126,7 @@ internal static class Talk
         if (exp == null) return;
         if (!driver.Arriving) Watch(driver, exp);
         // In a fight the word is given when DD2 has shown its last step (TalkInFight).
-        bool free = driver.Phase == Phase.Crawling && !driver.Arriving && CrawlUi.MayTalk(driver, exp);
+        bool free = driver.Phase == Phase.Crawling && !driver.Arriving && RoadTalk.MayTalk(driver, exp);
         if (Turns.Tick(Mathf.Min(Time.unscaledDeltaTime, .1f), free)) Begins();
         if (Turns.Now is { } speech)
         {

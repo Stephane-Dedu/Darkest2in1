@@ -56,7 +56,7 @@ internal sealed partial class ExpeditionViewStage
     {
         var heroes = HeroStage.Instance;
         if (_partyCameraFailed || !Plugin.HeroModels.Value || !HeroStage.Lit || heroes?.Texture == null
-            || CrawlUi.PreviewCurio != null)
+            || HallThings.PreviewCurio != null)
             return false;
         try
         {
