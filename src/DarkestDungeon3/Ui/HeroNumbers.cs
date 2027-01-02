@@ -7,14 +7,31 @@ using UnityEngine;
 
 namespace DarkestDungeon3.Ui;
 
-/// <summary>What a hero gains and loses on the road rises over their head, and is heard.</summary>
+/// <summary>
+/// What a hero gains and loses on the road shows over their head, and is heard. As in DD1 it is a bare number whose colour tells what
+/// it is (stress in black type, its relief in white, as the help card says), and stress comes down on them while all else rises
+/// (scripts/layout/base.popup_text.layout).
+/// </summary>
 internal sealed class HeroNumbers
 {
-    private const float NumberSeconds = 1.9f, NumberRow = 36f;
-    private static readonly Color Hurt = new(0.86f, 0.17f, 0.12f);
-    private static readonly Color Healed = new(0.5f, 0.8f, 0.32f);
-    private static readonly Color Stressed = new(0.94f, 0.92f, 0.88f);
-    private static readonly Color Soothed = new(0.62f, 0.76f, 0.95f);
+    private const float Size = 60f, Edge = 3.2f, Fades = .5f, Head = 270f, Beside = 56f;
+
+    private sealed class Kind
+    {
+        internal readonly string Name;
+        internal readonly float From, Way, Seconds;
+        internal readonly Color Fill, Rim;
+
+        /// <param name="name">What DD1's colours call it: pop_text_… and pop_text_outline_….</param>
+        /// <param name="from">How far over the head it starts; from there it goes <paramref name="way"/> up.</param>
+        internal Kind(string name, float from, float way, float seconds, Color fill, Color rim) =>
+            (Name, From, Way, Seconds, Fill, Rim) = (name, from, way, seconds, fill, rim);
+    }
+
+    private static readonly Kind Hurt = new("damage", 20f, 100f, 1.5f, new(.89f, .04f, 0f), new(.22f, 0f, 0f));
+    private static readonly Kind Healed = new("hero_heal", 20f, 100f, 1.5f, new(.31f, .8f, .31f), new(.16f, .27f, .09f));
+    private static readonly Kind Stressed = new("stress_damage", 120f, -80f, 1f, Color.black, new(.76f, .76f, .76f));
+    private static readonly Kind Soothed = new("stress_reduce", 40f, 80f, 1f, new(.99f, .97f, .78f), new(.49f, .4f, .25f));
     private readonly List<Number> _numbers = new();
     private readonly Dictionary<string, (int Health, int Stress)> _condition = new();
     private readonly Dictionary<string, float> _changesHeard = new();
@@ -24,7 +41,7 @@ internal sealed class HeroNumbers
     private sealed class Number
     {
         internal string Hero, Text;
-        internal Color Colour;
+        internal Kind Kind;
         internal float At;
         internal int Row;
     }
@@ -49,7 +66,7 @@ internal sealed class HeroNumbers
         }
         _conditionOf = exp;
         _conditionAt = now;
-        _numbers.RemoveAll(n => now - n.At > NumberSeconds);
+        _numbers.RemoveAll(n => now - n.At > n.Kind.Seconds + Fades);
         foreach (var id in exp.Party)
         {
             uint guid = D.Party.Guid(id);
@@ -62,8 +79,8 @@ internal sealed class HeroNumbers
             (int, int) state = (Mathf.RoundToInt(actor.HpRounded), Mathf.RoundToInt(ResolveStress.Dd1(actor.Stress)));
             if (_condition.TryGetValue(id, out (int, int) before))
             {
-                Rise(id, state.Item1 - before.Item1, "", Healed, Hurt);
-                Rise(id, state.Item2 - before.Item2, " stress", Stressed, Soothed);
+                Show(id, state.Item1 - before.Item1, Healed, Hurt);
+                Show(id, state.Item2 - before.Item2, Stressed, Soothed);
                 if (state.Item1 > before.Item1) Hear("/general/status/heal_ally");
                 if (state.Item2 != before.Item2) Hear(state.Item2 > before.Item2 ? "/general/status/stress_up" : "/general/status/stress_down");
             }
@@ -79,14 +96,13 @@ internal sealed class HeroNumbers
         Dd1Audio.Play(change);
     }
 
-    private void Rise(string hero, int change, string of, Color more, Color less)
+    private void Show(string hero, int change, Kind more, Kind less)
     {
         if (change == 0) return;
         float now = Time.unscaledTime;
-        int row = 0;   // numbers of one moment stand above each other
+        int row = 0;   // numbers of one moment stand beside each other
         while (_numbers.Exists(n => n.Hero == hero && n.Row == row && now - n.At < 0.6f)) row++;
-        _numbers.Add(new Number { Hero = hero, Text = (change > 0 ? "+" : "") + change + of,
-            Colour = change > 0 ? more : less, At = now, Row = row });
+        _numbers.Add(new Number { Hero = hero, Text = Mathf.Abs(change).ToString(), Kind = change > 0 ? more : less, At = now, Row = row });
     }
 
     /// <param name="larger">How much larger than on the road the scene shows the heroes.</param>
@@ -101,12 +117,14 @@ internal sealed class HeroNumbers
             float x = HeroFormation.X(rank, camping) + (HeroStage.Instance?.Aside(D.Party.Guid(number.Hero)) ?? 0f);
             float feet = 680f;
             if (partyInScene && ExpeditionViewStage.Instance?.PartyContact(x) is { } contact) (x, feet) = (contact.x, contact.y);
-            float t = (Time.unscaledTime - number.At) / NumberSeconds;
-            float up = 1f - (1f - t) * (1f - t);
-            var colour = number.Colour;
-            colour.a = Mathf.Clamp01(t * 12f) * Mathf.Clamp01((1f - t) * 3f) * GUI.color.a;
-            ExpeditionSkin.OutlinedHeading(new Rect(x - 130f, feet - 318f * larger - up * 56f - number.Row * NumberRow, 260f, 44f),
-                number.Text, 36f, colour, TextAnchor.MiddleCenter);
+            var kind = number.Kind;
+            float age = Time.unscaledTime - number.At, t = Mathf.Clamp01(age / kind.Seconds);
+            float over = Head * larger + kind.From + kind.Way * (1f - (1f - t) * (1f - t));
+            x += (number.Row % 2 == 0 ? -1 : 1) * ((number.Row + 1) / 2) * Beside;
+            float seen = Mathf.Clamp01(age * 8f) * Mathf.Clamp01((kind.Seconds + Fades - age) / Fades) * GUI.color.a;
+            var (fill, rim) = (Dd1Palette.Get("pop_text_" + kind.Name, kind.Fill), Dd1Palette.Get("pop_text_outline_" + kind.Name, kind.Rim));
+            (fill.a, rim.a) = (fill.a * seen, rim.a * seen);
+            ExpeditionSkin.Rimmed(new Rect(x - 130f, feet - over - 40f, 260f, 80f), number.Text, Size, fill, rim, Edge);
         }
     }
 }

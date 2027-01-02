@@ -28,13 +28,18 @@ internal static class HallThings
 
     private const float PropX = SceneStands.CurioAt;
 
+    private static bool _clicks;
+
     /// <summary>DD1's key was pressed before a curio, or before a trap that was spotted.</summary>
     public static void Touch(bool trap) => (CurioClicked, TrapClicked) = (!trap, trap);
 
     /// <summary>The props along the hallway, scrolling with it; in a room, the room's curio.</summary>
+    /// <param name="clicks">No page lies over the scene. A page is drawn after these, and its buttons may lie right on a thing that
+    /// would take their clicks.</param>
     public static void Draw(Crawl crawl, ExpeditionState exp, float slide, ExpeditionViewPack.FloorFrame? floor = null,
-        ExpeditionViewStage partyView = null)
+        ExpeditionViewStage partyView = null, bool clicks = false)
     {
+        _clicks = clicks;
         if (PreviewCurio != null) { DrawThing("curios", PreviewCurio, false, PropX, hoverable: true, 0); return; }
         // A place of the 3D scenery shows its own objects; here they are only pointed at.
         var place = floor != null ? ExpeditionViewStage.Instance : null;
@@ -97,7 +102,7 @@ internal static class HallThings
             if (hoverable && area.Contains(Event.current.mousePosition))
             {
                 Gui.Tip("Faded Memory\nA remnant of another age. Its horrors have not forgotten you.");
-                if (Gui.Hotspot(area)) CurioClicked = true;
+                if (_clicks && Gui.Hotspot(area)) CurioClicked = true;
             }
             return;
         }
@@ -140,8 +145,7 @@ internal static class HallThings
             {
                 var area = closed.RectAt(feet);
                 WithinReach(area);
-                if (hover && Gui.Hotspot(area)) CurioClicked = true;
-                if (hover && Drag.Drop<PackStack>(area, out var dropped)) CurioDrop = dropped.Key;
+                if (hover) Offer(area);
             }
             pic = used ? SpineArt.Curio(folder, true) : closed;
             highlight = hover;
@@ -155,7 +159,7 @@ internal static class HallThings
                 var area = pic.RectAt(feet);
                 bool hover = pic.Hit(feet, 1f, Event.current.mousePosition);
                 if (hover) Gui.Text(new Rect(area.center.x - 120, area.y - 30, 240, 26), "Click to disarm", 18, Color.white, TextAnchor.MiddleCenter);
-                if (hover && Gui.Hotspot(area)) TrapClicked = true;
+                if (hover && _clicks && Gui.Hotspot(area)) TrapClicked = true;
             }
         }
 
@@ -191,14 +195,15 @@ internal static class HallThings
         else
         {
             Gui.Text(new Rect(area.center.x - 120, area.y - 30, 240, 26), "Click to disarm", 18, Color.white, TextAnchor.MiddleCenter);
-            if (Gui.Hotspot(area)) TrapClicked = true;
+            if (_clicks && Gui.Hotspot(area)) TrapClicked = true;
         }
     }
 
+    /// <summary>The curio before the party, under the mouse. Something may still be dropped on it while its own page is open.</summary>
     private static void Offer(Rect area)
     {
-        if (Gui.Hotspot(area)) CurioClicked = true;
-        if (Drag.Drop<PackStack>(area, out var dropped)) CurioDrop = dropped.Key;
+        if (_clicks && Gui.Hotspot(area)) CurioClicked = true;
+        if ((_clicks || RoadScrolls.Reading) && Drag.Drop<PackStack>(area, out var dropped)) CurioDrop = dropped.Key;
     }
 
     private static void WithinReach(Rect area) => (Reach, ReachFrame) = (area, Time.frameCount);

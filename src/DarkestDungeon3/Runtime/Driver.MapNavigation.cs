@@ -35,6 +35,10 @@ internal sealed partial class Driver
 
     public bool IsWalking => _route.Count > 0 || _routeTargetRoom >= 0 || _routeTargetTile.corridor >= 0;
 
+    /// <summary>The party goes where it was sent: through a gate, or along the way picked on the map. Whatever stops it there has the player
+    /// send it again.</summary>
+    internal bool OnItsWay => IsWalking || _travelTo >= 0 || DoorTransitioning || Dd2.ExpeditionViewStage.Instance?.IsCrossing(Expedition) == true;
+
     public void StopWalking()
     {
         _route.Clear();

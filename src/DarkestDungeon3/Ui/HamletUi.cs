@@ -108,6 +108,7 @@ internal sealed partial class HamletUi
             if (!overRealm && windowOpen) DrawGrowingWindow(hamlet);
             if (realm) RealmInventory.Draw(sheetHero, () => HeroSheet.RealmOpen = false);
         }
+        DrawNavName();
         DrawTalk(eventOpen);
     }
 
@@ -167,6 +168,8 @@ internal sealed partial class HamletUi
             float k = Mathf.Min(1f, (Window.height - 4) / crier.height);
             GUI.DrawTexture(new Rect(Window.x - 5, Window.yMax - crier.height * k - 2, crier.width * k, crier.height * k), crier);
         }
+        // The plate for the page's name is painted into DD1's background.
+        ExpeditionSkin.OutlinedHeading(new Rect(Window.x + 112, Window.y + 39, 300, 74), Dd1Text.Get("miscellaneous", "town_name_town_Event") ?? "Hear Ye, Hear Ye!", 34, CampaignPanelSkin.Brass);
         float cx = Window.x + 1030;
         var frame = EventArt($"town_event.tone_frame_{ev.Tone}.png");
         if (frame != null) GUI.DrawTexture(new Rect(cx - frame.width / 2f, Window.y + 115 - 20, frame.width, frame.height), frame);
@@ -298,14 +301,25 @@ internal sealed partial class HamletUi
                 var lockIcon = Art.Dd1("campaign", "town", "building_navigation", "bld_quick_nav_locked_icon.png");
                 if (lockIcon != null) GUI.DrawTexture(new Rect(r.x + 14, r.y + 14, 28, 28), lockIcon, ScaleMode.ScaleToFit);
             }
-            if (r.Contains(Event.current.mousePosition))
-            {
-                float wide = Mathf.Max(ExpeditionSkin.Width(Name(b), 24, heading: true), open ? 0f : ExpeditionSkin.Width(StillClosed(b), 18));
-                Gui.Fill(new Rect(r.xMax + 4, r.y + (open ? 8 : 0), wide + 20, open ? 40 : 58), new Color(.02f, .018f, .017f, .9f));
-                Gui.Text(new Rect(r.xMax + 14, r.y + (open ? 8 : 0), 300, open ? 40 : 34), Name(b), 24, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
-                if (!open) Gui.Text(new Rect(r.xMax + 14, r.y + 31, 400, 24), StillClosed(b), 18, Drag.Carrying<HeroDrag>() ? CampaignPanelSkin.Red : Gui.Dd1Class, TextAnchor.MiddleLeft);
-            }
             if (Gui.Hotspot(r, over: ButtonSounds.OverHouse)) Open(b);
+        }
+    }
+
+    /// <summary>The name of the house whose sign the mouse is on, over whatever window is open beside it.</summary>
+    private void DrawNavName()
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        for (int i = 0; i < NavOrder.Length; i++)
+        {
+            string b = NavOrder[i];
+            var r = new Rect(NavX - 28, NavY + i * NavSpacing, 56, 56);
+            if (!r.Contains(Event.current.mousePosition)) continue;
+            bool open = IsOpen(b);
+            r.y -= 5;
+            float wide = Mathf.Max(ExpeditionSkin.Width(Name(b), 24, heading: true), open ? 0f : ExpeditionSkin.Width(StillClosed(b), 18));
+            Gui.Fill(new Rect(r.xMax + 4, r.y + (open ? 8 : 0), wide + 20, open ? 40 : 58), new Color(.02f, .018f, .017f, .9f));
+            Gui.Text(new Rect(r.xMax + 14, r.y + (open ? 8 : 0), 300, open ? 40 : 34), Name(b), 24, Gui.Dd1Name, TextAnchor.MiddleLeft, heading: true);
+            if (!open) Gui.Text(new Rect(r.xMax + 14, r.y + 31, 400, 24), StillClosed(b), 18, Drag.Carrying<HeroDrag>() ? CampaignPanelSkin.Red : Gui.Dd1Class, TextAnchor.MiddleLeft);
         }
     }
 
@@ -336,10 +350,12 @@ internal sealed partial class HamletUi
             Dd1Audio.Play("/ui/town/character_remove");
             S.Persist();
         }
-        if (clicked != null)
+        // DD1: a right-click opens the hero's page from anywhere; a click hands them to the house that is open, if it takes one.
+        var asked = RosterColumn.RightClickedHero;
+        if ((asked ?? clicked) is { } hero)
         {
-            _heroId = clicked.Id;
-            if (!service)
+            _heroId = hero.Id;
+            if (asked != null || !service)
             {
                 _panel = Panel.Hero;
                 _building = null;

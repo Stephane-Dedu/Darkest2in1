@@ -38,8 +38,10 @@ internal static class Dd1HeroClasses
     /// <summary>The class can be recruited: DD1's DLC holds its data.</summary>
     public static bool Available(string classId) => Kit(classId) != null;
 
-    /// <summary>The class's DD1 portrait (roster, outfit A), or null.</summary>
-    public static Sprite Portrait(string classId) => Picture(Kit(classId)?.PortraitFile);
+    private const int PortraitFrame = 3;
+
+    /// <summary>The class's DD1 portrait (roster, outfit A) without DD1's grey frame round it, which no other hero has here; or null.</summary>
+    public static Sprite Portrait(string classId) => Picture(Kit(classId)?.PortraitFile, PortraitFrame);
 
     /// <summary>A DD1 skill's icon, or null.</summary>
     public static Sprite SkillIcon(string classId, string dd1Skill) => Picture(Kit(classId)?.IconFile(dd1Skill));
@@ -70,13 +72,13 @@ internal static class Dd1HeroClasses
         return null;
     }
 
-    private static Sprite Picture(string file)
+    private static Sprite Picture(string file, int frame = 0)
     {
         if (file == null) return null;
         if (Pictures.TryGetValue(file, out var sprite) && sprite != null) return sprite;
         var texture = Art.Png(file);
         if (texture == null) return null;
-        sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+        sprite = Sprite.Create(texture, new Rect(frame, frame, texture.width - 2 * frame, texture.height - 2 * frame), new Vector2(0.5f, 0.5f), 100f);
         sprite.name = System.IO.Path.GetFileNameWithoutExtension(file);
         return Pictures[file] = sprite;
     }

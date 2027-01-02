@@ -252,7 +252,7 @@ internal sealed class UiRoot : MonoBehaviour
         else if (d.Phase == Phase.Crawling && !d.Arriving && d.Crawl != null && d.Expedition is { } exp && !d.FightComing && !_crawl.IsBusy)
         {
             var road = HelpPage.Road(d.Crawl, exp);
-            HelpPage.Offer(HelpCards.OnTheRoad(road), over: road.Spoils || road.Camp);
+            HelpPage.Offer(d.OnItsWay ? System.Array.Empty<string>() : HelpCards.OnTheRoad(road), over: road.Spoils || road.Camp);
             HelpPage.Leaf(HelpCards.Road);
         }
     }

@@ -78,6 +78,7 @@ namespace Run
                     case "happens": Session.Current.Save.Estate.TownEventId = v; Session.Current.Hamlet.StartTownEvent(new DarkestDungeon3.Core.Rng(1)); break;   // and what it brings: recruits, a quest, a theft
                     case "bot": if (a.Length > 2) Bot.Harm = F(a[2]); if (a.Length > 3) Bot.QuitOneIn = I(a[3]); Bot.Bosses = a.Length > 4; Bot.Go(a.Length > 0 && a[0] != "" ? I(a[0]) : 3, a.Length > 1 ? I(a[1]) : 1); break;   // a pretend player for some weeks
                     case "auto": Bot.On(v); break; case "harm": Bot.Harm = F(v); break; case "resume": Scenes.Resume(); home = true; break;   // auto=fight: the robot plays on until then
+                    case "reach": Reach.Check(v); break;   // does every button get the clicks on it?
                     case "monkey": Bot.Monkey(I(a[0]), a.Length > 1 ? I(a[1]) : 1); break;   // presses anything anywhere
                     case "portraits": foreach (var t in Enum.GetValues(typeof(Assets.Code.Actor.ResourceActor.PortraitIconType))) { var sp = ActorResources.Get(v)?.GetPortraitIconByType((Assets.Code.Actor.ResourceActor.PortraitIconType)t); Console.WriteLine($"{v} {t}: {sp?.name} {sp?.rect.width}x{sp?.rect.height}"); } break;
                     case "gallery": Gallery.Take(a); break;   // DD2's creatures side by side

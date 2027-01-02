@@ -20,7 +20,7 @@ internal sealed class RoadScene
 
     /// <summary>The place, what hangs in its air, what stands in it and its doors. True: the 3D scenery shows it.</summary>
     public static bool Draw(Crawl crawl, ExpeditionState exp, string zone, bool atmosphere = true,
-        bool doorInput = false, Texture partyScene = null, bool waitFor3D = true, Texture live = null)
+        bool input = false, Texture partyScene = null, bool waitFor3D = true, Texture live = null)
     {
         Gui.Fill(new Rect(0f, 0f, 1920f, 720f), Color.black);
         float slide = D.SceneSlide;
@@ -55,13 +55,13 @@ internal sealed class RoadScene
             float left = stage != null ? 1f - scenery.Void : 1f;
             var clear = GUI.color;
             GUI.color = new Color(clear.r, clear.g, clear.b, clear.a * left);
-            if (left > 0f) HallThings.Draw(crawl, exp, slide, floor, partyScene != null ? scenery : null);
+            if (left > 0f) HallThings.Draw(crawl, exp, slide, floor, partyScene != null ? scenery : null, input);
             GUI.color = clear;
             var painted = gates && scenery.GatesStand ? scenery : null;
-            if (!exp.InRoom) PassageDoors.DrawHallDoors(crawl, exp, zone, slide, regional != null && !gates, doorInput, floor, painted);
+            if (!exp.InRoom) PassageDoors.DrawHallDoors(crawl, exp, zone, slide, regional != null && !gates, input, floor, painted);
             else if (gates)
             {
-                bool open = doorInput && !crawl.IsBlocked && crawl.CanNavigate && !UiRoot.ModalOpen;
+                bool open = input && !crawl.IsBlocked && crawl.CanNavigate && !UiRoot.ModalOpen;
                 if (painted != null) PassageDoors.DrawRoomGates(crawl, exp, painted, open);
                 else if (open) PassageDoors.DrawRoomPassages(crawl, exp);
             }
@@ -106,7 +106,7 @@ internal sealed class RoadScene
             if (again == null) rt.Create();
             else Event.current.mousePosition = new Vector2(-9999f, -9999f);
             bool uses3D = false;
-            PagePicture.Paint(rt, () => uses3D = Draw(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false, doorInput: false, null,
+            PagePicture.Paint(rt, () => uses3D = Draw(crawl, exp, ZoneBase.Of(exp.Quest.Dungeon), atmosphere: false, input: false, null,
                 waitFor3D: false, live));
             if (again != null) return rt;
             if (uses3D && fine > 1f && !CameOutWhole(rt, ExpeditionViewStage.Instance?.TextureFor(exp)))

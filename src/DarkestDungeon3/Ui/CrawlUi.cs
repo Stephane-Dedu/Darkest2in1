@@ -79,10 +79,10 @@ internal sealed partial class CrawlUi : IHands
         if (Event.current.type == EventType.Repaint && _scrolls.CurioOpenHere(crawl)) ExpeditionViewStage.Instance?.Inspect();
         var view = HallThings.PreviewCurio == null ? ExpeditionViewStage.Instance : null;
         var partyScene = view?.PartyTextureFor(exp);
-        // What hangs over the scene goes before the gates behind it.
+        // What lies or hangs over the scene goes before the gates and the things behind it.
         var mouse = Event.current.mousePosition;
-        bool scene = !_scrolls.CurioOpen && _sheetHeroId == null && !_quest.Under(mouse) && (D.Expedition?.Quest?.TorchBurns == false || !_torch.Under(mouse));
-        RoadScene.Draw(crawl, exp, zone, doorInput: scene, partyScene: partyScene);
+        bool scene = SignsFree && !crawl.FightWaiting && !_quest.Under(mouse) && (exp.Quest?.TorchBurns == false || !_torch.Under(mouse));
+        RoadScene.Draw(crawl, exp, zone, input: scene, partyScene: partyScene);
         if (scene) _sign.Touch(crawl, exp, SignsFree);
         float partyAlpha = view != null ? view.PartyVisibility(exp) * view.Marks(exp) : 1f;
         if (partyScene == null) DrawModels(partyAlpha);

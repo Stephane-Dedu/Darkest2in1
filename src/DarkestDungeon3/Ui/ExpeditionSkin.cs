@@ -119,6 +119,21 @@ internal static class ExpeditionSkin
         GUI.Label(r, text, style);
     }
 
+    /// <summary>A heading with a rim of its own colour, as wide as asked for: DD1's numbers over somebody's head.</summary>
+    public static void Rimmed(Rect r, string text, float size, Color fill, Color rim, float wide)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        var style = Style(size, TextAnchor.MiddleCenter, true);
+        style.normal.textColor = rim;
+        foreach (var way in OutlineOffsets)
+        {
+            var offset = way.normalized * wide;
+            GUI.Label(new Rect(r.x + offset.x, r.y + offset.y, r.width, r.height), text, style);
+        }
+        style.normal.textColor = fill;
+        GUI.Label(r, text, style);
+    }
+
     public static void TextFit(Rect r, string text, int size, Color colour, TextAnchor align = TextAnchor.UpperLeft)
     {
         while (size > 18 && Style(size, align, false).CalcHeight(new GUIContent(text), r.width) > r.height) size--;
